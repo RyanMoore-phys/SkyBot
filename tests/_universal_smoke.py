@@ -1,6 +1,6 @@
 """SkyBot's universal-brain contracts: one brain, every game.
 
-Born 2026-10-11 with docs/UNIVERSAL_GAMES.md. User decision, non-negotiable:
+Born 2026-10-11 with docs/architecture/arc-004-universal-games.md. User decision, non-negotiable:
 ONE brain plays every game, as concurrent streams. The loop sizes that brain
 from stream 0 (obs_dim, action_dim, PROPRIO_DIM, sensor layout), so a stream
 that presents a different shape would either crash the shared networks or —

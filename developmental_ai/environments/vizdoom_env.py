@@ -1,6 +1,6 @@
 """Doom (ViZDoom + Freedoom) for SkyBot's one universal brain.
 
-Born 2026-10-11 — stage U1 of docs/UNIVERSAL_GAMES.md. Read that first.
+Born 2026-10-11 — stage U1 of docs/architecture/arc-004-universal-games.md. Read that first.
 
 WHAT SKYBOT GETS, AND ONLY THAT
     * the SCREEN: the rendered frame, resized to the brain's canonical square
@@ -53,6 +53,7 @@ from developmental_ai.environments.minerl_env import MineRLEnvAdapter as _MC
 from developmental_ai.environments.rewind import (FRESH, NONE, REWIND,
                                                    SnapshotRing, StuckWatch)
 from developmental_ai.environments.universal import stereo_mel
+from developmental_ai.environments.held_tags import majority_slot
 from developmental_ai.sensors import build_default_bus, crop_centre, DeadReckoner
 from developmental_ai.sensors.builtins import (AUDIO_CHANNELS, AUDIO_FRAMES,
                                                AUDIO_MELS)
@@ -225,7 +226,7 @@ class ViZDoomEnvAdapter(gym.Env):
         self.tic_seconds = 1.0 / 35.0             # Doom's fixed tic rate
         self._tic_frames: List[np.ndarray] = []
 
-        # ---- REAL TIME (2026-10-11, docs/UNIVERSAL_GAMES.md §10) ----------
+        # ---- REAL TIME (2026-10-11, docs/architecture/arc-004-universal-games.md §10) ----------
         # User decision: the game does NOT wait while SkyBot thinks. A clock
         # thread steps the engine one tic every 1/35 s with whatever buttons
         # are currently HELD; step() only sets the held buttons and returns
@@ -234,8 +235,19 @@ class ViZDoomEnvAdapter(gym.Env):
         # thread-safe): ticks, deaths and map changes, save states, rewinds.
         self.realtime = bool(self.game_cfg.get("realtime", False))
         self.tic_hz = float(self.game_cfg.get("tic_hz", 35.0))
-        self._held = self._vectors[0]
+        # (button vector, slot) as ONE reference, so the clock can never read
+        # one slot's buttons with another slot's tag (2026-10-18).
+        self._held_pair: Tuple[Any, int] = (self._vectors[0], 0)
         self._cv = threading.Condition()
+        # REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py): the slot
+        # each tic actually ran with, since the last decision. step(a) used to
+        # return a frame made entirely by the PREVIOUS decision's buttons and
+        # every consumer paired it with `a`; now the interval reports the
+        # action that drove it (`info["executed_action"]`).
+        self._rt_slots: List[int] = []
+        self._rt_last_slots: List[int] = []
+        self._purity_sum = 0.0
+        self._purity_n = 0
         self._tic = 0                       # tics the clock has run
         self._seen_tic = 0                  # tic of the last decision
         self._rt_latest: Optional[Tuple[np.ndarray, Dict[str, float]]] = None
@@ -262,12 +274,14 @@ class ViZDoomEnvAdapter(gym.Env):
         self._prev_yaw: Optional[float] = None
         self._prev_health: Optional[float] = None
         self._attack_run = 0
+        self._cov_cell = None          # a new life ENTERS its spawn cell
         self._dr.reset()
         self._cur_fovea = None
         self._prev_fovea = None
         self._last_pov_small = None
         self._visits: Dict[Tuple[int, int], int] = {}
         self._cells_ever = 0
+        self._cov_cell: Optional[Tuple[int, int]] = None   # cell of the last step
 
     def _frame_to_obs(self, frame: np.ndarray) -> np.ndarray:
         from PIL import Image
@@ -302,22 +316,33 @@ class ViZDoomEnvAdapter(gym.Env):
             w["damage"] = float(self._prev_health - health)
         self._prev_health = health
         cell = (int(x // 4), int(z // 4))
-        n = self._visits.get(cell, 0)
-        if n == 0:
-            self._cells_ever += 1
-        self._visits[cell] = n + 1
-        if len(self._visits) > 50000:
-            self._visits.pop(next(iter(self._visits)))
-        w["coverage"] = float(1.0 / np.sqrt(1.0 + n))
+        # VISITS, NOT STEPS (2026-10-17). This counted every step spent in a
+        # cell, so a parked agent kept earning 1/sqrt(n) — ~2*sqrt(k) over k
+        # steps, a wage that never reaches 0. Now a cell is counted, and pays,
+        # only when it is ENTERED; staying put pays exactly 0. (Engine
+        # position: the composer forces coverage_weight to 0 outside
+        # Minecraft, so this is kept honest for measurement, not for reward.)
+        if cell != self._cov_cell:
+            n = self._visits.get(cell, 0)
+            if n == 0:
+                self._cells_ever += 1
+            self._visits[cell] = n + 1
+            if len(self._visits) > 50000:
+                self._visits.pop(next(iter(self._visits)))
+            w["coverage"] = float(1.0 / np.sqrt(1.0 + n))
+        else:
+            w["coverage"] = 0.0
+        self._cov_cell = cell
         w["cell"] = cell
         w["cells_seen"] = int(self._cells_ever)
         pxz = self._prev_xz
         dx, dz = (0.0, 0.0) if pxz is None else (x - pxz[0], z - pxz[1])
         w["moved"] = float(np.hypot(dx, dz))
-        r = np.radians(yaw)
-        fx, fz = -np.sin(r), np.cos(r)               # MC forward unit vector
-        w["move_fwd"] = float(dx * fx + dz * fz)
-        w["move_lat"] = float(dx * fz - dz * fx)
+        # forward / RIGHT, from the one shared projection (sensors/heading.py
+        # body_components). This was `lat = dx*fz - dz*fx` — LEFT-positive —
+        # and dead reckoning integrates right-positive: strafing ran backwards.
+        from developmental_ai.sensors.heading import body_components
+        w["move_fwd"], w["move_lat"] = body_components(dx, dz, yaw, "minecraft")
         w["yaw_delta"] = (0.0 if self._prev_yaw is None else
                           float((yaw - self._prev_yaw + 180.0) % 360.0 - 180.0))
         self._dr.step(w["move_fwd"], w["move_lat"], yaw)
@@ -392,7 +417,7 @@ class ViZDoomEnvAdapter(gym.Env):
                     self._rt_result = self._rt_service(req)
                     self._rt_request = None
                     self._rt_done.set()
-                vec = self._held
+                vec, slot = self._held_pair
                 g.make_action(vec, 1)
                 if self._attack_idx is not None and vec[self._attack_idx] > 0:
                     self._rt_attack_tics += 1
@@ -419,6 +444,9 @@ class ViZDoomEnvAdapter(gym.Env):
                            else np.array(st.audio_buffer))
                     with self._cv:
                         self._rt_latest = (frame, v)
+                        self._rt_slots.append(slot)
+                        if len(self._rt_slots) > 4 * int(self.tic_hz):
+                            del self._rt_slots[:-4 * int(self.tic_hz)]
                         if ev is not None:
                             self._rt_events.append(ev)
                         if aud is not None:
@@ -485,6 +513,7 @@ class ViZDoomEnvAdapter(gym.Env):
                      if self._rt_audio else None)
             self._rt_audio = []
             events, self._rt_events = self._rt_events, []
+            self._rt_last_slots, self._rt_slots = self._rt_slots, []
         return frame, v, audio, tics, events
 
     def set_frame_sink(self, sink: Optional[Callable[[np.ndarray, float], None]]) -> None:
@@ -521,7 +550,8 @@ class ViZDoomEnvAdapter(gym.Env):
             info = {"game": "doom", "rewind": True, "env_restarted": True,
                     "gui_open": False}
             if self.realtime:
-                self._held = self._vectors[0]   # stand still until reset()
+                self._held_pair = (self._vectors[0], 0)   # stand still until reset()
+                info["held_action"] = 0
             return self._last_obs, 0.0, False, True, info
         a = int(action)
         if not 0 <= a < len(self._vectors):
@@ -576,7 +606,8 @@ class ViZDoomEnvAdapter(gym.Env):
     def _step_realtime(self, a: int):
         """Hold slot `a` from now on; return the newest frame and how much
         game time passed since the last decision. Never advances the game."""
-        self._held = self._vectors[a]                  # atomic ref swap
+        prev = self._held_pair[1]
+        self._held_pair = (self._vectors[a], a)        # atomic ref swap
         frame, v, audio, tics, events = self._rt_collect()
         self.steps += 1
         self.decision_tics_last = tics
@@ -594,6 +625,16 @@ class ViZDoomEnvAdapter(gym.Env):
         info["rewind"] = False
         if terminated:
             info["world"]["died"] = "died" in events
+        ex, pur = majority_slot(self._rt_last_slots, prev)
+        info["executed_action"] = int(ex)     # what drove THIS interval
+        info["executed_purity"] = float(pur)
+        info["held_action"] = int(a)          # what is running from now on
+        # measurement only (RES-001: decision durations vary in real time):
+        # tics in this interval and how many of them ran the executed action
+        info["interval_tics"] = int(len(self._rt_last_slots))
+        info["executed_tics"] = int(round(pur * len(self._rt_last_slots)))
+        self._purity_sum += pur
+        self._purity_n += 1
         self._periodic_checks(info)
         return obs, 0.0, terminated, False, info
 
@@ -608,7 +649,9 @@ class ViZDoomEnvAdapter(gym.Env):
             ev = dict(info.get("evaluator") or {})
             if self.realtime:
                 ev.update(tic=self._tic, late_tics=self.late_tics,
-                          decision_tics=self.decision_tics_last)
+                          decision_tics=self.decision_tics_last,
+                          executed_purity=round(
+                              self._purity_sum / max(1, self._purity_n), 3))
             logger.info("doom stream %d: %s", self.stream_index, ev)
 
     def _new_episode(self, map_name: str) -> None:
@@ -673,7 +716,7 @@ class ViZDoomEnvAdapter(gym.Env):
         # Release the buttons FIRST: the clock keeps ticking while this
         # request waits, and it must not walk SkyBot off the restored spot
         # with the action it held before the rewind (measured: 4.45 blocks).
-        self._held = self._vectors[0]
+        self._held_pair = (self._vectors[0], 0)
         if pending in (REWIND, FRESH):
             self._rt_done.clear()
             self._rt_request = REWIND if pending == REWIND else FRESH
@@ -689,13 +732,26 @@ class ViZDoomEnvAdapter(gym.Env):
                 self._seen_tic = self._tic
                 self._rt_audio = []
                 self._rt_events = []
+                self._rt_slots = []
         frame, v, audio, tics, _events = self._rt_collect()
         self._reset_body()
         self._attack_run = 0
         obs, info = self._compose(frame, v, audio, tics)
         info["rewind"] = rewound
         info["env_restarted"] = False
+        info["held_action"] = 0
         return obs, info
+
+    @property
+    def _held(self):
+        """The held button vector (read-only view of `_held_pair`)."""
+        return self._held_pair[0]
+
+    @property
+    def held_action(self) -> int:
+        """The slot the game is running with right now (real time: until the
+        next step() swaps it). The loop's policy lookahead reads this."""
+        return int(self._held_pair[1])
 
     def render(self):
         return self._last_frame

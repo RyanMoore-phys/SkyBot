@@ -1,10 +1,10 @@
 # Doom. One of the per-game actions for SkyBot's ONE universal brain
-# (docs/UNIVERSAL_GAMES.md §6, docs/OPERATIONS.md "Per-game actions").
+# (docs/architecture/arc-004-universal-games.md §6, docs/operations/ops-005-operations.md "Per-game actions").
 #
 # ONE WORKFLOW, TWO ENGINES (2026-10-14; was game-doom.yml + game-doom_player.yml,
 # two near-identical files that differed only in GAME). `engine` picks which:
 #
-#   vizdoom   game `doom`: the ViZDoom research API (docs/UNIVERSAL_GAMES.md §6).
+#   vizdoom   game `doom`: the ViZDoom research API (docs/architecture/arc-004-universal-games.md §6).
 #   player    game `doom_player`: the real Chocolate Doom engine, played through
 #             a screen, speakers, keyboard and mouse like a person (§11).
 #             UNPROVEN ON THE HOST until tools/player_spike.py (stage P0)
@@ -22,23 +22,23 @@
 #   enable    add it to runlogs/games.enabled
 #   disable   remove it (refused if it is the last enabled game)
 #
-# `restart` (install/enable/disable): stop the live run GRACEFULLY, sync the
-# code, and relaunch so the change takes effect now. Off = the change waits for
-# the next launch.
+# `restart` (enable/disable only): stop the live run GRACEFULLY, sync the code,
+# change the games file and relaunch, because the games file is read at launch.
+# Off = the change waits for the next launch. There is still exactly one
+# trainer and one brain: enabling Doom ADDS Doom streams to it.
 #
-# INSTALL STOPS A LIVE RUN TOO (2026-10-14). It used to sync without stopping,
-# and deploy_skybot.sh REFUSES to sync under a live run — so `install` failed
-# every time training was up, which is exactly when you would run it after
-# `host -> launch`. With restart off, install now fails fast with that reason
-# instead of inside the deploy script. There is still exactly one trainer and one brain: enabling Doom
-# ADDS Doom streams to it, it does not start a second agent.
+# `install` NEVER stops the run (2026-10-16). It used to sync code first, and
+# deploy_skybot.sh refuses to sync under a live run, so every install cost a
+# ~13 min graceful stop. It does not need to: it installs packages and files
+# that the running process does not use, with the code the last deploy put on
+# the host. Run `deploy` first if tools/game_install.py is not there yet.
 #
 # workflow_dispatch workflows only appear in the Actions tab once this file is
 # on the DEFAULT branch (same rule as deploy.yml's workflow_run, CLAUDE.md §6).
 name: Doom
 
 run-name: >-
-  Doom · ${{ inputs.engine }} · ${{ inputs.action }}${{ (inputs.action == 'install' || inputs.action == 'enable' || inputs.action == 'disable') && inputs.restart && ' · restart' || '' }} · by @${{ github.actor }}
+  Doom · ${{ inputs.engine }} · ${{ inputs.action }}${{ (inputs.action == 'enable' || inputs.action == 'disable') && inputs.restart && ' · restart' || '' }} · by @${{ github.actor }}
 
 on:
   workflow_dispatch:
@@ -54,7 +54,7 @@ on:
         options: [status, install, enable, disable]
         default: status
       restart:
-        description: "install/enable/disable: stop the live run, sync code, relaunch it (only if it was running)"
+        description: "enable/disable: stop the live run, sync code, relaunch it (only if it was running). install never stops a run"
         type: boolean
         default: true
       timesteps:
@@ -74,7 +74,7 @@ jobs:
     env:
       GAME: ${{ inputs.engine == 'player' && 'doom_player' || 'doom' }}
       ACTION: ${{ inputs.action }}
-      RESTART: ${{ (inputs.action == 'install' || inputs.action == 'enable' || inputs.action == 'disable') && inputs.restart && '1' || '0' }}
+      RESTART: ${{ (inputs.action == 'enable' || inputs.action == 'disable') && inputs.restart && '1' || '0' }}
       TS_STEPS: ${{ inputs.timesteps }}
     steps:
       - uses: actions/checkout@v4
@@ -103,19 +103,10 @@ jobs:
           set -euo pipefail
           bash scripts/host_stop_wait.sh 1200
 
-      - name: refuse to sync onto a live run
-        if: ${{ env.RESTART == '0' && inputs.action == 'install' }}
-        run: |
-          set -euo pipefail
-          if bash scripts/host_exec.sh 'R="run_min""ecraft"; pgrep -f "$R[.]py" >/dev/null' 2>/dev/null; then
-            echo "::error::training is LIVE and install must sync code first. Re-run with restart=true (stops gracefully, installs, relaunches), or host -> stop first."
-            exit 1
-          fi
-
       # The host needs this commit's game_ctl.sh, configs/games/ and composer.
       - name: sync code + host-side smoke tests
         id: sync
-        if: ${{ env.RESTART == '1' || inputs.action == 'install' }}
+        if: ${{ env.RESTART == '1' }}
         timeout-minutes: 12
         env:
           DEPLOY_LAUNCH: "0"
@@ -137,11 +128,16 @@ jobs:
         if: ${{ inputs.action == 'install' }}
         run: |
           set -euo pipefail
+          # Install runs against the code the last deploy put on the host
+          # (it follows every green ci), so it does not sync and does not
+          # stop a live run.
+          bash scripts/host_exec.sh "test -f /workspace/devai/tools/game_install.py" \
+            || { echo "::error::the host has no tools/game_install.py yet -- run the deploy workflow first (it follows ci on push)"; exit 1; }
           bash scripts/host_exec.sh "cd /workspace/devai && bash scripts/game_ctl.sh ${GAME} install"
 
       # always(): a partly-failed install still keeps what it downloaded
       - name: host -> game depot
-        if: ${{ always() && inputs.action == 'install' && steps.sync.outcome == 'success' }}
+        if: ${{ always() && inputs.action == 'install' }}
         continue-on-error: true
         run: bash scripts/depot_sync.sh from-host
 

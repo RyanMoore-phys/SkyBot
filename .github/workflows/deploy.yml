@@ -14,7 +14,7 @@
 # the maintainer's own machine: it already holds ~/.ssh/skybot_ed25519 and can
 # reach the host's public endpoint, so nothing extra needs configuring. Set
 # DEPLOY_TRANSPORT=tailscale in the runner's .env to switch — that path needs a
-# tailnet ACL rule (docs/CI_SETUP.md) and is strictly optional.
+# tailnet ACL rule (docs/operations/ops-001-ci-setup.md) and is strictly optional.
 #
 # SAFETY PRECONDITION: a self-hosted runner must only ever serve a PRIVATE
 # repo. On a public repo any fork could open a PR and run arbitrary code as
@@ -103,7 +103,7 @@ jobs:
             # If this HANGS rather than fails, the tailnet ACL ssh rule is
             # action "check" (interactive re-auth) instead of "accept".
             tailscale ssh "${MAIN_USER:-root}@${MAIN_HOST}" 'echo "training host: $(hostname)"' \
-              || { echo "::error::Tailscale SSH to the training host (MAIN_HOST) failed — see docs/CI_SETUP.md"; exit 1; }
+              || { echo "::error::Tailscale SSH to the training host (MAIN_HOST) failed — see docs/operations/ops-001-ci-setup.md"; exit 1; }
           else
             : "${MAIN_HOST:?MAIN_HOST not set in the runner .env (training-host IP for ssh transport)}"
             : "${MAIN_SSH_PORT:?MAIN_SSH_PORT not set in the runner .env}"

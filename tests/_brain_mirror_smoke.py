@@ -211,8 +211,12 @@ def run(env_file, *args, src=None, now=None, hook=None, free=None,
         env["BRAIN_MIRROR_TEST_NOW"] = str(now)
     if hook:
         env["BRAIN_MIRROR_TEST_HOOK"] = hook
-    if free is not None:
-        env["BRAIN_MIRROR_TEST_FREE_GB"] = str(free)
+    # FREE SPACE IS ALWAYS INJECTED (2026-10-18). Only contract G is about
+    # the disk guard; every other run read the TEST MACHINE's real free
+    # space against MIN_FREE_GB=20, so on `main` (/tmp is a 7.5 GB tmpfs)
+    # contract 17 failed with "DISK FULL" -- a fact about the box, not the
+    # code. Plenty of room unless a contract says otherwise.
+    env["BRAIN_MIRROR_TEST_FREE_GB"] = str(1000 if free is None else free)
     if path_prefix:
         env["PATH"] = path_prefix + os.pathsep + env.get("PATH", "")
     p = subprocess.run([sys.executable, SCRIPT, "--env", env_file]

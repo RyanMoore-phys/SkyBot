@@ -28,6 +28,11 @@ Contracts:
        reward and belief, and unhooks the previous stream's game clock.
 
 Run: PYTHONPATH=. python tests/_viewer_playback_smoke.py
+    G. COMPOSE AT A DISPLAY RATE (2026-10-17): profiled on the real Doom
+       loop, composing the panel every step was 9 % of every acting step.
+       ~10 Hz while someone fetched a page in the last 10 s, one every 2 s
+       otherwise; the error history still records every step.
+
 """
 import os
 import socket
@@ -143,6 +148,30 @@ def main():
           and "self.env.render()" not in loop[loop.index("    def _viewer_push"):
                                                loop.index("    def _emit_heartbeat")],
           "F. the previous stream's clock is unhooked; frames come from the watched env")
+    # ---- G. compose at a display rate, not the step rate (2026-10-17) ----
+    # Profiled on the real Doom loop: composing the panel every step was 9 %
+    # of every acting step, with or without a viewer open.
+    import time as _t
+    vg = ViewerServer(port=0)
+    frame = np.zeros((64, 64, 3), np.uint8)
+    t0 = _t.time()
+    for _ in range(200):
+        vg.push(frame, "t", [("k", "v")])
+    dt = _t.time() - t0
+    check(vg.composes <= 1 + int(dt / vg.idle_interval_s),
+          "G. nobody watching: 200 pushes -> %d compose(s) in %.2fs" % (vg.composes, dt))
+    vg._last_request = _t.time()
+    c0, t0 = vg.composes, _t.time()
+    while _t.time() - t0 < 0.5:
+        vg.push(frame, "t", [("k", "v")])
+    n = vg.composes - c0
+    check(2 <= n <= 1 + int(0.5 * vg.max_hz_watched) + 1,
+          "G. watched: ~10 Hz, not the push rate (%d composes in 0.5 s)" % n)
+    vg._errs.clear()
+    for e in (0.1, 0.2, 0.3):
+        vg.push(frame, "t", [], recon={"err": e, "real": [], "pred": []})
+    check(list(vg._errs)[-3:] == [0.1, 0.2, 0.3],
+          "G. the error history keeps every step, composed or not")
     print(f"[{NAME}] ALL PASS")
 
 

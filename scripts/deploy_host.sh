@@ -36,7 +36,7 @@ ${SSH} "${TARGET}" "cd ${REMOTE} && PYTHONPATH=. python3 tests/run_all.py unit &
 
 cat <<EOF
 
-==> deployed. Next, IN ORDER (docs/TESTING_PLAN.md):
+==> deployed. Next, IN ORDER (docs/assurance/ass-005-testing-plan.md):
 
   ${SSH} ${TARGET}
   cd ${REMOTE}

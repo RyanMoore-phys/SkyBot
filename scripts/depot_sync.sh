@@ -38,7 +38,7 @@ mkdir -p "$DEPOT" 2>/dev/null || true
 if [ ! -d "$DEPOT" ]; then
   echo "depot: no runner depot at $DEPOT and it cannot be created — skipping"
   echo "  (installs still use the host's own depot and the internet)."
-  echo "  See docs/OPERATIONS.md, 'Game depot'."
+  echo "  See docs/operations/ops-005-operations.md, 'Game depot'."
   exit 0
 fi
 

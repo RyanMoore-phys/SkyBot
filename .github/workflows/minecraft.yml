@@ -1,5 +1,5 @@
 # Minecraft. One of the per-game actions for SkyBot's ONE universal
-# brain (docs/UNIVERSAL_GAMES.md §6, docs/OPERATIONS.md "Per-game actions").
+# brain (docs/architecture/arc-004-universal-games.md §6, docs/operations/ops-005-operations.md "Per-game actions").
 #
 #   status    what is enabled, what is running. Safe.
 #   enable    add Minecraft to runlogs/games.enabled (needs the Paper server

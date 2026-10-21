@@ -1,6 +1,6 @@
 """Screen capture for the Player Adapter: the game's screen at its own rate.
 
-docs/UNIVERSAL_GAMES.md §11. A `FramePump` grabs the seat's display at the
+docs/architecture/arc-004-universal-games.md §11. A `FramePump` grabs the seat's display at the
 game's frame rate on its own thread — the game never waits for SkyBot, and
 neither does the capture. It keeps the NEWEST frame for the next decision,
 hands EVERY frame to the viewer sink (the game at its own speed), and tracks
@@ -77,6 +77,15 @@ class FramePump:
         self.late = 0
         self.error: Optional[BaseException] = None
         self.sink: Optional[Callable[[np.ndarray, float], None]] = None
+        # REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py): each grabbed
+        # frame is tagged with the input slot held when it was grabbed
+        # (`tag_fn`), optionally `tag_delay` frames earlier to model the
+        # game's input-to-photon latency. The adapter drains the tags to
+        # report which action actually drove the interval it returns.
+        self.tag_fn: Optional[Callable[[], int]] = None
+        self.tag_delay = 0
+        self.tags: list = []
+        self._tag_hist: list = []
         self._sig = None
         self._stop = threading.Event()
         self._t: Optional[threading.Thread] = None
@@ -101,9 +110,21 @@ class FramePump:
             if self._sig is None or np.abs(sig - self._sig).mean() > self.change_threshold:
                 self.last_change_t = now
             self._sig = sig
+            tag = None
+            if self.tag_fn is not None:
+                try:
+                    self._tag_hist.append(int(self.tag_fn()))
+                    del self._tag_hist[:-(self.tag_delay + 1)]
+                    tag = self._tag_hist[0]
+                except Exception:
+                    tag = None
             with self.cv:
                 self.latest = f
                 self.count += 1
+                if tag is not None:
+                    self.tags.append(tag)
+                    if len(self.tags) > 4 * int(self.fps):
+                        del self.tags[:-4 * int(self.fps)]
                 self.cv.notify_all()
             sink = self.sink
             if sink is not None:
@@ -130,6 +151,12 @@ class FramePump:
             if not ok:
                 raise RuntimeError(f"no new frame in {timeout:.0f}s")
             return self.latest, self.count
+
+    def drain_tags(self) -> list:
+        """The held-slot tags of every frame since the last drain."""
+        with self.cv:
+            out, self.tags = self.tags, []
+        return out
 
     def frozen_for(self) -> float:
         return time.monotonic() - self.last_change_t

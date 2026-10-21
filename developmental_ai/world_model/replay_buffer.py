@@ -275,6 +275,17 @@ class _MemoryBudget:
         except Exception:
             return 0, "unknown"
 
+    def charge(self, nbytes: int) -> bool:
+        """Count `nbytes` that are ALLOCATED REGARDLESS (a stream's first
+        block). Never refuses -- the memory exists either way -- but counting
+        it is what makes `limit` true: before 2026-10-18 the first block of
+        every stream was never counted, so 8 Doom streams reported "2.0 GB"
+        while holding 5.6 GB (mock deploy on `main`, memory census).
+        False = this charge alone took the budget past its limit."""
+        with self._lock:
+            self.reserved += int(nbytes)
+            return self.reserved <= self.limit
+
     def request(self, nbytes: int) -> bool:
         """Reserve `nbytes` if the budget allows. False = at the ceiling."""
         with self._lock:
@@ -287,6 +298,20 @@ class _MemoryBudget:
 
 
 MEMORY_BUDGET = _MemoryBudget()
+
+
+def bytes_per_row(obs_dim: int, action_dim: int, proprio_dim: int = 0,
+                  obs_uint8: bool = False) -> int:
+    """Bytes ONE transition occupies across every column of a growable
+    buffer: observations, actions, rew/done/priority (4 B each), restart
+    (1 B) and the proprio column. THE PROPRIO COLUMN WAS MISSING from the
+    grow request until 2026-10-18 -- at 5170 float32 (Doom/Minecraft sensor
+    bus) it is 20.7 KB of a 69.9 KB row, so every grown block reserved ~70 %
+    of what it allocated."""
+    return (int(obs_dim) * (1 if obs_uint8 else 4)
+            + int(action_dim) * 4
+            + (4 + 4 + 4 + 1)
+            + int(proprio_dim or 0) * 4)
 
 
 class ReplayBuffer:
@@ -343,6 +368,18 @@ class ReplayBuffer:
         # and width together, and a mismatch on load restores NEUTRAL rather
         # than reading someone else's layout as this one's.
         self.sensor_layout = str(sensor_layout or "")
+        # ---- WHAT THE ACTION COLUMN MEANS (2026-10-18) -------------------
+        # None (every synchronous stream, every legacy config): the action a
+        # row stores is the one that drove its interval, as always — no
+        # manifest key is written, files stay byte-identical. A REAL-TIME
+        # stream with core/realtime_credit.py on sets "executed": its rows
+        # now carry the executed action. A real-time buffer saved BEFORE that
+        # fix has no stamp and LAGGED labels (row t holds a_t, but the
+        # interval t -> t+1 was driven by a_{t-1}); `legacy_lag_policy`
+        # decides what load() does with one: "relabel" | "keep" | "drop".
+        self.action_semantics: Optional[str] = None
+        self.legacy_lag_policy = "keep"
+        self.relabelled_on_load = 0
         # uint8 observation storage (rich-env program, step 8): for [0,1]
         # pixel observations, store quantized uint8 (x255) and dequantize on
         # gather — a 4x RAM cut (100k x 12288-d drops ~4.9GB -> ~1.2GB) at a
@@ -370,6 +407,16 @@ class ReplayBuffer:
                 float(_g.get("max_ram_frac", 0.6)),
                 float(_g.get("hard_max_gb", 0.0)))
             self.capacity = self._block
+            # COUNTED (2026-10-18): this block is allocated without asking, so
+            # it is charged rather than requested. See _MemoryBudget.charge.
+            if not MEMORY_BUDGET.charge(self._block * self._row_bytes()):
+                logger.warning(
+                    "replay buffer: a stream's FIRST block (%d transitions) "
+                    "took the budget past its %.1f GB limit (%.2f GB "
+                    "counted); no stream can grow. Fewer streams, a smaller "
+                    "buffer_growth.block_transitions or a larger hard_max_gb.",
+                    self._block, MEMORY_BUDGET.limit / 1e9,
+                    MEMORY_BUDGET.reserved / 1e9)
             self.observations = BlockArray(
                 self._block, (obs_dim,), _obs_dtype)
             self.actions = BlockArray(self._block, (action_dim,), np.float32)
@@ -628,6 +675,10 @@ class ReplayBuffer:
                 self.episode_starts.append(self.position)
                 self._current_episode_start = self.position
 
+    def _row_bytes(self) -> int:
+        return bytes_per_row(self.obs_dim, self.action_dim,
+                             self.proprio_dim, self._obs_uint8)
+
     def maybe_grow(self) -> bool:
         """Append one block to every column if the buffer is nearly full.
 
@@ -648,10 +699,7 @@ class ReplayBuffer:
         if not (self._growable and self._grow_pending
                 and not self._growth_capped):
             return False
-        _need = (self._block * self.obs_dim
-                 * (1 if self._obs_uint8 else 4)          # observations
-                 + self._block * self.action_dim * 4      # actions
-                 + self._block * (4 + 4 + 4 + 1))         # rew/done/pri/restart
+        _need = self._block * self._row_bytes()   # every column, proprio too
         if not MEMORY_BUDGET.request(_need):
             self._growth_capped = True
             self._grow_pending = False
@@ -902,6 +950,22 @@ class ReplayBuffer:
         # now a few dozen, the stratum has gone from decorative to real.
         batch["reward_pool"] = int(getattr(self, "last_reward_pool", -1))
         return batch
+
+    def newest_sequence(self, seq_len: int):
+        """The most recent `seq_len` transitions, oldest-first, or None.
+
+        HELD-OUT BY CONSTRUCTION (2026-10-17, the autoscaler's fresh-data
+        signal): `sample_sequences` keeps every window clear of the write
+        head by seq_len + refresh_after + 4096 rows, so the newest window has
+        never been trained on. Its loss is generalisation, not memory.
+        Returns the `_gather` tuple (obs, act, rew, cont, proprio).
+        """
+        with self._lock:
+            if self.size < seq_len:
+                return None
+            start = (int(self.position) - int(seq_len)) % self.capacity
+            idx = np.array([start], dtype=np.int64)
+        return self._gather(idx, int(seq_len))
 
     def _gather(self, indices: np.ndarray, seq_len: int):
         """Vectorized gather of contiguous sequences (no Python loops).
@@ -1242,6 +1306,8 @@ class ReplayBuffer:
                 "proprio_dim": int(self.proprio_dim),
                 "sensor_layout": str(self.sensor_layout),
             }
+            if self.action_semantics:
+                meta["action_semantics"] = str(self.action_semantics)
         tmp = path + ".tmp"
         if os.path.isdir(tmp):
             shutil.rmtree(tmp, ignore_errors=True)
@@ -1366,6 +1432,17 @@ class ReplayBuffer:
         # Rows overwritten while the save was streaming (see save()).
         start = int(min(_n0, max(0, int(meta.get("start", 0) or 0))))
         n = _n0 - start
+        # LAGGED LEGACY LABELS (2026-10-18): a real-time stream saved before
+        # the realtime-credit fix stores the CHOSEN action on each row, while
+        # the interval was driven by the previous row's. See __init__.
+        _lagged = (self.action_semantics == "executed"
+                   and meta.get("action_semantics") != "executed")
+        if _lagged and self.legacy_lag_policy == "drop":
+            logger.warning("replay %s: lagged real-time labels and "
+                           "legacy_lag_policy=drop -> not restored", path)
+            del cols
+            return 0
+        _relabel = _lagged and self.legacy_lag_policy == "relabel"
         # GROW TO FIT rather than discard (2026-09-01). Truncating to "newest"
         # is right for a shrunken fixed buffer, but with growth on it would
         # throw away experience the machine has room for — and the restored
@@ -1401,6 +1478,8 @@ class ReplayBuffer:
                             src[start + i:start + j]).astype(bool)
                     else:
                         dst[i:j] = np.asarray(src[start + i:start + j])
+            if _relabel and n > 0:
+                self._relabel_lagged(cols, start, n)
             self.size = n
             self.position = n % self.capacity
             # A RESTORED BUFFER IS A DIFFERENT BUFFER. size and position both
@@ -1417,6 +1496,51 @@ class ReplayBuffer:
             self._current_episode_start = self.position
         del cols
         return n
+
+    def _relabel_lagged(self, cols, start: int, n: int) -> None:
+        """Rewrite a lagged real-time buffer's actions to EXECUTED actions,
+        in place, chunked (no full-column copy):
+
+            new[t] = old[t-1]          the interval t -> t+1 ran a_{t-1}
+            new[t] = no-op             if done[t-1]: the reset released the
+                                       buttons before row t's interval
+            restart[t] |= restart[t-1] the action held across a gap or a
+                                       rebuild is unknown: exclude the row
+            new[0] = no-op, restart    (row 0's predecessor may have been
+                                       overwritten during the save)
+        """
+        A, D = cols["actions"], cols["dones"]
+        R = cols.get("restarts")
+        noop = np.zeros(self.action_dim, dtype=np.float32)
+        noop[0] = 1.0
+        row_b = max(1, int(self.action_dim) * 4)
+        chunk = int(max(1, min(self._SAVE_CHUNK_ROWS,
+                               self._SAVE_CHUNK_BYTES // row_b)))
+        for i in range(0, n, chunk):
+            j = min(n, i + chunk)
+            m = j - i
+            pa = np.empty((m, int(self.action_dim)), dtype=np.float32)
+            pd = np.zeros(m, dtype=bool)
+            pr = np.zeros(m, dtype=bool)
+            if i == 0:
+                pa[0], pd[0], pr[0] = noop, False, True
+                if m > 1:
+                    pa[1:] = np.asarray(A[start:start + m - 1], np.float32)
+                    pd[1:] = np.asarray(D[start:start + m - 1]) > 0.5
+                    if R is not None:
+                        pr[1:] = np.asarray(R[start:start + m - 1]).astype(bool)
+            else:
+                lo = start + i - 1
+                pa[:] = np.asarray(A[lo:lo + m], np.float32)
+                pd[:] = np.asarray(D[lo:lo + m]) > 0.5
+                if R is not None:
+                    pr[:] = np.asarray(R[lo:lo + m]).astype(bool)
+            pa[pd] = noop
+            self.actions[i:j] = pa
+            self.restarts[i:j] = np.asarray(self.restarts[i:j]).astype(bool) | pr
+        self.relabelled_on_load = int(n)
+        logger.warning("replay: %d real-time rows saved with LAGGED action "
+                       "labels relabelled to executed actions", n)
 
     def __len__(self) -> int:
         return self.size
@@ -1465,6 +1589,30 @@ class MultiStreamReplayBuffer:
         self.proprio_dim = int(proprio_dim or 0)
         # Split capacity across streams so total memory matches the single buffer.
         per_stream_cap = max(1000, capacity // max(1, num_streams))
+        # ---- N FIRST BLOCKS MUST FIT THE BUDGET (2026-10-18) -------------
+        # Every stream allocates one block up front, so N streams hold
+        # N x block_transitions rows before the budget is consulted. At 8
+        # Doom streams x 5000 rows x 69.9 KB that was 2.8 GB against a
+        # 2.0 GB budget -- over the ceiling before the first step. Shrink the
+        # block (never below the 1000-row floor ReplayBuffer enforces) so the
+        # first blocks fit; with few streams this changes nothing.
+        _g = dict(growth or {})
+        if _g.get("enabled"):
+            MEMORY_BUDGET.configure(float(_g.get("max_ram_frac", 0.6)),
+                                    float(_g.get("hard_max_gb", 0.0)))
+            _row = bytes_per_row(obs_dim, action_dim, self.proprio_dim,
+                                 obs_uint8)
+            _blk = max(1000, int(_g.get("block_transitions", 25000)))
+            _free = MEMORY_BUDGET.limit - MEMORY_BUDGET.reserved
+            _fit = int(_free // max(1, num_streams * _row))
+            if 0 < _fit < _blk:
+                logger.warning(
+                    "replay buffer: %d streams x %d-row first blocks would "
+                    "take %.2f GB of a %.1f GB budget -> block %d rows",
+                    num_streams, _blk, num_streams * _blk * _row / 1e9,
+                    MEMORY_BUDGET.limit / 1e9, max(1000, _fit))
+                _g["block_transitions"] = max(1000, _fit)
+            growth = _g
         self.streams: List[ReplayBuffer] = [
             ReplayBuffer(
                 capacity=per_stream_cap,
@@ -1493,6 +1641,25 @@ class MultiStreamReplayBuffer:
     def maybe_grow(self) -> bool:
         """Give every stream a chance to grow. Called on the WM cadence."""
         return any(s.maybe_grow() for s in self.streams)
+
+    def newest_sequences(self, seq_len: int,
+                         device: torch.device = torch.device("cpu")):
+        """One newest (never-trained-on) window per stream that has one,
+        as a batch shaped like sample_sequences', or None."""
+        parts = [s.newest_sequence(seq_len) for s in self.streams]
+        parts = [p for p in parts if p is not None]
+        if not parts:
+            return None
+        # each part is already a batch of 1: concatenate, do not stack
+        cols = [np.concatenate([p[k] for p in parts], 0) for k in range(4)]
+        batch = {"observations": torch.from_numpy(cols[0]).to(device),
+                 "actions": torch.from_numpy(cols[1]).to(device),
+                 "rewards": torch.from_numpy(cols[2]).to(device),
+                 "continues": torch.from_numpy(cols[3]).to(device)}
+        if parts[0][4] is not None:
+            batch["proprio"] = torch.from_numpy(
+                np.concatenate([p[4] for p in parts], 0)).to(device)
+        return batch
 
     @property
     def capacity(self) -> int:
@@ -1529,7 +1696,87 @@ class MultiStreamReplayBuffer:
             if not os.path.isdir(_p):
                 continue
             total += s.load(_p)
+        # ---- A STREAM CUT KEEPS ITS EXPERIENCE (2026-10-18) ---------------
+        # Saved streams beyond the live count used to be skipped: the scale
+        # test on main cut tiny x 8 to x 7 and restored 66,124 of 71,124
+        # transitions — stream_7 was silently gone. Each extra saved stream
+        # is now APPENDED into the live stream with the most free capacity
+        # (grown first, inside the shared MEMORY_BUDGET), newest rows first
+        # if it cannot all fit, with a restart flag on its first and last
+        # row so no training window crosses either splice.
+        try:
+            extra = sorted(
+                int(d[len("stream_"):]) for d in os.listdir(path)
+                if d.startswith("stream_") and d[len("stream_"):].isdigit()
+                and int(d[len("stream_"):]) >= self.num_streams)
+        except OSError:
+            extra = []
+        for k in extra:
+            total += self._append_saved_stream(
+                os.path.join(path, f"stream_{k}"))
         return total
+
+    def _append_saved_stream(self, p: str) -> int:
+        """Append the saved stream at `p` into the live stream with the most
+        free room. Returns rows appended (0 if nothing fits or on failure)."""
+        try:
+            if not os.path.isfile(os.path.join(p, _BUF_MANIFEST)):
+                return 0
+            with open(os.path.join(p, _BUF_MANIFEST)) as fh:
+                meta = json.load(fh)
+            _n0 = int(np.load(os.path.join(p, "observations.npy"),
+                              mmap_mode="r").shape[0])
+            n_saved = _n0 - int(min(_n0, max(0, int(meta.get("start", 0)
+                                                    or 0))))
+            if n_saved < 2:
+                return 0
+
+            def _free(s):
+                return (s.capacity - s.size) if s.size < s.capacity else 0
+
+            tgt = max(self.streams, key=_free)
+            while (tgt._growable and not tgt._growth_capped
+                   and _free(tgt) < n_saved):
+                tgt._grow_pending = True
+                if not tgt.maybe_grow():
+                    break
+            rows = min(_free(tgt), n_saved)
+            if rows < 2:
+                logger.warning("replay %s: no room in any live stream (budget "
+                               "full) — its %d transitions are not restored",
+                               p, n_saved)
+                return 0
+            # Loaded through ReplayBuffer.load itself (every pre-flight, the
+            # proprio-layout rule and the lagged-label policy apply), into a
+            # transient, unbudgeted buffer of exactly the rows that fit: the
+            # newest `rows`, which is what load keeps when capacity is short.
+            tmp = ReplayBuffer(capacity=rows, obs_dim=self.obs_dim,
+                               action_dim=self.action_dim,
+                               obs_uint8=tgt._obs_uint8, growth=None,
+                               proprio_dim=self.proprio_dim,
+                               sensor_layout=tgt.sensor_layout)
+            tmp.action_semantics = getattr(tgt, "action_semantics", None)
+            tmp.legacy_lag_policy = getattr(tgt, "legacy_lag_policy", "keep")
+            m = int(tmp.load(p))
+            if m < 2:
+                return 0
+            for j in range(m):
+                obs = tmp.observations[j]
+                if tgt._obs_uint8:
+                    obs = obs.astype(np.float32) / 255.0   # add() re-quantizes
+                tgt.add(obs, np.asarray(tmp.actions[j], np.float32),
+                        float(tmp.rewards[j]), bool(tmp.dones[j] > 0.5),
+                        restart=bool(tmp.restarts[j]) or j in (0, m - 1),
+                        proprio=(None if tmp.proprio is None
+                                 else tmp.proprio[j]))
+            del tmp
+            logger.info("replay %s: appended %d of %d transitions into a live "
+                        "stream (stream count shrank; restart-marked splice)",
+                        p, m, n_saved)
+            return m
+        except Exception as exc:
+            logger.warning("replay %s: could not append (%r) — skipped", p, exc)
+            return 0
 
     def __len__(self) -> int:
         return sum(len(s) for s in self.streams)

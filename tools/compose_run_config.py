@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compose the run config for SkyBot's universal brain from the enabled games.
 
-docs/UNIVERSAL_GAMES.md §3. Run by scripts/launch_skybot.sh at every launch
+docs/architecture/arc-004-universal-games.md §3. Run by scripts/launch_skybot.sh at every launch
 when runlogs/games.enabled exists:
 
     base       configs/minecraft_skybot.yaml   the tuned learner
@@ -21,6 +21,7 @@ controller slots than the brain has, no games at all.
 from __future__ import annotations
 
 import argparse
+import json
 import copy
 import os
 import sys
@@ -62,6 +63,64 @@ def order_games(games: List[str], primary_order: List[str]) -> List[str]:
     return first + sorted(g for g in games if g not in first)
 
 
+def read_scale(path) -> Dict[str, Any]:
+    if not path or not os.path.isfile(str(path)):
+        return {}
+    try:
+        with open(str(path)) as f:
+            return dict(yaml.safe_load(f) or {})
+    except (OSError, yaml.YAMLError, ValueError):
+        return {}
+
+
+def seed_scale(init: Dict[str, Any]) -> Dict[str, Any]:
+    """The scale record for a NEW brain from `universal.initial_scale`."""
+    sys.path.insert(0, ROOT)
+    from developmental_ai.infra.autoscaler import SIZE_LADDER
+    size = str(init["size"])
+    ladder = dict(SIZE_LADDER)
+    if size not in ladder:
+        raise ComposeError(f"universal.initial_scale.size {size!r} not in {sorted(ladder)}")
+    det, st, cl, enc = ladder[size]
+    out = {"size": size, "dims": {"det": det, "stoch": st, "classes": cl, "encoder": enc}}
+    if init.get("streams"):
+        out["streams"] = int(init["streams"])
+    return out
+
+
+def record_scale(path: str, scale: Dict[str, Any]) -> None:
+    """Write a seeded scale record once (never over an existing file)."""
+    if not path or os.path.exists(path):
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(dict(scale, seeded_from="universal.initial_scale"), f, indent=1)
+    os.replace(tmp, path)
+
+
+# Minecraft's limit is the Paper server, not the host (CLAUDE.md §6)
+MAX_STREAMS = {"minerl": 2}
+
+
+def _apply_streams(docs, ordered, total: int) -> None:
+    """Distribute `total` streams: games keep their own count, and the
+    difference goes to (or comes from) the uncapped games, first one first."""
+    have = sum(int(docs[g]["game"].get("streams", 1)) for g in ordered)
+    delta = total - have
+    for g in ordered:
+        if delta == 0:
+            break
+        game = docs[g]["game"]
+        cap = MAX_STREAMS.get(game.get("backend"))
+        cur = int(game.get("streams", 1))
+        new = max(1, cur + delta)
+        if cap is not None:
+            new = min(new, cap)
+        game["streams"] = new
+        delta -= new - cur
+
+
 def load_game(name: str, games_dir: str) -> Dict[str, Any]:
     path = os.path.join(games_dir, f"{name}.yaml")
     if not os.path.isfile(path):
@@ -78,7 +137,7 @@ def load_game(name: str, games_dir: str) -> Dict[str, Any]:
 
 
 def compose(games: List[str], base_path: str, universal_path: str,
-            games_dir: str) -> Dict[str, Any]:
+            games_dir: str, seed_new_brain: bool = False) -> Dict[str, Any]:
     if not games:
         raise ComposeError("no games enabled")
     with open(base_path) as f:
@@ -92,6 +151,41 @@ def compose(games: List[str], base_path: str, universal_path: str,
         raise ComposeError("universal.action_slots must be set")
     ordered = order_games(games, list(ucfg.get("primary_order") or []))
     docs = {g: load_game(g, games_dir) for g in ordered}
+
+    # ---- THE BRAIN'S CURRENT SIZE (stage D, 2026-10-17) -------------------
+    # tools/grow_brain.py resizes world_model.pt between runs and records the
+    # result in the scale file; this run must BUILD that size or the resume
+    # pre-flight refuses the checkpoint. Streams follow the same record. A
+    # missing or unreadable file changes nothing.
+    scale = read_scale(ucfg.get("scale_file"))
+    # A NEW BRAIN STARTS SMALL (user, 2026-10-18: tiny x 8, the measured
+    # Stage C start). Only when there is no scale file AND no saved world
+    # model: an existing brain without a record keeps building what it was
+    # saved as (a different size would be refused at resume and start fresh).
+    # The launch records the seed in the scale file (--record-scale), so a
+    # later edit of initial_scale never resizes a brain that already exists.
+    # Opt-in (seed_new_brain): a plain compose — tests, experiment arms — is
+    # unchanged and does not depend on what brain sits in the cwd.
+    init = ucfg.get("initial_scale") or {}
+    ckpt_wm = os.path.join(str((cfg.get("loop") or {}).get("log_dir") or ""),
+                           "checkpoints", "world_model.pt")
+    if (seed_new_brain and not scale and init.get("size")
+            and not os.path.isfile(ckpt_wm)):
+        scale = seed_scale(init)
+        ucfg["_scale_seeded"] = scale
+    if scale.get("dims"):
+        d = scale["dims"]
+        wm = cfg.setdefault("world_model", {})
+        wm["deterministic_size"] = int(d["det"])
+        wm["stochastic_size"] = int(d["stoch"])
+        wm["stochastic_classes"] = int(d["classes"])
+        # the encoder/decoder width is part of the size too (WorldModel has
+        # one hidden_dim): without it "tiny" built a 768-wide encoder — ~6x
+        # the parameters of the tiny that was measured
+        if d.get("encoder"):
+            wm["encoder_hidden"] = wm["decoder_hidden"] = int(d["encoder"])
+    if scale.get("streams"):
+        _apply_streams(docs, ordered, int(scale["streams"]))
 
     streams: List[Dict[str, Any]] = []
     for name in ordered:
@@ -152,14 +246,22 @@ def main(argv=None) -> int:
     ap.add_argument("--universal", default=os.path.join(ROOT, "configs/universal.yaml"))
     ap.add_argument("--games-dir", default=os.path.join(ROOT, "configs/games"))
     ap.add_argument("--out", default="runlogs/run_config.yaml")
+    ap.add_argument("--record-scale", action="store_true",
+                    help="the launch: a NEW brain takes universal.initial_scale, recorded in the scale file")
     a = ap.parse_args(argv)
     games = ([g.strip().lower() for g in a.games.split(",") if g.strip()]
              if a.games else read_games_file(a.games_file))
     try:
-        cfg = compose(games, a.base, a.universal, a.games_dir)
+        cfg = compose(games, a.base, a.universal, a.games_dir,
+                      seed_new_brain=a.record_scale)
     except (ComposeError, OSError, yaml.YAMLError) as e:
         print(f"COMPOSE FAILED: {e}", file=sys.stderr)
         return 2
+    seeded = cfg["universal"].pop("_scale_seeded", None)
+    if seeded:
+        record_scale(cfg["universal"].get("scale_file"), seeded)
+        print(f"  new brain: seeded {cfg['universal'].get('scale_file')} at "
+              f"{seeded['size']} x {seeded.get('streams', '?')} (universal.initial_scale)")
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + ".tmp"
     with open(tmp, "w") as f:

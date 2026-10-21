@@ -9,4 +9,4 @@ public, so no game file ever enters it, free or not.
 | Commercial games | `roms/<game>/<file>` as named in `configs/games/<game>.yaml` | **Your own dump.** Nothing in this repo downloads commercial ROMs. |
 
 A game's adapter refuses to start if its file is missing, and the error names
-the exact path to fill. See `docs/UNIVERSAL_GAMES.md`.
+the exact path to fill. See `docs/architecture/arc-004-universal-games.md`.

@@ -2,7 +2,7 @@
 
 WHAT IS CLAIMED
 
-    "improvement plan.md" §6 Stage 5 gate: "a selected interaction can be
+    "gov-004-improvement-plan.md" §6 Stage 5 gate: "a selected interaction can be
     reconstructed with its original prediction, and sampling changes have
     measurable, documented effects". Also the Stage 5 test list:
     interrupted writes, recovery, sequence alignment, corrupted records,

@@ -34,7 +34,7 @@ WHAT IS CLAIMED
        confident wrong answer.
     4. EGO-MOTION: `ego_shift` is the image displacement that the agent's
        OWN motion predicts for static scenery (for a camera rotation it is
-       depth-independent — docs/PERSPECTIVE_LEARNING.md contract O — so it is
+       depth-independent — docs/research/res-002-perspective-learning.md contract O — so it is
        exactly compensable; translational parallax is not, and is left to
        process noise). It is added to every prediction.
     5. SCOPE: EntityIds are EntityId(scope, "t<n>"). `reset(new_scope)`

@@ -1,6 +1,6 @@
 """Standby actor: real-time games keep being played while SkyBot learns.
 
-Born 2026-10-11 — stage R3 of docs/UNIVERSAL_GAMES.md §10. User decision:
+Born 2026-10-11 — stage R3 of docs/architecture/arc-004-universal-games.md §10. User decision:
 the game does not wait for SkyBot and acting is independent of learning.
 Between segments the loop runs the PPO update, dream training, reports and
 checkpoints; on a real-time clock each of those seconds used to be SkyBot
@@ -21,6 +21,11 @@ Contracts:
        finishing) and later decisions use it.
     F. IT ONLY ACTS: knowledge goes to stream 0 only, each stream's mask is
        passed, and the actor exposes no replay / rollout / curiosity hooks.
+    H. REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py): with the
+       switch on, the standby actor updates its belief with the action that
+       DROVE each interval (info["executed_action"]) and decides on the
+       lookahead state (one prior step through the env's held action) — the
+       same contract the loop's policy is trained under. Off: unchanged.
     G. LOOP WIRING (source): begin before the segment-end PPO update, refresh
        right after it, end (handoff) before the next segment reads its
        carry, close() stops it first, the replay gap flag is honoured in
@@ -189,6 +194,53 @@ def main():
     missing = [x for x in stmts if x not in adv or x not in hlp]
     check(not missing, "G. _reset_stream_potentials mirrors the ADVANCE death resets%s"
           % ("" if not missing else ": MISSING %s" % missing))
+
+    # ---- H
+    class SpyRSSM(FakeRSSM):
+        def __init__(self):
+            self.acts = []
+
+        def observe_step(self, state, action, emb):
+            self.acts.append(int(action.argmax(-1)[0]))
+            return super().observe_step(state, action, emb)
+
+        def imagine_step(self, state, action):
+            return {"h": state["h"] + 10.0 * (1 + action.argmax(-1, keepdim=True)),
+                    "z": state["z"]}
+
+    class HeldEnv(FakeEnv):
+        held_action = 2
+
+    for on in (True, False):
+        wm = FakeWM()
+        wm.rssm = SpyRSSM()
+        pol = FakePolicy("h")
+        feats = []
+        _sel = pol.select_action
+
+        def sel(obs, knowledge=None, _sel=_sel, **kw):
+            feats.append(kw.get("feats"))
+            return _sel(obs, knowledge=knowledge, **kw)
+        pol.select_action = sel
+        sb = StandbyActor(
+            envs={0: HeldEnv()}, policy=pol, world_model=wm,
+            wm_lock=threading.RLock(), wm_proprio_fn=lambda infos, n: None,
+            device="cpu", action_dim=3,
+            beliefs={0: {"h": torch.zeros(1, 2), "z": torch.zeros(1, 2)}},
+            obs={0: np.zeros(4, np.float32)}, infos={0: {}},
+            aug_proprio={0: None}, masks={0: None},
+            use_feats=True, realtime_credit=on)
+        sb._believe(0, 2, np.zeros(4, np.float32), {"executed_action": 1})
+        sb._decide(0)
+        h0 = float(feats[-1][0, 0])
+        if on:
+            check(wm.rssm.acts == [1] and h0 == 1.0 + 30.0,
+                  "H. on: belief updated with the EXECUTED action (%s); decided on "
+                  "the lookahead through held slot 2 (h %.0f)" % (wm.rssm.acts, h0))
+        else:
+            check(wm.rssm.acts == [2] and h0 == 1.0,
+                  "H. off: unchanged (belief action %s, posterior h %.0f)"
+                  % (wm.rssm.acts, h0))
     print(f"[{NAME}] ALL PASS")
 
 

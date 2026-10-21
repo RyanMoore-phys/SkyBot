@@ -53,4 +53,4 @@ fi
 
 echo
 echo "ALL STAGES PASSED. Next is Stage 4 (the flow go/no-go), which needs"
-echo "hours, not minutes — see docs/TESTING_PLAN.md."
+echo "hours, not minutes — see docs/assurance/ass-005-testing-plan.md."

@@ -1,6 +1,6 @@
 """Doom on the universal brain: the real engine, end to end.
 
-Born 2026-10-11 — stage U1 of docs/UNIVERSAL_GAMES.md. Runs ViZDoom headless
+Born 2026-10-11 — stage U1 of docs/architecture/arc-004-universal-games.md. Runs ViZDoom headless
 on Freedoom (needs `vizdoom` and roms/doom/freedoom2.wad: `bash
 scripts/fetch_roms.sh`). Without vizdoom it aborts at import and
 tests/run_all.py reports SKIP:vizdoom, not a pass.
@@ -259,6 +259,20 @@ def main():
               and abs(inf["world"]["decision_seconds"] - inf["decision_tics"] / 35) < 1e-6,
               "J. the game did not wait: 0.5 s of thinking = %d tics (tempo %.2f s)"
               % (inf["decision_tics"], inf["world"]["decision_seconds"]))
+        # REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py): the frame
+        # step(a) returns was made by the PREVIOUS held slot; the interval
+        # now says so, and how pure it was. (Before: no such key, and every
+        # learner paired this frame with the new action.)
+        time.sleep(0.3)
+        _, _, _, _, ix = env.step(5)
+        check(ix.get("executed_action") == 0 and ix.get("executed_purity", 0) >= 0.9
+              and ix.get("held_action") == 5 and env.held_action == 5
+              and ix.get("interval_tics", 0) >= 8
+              and ix.get("executed_tics", 0) >= 0.9 * ix["interval_tics"],
+              "J. a 0.3 s think: executed_action %s (the slot HELD during it), "
+              "purity %.2f over %s tics; held_action %s"
+              % (ix.get("executed_action"), ix.get("executed_purity", -1),
+                 ix.get("interval_tics"), ix.get("held_action")))
         fps = (len(seen) - 1) / (seen[-1] - seen[0])
         check(32 <= fps <= 37 and env.late_tics <= 2,
               "J. viewer fed at %.1f fps by the clock itself (late tics %d)" % (fps, env.late_tics))
@@ -280,8 +294,36 @@ def main():
         d = np.hypot(info["world"]["x"] - here[0], info["world"]["z"] - here[1])
         check(info["rewind"] and d < 1.0,
               "J. rewind serviced on the clock thread: back within %.2f blocks" % d)
+        _, _, _, _, ir = env.step(3)
+        check(ir.get("executed_action") == 0 and ir.get("executed_purity") == 1.0
+              and info.get("held_action") == 0,
+              "J. after the rewind the first interval ran the reset's no-op "
+              "(executed %s, purity %s): no pre-rewind tags leak"
+              % (ir.get("executed_action"), ir.get("executed_purity")))
         env.close()
         check(not env._clock.is_alive(), "J. close() stops the clock")
+
+    # ---- K. dead reckoning tracks the real body (2026-10-17) ----------------
+    # The lateral sense was LEFT-positive while dead reckoning integrated it
+    # RIGHT-positive: strafing right moved the agent -3.95 blocks and the
+    # estimate +3.94, and the dead-reckoned place graded at chance (AUC 0.49).
+    # Walk, turn, strafe both ways: the estimate must stay on the true path.
+    ek = ViZDoomEnvAdapter(dict(game, realtime=False, checkpoint={"enabled": False},
+                                stuck={"enabled": False}), 64, seed=1)
+    _, info = ek.reset()
+    x0, z0 = info["world"]["x"], info["world"]["z"]
+    worst = 0.0
+    for a, n in ((1, 8), (4, 6), (1, 8), (9, 6), (3, 9), (1, 8), (8, 10)):
+        for _ in range(n):
+            _, _, te, tr, info = ek.step(a)
+            if te or tr:
+                break
+            w = info["world"]
+            worst = max(worst, float(np.hypot(w["dr_x"] - (w["x"] - x0),
+                                              w["dr_z"] - (w["z"] - z0))))
+    ek.close()
+    check(worst < 0.05, "K. dead reckoning follows walk/turn/strafe-right/strafe-left "
+          "(worst error %.3f blocks)" % worst)
     print(f"[{NAME}] ALL PASS")
 
 

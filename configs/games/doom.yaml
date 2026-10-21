@@ -1,5 +1,5 @@
 # Doom (ViZDoom + Freedoom) — one game on SkyBot's universal brain.
-# Schema and rationale: docs/UNIVERSAL_GAMES.md. Composed into the run config
+# Schema and rationale: docs/architecture/arc-004-universal-games.md. Composed into the run config
 # by tools/compose_run_config.py; never run on its own.
 
 game:

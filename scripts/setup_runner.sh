@@ -102,7 +102,7 @@ MC_SERVER_TS_IP=CHANGE_ME   # the Paper server's address. Never commit it.
 
 # --- optional ---
 # Use Tailscale SSH instead of plain ssh. Needs the tailnet ACL rule in
-# docs/CI_SETUP.md section 4, and MAIN_HOST becomes the MagicDNS name.
+# docs/operations/ops-001-ci-setup.md section 4, and MAIN_HOST becomes the MagicDNS name.
 # Worth it only to stop maintaining MAIN_SSH_PORT above.
 #DEPLOY_TRANSPORT=tailscale
 #TS_AUTHKEY=tskey-auth-...

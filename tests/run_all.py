@@ -105,13 +105,24 @@ CONTRACT = [
     # 2026-10-07: replay save/load no longer double the buffer in RAM
     # (the save at stop was the last thing before the host froze).
     "tests/_replay_save_memory_smoke.py",
+    # 2026-10-18: the replay budget counts every byte (8 Doom streams held
+    # 5.6 GB under a "2.0 GB" budget on main).
+    "tests/_replay_budget_smoke.py",
+    # 2026-10-18: logs/mc_*.log are capped (6.1 GB of client stdout on main).
+    "tests/_cap_log_smoke.py",
+    # 2026-10-18: real-time streams label each transition with the action that
+    # DROVE it and PPO pays each decision for its own interval.
+    "tests/_realtime_credit_smoke.py",
+    # 2026-10-18: why the Doom policy stayed ~97 % uniform — the KL trust
+    # region, the masked logit bound, the reward mixer, distillation, I(S;A).
+    "tests/_ppo_fixes_smoke.py",
     # Telemetry (2026-10-07): exploration / stuck metrics + 50k-cell latch.
     "tests/_exploration_smoke.py",
     # Ops (2026-10-07): exit capture, incident bundles, crash-loop guard.
     "tests/_incident_bundle_smoke.py",
     # 2026-10-09: no Java client outlives its env (2 orphans, ~2.4 GB, on main).
     "tests/_client_leak_smoke.py",
-    # 2026-10-11: one universal brain for every game (docs/UNIVERSAL_GAMES.md).
+    # 2026-10-11: one universal brain for every game (docs/architecture/arc-004-universal-games.md).
     "tests/_universal_smoke.py",
     "tests/_rewind_smoke.py",
     "tests/_universal_loop_smoke.py",
@@ -127,6 +138,18 @@ CONTRACT = [
     "tests/_game_install_smoke.py",
     # 2026-10-14: dead Doom/Player streams are rebuilt; orphaned seats cleared.
     "tests/_dead_stream_smoke.py",
+    # 2026-10-17: no engine-read rewards outside Minecraft (coverage was 85%).
+    "tests/_no_engine_reward_smoke.py",
+    # 2026-10-17: autoscaler decisions (size x streams), recommendations only.
+    "tests/_autoscaler_smoke.py",
+    # 2026-10-17: the world model's latent must carry information.
+    "tests/_posterior_collapse_smoke.py",
+    # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
+    "tests/_growth_smoke.py",
+    # 2026-10-17: PPO warm start — features resume, action head fresh, explore.
+    "tests/_policy_features_smoke.py",
+    # 2026-10-17: learned-skill telemetry is honest (empty bank != latch).
+    "tests/_skills_gate_smoke.py",
     # Telemetry: PPO/WM/LP/replay stat producers, byte-identical training.
     "tests/_ml_stats_smoke.py",
     # node1 ingest tables + Grafana dashboards/alerts query drift check.

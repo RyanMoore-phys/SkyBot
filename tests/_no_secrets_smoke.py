@@ -40,7 +40,7 @@ LOCAL_ONLY = ("CLAUDE.local.md", "scripts/brain_mirror/brain_mirror.env",
               "docker/monitor/.env", "docker/runner/.env",
               "docker/runner/runner.env", ".claude/settings.local.json",
               "runlogs/anything",
-              # GAME DATA (2026-10-11, docs/UNIVERSAL_GAMES.md): the repo is
+              # GAME DATA (2026-10-11, docs/architecture/arc-004-universal-games.md): the repo is
               # public, so no ROM/WAD may ever be stageable -- inside roms/ or
               # anywhere else, in any letter case (the host and CI match
               # ignore rules case-sensitively).

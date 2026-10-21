@@ -2,7 +2,8 @@
 # Sync this Mac's code to the training host and (re)launch SkyBot — one command.
 #
 # WHY THIS EXISTS: the host's SSH PORT ROTATES on every restart (22655 -> 22681
-# -> 34276 -> 19473 -> ...), so the rsync+launch recipe in docs/RUNNING.md goes
+# -> 34276 -> 19473 -> ...), so the rsync+launch procedure in
+# docs/operations/ops-005-operations.md goes
 # stale the moment the training host bounces and has to be retyped from two places.
 # Pass the current host/port once and everything downstream is derived.
 #
@@ -78,8 +79,10 @@ else
   RSH="ssh $SSH_OPTS"
 fi
 
-# The NAME, not the value: Actions logs are public and do not mask .env values.
-echo "==> target ${MAIN_USER}@\$MAIN_HOST:$PORT via $TRANSPORT (launch=$LAUNCH)"
+# The NAMES, not the values: Actions logs are public and do not mask .env
+# values. MAIN_USER too (2026-10-18): the mock deploy printed the host's real
+# login account here, which the repo otherwise keeps out of the tree.
+echo "==> target \$MAIN_USER@\$MAIN_HOST:$PORT via $TRANSPORT (launch=$LAUNCH)"
 $SSH_CMD "${MAIN_USER}@$HOST" 'echo "    host reachable: $(hostname)"'
 
 # NO-LAUNCH MUST ALSO MEAN NO-STOP (2026-09-02). The stop below runs
@@ -222,4 +225,4 @@ $SSH_CMD "${MAIN_USER}@$HOST" "
   echo \"    run pid: \$(cat runlogs/skybot_run.pid 2>/dev/null || echo none)\""
 
 echo "==> done. Watch it with:"
-echo "    ssh ${MAIN_USER}@\$MAIN_HOST 'tail -f /workspace/devai/runlogs/minecraft_skybot_run.log'"
+echo "    ssh \$MAIN_USER@\$MAIN_HOST 'tail -f /workspace/devai/runlogs/minecraft_skybot_run.log'"

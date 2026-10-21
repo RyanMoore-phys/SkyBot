@@ -27,7 +27,7 @@ if [ -z "${SKYBOT_SUPERVISED:-}" ] && [ -f runlogs/CRASHLOOP ]; then
   echo "  manual launch: clearing runlogs/CRASHLOOP ($(head -1 runlogs/CRASHLOOP 2>/dev/null))"
   rm -f runlogs/CRASHLOOP runlogs/crash_history
 fi
-# ---- WHICH GAMES (2026-10-11, docs/UNIVERSAL_GAMES.md §6) -----------------
+# ---- WHICH GAMES (2026-10-11, docs/architecture/arc-004-universal-games.md §6) -----------------
 # runlogs/games.enabled ABSENT  -> the legacy Minecraft-only run, unchanged:
 #                                  configs/minecraft_skybot.yaml, legacy brain.
 # runlogs/games.enabled PRESENT -> SkyBot's ONE universal brain playing every
@@ -38,6 +38,18 @@ fi
 # Written by the per-game workflows (.github/workflows/{doom,minecraft}.yml) or by hand.
 GAMES_FILE=runlogs/games.enabled
 CONFIG=configs/minecraft_skybot.yaml
+# ---- STAGE D: a resize the autoscaler asked for (2026-10-17) -------------
+# The loop wrote runlogs/SCALE_RESTART and stopped gracefully; apply it to the
+# saved brain BEFORE composing, so this launch builds the new size. Applied or
+# refused, the marker is removed (never retried forever); the reason is logged.
+if [ -f runlogs/SCALE_RESTART ] && [ -f "$GAMES_FILE" ]; then
+  echo "  scale restart: resizing the universal brain (tools/grow_brain.py)"
+  ./venv_mc/bin/python tools/grow_brain.py --apply-pending \
+      --checkpoints brain_universal/logs/checkpoints \
+      --scale-file brain_universal/scale.json 2>&1 | tail -3 \
+    || echo "  scale restart: grow_brain failed — launching at the current size"
+  rm -f runlogs/SCALE_RESTART
+fi
 MC_ON=1
 DOOM_ON=0
 if [ -f "$GAMES_FILE" ]; then
@@ -46,7 +58,7 @@ if [ -f "$GAMES_FILE" ]; then
   echo "$_GAMES" | grep -qx minecraft || MC_ON=0
   echo "$_GAMES" | grep -qx doom && DOOM_ON=1
   ./venv_mc/bin/python tools/compose_run_config.py --games-file "$GAMES_FILE" \
-      --out runlogs/run_config.yaml \
+      --out runlogs/run_config.yaml --record-scale \
     || { echo "REFUSED: could not compose a run config from $GAMES_FILE"; exit 1; }
   CONFIG=runlogs/run_config.yaml
   echo "  universal brain: games=$(echo $_GAMES | tr ' ' ',') config=$CONFIG"
@@ -54,7 +66,7 @@ fi
 # ---- PREFLIGHT BEGIN (tests/_incident_bundle_smoke.py strips to END) ------
 if pgrep -f "run_minecraft[.]py" >/dev/null; then echo "REFUSED: run alive"; exit 1; fi
 # ---- PLAYER-ADAPTER GAMES: the game + capture tools exist ------------------
-# (docs/UNIVERSAL_GAMES.md §11). Each enabled game whose YAML says
+# (docs/architecture/arc-004-universal-games.md §11). Each enabled game whose YAML says
 # `backend: player` must be startable by its launcher (exec binary, Steam
 # client + installed app, or a browser — launchers.preflight), with Xvfb,
 # pactl/parec and the mss + python-xlib modules — refuse with the missing
@@ -152,7 +164,9 @@ if command -v ollama >/dev/null 2>&1; then
     pkill -x ollama 2>/dev/null || true
     pkill -f llama-server 2>/dev/null || true
     sleep 2
-    echo "  ollama procs left: $(pgrep -cx ollama 2>/dev/null || echo 0)"
+    # `|| true`, not `|| echo 0`: pgrep -c PRINTS 0 and exits 1 on no match,
+    # so the fallback printed a second, stray "0" line (mock deploy 2026-10-18).
+    echo "  ollama procs left: $(pgrep -cx ollama 2>/dev/null || true)"
   fi
 fi
 # MINECRAFT-ONLY PREFLIGHT (2026-10-11): the Paper server bridge and the X
@@ -165,13 +179,24 @@ ss -tln | grep -q "127.0.0.1:25565" || { echo "REFUSED: socat bridge down"; exit
 timeout 12 python3 scripts/mc_ping.py 127.0.0.1 25565 754 >/dev/null 2>&1 \
     || { echo "REFUSED: server unreachable through bridge"; exit 1; }
 pgrep -f "Xvfb [:]77" >/dev/null || { nohup Xvfb :77 -screen 0 800x600x24 >/dev/null 2>&1 < /dev/null & sleep 2; }
+# MineRL client logs (logs/mc_<port>.log) had no cap: two reached 6.1 GB on
+# main (2026-10-08). 500 MB each, newest 10 MB kept (scripts/cap_log.sh).
+pgrep -f "cap_log[.]sh logs/mc_" >/dev/null || \
+  { nohup bash scripts/cap_log.sh 'logs/mc_*.log' 512000 >> runlogs/cap_log.log 2>&1 < /dev/null & }
 DISPLAY=:77 sh -c "pgrep -x openbox >/dev/null" || { DISPLAY=:77 nohup openbox >/dev/null 2>&1 < /dev/null & sleep 1; }
 fi
+# ONLY WHEN THE VLM IS ON (2026-10-18). This line ran unconditionally, so a
+# VLM-off launch stopped ollama above and then STARTED IT AGAIN here: the
+# mock deploy on `main` measured 0 ollama procs before the launch, "ollama
+# procs left: 0" from the block above, and 1 `ollama serve` after it.
+# _VLM_ON is unset when ollama is not installed -> old behaviour (try).
+if [ "${_VLM_ON:-1}" != "0" ]; then
 pgrep -x ollama >/dev/null || { OLLAMA_DEBUG=0 nohup ollama serve >> runlogs/ollama.log 2>&1 < /dev/null & sleep 5; }
 # append-mode above + capper below: 581 MB of VLM-server chatter in 5 days
 # (measured 2026-08-16) would eat the disk on a long lifelong run
 pgrep -f "cap_log[.]sh runlogs/ollama[.]log" >/dev/null || \
   { nohup bash scripts/cap_log.sh runlogs/ollama.log >> runlogs/cap_log.log 2>&1 < /dev/null & }
+fi
 # ---- PREFLIGHT END ---------------------------------------------------------
 rm -rf runlogs/brain
 # OMP_NUM_THREADS 16 -> 6 (2026-09-22): the training host had 128 cores, this box
@@ -209,7 +234,7 @@ done
 # EXIT CAPTURE (2026-10-07). The agent's exit code used to die with it: the
 # supervisor only ever saw "pid gone", so a clean STOP, an abort at exit
 # (rc 134, the 2026-10-06 freeze) and an OOM kill (137) were indistinguishable
-# (docs/foundation/TELEMETRY_INVENTORY_OPS.md 2.1, gap G1). A tiny bash
+# (docs/foundation/fnd-009-telemetry-inventory-operations.md 2.1, gap G1). A tiny bash
 # wrapper now owns the python process and outlives it by microseconds:
 #   * `sh -c 'echo $$ > pid; exec python'` -- the pid it writes IS the
 #     agent's pid (exec keeps it), so runlogs/skybot_run.pid, the
@@ -260,7 +285,7 @@ DISPLAY=:77 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=6 MINERL_HEADLESS=1 \
     runlogs/skybot_run.pid runlogs/skybot_run.exit \
     ./venv_mc/bin/python run_minecraft.py \
     --config "$CONFIG" \
-    --timesteps "$TS" --seed 0 --out minecraft_skybot_results \
+    --timesteps "$TS" --seed "${SKYBOT_SEED:-0}" --out minecraft_skybot_results \
     > runlogs/minecraft_skybot_run.log 2>&1 < /dev/null &
 WRAPPER=$!
 disown

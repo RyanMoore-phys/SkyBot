@@ -31,7 +31,7 @@ WHAT IS CLAIMED, AND WHY EACH CLAIM NEEDS A TEST
          Falsification: a naive per-frame random split IS caught by
          assert_no_leak.
       D. The assumption register matches the live sensor registry and the
-         adapter's proprio fields, and docs/foundation/ASSUMPTIONS.md
+         adapter's proprio fields, and docs/foundation/fnd-002-assumptions.md
          matches the register. Falsification: a reclassified sensor IS
          reported as a mismatch.
       E. tools/baseline_report.py runs on the local (training-free)
@@ -209,7 +209,7 @@ def test_split_properties():
 
 def _doc_sensor_rows():
     rows = {}
-    for line in open("docs/foundation/ASSUMPTIONS.md"):
+    for line in open("docs/foundation/fnd-002-assumptions.md"):
         m = re.match(r"\|\s*`(\w+)`\s*\|\s*(green|amber|red)\s*\|\s*"
                      r"([\w-]+)\s*\|\s*([^|]+)\|", line)
         if m:
@@ -223,7 +223,7 @@ def test_register_matches_live():
     docs = _doc_sensor_rows()
     assert {k: v[0] for k, v in docs.items()} == \
         assumptions.SENSOR_CLASSIFICATION, (
-        "docs/foundation/ASSUMPTIONS.md sensor table disagrees with "
+        "docs/foundation/fnd-002-assumptions.md sensor table disagrees with "
         "assumptions.SENSOR_CLASSIFICATION")
     import yaml
     enabled = yaml.safe_load(open(CFG))["sensors"]["enabled"]

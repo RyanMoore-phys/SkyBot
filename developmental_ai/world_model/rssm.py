@@ -1308,12 +1308,30 @@ class WorldModel(nn.Module):
         # Defaults keep the CPU path (every test on the Mac) byte-identical.
         amp_dtype: Optional[str] = None,
         grad_checkpoint: bool = False,
+        # ---- POSTERIOR COLLAPSE FIX (2026-10-17) — see compute_loss -------
+        # Defaults reproduce the old model exactly (the legacy Minecraft brain
+        # keeps its checkpoint shapes); configs/universal.yaml opts in.
+        recon_reduction: str = "mean",
+        inverse_input: str = "latent",
+        fused_adam: bool = False,
     ):
         super().__init__()
+        # EVERY CONSTRUCTOR ARGUMENT, as given (2026-10-17, stage D). The
+        # growth tool rebuilds this exact architecture at a new size from the
+        # checkpoint alone (world_model_arch.json beside world_model.pt), so it
+        # never re-derives the loop's ~40-argument construction and drifts.
+        self.init_kwargs = {k: v for k, v in locals().items()
+                            if k not in ("self", "__class__")}
 
         self.obs_dim = obs_dim
         self.action_dim = action_dim
         self.pixel_obs = pixel_obs
+        if recon_reduction not in ("mean", "sum"):
+            raise ValueError(f"recon_reduction must be mean|sum, got {recon_reduction!r}")
+        if inverse_input not in ("latent", "embed"):
+            raise ValueError(f"inverse_input must be latent|embed, got {inverse_input!r}")
+        self.recon_reduction = recon_reduction
+        self.inverse_input = inverse_input
         self.image_channels = image_channels
         self.image_size = image_size
 
@@ -1405,9 +1423,18 @@ class WorldModel(nn.Module):
         # while mostly ignoring actions (static backgrounds dominate obs).
         self.inverse_dynamics_enabled = inverse_dynamics
         self.inverse_dynamics_scale = inverse_dynamics_scale
+        # INPUT: "latent" = [h, z] (the old head). h_{t+1} is computed FROM
+        # a_t, so that head can read the answer off its own input — measured
+        # 2026-10-17: its loss fell to 0.000 while the posterior carried 0.00
+        # nats, i.e. it learned nothing about the world. "embed" = the
+        # encoder's observation features (+ body senses), which never see the
+        # action: an inverse model in the ICM sense. Different width, so it
+        # is a new head (a checkpoint of the other kind is refused cleanly).
+        _inv_dim = (self.rssm.latent_dim if inverse_input == "latent"
+                    else hidden_dim + self.sensor_embed_dim)
         self.inverse_head = (
             InverseDynamicsHead(
-                self.rssm.latent_dim, action_dim, hidden_dim,
+                _inv_dim, action_dim, hidden_dim,
                 discrete=discrete_actions)
             if inverse_dynamics else None
         )
@@ -1532,6 +1559,15 @@ class WorldModel(nn.Module):
 
         # Optimizer for all world model parameters (includes inverse head if present)
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
+        # FUSED ADAM (2026-10-17, measured on main's RTX 5050, live size, batch
+        # 8): 0.204 -> 0.184 s/step, +11 % frames trained per second, same
+        # memory, same loss. Training is kernel-launch-bound, and the default
+        # Adam issues several kernels per parameter tensor; fused issues one.
+        # Built on the first CUDA step (the model is constructed on CPU and
+        # moved), only while the optimizer has no state yet, so a CPU run —
+        # every Mac test — is byte-identical. (torch.compile and CUDA graphs
+        # were SLOWER here: 0.242 s/step, compile +1.9 GB.)
+        self._want_fused = bool(fused_adam)
 
     def _reward_symlog(self, latent: torch.Tensor) -> torch.Tensor:
         """Expected reward in SYMLOG space from the twohot head. (...,)."""
@@ -1883,6 +1919,9 @@ class WorldModel(nn.Module):
         infos = {
             "prior_logits": torch.stack(all_prior_logits, dim=1),
             "posterior_logits": torch.stack(all_posterior_logits, dim=1),
+            # observation features BEFORE the RSSM (no action in them):
+            # the leak-free inverse-dynamics input (inverse_input="embed")
+            "embed": encoded,
         }
 
         if return_maps:
@@ -2143,6 +2182,7 @@ class WorldModel(nn.Module):
         else:
             _dec = self.decoder(latents_flat)
         pred_obs = _dec.view(batch_size, seq_len, -1)
+        self._recon_elems = int(pred_obs.shape[-1])   # values reconstructed per frame
         recon_target = observations if self.pixel_obs else symlog(observations)
         recon_per_elem = F.mse_loss(pred_obs, recon_target, reduction="none")
         # RESIDUAL-WEIGHTED RECONSTRUCTION. A flat per-pixel MSE over a 128px
@@ -2282,8 +2322,9 @@ class WorldModel(nn.Module):
         #    This forces the RSSM transition to encode action-distinguishable
         #    states — the architectural complement to FiLM conditioning.
         if self.inverse_head is not None and seq_len >= 2:
-            latent_t = latents[:, :-1].reshape(-1, latents.shape[-1])
-            latent_t1 = latents[:, 1:].reshape(-1, latents.shape[-1])
+            _src = infos["embed"] if self.inverse_input == "embed" else latents
+            latent_t = _src[:, :-1].reshape(-1, _src.shape[-1])
+            latent_t1 = _src[:, 1:].reshape(-1, _src.shape[-1])
             pred_action = self.inverse_head(latent_t, latent_t1)
             # The action that caused transition (t -> t+1) is the one fed to
             # observe_step at step t+1. observe_sequence right-shifts actions
@@ -2381,7 +2422,18 @@ class WorldModel(nn.Module):
         if n_h:
             horizon_loss = horizon_loss / n_h
 
-        recon_scale = 1.0
+        # POSTERIOR COLLAPSE (2026-10-17, measured on main). With the MEAN
+        # over 49,152 pixel values the reconstruction term was ~0.035 with a
+        # gradient to match, the KL sat at its free-nats floor (0.110, zero
+        # gradient) and the inverse head dominated the total — nothing paid z
+        # for carrying information, and the posterior carried 0.00-0.01 nats
+        # per frame. DreamerV3 SUMS the image log-likelihood over pixels. At
+        # step 500 on the same data, summing gave 9.74 nats in z and halved
+        # the reconstruction error (0.0356 -> 0.0197). Applied to the WEIGHT
+        # only: losses["reconstruction"] keeps the per-element mean, because
+        # stage thresholds, PER priorities and telemetry read that number.
+        recon_scale = (float(getattr(self, "_recon_elems", self.obs_dim))
+                       if self.recon_reduction == "sum" else 1.0)
         kl_scale = 0.3
         reward_scale = 1.0
         continue_scale = 5.0
@@ -2472,6 +2524,11 @@ class WorldModel(nn.Module):
         else:
             losses = out
 
+        if (self._want_fused and not self.optimizer.state
+                and next(self.parameters()).is_cuda):
+            _lr = self.optimizer.param_groups[0]["lr"]
+            self.optimizer = torch.optim.Adam(self.parameters(), lr=_lr, fused=True)
+            self._want_fused = False
         self.optimizer.zero_grad()
         losses["total"].backward()
 

@@ -14,7 +14,7 @@
 # from games.enabled every time it starts the agent. There is always exactly
 # one trainer and one brain; enabling a game adds that game's streams to it.
 #
-# docs/UNIVERSAL_GAMES.md §6. The no-latch rules (CLAUDE.md 4.1) for the two
+# docs/architecture/arc-004-universal-games.md §6. The no-latch rules (CLAUDE.md 4.1) for the two
 # refusals here: "disable the last game" is reversed by enabling another or by
 # `legacy`; an unknown game name is reversed by adding configs/games/<g>.yaml.
 set -euo pipefail
@@ -90,7 +90,7 @@ case "$ACTION" in
     # `install:` and installed by tools/game_install.py: the LAN game depot
     # (<repo>/depot, synced by the runner — scripts/depot_sync.sh) first,
     # the internet second, nothing already present re-downloaded.
-    # docs/UNIVERSAL_GAMES.md §12.
+    # docs/architecture/arc-004-universal-games.md §12.
     "$PY" tools/game_install.py "$GAME" --depot "${SKYBOT_DEPOT:-$PWD/depot}"
     ;;
   status)

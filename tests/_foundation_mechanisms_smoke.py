@@ -2,7 +2,7 @@
 
 WHAT IS CLAIMED
 
-    "improvement plan.md" Stage 6 tests: "held-out trajectories; contact
+    "gov-004-improvement-plan.md" Stage 6 tests: "held-out trajectories; contact
     and non-contact examples; duration sensitivity; reset exclusion;
     transformed inputs; law violations; stochastic observations;
     long-horizon drift." And the Stage 6 rule that architecture

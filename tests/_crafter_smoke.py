@@ -1,4 +1,4 @@
-"""Crafter integration smoke (NEXT_OBJECTIVES.md #1).
+"""Crafter integration smoke (gov-002-next-objectives.md #1).
 
 Verifies the full pixel pipeline on real Crafter frames, bottom-up:
   1. Adapter API: gymnasium 5-tuple/2-tuple, gymnasium spaces, seeded

@@ -1,6 +1,6 @@
 """Game sound for the Player Adapter: what comes out of the game's speakers.
 
-docs/UNIVERSAL_GAMES.md §11. Each seat routes its game's audio to its own
+docs/architecture/arc-004-universal-games.md §11. Each seat routes its game's audio to its own
 PulseAudio null sink; `ParecAudio` records that sink's monitor (stereo int16)
 on a reader thread. `read()` returns everything since the previous call, so
 a decision hears exactly the sound of the time it spanned — the same contract

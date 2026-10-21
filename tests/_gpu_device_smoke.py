@@ -1,4 +1,4 @@
-"""Device-correctness smoke (July 2026 GPU fix, NEXT_OBJECTIVES.md #2).
+"""Device-correctness smoke (July 2026 GPU fix, gov-002-next-objectives.md #2).
 
 StandaloneActorCritic was a plain class: never `.to(device)`'d, built every
 input tensor on CPU, and crashed under CUDA ("mat1 on cuda:0 vs cpu"). This

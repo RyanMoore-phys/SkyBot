@@ -173,7 +173,7 @@ environment:
   # aside). TRUE ONLY SINCE 2026-10-03: until then stream 0's dwell term sat
   # inside the vision-scaffold block, and `llm.vision.enabled: false` below
   # meant stream 0 — the one PPO trains on — paid NO dwell cost while the
-  # scouts did (docs/foundation/BASELINE_AUDIT.md §3). It now runs on every
+  # scouts did (docs/foundation/fnd-003-baseline-audit.md §3). It now runs on every
   # waking step, scaffold or not; tests/_gui_farm_smoke.py contract D.
   #
   # This is the macro-6 lesson verbatim: "Removing the capability was the
@@ -579,7 +579,7 @@ world_model:
   # THE CLAIM: depth is what your own movement reveals, and objectness is
   # what moves together when you move. A monocular agent that never learns
   # to predict how the scene sweeps past it has no reason to represent
-  # depth at all, and SkyBot never had one. See docs/PERSPECTIVE_LEARNING.md
+  # depth at all, and SkyBot never had one. See docs/research/res-002-perspective-learning.md
   # for the argument and the citations; world_model/rssm.py's FlowHead block
   # for the mechanism.
   #
@@ -977,6 +977,16 @@ world_model:
     # until then this keeps the number in `hard_max_gb` close to honest, and
     # this coupling is why block_transitions must be revisited whenever
     # hard_max_gb moves.
+    #
+    # ---- FIXED 2026-10-18: THE BUDGET NOW COUNTS EVERY BYTE --------------
+    # Found by the mock deploy on `main`: 8 Doom streams held 5.6 GB of
+    # replay under a "2.0 GB" budget (agent RSS 9.5 GB, 11.2 GB peak). Two
+    # gaps: the first block above, and the proprio column (5170 float32 =
+    # 30 % of a row) missing from every grow request. Both are counted now
+    # (replay_buffer.py MEMORY_BUDGET.charge / bytes_per_row), and N streams'
+    # first blocks are shrunk to fit the budget. `hard_max_gb` is the real
+    # ceiling: this legacy brain's replay drops from ~2.5-3.5 GB actual to
+    # 2.0. tests/_replay_budget_smoke.py.
     block_transitions: 5000
     # Grow at 85% full, not at 100%: the new block has to be in place BEFORE
     # the write position reaches the end, or transitions get overwritten in
@@ -2409,7 +2419,7 @@ llm:
     clip: 1.0
     interval: 25
 # ---- GENERAL INFRASTRUCTURE (2026-08-08) -----------------------------------
-# The domain-agnostic monitor stack (docs/GENERAL_INFRASTRUCTURE.md): gates
+# The domain-agnostic monitor stack (docs/architecture/arc-003-general-infrastructure.md): gates
 # with declared reopen budgets, proof-of-life heartbeats, the reward ledger +
 # farm detector, signal-informativeness monitoring, behaviour-drift alarms,
 # stuck escalation ending in structured HELP REQUESTS

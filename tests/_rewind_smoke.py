@@ -1,6 +1,6 @@
 """Save-state ring + stuck watch: rewind the GAME, never latch.
 
-Born 2026-10-11 (docs/UNIVERSAL_GAMES.md §4). User decision: snapshot every
+Born 2026-10-11 (docs/architecture/arc-004-universal-games.md §4). User decision: snapshot every
 5 minutes, keep 3, and rewind automatically when reward stagnation shows
 SkyBot is stuck. That is a GUARD, and this repo's most repeated bug class is
 the guard that becomes a latch (CLAUDE.md 4.1, >= 9 occurrences). So every

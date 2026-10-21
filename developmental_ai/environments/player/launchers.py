@@ -1,6 +1,6 @@
 """How a seat starts its game: a plain executable, a Steam game, or a web page.
 
-docs/UNIVERSAL_GAMES.md §11.1. A Player Adapter game YAML says how to launch
+docs/architecture/arc-004-universal-games.md §11.1. A Player Adapter game YAML says how to launch
 the game with a `launcher:` block (or the older top-level `launch:` list,
 which is still the `exec` launcher):
 

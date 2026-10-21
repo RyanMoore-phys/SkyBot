@@ -19,7 +19,7 @@ WHAT IT CLAIMS
     field list against the adapter source, by tests/_foundation_baseline_
     smoke.py and tests/unit/test_foundation_runtime_unit.py — so adding,
     removing or reclassifying a sensor without updating this file (and
-    docs/foundation/ASSUMPTIONS.md) fails the build instead of going stale.
+    docs/foundation/fnd-002-assumptions.md) fails the build instead of going stale.
 
 Policy-visible means: enabled in the config AND not RED. RED sensors are read
 only by `SensorBus.read_oracle` into `info["oracle"]`, whose single consumer
@@ -103,7 +103,7 @@ _REGISTER: List[Assumption] = [
                "Perspective flow uses a pinhole projection model (the FOV "
                "VALUE is adapter metadata, see AM3).",
                "developmental_ai/world_model/rssm.py (flow_*), "
-               "docs/PERSPECTIVE_LEARNING.md", None),
+               "docs/research/res-002-perspective-learning.md", None),
     Assumption("FM6", FRAMEWORK_MATH,
                "Evaluation bookkeeping: content-hashed manifests and "
                "salted-hash episode splits.",
@@ -170,7 +170,7 @@ _REGISTER: List[Assumption] = [
                "Knowledge-graph facts (asserted and retracted from "
                "experience).", "developmental_ai/knowledge_graph/", None),
     Assumption("LE6", LEARNED, "Depth/flow from self-motion.",
-               "docs/PERSPECTIVE_LEARNING.md", None),
+               "docs/research/res-002-perspective-learning.md", None),
     # ---- evaluator-only -------------------------------------------------
     Assumption("EO1", EVALUATOR_ONLY,
                "RED sensors (true_position) -> info['oracle'] -> "

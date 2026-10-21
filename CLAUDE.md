@@ -23,6 +23,19 @@ A curiosity-driven neurosymbolic RL agent ("SkyBot") that learns Minecraft
 | General infrastructure | `infra/` (wired by `infra/stack.py`) | gates, ledger, signal health, empowerment, episodic, affordance, advisor |
 | The loop that owns all of it | `core/developmental_loop.py` (**9.4k lines**) | reward assembly, stepping, training |
 
+**The second standing principle (user, 2026-10-17): ONE LEARNING PROCESS FOR
+EVERY GAME.** Every learning component — each curiosity and reward term, every
+world-model loss, every infra drive — runs identically in every game and ROM
+the universal brain plays. No per-game omissions, no `if game == ...` reward
+forks. When a term only works in one game because it reads that game's engine
+(position, pitch, RAM), the fix is to re-derive it from what any player has —
+pixels, sound, own-body senses, buttons — so it runs everywhere, NOT to switch
+it off per game. The composer's "coverage/gaze = 0 outside Minecraft"
+stopgap (2026-10-17) violated this and is gone: coverage and gaze are off for
+the whole universal brain and episodic novelty pays every game (§10). The rule
+covers TELEMETRY too: a Minecraft-only `if` around shared income lines hid
+them, and broke the ledger, in every other game (§10, 2026-10-18).
+
 **The standing principle:** meaning and skill are *earned from experience, never
 declared*. The agent gets pixels and buttons and has to find out what they do.
 This is enforced by `tests/_no_scripted_skills_smoke.py`, which fails the build
@@ -36,15 +49,19 @@ macro — you don't; see §4.1.
 **Always use the repo venv.** System `python3` lacks `yaml`, `torch`, everything.
 
 ```bash
-cd "/Users/USER/Desktop/Developmental AI"
+cd <repo root>                                     # your local checkout
 ./venv/bin/python tests/_gui_farm_smoke.py        # Python 3.10 (was 3.9.6; measured 3.10.22 on 2026-10-14)
 ```
 
 **Known Mac-only red:** `_incident_bundle_smoke` contract I (singleton
 supervisor) times out on macOS because there is no `flock`; it fails the same
-way on an untouched HEAD. It is meant to pass on Linux. A crashed run of it can
-leave an orphaned `supervise_skybot.sh` behind — `pgrep -fl supervise_skybot`
-after it fails.
+way on an untouched HEAD. It is meant to pass on Linux. It used to leave its
+fake `run_minecraft.py` agent running even when it PASSED (contract I's
+`release` file was deleted with the temp dir before the agent saw it): three
+such stubs sat on `main` (2026-10-18), and any one makes `launch_skybot.sh`
+refuse a real launch with "run alive". It now reaps every process in its temp
+roots (`/proc` cwd on Linux, `lsof` on macOS); verified clean on `main`.
+If in doubt: `pgrep -fa "incident_smoke|supervise_skybot"`.
 
 Tests are **standalone `__main__` scripts**, not pytest. Each prints numbered
 contract lines and ends with `[name] ALL PASS`. Since 2026-09-19 there IS a
@@ -68,7 +85,7 @@ in every test docstring, and it's what works on the training host.
 
 Training does **not** run on the Mac. It runs on a rented GPU training host
 (`scripts/launch_skybot.sh`, kept alive by `scripts/supervise_skybot.sh`).
-See `host_repository/docs/RUNNING.md`.
+See [`docs/operations/ops-005-operations.md`](docs/operations/ops-005-operations.md).
 
 ### Stopping a run
 
@@ -151,6 +168,15 @@ was never reset. Now `_collect_segment` counts raised steps per stream
 `heal_after_failures` (default 3) or at once when a reset raises. The
 episodic body already heals at its boundary via `_parallel_reset`.
 `tests/_dead_stream_smoke.py` asserts the wiring.
+
+**A Minecraft-only gate around SHARED code (2026-10-18).** In the progress
+printer, every per-term income line AND the per-segment reset of its sum
+(coverage, novelty, episodic, imagination) sat inside `if _nb or _bbt:` —
+the chop diagnosis, true only when Minecraft break counters exist. In Doom
+none of it ran: no line, and the sums were never reset, so the ledger read
+lifetime totals as one segment's. Now its own block, outside the gate
+(`_no_engine_reward_smoke` H). When you indent new code, check what the
+enclosing `if` is actually about.
 
 **There is a THIRD body, and it is unwired** (found 2026-09-22): `_run_episode`
 (~line 3645), the single-env path. It has **none** of Waves 1–2 or Phases 1–7 —
@@ -253,12 +279,12 @@ system.
   is not one.** `deploy_skybot.sh` now creates it and prints the filesystem and
   free space, because a silently-created `/workspace` on the root disk is also
   how you would learn far too late that a data volume failed to mount.
-  The old a rented GPU host host is off. IPs in `host_repository/docs/RUNNING.md` are
-  **stale** (older a rented GPU host box).
+  The former rented GPU host is off. Its IPs, once listed in an external
+  runbook, are **stale**.
 - **Everything targets the host via the runner's `.env`**, never a value in the
   tree: `MAIN_HOST`, `MAIN_SSH_PORT`, `MAIN_SSH_KEYFILE`, `MAIN_USER`,
   `MC_SERVER_TS_IP`. To
-  move hosts again, edit `.env` — not the repo. See `docs/CI_SETUP.md`.
+  move hosts again, edit `.env` — not the repo. See `docs/operations/ops-001-ci-setup.md`.
   **These were `POD_*` until 2026-09-22** (138 occurrences across 14 files).
   Renamed because the name had stopped describing the thing: there is no training host,
   the target is the owned box `main`, and the port no longer rotates. There is
@@ -325,6 +351,13 @@ system.
   `num_streams × block_transitions` always. At 25k blocks a "2 GB" ceiling
   measured **3.70 GB**. Revisit `block_transitions` whenever `hard_max_gb`
   moves. `OMP_NUM_THREADS` is 6, not 16.
+  **FIXED 2026-10-18 (mock deploy):** 8 Doom streams held **5.6 GB under a
+  "2.0 GB" budget** — the first blocks AND the proprio column (30 % of a
+  row, missing from every grow request). The budget now counts both
+  (`MEMORY_BUDGET.charge`, `bytes_per_row`) and N streams' first blocks are
+  shrunk to fit it, so `hard_max_gb` is the real ceiling
+  (`_replay_budget_smoke`, census contract C). The legacy brain's replay is
+  now a true 2 GB; the universal brain sets 5.5 GB (§10).
 - **Ollama** serves the VLM on the same GPU. `fovea_interval: 12` cost **28% of
   the step rate**; 30 is the tuned value. VLM frequency trades directly against
   training throughput.
@@ -361,19 +394,21 @@ system.
 
 | Question | File |
 |---|---|
-| Why isn't it acting? | `docs/ACTION_STALL_AUDIT.md` — 30+ ranked issues |
-| Domain-independent redesign | `docs/GENERAL_INFRASTRUCTURE.md` — 57 changes |
-| Open findings | `AUDIT_FINDINGS.md` |
-| Depth/flow from motion | `docs/PERSPECTIVE_LEARNING.md` — waves 1-2 |
-| Sensors, slots, action space | `docs/PLURALITY_ROADMAP.md` — phases 1-7 |
-| How any of it gets proven | `docs/TESTING_PLAN.md` — stages 0-5 |
-| What's next | `NEXT_OBJECTIVES.md`, `ROADMAP.md` |
+| Why isn't it acting? | `docs/assurance/ass-002-action-stall-audit.md` — 30+ ranked issues |
+| Domain-independent redesign | `docs/architecture/arc-003-general-infrastructure.md` — 57 changes |
+| Open findings | `docs/governance/gov-003-audit-findings.md` |
+| Depth/flow from motion | `docs/research/res-002-perspective-learning.md` — waves 1-2 |
+| Sensors, slots, action space | `docs/research/res-003-plurality-roadmap.md` — phases 1-7 |
+| How any of it gets proven | `docs/assurance/ass-005-testing-plan.md` — stages 0-5 |
+| What's next | `docs/governance/gov-002-next-objectives.md`, `docs/governance/gov-001-research-roadmap.md` |
 | Host ops | `host_repository/docs/{RUNNING,PROVISIONING,TRANSFER,RECREATE}.md` |
 | Live config | `configs/minecraft_skybot.yaml` (the only one that matters) |
-| One brain, many games (Doom, …) | `docs/UNIVERSAL_GAMES.md`; `configs/universal.yaml` + `configs/games/*.yaml` |
-| Steam / browser / exec launchers | `docs/UNIVERSAL_GAMES.md` §11.1; `developmental_ai/environments/player/launchers.py`; examples in `configs/games/examples/` |
-| Installing a game, the game depot | `docs/UNIVERSAL_GAMES.md` §12, `docs/OPERATIONS.md` "Game depot"; `tools/game_install.py`, `scripts/depot_sync.sh` |
+| One brain, many games (Doom, …) | `docs/architecture/arc-004-universal-games.md`; `configs/universal.yaml` + `configs/games/*.yaml` |
+| Steam / browser / exec launchers | `docs/architecture/arc-004-universal-games.md` §11.1; `developmental_ai/environments/player/launchers.py`; examples in `configs/games/examples/` |
+| Installing a game, the game depot | `docs/architecture/arc-004-universal-games.md` §12, `docs/operations/ops-005-operations.md` "Game depot"; `tools/game_install.py`, `scripts/depot_sync.sh` |
 | Which Actions workflow does what | §10 below |
+| Skill discovery (surprise x agency, effect keys, probation) | `docs/research/res-005-skill-discovery.md` |
+| World-model size, the pyramid, growth | `docs/research/res-004-rssm-size-experiment.md` |
 
 ---
 
@@ -413,7 +448,9 @@ in this repo** — it is GitHub's *Automatic dependency submission* setting
 (Settings → Code security), and can only be turned off there.
 
 **Order:** once per bare box `host → provision`; once per game `Doom →
-install`; per code change `host → stop` (if live) → push (`ci` → `deploy`) →
+install` (**install never stops a run** since 2026-10-16: it uses the code the
+last `deploy` put on the host; only `enable`/`disable` stop + relaunch,
+because the games file is read at launch); per code change `host → stop` (if live) → push (`ci` → `deploy`) →
 `host → connect` (if Minecraft is enabled) → `host → launch`. A game action
 with `restart` on does stop → sync → change → relaunch itself, and relaunches
 **only if training was running**. Before enabling Minecraft, `host → connect`.
@@ -428,6 +465,21 @@ legacy` deletes it (kept as `.bak`) and is the only way back. Enabling Doom
 from a legacy host gives a Doom-only universal brain — Minecraft is not added
 for you. `host → launch` always starts ONE trainer; which games it plays is
 that file.
+
+**The legacy brain's STATE IS NO LONGER ON `main` (owner, 2026-10-18).**
+Archived to the Mac (`~/SkyBot_archive/legacy_brain_main_2026-10-18/`,
+2,939 files, sha256-verified on both machines, `RESTORE.txt` inside), then
+removed: `logs/checkpoints/`, `skill_bank_mc_rssm/`,
+`runlogs/foundation_shadow/`, `runlogs/breaks_by_type.json` and the legacy
+infra files in `runlogs/` (anticipation/consequence state, decision traces,
+help requests) — 4.2 GB, nothing the universal brain reads. So `Minecraft →
+legacy` now starts an EMPTY legacy brain unless the archive is restored
+first. `configs/minecraft_skybot.yaml` stays: it is the BASE the universal
+config is composed on top of, and `mc-build/` stays: every brain needs it
+to play Minecraft. Also deleted: `logs/mc_928.log` + `mc_929.log`, 6.1 GB of
+MineRL client stdout (2026-10-08, before the stat-name filter loaded);
+`logs/mc_*.log` is now capped at 500 MB each by `scripts/cap_log.sh` (glob
+mode) whenever Minecraft is enabled (`_cap_log_smoke`).
 
 ### Installing games: `tools/game_install.py` and the depot
 
@@ -449,6 +501,11 @@ that file.
   skipped before apt runs. Host-level fix worth doing once on `main`:
   `curl -6 -sI https://esm.ubuntu.com` vs `curl -4 ...` — if only -6 fails,
   `echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4`.
+- **Why a stop is slow (~13 min measured on the old host; on `main`,
+  tiny x 8 Doom, 196 s incl. an 11 s save of 80k transitions — 2026-10-18):** `touch runlogs/STOP` is read only BETWEEN segments
+  (`segment_steps: 1024`), then `close()` writes the checkpoint and the replay
+  buffer (`buffer_persist_max_gb: 8`). Never `kill` it — the supervisor
+  relaunches a killed run.
 - **HOST-PROVEN (2026-10-15):** that same failed run relaunched training
   afterwards (`run pid: 347953 (LIVE)`) — relaunch-after-a-failed-action works
   on `main`.
@@ -459,7 +516,7 @@ that file.
   files. The runner keeps the LAN copy at `/home/runner/_work/depot` (zero
   setup) and `scripts/depot_sync.sh` syncs it to the host before an install
   and back after, so a rebuilt host installs over the LAN. Neither sync can
-  fail an install. Optional visible folder: `docs/OPERATIONS.md` "Game depot".
+  fail an install. Optional visible folder: `docs/operations/ops-005-operations.md` "Game depot".
 - `fetch_roms.sh` takes the first source whose sha256 matches (depot →
   vizdoom wheel → apt `freedoom` → GitHub zip via Python `zipfile`). It used to
   need `unzip`, which nothing installs.
@@ -483,10 +540,336 @@ that file.
   preflight refuses if one is missing (doom_player without its WAD otherwise
   trained on a black screen). The preflight now fails CLOSED.
 
+### Rewards: no engine reads outside Minecraft (2026-10-17)
+
+User rule for the universal brain: rewards only as a player could get them.
+A live Doom run had `coverage` at **85 % of income** (ledger ALARM 52
+segments, a farmed strafe/walk/run loop, still MAP01 / 0 exits) — computed
+from the engine's player position; `gaze` from its pitch. **The RED sensor
+guard only covers INPUTS; a reward computed in an env adapter never passes
+through the sensor bus.** `compose_run_config.py` now forces
+~~`curiosity.coverage_weight` and `gaze_weight` to 0 whenever a non-Minecraft
+game is stream 0~~ — **replaced the same day** under the one-learning-process
+rule (§1): coverage and gaze are OFF for the whole universal brain
+(Minecraft included; the composer's per-game branch is DELETED), and
+**episodic novelty** (`curiosity/episodic_novelty.py`, NGU-style kNN over the
+agent's own view, memory per stream per life) pays EVERY stream of EVERY
+game, from one helper in both stepping bodies. Chosen by the user from a
+graded comparison on real Doom (`docs/research/res-004-rssm-size-experiment.md`, "Replacing
+coverage"): 0.375x on the farm loop vs 0.96x for the old coverage-era view
+term. `tests/_no_engine_reward_smoke.py` asserts every game composes the
+IDENTICAL curiosity block. The legacy Minecraft-only brain is unchanged.
+Before adding ANY reward term, ask: could a player see this, in every game?
+- **Dead reckoning was integrating sideways motion BACKWARDS — fixed
+  2026-10-17, in BOTH games.** Both adapters wrote `lat = dx*fz - dz*fx`
+  (LEFT-positive) while DeadReckoner and the occupancy map
+  (`spatial/memory.py`: "strafe right l -> dx = +l") read it RIGHT-positive.
+  Measured in Doom: strafing right moved the agent -3.95 blocks, the
+  estimate +3.94; graded, the dead-reckoned place was at chance (AUC 0.49),
+  and the occupancy map smeared the same way. Now ONE projection,
+  `sensors/heading.body_components`, feeds both adapters, and a round-trip
+  unit case pins it (every older test moved straight ahead, lat = 0, which
+  is how the sign survived). Real-engine contract: `_vizdoom_smoke` K, worst
+  error 0.000 blocks over walk/turn/strafe both ways. The lateral SENSE
+  changed sign: the legacy Minecraft world model sees one input flip.
+- **Experiment scripts on `main` must NOT `sys.path.insert(0, ".")`** from
+  `/workspace/devai`: that imports the DEPLOYED code ahead of the staged
+  `~/size_exp/code`. It silently graded one comparison with an old encoder.
+- **Off the LAN, reach `main` over Tailscale** (`ssh <host-login>@main` via
+  MagicDNS; the login is in CLAUDE.local.md); the LAN address times out.
+
+### World-model size experiment (2026-10-17)
+
+`tools/rssm_size_experiment.py`, plan in `docs/research/res-004-rssm-size-experiment.md`
+(pre-registered decision rules; stages A-D toward a growing RSSM). **Do not
+trust Apple-GPU (MPS) runs of the world model:** tiny and small diverged to
+NaN by step ~107-200 on MPS while the same batches stayed finite on CPU;
+MPS also cannot run the flow head at all. The live world model is **129 M
+parameters**. The real sweep needs `main` (`--device cuda`) with training
+paused.
+
+### THE WORLD MODEL'S LATENT WAS COLLAPSED (2026-10-17) — a bug class
+
+Measured on `main`, same data: the posterior carried **0.00-0.06 nats per
+frame** (z-info = unclamped KL(post||prior) summed over latents), KL sat at
+its free-nats floor (`kl 0.110` in every log) and imagination barely beat
+"the frame never changes" (0.94x). Every world-model size scored the same,
+because none was using its latent. **Cause: reconstruction was a MEAN over
+49,152 pixel values** — too weak a gradient to pay z for carrying anything.
+Summing it (DreamerV3) gave 19.9 nats and 0.764x at step 3,000; inverse-head
+off or DreamerV3-KL alone changed nothing. Also: the inverse-dynamics head
+read `[h, z]` and `h_{t+1}` is built FROM `a_t`, so its 0.000 loss was the
+answer read off its own input. Fixes are config keys set only in
+`configs/universal.yaml` (`world_model.recon_reduction: sum`,
+`inverse_input: embed`); the legacy Minecraft brain is unchanged.
+`tests/_posterior_collapse_smoke.py`. **Lesson: `kl 0.110` is not a healthy
+number — it is the floor. Watch z-info, not the clamped KL.** The autoscaler
+logs z-info every segment and holds while it is below 1 nat.
+
+- **Resume pre-flight now checks tensor SHAPES, not only keys.** A checkpoint
+  with the same key names but a different width used to pass, then torch
+  copied every matching tensor and raised at the end — the "FAILED mid-load
+  ... partial hybrid" line in the deploy smoke log. Now refused before any
+  copy; the module starts cleanly fresh (`_resume_smoke` 3c). The first
+  universal launch after the fix therefore starts a FRESH world model.
+- **The autoscaler** (`developmental_ai/infra/autoscaler.py`, universal brain
+  only, `infra.autoscaler` in `configs/universal.yaml`): world-model size x
+  stream count, **recommendations only** — an `infra/autoscale:` line per
+  segment and `brain_universal/infra/autoscale.json`; nothing grows or shrinks
+  the model yet (stage D). Signals: fresh-data loss on each stream's newest
+  window (never sampled for training — `replay_buffer.newest_sequence`),
+  training loss, z-info, replay ratio, seconds per decision, VRAM.
+  `tests/_autoscaler_smoke.py`.
+- **Overhead, measured:** world-model training is kernel-launch-bound at the
+  live batch 8 (batch 16 = +57 % frames trained/s for live, 4.9 GB; batch 32
+  OOM) — not changed, the live process was at 5.7 GB of 8. The acting loop's
+  biggest cost is ICM training every step (27 %, deliberate — see
+  `curiosity.train_every`). The viewer composed its panel every step (9 %); it
+  now composes at <= 10 Hz while watched, every 2 s otherwise.
+- **Size sweep, valid (with the fix):** tiny 0.758x / small 0.781x / medium
+  0.773x / live 0.798x open-loop at 5,000 steps — **size does not matter at
+  this stage** (pre-registered rule 1); tiny trains 1.38x faster. Start small,
+  more streams; grow later (`docs/research/res-004-rssm-size-experiment.md`).
+- **Stage D is built, actuation OFF** (`infra.autoscaler.actuate: false`):
+  `world_model/growth.py` grows the RSSM function-preservingly (verified to
+  ~3e-7), `tools/grow_brain.py` grows exactly or shrinks by relearning (only
+  within tolerance), `brain_universal/scale.json` is what the composer builds
+  at every launch, `runlogs/SCALE_RESTART` + supervisor `kind=scale` relaunch
+  without counting a crash. Checkpoints now carry `world_model_arch.json` —
+  a brain saved before this cannot be resized until it has run once.
+  `tests/_growth_smoke.py`.
+- **Growth bug found on CUDA:** growing a model built on the GPU mixed GPU
+  and CPU tensors and raised; the tool and the Mac tests ran on CPU only.
+  Fixed (both sides moved to CPU); verified on main's GPU (max diff 1.9e-7).
+- **Fused Adam** (`world_model.fused_adam`, universal brain): +11 % frames
+  trained/s, same memory. torch.compile / CUDA graphs were SLOWER (0.242 vs
+  0.204 s/step). Batch 12 = +46 % but ~1 GB more — measure in the full loop.
+- **PPO warm start, built (2026-10-17, universal brain):** resume component
+  `policy_features` restores the policy's FEATURE layers (`actor.shared`,
+  the knowledge conditioner, a conv encoder) and leaves the action head and
+  critic FRESH, then boosts the entropy coefficient (x3, decaying linearly
+  to x1 over 20 PPO updates; `loop.policy_features_boost`). The whole
+  `policy` is still refused by name. GATED on world_model restoring (the
+  features read its latent): the first launch after the inverse-head change
+  starts a fresh world model, so it is correctly SKIPPED then and first
+  applies the launch after. A reshaped stored policy (stage D growth, sensor
+  change) is refused before any copy. Verified in the real Doom loop both
+  ways. `tests/_policy_features_smoke.py`. Kickstarting (a KL pull toward the
+  old policy) remains an untested alternative.
+- **KICKSTARTING, built as the comparison arm (2026-10-17, OFF):** resume
+  component `policy_kickstart` makes the stored actor a FROZEN TEACHER; the
+  policy starts fresh and PPO adds w x KL(teacher || student), w decaying
+  linearly to 0 over `loop.policy_kickstart.updates`, then the teacher is
+  dropped. Gated on world_model like policy_features. Not in any resume list
+  until the live comparison (fresh vs features vs kickstart) decides.
+  Contracts in `_policy_features_smoke` F.
+- **`GATE OVERDUE: 'learned_options'` on Doom — investigated (2026-10-17):
+  Doom can NEVER mint a learned skill.** Goal discovery triggers only on
+  spikes of the game's EXTRINSIC reward (`achievement_goals._is_spike`), and
+  Doom pays 0 by design; and a slot without a Minecraft effect key
+  (`break_<blk>`, from `mine_*` counters) is refused at mint time as a
+  `discovered_N` fossil. So the whole skill/option system is Minecraft-only
+  — a violation of the one-learning-process rule (§1). The alarm itself was
+  false: it fired on an EMPTY bank, pointing at competence/probation gates.
+  Fixed so far (telemetry only): an empty bank now reports a separate
+  `skills_minted` gate, `learned_options` closes only when skills exist; and
+  the learned-slot index is recomputed every decision (it was cached at the
+  first act(), so skills bound later were never counted — also in Minecraft).
+  `tests/_skills_gate_smoke.py`.
+  **CHOSEN DESIGN (user, 2026-10-18), NOT built yet — full plan with
+  pre-registered decision rules in `docs/research/res-005-skill-discovery.md`. Minecraft uses
+  the SAME trigger and keys in the universal brain (owner's choice); its
+  `mine_*` counters become the evaluation answer key. Step 0 (measure the
+  trigger on recorded Doom play) runs with training PAUSED:**
+  - **Trigger = surprise x agency**, identical in every game: a spike of
+    world-model surprise (unclamped KL(posterior || prior), z-scored against
+    the stream's running baseline) that the agent's OWN action caused (the
+    action-conditioned prior differs from the action-averaged one). Life
+    boundaries, respawns and rewinds excluded. Replaces the extrinsic-reward
+    spike (`achievement_goals._is_spike`), which never fires in Doom.
+  - **Acceptance = both:** (1) a game-agnostic LATENT EFFECT KEY — a
+    cluster of the before->after latent change at the trigger, `effect_N`,
+    replacing `break_<blk>`; the fossil guard keeps refusing `discovered_N`
+    but admits `effect_*`; `required_effects` derived from the keys seen
+    instead of hard-coded "break". (2) PROBATION for every learned skill:
+    keep it only if invoking it reproduces its effect above chance within K
+    attempts, else retire the slot (so junk cannot fossilise).
+  - **Order:** measure first — grade the trigger on recorded Doom play against
+    an engine answer key (kills, pickups, doors/switches, damage, exits;
+    evaluation only) vs noise (flicker, monsters moving) — then build behind a
+    config switch, both stepping bodies via one helper, contracts, and a live
+    run on main in Doom AND Minecraft.
+
+### Stage C, batch 12 and the warm-start comparison (main, 2026-10-18)
+
+Full tables in `docs/research/res-004-rssm-size-experiment.md`. One seed each, real-time Doom.
+- **Stage C (40 min each, fresh brains):** tiny x 8 collected **2.4x** the
+  experience of live x 2 at 3.4 vs 5.6 GB, and its world model generalised
+  (fresh/train 1.18) where live x 2 memorised (2.32); medium x 4 had the
+  lowest fresh-data loss (0.0091). Behaviour did NOT separate: 0 exits
+  anywhere, ~55 deaths per stream-hour in every arm. Cost of 8 streams:
+  7 decisions/s per stream instead of 12.
+- **Batch 12 at live x 2: NOT adopted.** +70 % frames trained per frame
+  collected, but WORSE on fresh data (0.0178 vs 0.0141 over the same 9
+  segments), more memorising, +24 % acting latency, +0.4 GB. With 2 streams
+  the bottleneck is data, not training compute.
+- **Warm start (30 min each from the same brain, reward changed at the
+  resume):** policy_features died 2.5x less (52 vs 128 / 123 deaths/h) and
+  farmed less (11 FARM? flags vs 54 / 20); its feature layers stayed near
+  the source (0.375 vs ~1.41 for a fresh init) with a fresh head. Kickstart =
+  fresh, because the 40-minute teacher was itself near uniform (KL 0.02
+  nats) — it needs a long-trained teacher to be judged. Kept: policy_features
+  ON, kickstart OFF. One seed.
+- **A NEW universal brain starts at tiny x 8** (owner, 2026-10-18):
+  `universal.initial_scale` in `configs/universal.yaml`, applied only at the
+  launch (`compose_run_config.py --record-scale`) when there is no scale file
+  and no saved world model, then recorded in `brain_universal/scale.json` —
+  editing it never resizes an existing brain. The scale record now carries
+  the ENCODER width too (without it "tiny" built live's 768-wide encoder, ~6x
+  the measured tiny), and `grow_brain.py` keeps it. `main` already had a
+  (live-size, pre-fix) brain, so its `scale.json` was written by hand at
+  tiny x 8; the old world model is refused at resume and a fresh tiny one
+  starts. **Deploy before launching**: the old composer ignores the encoder
+  width. `_growth_smoke` I.
+- **Three bugs this run found, all fixed:**
+  1. **Episodic novelty paid EXACTLY 0 on the GPU** — `_view_key` called
+     `np.asarray` on a CUDA tensor row inside a bare `except`, returning
+     None. Every Stage C arm ran without it (imagination took 84-91 %). It had
+     only ever run on CPU. Now takes tensors and warns once
+     (`_no_engine_reward_smoke` G uses a tensor that refuses `np.asarray`).
+  2. **The income lines/resets were Minecraft-gated** (§4.2 above).
+  3. **The autoscaler advanced its own state in advice mode**, so a live x 2
+     run logged "live x 3 -> live x 4". Only an actuated change moves it now
+     (`_autoscaler_smoke` G2).
+- **With episodic working, it is 66-96 % of Doom income** at
+  `episodic_weight: 0.07` (Mac repro 94-96 % in the first segments; main
+  W_fresh 66-74 %, measured before the ledger fix) and the farm detector
+  flagged loops at +0.03/step. Dominant, not proven farmed — watch it on
+  the first live run before trusting the weight.
+
+### Mock deployment on `main` (2026-10-18)
+
+The whole Actions path, run by hand against a SEPARATE root
+(`~/mock_deploy/devai` on `main`, venv symlinked, a copy of the real brain),
+so `/workspace/devai` is never touched: `ci` on Linux in a fresh python3.10
+venv built exactly as `ci.yml` does, from a git commit of the files a push
+would carry (`git ls-files -co --exclude-standard`); `deploy` =
+`scripts/deploy_skybot.sh` with only the root path swapped, run from that
+checkout; `host` launch / stop / status = the workflow step bodies, root
+swapped (`SKYBOT_ROOT` for launcher + supervisor). The scripts live in the
+session scratchpad, not the repo. Measured: CI tiers 452-465 s of the
+1800 s step limit, core smokes ~60 s; deploy 19-21 s; launch to a live agent
+26 s; stop 196 s; RSS 9.2-9.6 GB steady (peak 11.2 GB at a resume), 4.2 GB
+minimum free; 5.4 steps/s per stream (43.7 transitions/s, vs 57.1 in the
+Stage C harness).
+Found and fixed:
+- **Replay budget undercount** (§6): 5.6 GB held under "2.0 GB". The
+  universal brain now sets `world_model.buffer_growth` to 5.5 GB / 0.35 so
+  it keeps the replay every Stage C arm trained with, truthfully (verified
+  live: reserved == held == 5.25 GB). **Enabling Minecraft in the universal
+  brain adds two Java clients (~5 GB): lower it to 2 first.**
+- **`launch_skybot.sh` restarted `ollama serve`** right after stopping it
+  for a VLM-off config (0 procs before, 1 after); also printed a stray `0`
+  (`pgrep -c ... || echo 0`).
+- **`deploy_skybot.sh` printed `MAIN_USER`'s real value** (the host login)
+  into the public Actions log; now prints the variable's name.
+- **`host → status`** said `socat bridge DOWN` and `java clients: 0 (want
+  2)` for a Doom-only brain, counted 2 "restarts" per launch, and printed
+  nothing (not even its fallback) when crashes.log / dmesg were clean.
+- **`_brain_mirror_smoke` 17 depended on the test machine's free disk**
+  (`main`'s /tmp is a 7.5 GB tmpfs < MIN_FREE_GB 20); free space is now
+  injected unless a contract asks for the real guard (G).
+Seen, NOT changed: the ledger ALARMs `DOMINANT source=episodic` (80-89 %)
+from segment 3 on — the episodic weight is the owner's call;
+`_foundation_ab_verify_smoke` asserts runtime < 60 s (31.7 s on `main`,
+58.7 s on an idle Mac, red when the Mac runs two suites at once); CI pins
+torch 2.6.0 CPU while `venv_mc` runs 2.11.0+cu128 (the "mirrors the host"
+comment in `ci.yml` is only true for numpy); the autoscaler's fresh-loss
+window is not persisted, so every relaunch waits 8 segments (~27 min) for a
+verdict; the progress block still prints Minecraft-only lines (`Chop
+budget`, `Reach`, `Pitch`) in Doom.
+
+### Stage D actuation, run for real (mock root on `main`, 2026-10-18)
+
+Fresh brain (seeded tiny x 8 from `universal.initial_scale`, verified),
+`infra.autoscaler.actuate: true` in the mock config only. Live it stays OFF.
+- **The actuated path works end to end:** 40 min in, the loop wrote
+  `runlogs/SCALE_RESTART` and stopped (replay 71k saved in 10 s), the
+  supervisor logged `kind=scale` and relaunched 2 s later, `grow_brain
+  --apply-pending` ran, `scale.json` and the composed config followed, and
+  the brain resumed (world model, familiarity, replay, policy features).
+- **A real tiny -> small grow** (request written by hand, same format,
+  through the real launcher): verified function-preserving (max |diff|
+  6.6e-7 recon, 2.9e-6 continue), backups kept, resumed at small x 7 with no
+  loss spike (fresh 0.0073-0.011 vs ~0.015 before), z-info 26 -> 36 nats,
+  same 5.4-5.6 decisions/s per stream, 3.4 GB VRAM, 9.2 GB RSS. The encoder
+  stays 128 wide (growth resizes the RSSM only; the ladder's small is 256).
+- **What a resize COSTS (by design, not fixed):** after a GROW the whole
+  policy restarts fresh — `policy_features` is refused because the latent
+  widened (512 -> 1088). After ANY relaunch the action head + critic are
+  fresh. A stream cut drops the removed stream's saved replay (5k of 71k).
+- **Fixed (autoscaler.py, `_autoscaler_smoke` E + G3, all three red on the
+  old code):** (1) the cooldown did not survive the restart that applied the
+  change — every launch reset it, so a verdict could follow after 8
+  segments, not 16; `autoscale.json` state is now read back at launch.
+  (2) "memorising at the max stream count" at the smallest model asked for
+  FEWER streams (the VRAM/latency fallback) — less data, more memorising;
+  live it turned tiny x 8 into tiny x 7. Now: shrink, or hold at the
+  smallest. (3) the gap was ONE segment's (it swung 0.62 -> 1.72 between
+  neighbours); now the window's average.
+- **Not fixed:** `total_timesteps` restarts at 0 on every launch (the run
+  after a 106k-step brain checkpointed "at 7168 timesteps");
+  `progress_curiosity` works around it, but the spatial-memory validity
+  `age = max(0, total_timesteps - rec["step"])` (loop ~11927) makes old
+  records look new if they outlive the run.
+
+### Why the policy was near random, and the fixes (2026-10-18/19)
+
+Full diagnosis and the pre-registered live test: `docs/assurance/ass-003-policy-learning.md`
+(ASS-003). Doom entropy of 2.7 "of 3.87" was **97-98 % of uniform** over the
+16 real actions (the readout divided by ln 48). Causes, all fixed behind
+switches (off = old behaviour; Minecraft and every synchronous game
+byte-identical), all built and tested on the Mac, **none yet confirmed on a
+live run**:
+- **Real-time action lag (the main cause).** ViZDoom and Player return the
+  frame the PREVIOUS action produced, so replay, the world model, inverse
+  dynamics, curiosity's action gate (attribution 0.0076) and PPO all paired
+  each interval with the wrong action. `realtime_credit.*` +
+  `core/realtime_credit.py`: executed-action labels, the policy sees the
+  state its action will start in, PPO is paid one interval later
+  (`_realtime_credit_smoke`; `tools/replay_lag_probe.py` finds the shift in
+  any saved replay).
+- **PPO:** the KL stop is judged on the whole rollout (it fired on the first
+  noisy 32 rows); masked logits no longer count toward the logit cap; the
+  bootstrap value gets proprio; distillation is skipped when its weight is
+  negligible (Adam cancels the scale) and masked to executable actions
+  (`_ppo_fixes_smoke`). New telemetry: I(S;A) on a fixed probe, KL from the
+  first policy, actor grad norm over applied updates, freeze trip point.
+- **Reward:** the intrinsic weight no longer anneals toward an extrinsic
+  reward the game never pays; the 7 scout streams use stream 0's reward
+  function; the farm damp keys on the view, not the engine position.
+- **Persistence:** `policy_full` restores the whole policy when the reward
+  fingerprint is unchanged; a grow carries the policy; `lifetime_timesteps`
+  survives relaunches; a stream cut keeps its replay; one replay write per
+  stop; the entropy readout uses the valid-action maximum.
+**Live result (2026-10-20, `main`, 5 runs of 120 min; full table in ASS-003):**
+the lag probe finds -1 on 8/8 streams with the fixes off and 0 on 8/8 with
+them on, in two seeds; action attribution 0.15-0.20 vs 0.02; state
+dependence I(S;A) 0.23-0.32 vs 0.14-0.19; entropy over valid actions 0.87
+vs 0.92-0.94; the intrinsic weight stays 0.7 (OFF fell to 0.53); the
+policy survives a relaunch. **Behaviour did NOT improve consistently** (ON
+better in seed 1, not in seed 0; no exits, still MAP01), so do not claim
+better play. The first ON run also exposed a scout-imagination crash
+(9,515 tracebacks, bonus silently 0), fixed and tested. Next question:
+whether the objective rewards anything action-dependent enough (episodic
+novelty is still 80-90 % of income).
+
 ### Still unproven on `main` (do these before trusting the player path)
 
-`tools/player_spike.py` (P0: grab ≥ 30 fps, key latency, XTest relative
-mouse, audio); openbox decorations cropping the 640×480 grab; PulseAudio for
+~~`tools/player_spike.py`~~ **PASSED on main 2026-10-17** (grab 10,212/s,
+key latency 27 ms, mouse 8.9 px, audio non-silent, 26 % CPU / 172 MB per
+game; run from a login shell, so audio under the supervisor is still
+unverified); openbox decorations cropping the 640×480 grab; PulseAudio for
 a non-root `skybot` after ssh exits (`loginctl show-user skybot -p Linger`);
 `/usr/games` on the supervisor's PATH; RAM/VRAM for 2 MC + 2 Doom streams on
 16 GB / 8 GB; the dead-stream heal against a real engine death; Steam and
@@ -502,5 +885,12 @@ browser launchers have only been tested against fakes.
   `$MAIN_HOST` in five messages (`launch with: ... <address> ...`) — they now
   print the variable's NAME. Never `echo` a host value in anything a workflow
   runs. Old run logs that show it can be deleted from the Actions tab.
-- A failed Actions run cannot be read from the Mac (no `gh` CLI, and `main`
-  is not reachable from it): ask for the step log.
+- A failed Actions run cannot be read from the Mac (no `gh` CLI): ask for
+  the step log. **`main` is reachable from the Mac as `<host-login>@<MAIN_HOST>` (login in CLAUDE.local.md)
+  only when the user has added the Mac's key** (temporary, 2026-10-17);
+  `skybot@` is refused. Deploy does NOT manage `authorized_keys` — a removed
+  node1 key must be re-added by hand, or deploy fails at "host reachable".
+- **Experiments on `main` run from an isolated copy** (`~/size_exp/code`,
+  rsynced from the Mac), never by editing `/workspace/devai` outside deploy.
+- `_incident_bundle_smoke` **passes on `main`** (Linux `flock`), confirming
+  the Mac failure is the missing `flock` only.

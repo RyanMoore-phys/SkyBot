@@ -140,7 +140,12 @@ def main() -> None:
     loop_src = open("developmental_ai/core/developmental_loop.py").read()
     imag = loop_src[loop_src.index("IMAGINATION CURIOSITY"):]
     imag = imag[:imag.index("EXTERNAL CURIOSITY")]
-    assert "_augment(" in imag, (
+    # the policy is built by _imagination_policy_fn since 2026-10-18 (one
+    # helper shared by every stream's imagination), so look there too
+    _h = loop_src[loop_src.index("def _imagination_policy_fn"):]
+    _h = _h[:_h.index("\n    def ", 10)]
+    assert "_augment(" in imag or ("_imagination_policy_fn(" in imag
+                                   and "_augment(" in _h), (
         "the imagination policy does not augment the actor input with the "
         "goal broadcast — this is the 49152-vs-49250 shape bomb")
     assert "_prep_knowledge(" in imag, \
@@ -252,6 +257,30 @@ def main() -> None:
         f"{ceiling}) — the baseline is being recomputed per probe")
     print(f"  D. cost bounded: {CountingWM.calls} rollout calls / {N} "
           f"probes (ceiling {ceiling}), baseline live")
+
+    # ---- E. A SCOUT'S IMAGINATION POLICY RUNS (2026-10-20) -----------------
+    # The scouts call _imagination_policy_fn(None, stream): no knowledge
+    # vector. The actor input is [latent, proprio, gated_knowledge], so
+    # leaving the last part out raised "mat1 and mat2 shapes cannot be
+    # multiplied (8x985 and 1083x512)" on EVERY call -- 9,515 swallowed
+    # tracebacks and a silent 0 bonus in the ON arm of the live run (ASS-003).
+    import types
+    from developmental_ai.core.developmental_loop import DevelopmentalAI
+    from developmental_ai.policy.actor_critic import StandaloneActorCritic
+    LAT, PRO, KN, NA = 40, 7, 9, 5
+    pol = StandaloneActorCritic(
+        obs_dim=LAT, action_dim=NA, hidden_dim=16, device="cpu",
+        knowledge_dim=KN, arch="rssm", enc_dim=LAT, proprio_dim=PRO)
+    fake = types.SimpleNamespace(
+        policy=pol, action_dim=NA,
+        world_model=None, pixel_obs=True,
+        _cur_proprio_t=lambda stream: torch.zeros(1, PRO))
+    fn = DevelopmentalAI._imagination_policy_fn(fake, None, 3)
+    out = fn(torch.zeros(2, LAT))
+    assert out.shape == (2, NA) and torch.allclose(out.sum(-1), torch.ones(2)), \
+        out.shape
+    print("  E. a scout's imagination policy (no knowledge vector) runs: "
+          "one-hot actions over the width the actor reads")
 
     print(f"[imagination-curiosity-smoke] ALL PASS: boredom-gated "
           f"(busy={b_busy}), never-zero (bored={b_bored:.4f}, "

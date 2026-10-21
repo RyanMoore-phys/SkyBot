@@ -1,6 +1,6 @@
 """Universal-brain wiring in the loop and the ops path.
 
-Born 2026-10-11 (docs/UNIVERSAL_GAMES.md). The loop has TWO live collection
+Born 2026-10-11 (docs/architecture/arc-004-universal-games.md). The loop has TWO live collection
 bodies plus an unwired third (CLAUDE.md 4.2); an edit that lands in one and
 not the other is silent. This pins every universal-brain edit by count, and
 exercises the host-side game control end to end in a temp root.

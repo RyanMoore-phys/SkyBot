@@ -1329,11 +1329,15 @@ class OptionExecutor:
                 # competence gate — so that ratio reads 100% forever even if
                 # every learned skill is gated, and cannot show the gate
                 # working. This is the number that can.
-                if self._learned_idx is None:
-                    self._learned_idx = np.array(
-                        [P + s for s, b in enumerate(self.bank.slots)
-                         if b is not None and not b.get("scripted")],
-                        dtype=int)
+                # RECOMPUTED EVERY DECISION (2026-10-17). This was cached on the
+                # first act() and never invalidated, so a bank that was empty at
+                # that moment counted ZERO learned offers forever — every skill
+                # bound later (mint, evict-for-mint, paging) was invisible, and
+                # rebinding left stale indices. A <=48-slot scan is negligible.
+                self._learned_idx = np.array(
+                    [P + s for s, b in enumerate(self.bank.slots)
+                     if b is not None and not b.get("scripted")],
+                    dtype=int)
                 if self._learned_idx.size:
                     _nl = int(mask[self._learned_idx].sum())
                     self.learned_offered_sum += _nl

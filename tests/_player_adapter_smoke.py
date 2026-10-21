@@ -1,6 +1,6 @@
 """The Player Adapter: any game, through a screen, speakers, keyboard, mouse.
 
-Born 2026-10-13 — stage P1 of docs/UNIVERSAL_GAMES.md §11 (plan:
+Born 2026-10-13 — stage P1 of docs/architecture/arc-004-universal-games.md §11 (plan:
 typed-petting-nautilus). User decision: one universal bridge for every game,
 replacing per-game bridges (MineRL) once host-proven. This suite runs the
 whole adapter against FAKE seat/screen/input/audio backends, so every
@@ -198,6 +198,21 @@ def main():
     check(r == 0.0 and not te and not tr and info.get("audio") is not None
           and info["audio"].shape == (2, 32, 16), "D. reward 0.0, sound of that span on info['audio']")
     check(("key", "Up", True) in be.inp.events, "D. the decision is held on the keyboard")
+    # REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py): the frames a
+    # step returns were grabbed while the PREVIOUS slot was held. Each
+    # interval reports which slot that was (before: no key, and the loop
+    # paired these frames with the NEW action).
+    check(info.get("executed_action") == 0 and info.get("held_action") == 1
+          and env.held_action == 1,
+          "D. step(1) after reset: executed_action %s (reset's slot), held %s"
+          % (info.get("executed_action"), info.get("held_action")))
+    time.sleep(0.3)
+    _, _, _, _, ix = env.step(2)
+    check(ix.get("executed_action") == 1 and ix.get("executed_purity", 0) >= 0.9
+          and ix.get("held_action") == 2 and ix.get("interval_tics", 0) >= 7,
+          "D. after a 0.3 s think: executed_action %s, purity %.2f over %s frames"
+          % (ix.get("executed_action"), ix.get("executed_purity", -1),
+             ix.get("interval_tics")))
     time.sleep(0.6)
     fps = (len(seen) - 1) / (seen[-1] - seen[0])
     check(28 <= fps <= 40, "D. viewer fed by the capture thread at %.1f fps" % fps)
@@ -208,6 +223,7 @@ def main():
           "E. a dead game ends the life as a boundary (%s)" % info["why"])
     env.reset()
     check(be.seat.restarts == 1 and env.restarts == 1, "E. reset restarts the game")
+    check(env.held_action == 0, "E. after the boundary the held slot is the no-op")
     env.close()
     bf = FakeBackends(frozen=True)
     envf = adapter(bf, health={"frozen_s": 0.2, "max_restarts_per_hour": 6})

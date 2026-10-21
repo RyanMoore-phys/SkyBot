@@ -1,4 +1,4 @@
-"""Python/native numerical parity (plan Stage 12 items 5-6; NATIVE_RUNTIME.md).
+"""Python/native numerical parity (plan Stage 12 items 5-6; fnd-007-native-runtime.md).
 
 No native code exists yet. This is the test TEMPLATE a future Rust/PyO3
 port must pass before it may replace its Python reference, and it is

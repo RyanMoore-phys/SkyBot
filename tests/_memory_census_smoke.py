@@ -21,11 +21,13 @@ Contracts:
        DevelopmentalAI that has run the live body (_collect_segment).
     B. Replay bytes are EXACT: every column of every stream equals the sum of
        its blocks' `.nbytes`, counted here independently of the census.
-    C. Budget-vs-actual is reported and EXPLAINED from code: actual minus the
-       live streams' reservations equals (initial block per stream) +
-       (proprio column of every grown block), to the byte. Falsified by
-       checking the undercount is nonzero — a census that reported actual ==
-       reserved would be repeating the budget's claim, not measuring.
+    C. Budget-vs-actual is reported and EXPLAINED from code. Until
+       2026-10-18 actual exceeded the reservations by (initial block per
+       stream) + (proprio column of every grown block) -- 5.6 GB held under a
+       "2.0 GB" budget by 8 Doom streams on `main`. Both are now counted, so
+       the budget's reservation EQUALS the bytes this test counts itself
+       from the blocks (B), and the census's code-derived reservation equals
+       both. Not an echo: the actual side is summed here, independently.
     D. The object walk finds the world model and the policy as nn.Modules,
        with param bytes equal to the modules' own parameter nbytes, and finds
        their optimizers' state.
@@ -251,22 +253,23 @@ def test_budget_accounting(rec, ai):
     acc, bud = rp["accounting"], rp["budget"]
     assert bud["reserved_bytes"] == MEMORY_BUDGET.reserved
     assert bud["reserved_not_by_live_streams"] == 0, bud
-    init = sum(s["columns"][c]["first_block_bytes"]
-               for s in rp["streams"] for c in s["columns"])
     grows = sum(s["grow_events"] for s in rp["streams"])
     assert grows >= 2, "each stream should have grown once"
-    prop = sum(s["grow_events"] * BLOCK * s_obj.proprio_dim * 4
-               for s, s_obj in zip(rp["streams"], ai.replay_buffer.streams))
-    assert acc["undercount_bytes"] == init + prop, (acc, init, prop)
-    assert acc["unexplained_bytes"] == 0, acc
-    assert acc["undercount_bytes"] > 0, \
-        "census reports actual == reserved: it is echoing the budget"
-    assert acc["actual_bytes"] == bud["reserved_bytes"] + \
-        acc["undercount_bytes"]
-    print(f"  C. budget reserved {bud['reserved_bytes']:,} B vs actual "
-          f"{acc['actual_bytes']:,} B; undercount {acc['undercount_bytes']:,}"
-          f" = initial blocks {init:,} + proprio-in-grows {prop:,}, "
-          f"unexplained 0")
+    assert any(s_obj.proprio_dim for s_obj in ai.replay_buffer.streams), \
+        "no proprio column: the former proprio undercount is not exercised"
+    # actual, counted HERE from the blocks (independent of the census)
+    truth = sum(b.nbytes for s_obj in ai.replay_buffer.streams
+                for c in ("observations", "actions", "rewards", "dones",
+                          "priorities", "restarts", "proprio")
+                if getattr(s_obj, c, None) is not None
+                for b in getattr(s_obj, c)._blocks)
+    assert acc["actual_bytes"] == truth, (acc, truth)
+    assert bud["reserved_bytes"] == truth, \
+        ("budget reservation != bytes actually held", bud, truth)
+    assert acc["undercount_bytes"] == 0 and acc["unexplained_bytes"] == 0, acc
+    print(f"  C. budget reserved {bud['reserved_bytes']:,} B == actual "
+          f"{truth:,} B counted from the blocks ({grows} grows + first "
+          f"blocks); undercount 0, unexplained 0")
 
 
 def test_modules(rec, ai):

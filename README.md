@@ -14,9 +14,9 @@ No demonstrations, no videos, no recipe book, no reward for things a human
 thinks are important. It gets pixels and buttons, and has to find out what
 they do.
 
-[Architecture](docs/ARCHITECTURE.md) ·
-[Replication](docs/REPLICATION.md) ·
-[Operations](docs/OPERATIONS.md) ·
+[Architecture](docs/architecture/arc-001-architecture.md) ·
+[Replication](docs/operations/ops-006-replication.md) ·
+[Operations](docs/operations/ops-005-operations.md) ·
 [Incident record](CLAUDE.md)
 
 </div>
@@ -88,7 +88,7 @@ flowchart LR
 ```
 
 Everything above is owned by one loop, `core/developmental_loop.py`. See
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for streams, subsystems and the
+[`docs/architecture/arc-001-architecture.md`](docs/architecture/arc-001-architecture.md) for streams, subsystems and the
 full reward structure.
 
 ---
@@ -128,8 +128,8 @@ survive occlusion, and what does it pay while the agent does nothing?
 |---|---|---|
 | Python 3.9+ | everything | use a venv; system Python lacks the deps |
 | PyTorch | everything | CPU is enough for the test suites |
-| MineRL + Java | training | built from source; see [`docs/MINERL_BUILD.md`](docs/MINERL_BUILD.md) |
-| A Minecraft (Paper) server | training | see [`docs/GAME_SERVER.md`](docs/GAME_SERVER.md) |
+| MineRL + Java | training | built from source; see [`docs/operations/ops-003-minerl-build.md`](docs/operations/ops-003-minerl-build.md) |
+| A Minecraft (Paper) server | training | see [`docs/operations/ops-002-game-server.md`](docs/operations/ops-002-game-server.md) |
 | NVIDIA GPU, 8 GB+ | training | see [Hardware](#hardware) |
 | Ollama | optional | serves the local VLM for symbol grounding |
 
@@ -157,7 +157,7 @@ A **contract** failure means a design claim stopped holding — those docstrings
 name the live incident and the measured numbers, and one going red is a
 finding, not a chore.
 
-Training does not run on a laptop. See **[`docs/REPLICATION.md`](docs/REPLICATION.md)**.
+Training does not run on a laptop. See **[`docs/operations/ops-006-replication.md`](docs/operations/ops-006-replication.md)**.
 
 ---
 
@@ -181,19 +181,24 @@ roughly 77 days. Spend better hardware on throughput first.
 
 ## Documentation
 
-| read this | for |
+Start with the [documentation control index](docs/README.md), which is the
+register of canonical documents, their status, naming rules, and maintenance
+requirements.
+The index links to the [security policy](docs/security/sec-001-security-policy.md),
+[contributor and change guide](docs/governance/gov-007-contributor-and-change-guide.md),
+[decision records](docs/decisions/), and [claims and evidence register](docs/governance/gov-005-claims-evidence-register.md).
+
+| collection | use it for |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how the organism is wired — streams, subsystems, reward structure |
-| [`docs/REPLICATION.md`](docs/REPLICATION.md) | standing it up from bare machines |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | running it, reading status, crashes, backups |
-| [`docs/MONITORING.md`](docs/MONITORING.md) | the two metric stacks and how to extend them |
-| [`docs/GAME_SERVER.md`](docs/GAME_SERVER.md) | the Minecraft server side — version bridge, RCON, tailnet ACL |
-| [`docs/MINERL_BUILD.md`](docs/MINERL_BUILD.md) | why the MineRL build is the way it is; read when provisioning fails |
-| [`docs/TESTING_PLAN.md`](docs/TESTING_PLAN.md) | how any of it gets proven |
-| [`docs/PERSPECTIVE_LEARNING.md`](docs/PERSPECTIVE_LEARNING.md) | learning 3D structure from 2D motion |
-| [`docs/PLURALITY_ROADMAP.md`](docs/PLURALITY_ROADMAP.md) | richer observation structure, phases 1–7 |
-| [`docs/GENERAL_INFRASTRUCTURE.md`](docs/GENERAL_INFRASTRUCTURE.md) | domain-independent redesign |
-| [`CLAUDE.md`](CLAUDE.md) | **the incident record** — recurring bug classes, each paid for by a failed run |
+| [`docs/governance/`](docs/governance/) | research roadmap, next objectives, audit findings, and improvement planning |
+| [`docs/architecture/`](docs/architecture/) | system design, flow maps, infrastructure, and universal-game architecture |
+| [`docs/operations/`](docs/operations/) | replication, deployment, runtime operations, CI, and monitoring |
+| [`docs/assurance/`](docs/assurance/) | evaluation protocols, audits, system reports, and verification plans |
+| [`docs/research/`](docs/research/) | current research questions, proposals, and experiment plans |
+| [`docs/foundation/`](docs/foundation/) | assumptions, A/B protocol, milestones, and telemetry inventories |
+| [`docs/decisions/`](docs/decisions/) | accepted design decisions and their consequences |
+| [`docs/security/`](docs/security/) | security policy, threat model, and reporting process |
+| [`CLAUDE.md`](CLAUDE.md) | agent-facing working rules and the chronological incident record |
 
 If you read only one supporting document, make it `CLAUDE.md`. It is written
 for coding agents working on this repo, but it is the most useful thing here
@@ -217,11 +222,22 @@ tests/                standalone contract + unit suites
 scripts/              provisioning, deploy, launch, exporters
 docker/               CI runner and monitoring stacks
 docs/                 everything above
+  governance/         controlled plans, objectives, audits
+  architecture/       system and integration design
+  operations/          setup and runtime procedures
+  assurance/           protocols, audits, and reports
+  research/             proposals and experiment plans
+  foundation/           shared assumptions, contracts, and registers
+  decisions/            durable architecture decision records
+  security/             security policy and threat model
 ```
 
 ---
 
 ## Contributing
+
+See the controlled [contributor and change guide](docs/governance/gov-007-contributor-and-change-guide.md)
+for documentation, evidence, decision, and security practices.
 
 CI runs on GitHub-hosted runners for every push and pull request. Deployment
 workflows run on a self-hosted runner and are gated to the upstream repository

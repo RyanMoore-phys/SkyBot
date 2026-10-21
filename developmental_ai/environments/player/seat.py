@@ -1,6 +1,6 @@
 """A seat: one virtual screen, one pair of speakers, one running game.
 
-docs/UNIVERSAL_GAMES.md §11. Every Player Adapter stream gets its own seat:
+docs/architecture/arc-004-universal-games.md §11. Every Player Adapter stream gets its own seat:
 
     Xvfb :<display>          the game's screen (nothing else lives on it)
     PulseAudio null sink     the game's speakers (PULSE_SINK for the game)

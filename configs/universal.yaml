@@ -1,4 +1,4 @@
-# SkyBot's UNIVERSAL BRAIN contract — docs/UNIVERSAL_GAMES.md §3.1.
+# SkyBot's UNIVERSAL BRAIN contract — docs/architecture/arc-004-universal-games.md §3.1.
 #
 # Deep-merged over configs/minecraft_skybot.yaml (the tuned learner) by
 # tools/compose_run_config.py, then the enabled games are added as streams.
@@ -9,6 +9,14 @@
 # started makes the saved brain unloadable — decide those deliberately.
 
 universal:
+  # tools/grow_brain.py records the world model's current size (and stream
+  # count) here; tools/compose_run_config.py builds that size at every launch
+  scale_file: brain_universal/scale.json
+  # A NEW brain (no scale file, no saved world model) starts here; the launch
+  # records it in scale_file, so editing this never resizes an existing brain.
+  # tiny x 8 = the Stage C start (user, 2026-10-18): 2.4x the experience of
+  # live x 2 at 3.4 GB, the world model generalising (docs/research/res-004-rssm-size-experiment.md).
+  initial_scale: {size: tiny, streams: 8}
   enabled: true
   # SkyBot's controller width. Minecraft uses 28, Doom 16, a Game Boy ~10,
   # SNES/Genesis ~16. Set generously ONCE: growing it later changes the
@@ -51,19 +59,142 @@ sensors:
     # in every game.
     - tempo
 
+# POSTERIOR-COLLAPSE FIX (2026-10-17, measured on main; rssm.py compute_loss).
+# The live world model's latent carried 0.00-0.01 nats per frame: the
+# reconstruction term was a MEAN over 49,152 pixel values, too weak to make z
+# carry anything. `sum` weights it as DreamerV3 does; `embed` stops the
+# inverse-dynamics head reading the action back out of h_{t+1}. The legacy
+# Minecraft brain keeps the old model (these keys are absent there).
+# A world-model checkpoint from before this change is REFUSED cleanly at
+# resume (the inverse head changed width), so the universal world model
+# starts fresh once — the rest of the brain resumes as usual.
+# ONE LEARNING PROCESS FOR EVERY GAME (CLAUDE.md §1, 2026-10-17). `coverage`
+# (engine player position) and `gaze` (engine pitch) read values no player can
+# see; both are OFF for the whole universal brain — Minecraft included — and
+# replaced by episodic novelty (curiosity/episodic_novelty.py), computed from
+# the agent's own view in every stream of every game. Chosen by the user from
+# a graded comparison on real Doom play (docs/research/res-004-rssm-size-experiment.md).
+curiosity:
+  coverage_weight: 0.0
+  gaze_weight: 0.0
+  episodic_weight: 0.07       # coverage's old weight: same scale, legal signal
+  episodic:
+    k: 10
+    capacity: 2000            # views remembered per stream per life
+
+world_model:
+  recon_reduction: sum
+  inverse_input: embed
+  # REPLAY CEILING, NOW TRUE (2026-10-18). The budget used to ignore each
+  # stream's first block and the proprio column, so the base "2 GB" let
+  # tiny x 8 hold 5.6 GB -- the replay every Stage C arm trained with. Now
+  # that 2 GB means 2 GB, this keeps that measured amount instead of cutting
+  # it 2.8x unmeasured. Doom-only on main: agent RSS 9.5 GB of 16 GB, steady.
+  # ENABLING MINECRAFT HERE ADDS TWO JAVA CLIENTS (~5 GB): lower this to 2
+  # first, or the box runs out of RAM (configs/minecraft_skybot.yaml budget).
+  buffer_growth:
+    max_ram_frac: 0.35        # the fraction caps first (0.15 x 16 GB = 2.4)
+    hard_max_gb: 5.5
+  # one optimizer kernel per step instead of several per tensor: +11 % frames
+  # trained per second on main at the same memory (rssm.py; CUDA only)
+  fused_adam: true
+
+# REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py). A real-time game
+# (Doom, any Player game) never waits: step(a_t) returned a frame made by
+# a_{t-1}'s buttons and every learner paired it with a_t. On: transitions are
+# labelled with the EXECUTED action, the policy reads the state its action
+# will start in (one prior step through the held action), and a PPO row is
+# paid for the interval its own action drove. Synchronous games (Minecraft)
+# are unaffected either way. `legacy_replay`: what to do with a real-time
+# buffer saved before this fix (lagged labels): relabel | keep | drop.
+# `bootstrap_proprio`: the segment-end V(s_last) reads the body sense the
+# values it is compared with were computed with (it read zeros).
+realtime_credit:
+  enabled: true
+  policy_lookahead: true
+  ppo_delay: true
+  legacy_replay: relabel
+  bootstrap_proprio: true
+
 loop:
   log_dir: ./brain_universal/logs          # checkpoints/ lives under this
+  # the base list + policy_features (lists REPLACE in the composer, so the
+  # whole list is repeated). policy_features (2026-10-17): the PPO policy's
+  # feature layers resume, its action head and critic start fresh, and
+  # exploration is boosted — only when world_model restored too (gated).
+  resume_components:
+    - world_model
+    - symbolic_decoder
+    - glue_layer
+    - knowledge_graph
+    - perception
+    - familiarity
+    - magnet
+    - replay_buffer
+    # policy_full (2026-10-18) REPLACES policy_features: the WHOLE policy
+    # (head, critic, Adam, mixer schedule) resumes when policy_meta.json
+    # shows the same reward fingerprint and every tensor fits; otherwise it
+    # falls back to the features-only path with the boost below. The bare
+    # `policy` stays refused by name.
+    - policy_full
+  policy_features_boost:     # the fallback path only (reward or shape changed)
+    factor: 3.0              # entropy coefficient x3 at the first update...
+    updates: 20              # ...decaying linearly to x1 over 20 PPO updates
+# PPO fixes found 2026-10-18 (why the Doom policy stayed ~97 % uniform);
+# every key here is off in configs/minecraft_skybot.yaml, so the legacy brain
+# is unchanged. See developmental_ai/policy/actor_critic.py and ASS-003
+# (docs/assurance/ass-003-policy-learning.md); tests/_ppo_fixes_smoke.py.
+policy:
+  logit_bound_valid_only: true   # the 5.0 logit range counts valid actions only
+  kl_check: rollout              # trust region on the whole rollout, not 32 rows
+  kl_check_every: 32             # minibatch steps between whole-rollout KL checks
+  hold_intrinsic_without_extrinsic: true   # no anneal toward a reward never earned
+  # every stream's PPO row paid by the same game-agnostic terms as stream 0
+  # (view novelty, imagination, habituation, empowerment, farm damp), each
+  # with its own state — 7 of 8 rows at tiny x 8 are scout rows
+  # (_scout_mixed_reward; ASS-003 docs/assurance/ass-003-policy-learning.md)
+  scouts_same_reward: true
+dream_training:
+  distill_min_weight: 0.05       # Adam cancels eff_w; below this, no step
+  distill_masked: true           # distil over executable primitives only
 skill_bank:
   storage_dir: ./brain_universal/skill_bank
 infra:
   # consequence/anticipation state is LEARNED and per-brain; decision traces
   # and advisor files follow it here.
   log_dir: brain_universal/infra
+  # the farm detector keys on the perceptual cell of the frame in view, not
+  # the engine's position cell (info.world.cell) — no engine read in the
+  # universal brain's reward (CLAUDE.md §10). Legacy default: engine.
+  farm_key: view
+  # WORLD-MODEL SIZE x STREAM COUNT (infra/autoscaler.py, 2026-10-17).
+  # RECOMMENDS ONLY — one `infra/autoscale:` line per segment and
+  # brain_universal/infra/autoscale.json; nothing grows or shrinks the model
+  # yet (stage D of docs/research/res-004-rssm-size-experiment.md). Holds while the latent is
+  # collapsed (z < z_min_nats), which is where the live model was measured.
+  autoscaler:
+    enabled: true
+    window: 8                 # segments of fresh-data loss before a verdict
+    cooldown_segments: 16
+    plateau_rel: 0.02         # < 2 % improvement over the window = plateau
+    gap_up: 1.15              # fresh/train at or below: out of room -> grow
+    gap_down: 1.5             # at or above: memorising -> more data
+    replay_ratio_high: 512    # frames trained per new frame (live is ~200)
+    z_min_nats: 1.0
+    vram_cap: 0.85
+    min_streams: 2            # compose refuses fewer (the unwired body, §4.2)
+    max_streams: 8
+    # STAGE D ACTUATION — OFF until host-proven. On: a non-hold decision
+    # writes runlogs/SCALE_RESTART and stops gracefully; the supervisor
+    # relaunches (kind=scale, not a crash) and the launcher resizes the brain
+    # with tools/grow_brain.py (grow exact + verified; shrink relearned and
+    # accepted only within tolerance) before composing the new size.
+    actuate: false
 foundation:
   shadow:
     root: brain_universal/foundation_shadow
 
-# ACTING NEVER WAITS FOR WORLD-MODEL TRAINING (docs/UNIVERSAL_GAMES.md §10 R2).
+# ACTING NEVER WAITS FOR WORLD-MODEL TRAINING (docs/architecture/arc-004-universal-games.md §10 R2).
 # The trainer trains its own copy and publishes into the one SkyBot acts on
 # every `publish_every` gradient steps (and at the end of every block).
 async_wm:

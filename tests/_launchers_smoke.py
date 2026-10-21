@@ -1,6 +1,6 @@
 """Player Adapter launchers: any game — an executable, a Steam game, a web page.
 
-Born 2026-10-14 (docs/UNIVERSAL_GAMES.md §11.1). User decision: the Player
+Born 2026-10-14 (docs/architecture/arc-004-universal-games.md §11.1). User decision: the Player
 Adapter must launch Steam games and browser games as well as plain
 executables. Each launcher has a failure mode that would be silent on the
 host, so each is a contract here:

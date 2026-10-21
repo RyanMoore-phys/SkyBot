@@ -1,4 +1,4 @@
-"""Craftax integration smoke (NEXT_OBJECTIVES.md — the deeper env).
+"""Craftax integration smoke (gov-002-next-objectives.md — the deeper env).
 
 Runs on the TRAINING HOST ONLY (Craftax needs Python 3.10+ and JAX). Verifies the full
 Craftax-Symbolic pipeline bottom-up:

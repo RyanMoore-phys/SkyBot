@@ -1,6 +1,6 @@
 """SkyBot's controller for the Player Adapter: slots -> keys, buttons, mouse.
 
-docs/UNIVERSAL_GAMES.md §11 (Player Adapter). A game YAML lists controller
+docs/architecture/arc-004-universal-games.md §11 (Player Adapter). A game YAML lists controller
 slots; each slot is what SkyBot HOLDS while that slot is its decision:
 
     - {}                                   # slot 0: release everything

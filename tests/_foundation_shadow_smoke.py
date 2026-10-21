@@ -226,7 +226,7 @@ def test_source():
                  b.index("futs = [self._env_pool.submit(envs[e_i].step"),
                  b.index(tt),
                  b.index("self.replay_buffer.add("),
-                 b.rindex("self.policy.store_transition("),
+                 b.rindex("self._ppo_store("),   # via CreditDelay since 2026-10-18
                  b.index(AFTER),
                  b.index("obs_list[e_i] = next_obs_list[e_i]")]
         assert order == sorted(order), (name, order)

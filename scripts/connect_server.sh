@@ -6,7 +6,7 @@
 #     -> starts tailscaled in USERSPACE mode and prints an approval URL.
 #        Open it in a browser signed into YOUR tailnet, approve "devai-training host",
 #        then (recommended) tag it tag:devai in the admin console so the ACL
-#        cages it to only the game port. See docs/SERVER_CONNECTION.md.
+#        cages it to only the game port. See docs/operations/ops-002-game-server.md.
 #
 #   Phase 1, NON-INTERACTIVE (CI):
 #        bash scripts/connect_server.sh login --authkey tskey-auth-...

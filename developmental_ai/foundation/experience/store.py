@@ -14,7 +14,7 @@ WHAT THIS IS, AND WHAT IT IS NOT
     not allow background experiments to silently alter the active learner's
     replay"). Offline consumers that FIT parameters (a Stage 6 mechanism
     fitted on stored experience) read through `learning_view()`, which is
-    the dev split only. See docs/foundation/EXPERIENCE_RECONCILIATION.md.
+    the dev split only. See docs/foundation/fnd-004-experience-reconciliation.md.
 
 LAYOUT (root/)
     STORE.json       identity, store format, split spec, budget (written once)

@@ -31,6 +31,18 @@ on:
         default: core
 
 jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Check documentation integrity
+        run: python tools/check_docs.py
+
   smoke:
     # DEFAULTS TO A CLEAN GITHUB RUNNER ON PURPOSE, unlike deploy.yml/host.yml.
     # This job needs NO secrets and never touches the training host, so it gains nothing
@@ -98,8 +110,10 @@ jobs:
         run: |
           python -m pip install -q --upgrade pip wheel setuptools
           # CPU build: the default index pulls ~2.5 GB of CUDA wheels a CPU
-          # runner can never use. Same 2.6.0 as the host's 2.6.0+cu124.
-          pip install -q "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
+          # runner can never use. 2.11.0 = the host's venv_mc (2.11.0+cu128,
+          # measured on `main` 2026-10-18; this pin had stayed at 2.6.0 from
+          # the rented host, so CI tested a torch nobody runs).
+          pip install -q "torch==2.11.0" --index-url https://download.pytorch.org/whl/cpu
           # NO crafter, NO minigrid (removed 2026-09-02). They are OTHER
           # training environments (configs/crafter.yaml, minigrid_doorkey.yaml)
           # and have nothing to do with deploying SkyBot to a Minecraft
@@ -112,7 +126,7 @@ jobs:
                         "pillow==12.3.0" "scipy==1.15.3" "matplotlib==3.10.9" \
                         "tqdm==4.70.0" "imageio==2.37.4" "psutil==7.2.2" \
                         scikit-learn
-          # UNIVERSAL BRAIN, DOOM (2026-10-11, docs/UNIVERSAL_GAMES.md).
+          # UNIVERSAL BRAIN, DOOM (2026-10-11, docs/architecture/arc-004-universal-games.md).
           # Same pin as provision_host.sh STAGE 4d. libopenal1 so the audio
           # contract runs for real (ViZDoom's sound buffer is silent without
           # it); fetch_roms.sh places Freedoom from the wheel and verifies its
@@ -131,7 +145,7 @@ jobs:
           print("gymnasium", gymnasium.__version__)
           # Guard the MIRROR, not a guessed value: these must match the training host.
           assert numpy.__version__ == "2.2.6", f"numpy drifted to {numpy.__version__}"
-          assert torch.__version__.startswith("2.6.0"), f"torch drifted to {torch.__version__}"
+          assert torch.__version__.startswith("2.11.0"), f"torch drifted to {torch.__version__}"
           PY
           # FULL RESOLVE, printed every run. The failing suites pass on the training host
           # (Linux, py3.10, torch 2.6.0, numpy 2.2.6) both on GPU and with
@@ -217,6 +231,15 @@ jobs:
               tests/_launchers_smoke.py
               tests/_game_install_smoke.py
               tests/_dead_stream_smoke.py
+              tests/_no_engine_reward_smoke.py
+              tests/_autoscaler_smoke.py
+              tests/_posterior_collapse_smoke.py
+              tests/_growth_smoke.py
+              tests/_policy_features_smoke.py
+              tests/_skills_gate_smoke.py
+              tests/_replay_budget_smoke.py
+              tests/_realtime_credit_smoke.py
+              tests/_ppo_fixes_smoke.py
             )
             # DELIBERATELY EXCLUDED, each for a reason:
             #   _options_smoke     builds a Crafter env — wrong environment

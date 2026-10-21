@@ -102,7 +102,7 @@ echo "=== STAGE 1c: Tailscale + socat (OPTIONAL — external-server play) ==="
 # tailscale runs USERSPACE (a rented GPU host containers expose no /dev/net/tun), so a
 # socat bridge makes the tunnel transparent to the java client. The `tailscale
 # up` LOGIN is interactive (device approval) and CANNOT be scripted — it is a
-# manual step, see scripts/connect_server.sh + docs/SERVER_CONNECTION.md.
+# manual step, see scripts/connect_server.sh + docs/operations/ops-002-game-server.md.
 if ! which tailscale >/dev/null 2>&1; then
   curl -fsSL https://tailscale.com/install.sh | $SUDO sh || \
     echo "WARN: tailscale install failed (external-server play unavailable)"
@@ -383,7 +383,7 @@ echo "=== STAGE 4b3: drop MCP-Reborn stat-name debug spam from logs/mc_*.log ===
   || echo "  WARN: log-filter patch did NOT apply — mc_*.log will grow ~GB/day"
 
 echo "=== STAGE 4d: universal games — Doom (ViZDoom + Freedoom, OpenAL for sound) ==="
-# docs/UNIVERSAL_GAMES.md. Non-fatal like 4b3: a box that cannot install Doom
+# docs/architecture/arc-004-universal-games.md. Non-fatal like 4b3: a box that cannot install Doom
 # must still run Minecraft, and the launcher REFUSES a Doom-enabled launch
 # with a message naming what is missing, so nothing trains half-installed.
 #  * libopenal1: ViZDoom's audio buffer is SILENT without it (measured on a
@@ -399,7 +399,7 @@ echo "=== STAGE 4d: universal games — Doom (ViZDoom + Freedoom, OpenAL for sou
   || echo "  WARN: Doom did NOT fully install — the launcher refuses Doom until the Doom action's install succeeds"
 
 echo "=== STAGE 4e: Player Adapter (any game via screen/speakers/keys/mouse) ==="
-# docs/UNIVERSAL_GAMES.md §11. Non-fatal like 4d: the launcher refuses a
+# docs/architecture/arc-004-universal-games.md §11. Non-fatal like 4d: the launcher refuses a
 # player-adapter game with the missing piece named. Xvfb/openbox are STAGE 1.
 #  * pulseaudio: each seat's own null sink = the game's speakers
 #  * chocolate-doom: the first game proven on the adapter (stage P1)

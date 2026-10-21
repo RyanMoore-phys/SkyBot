@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install what a game needs, from the LAN game depot first, the internet second.
 
-docs/UNIVERSAL_GAMES.md §12. Runs ON THE HOST (scripts/game_ctl.sh <game>
+docs/architecture/arc-004-universal-games.md §12. Runs ON THE HOST (scripts/game_ctl.sh <game>
 install). Everything it does is declared in the game's YAML, so a new game
 needs a YAML, not a new branch in a shell script:
 
@@ -219,7 +219,7 @@ class Installer:
         if absent:
             raise InstallError(
                 f"{absent} not in the depot's debs/. Download them once and drop "
-                f"them into the RUNNER's depot debs/ folder (docs/OPERATIONS.md, "
+                f"them into the RUNNER's depot debs/ folder (docs/operations/ops-005-operations.md, "
                 f"'Game depot'); the next install copies them here")
         if self.run(self.sudo(["apt-get", "install", "-y", "-q"] + self.apt_opts()
                               + paths)) != 0:
@@ -268,7 +268,7 @@ class Installer:
             if not s or not os.path.exists(s):
                 raise InstallError(
                     f"{dest} is missing and the depot has no files/{src}. Put the "
-                    f"game files in the RUNNER's depot at files/{src} (docs/OPERATIONS.md, "
+                    f"game files in the RUNNER's depot at files/{src} (docs/operations/ops-005-operations.md, "
                     f"'Game depot') and re-run install")
             if self.dry:
                 log(f"files: would copy files/{src} -> {dest}")

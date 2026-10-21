@@ -2,7 +2,7 @@
 
 WHAT IS CLAIMED
 
-    "improvement plan.md" Stage 8: connect the existing motion, slot and
+    "gov-004-improvement-plan.md" Stage 8: connect the existing motion, slot and
     spatial components through the state-belief interface; persistent
     identity with uncertain correspondence, occlusion, appearance change,
     births/deaths; alternative state families; bounded split/merge with

@@ -6,7 +6,7 @@ runlogs/STOP (`terminate called without an active exception`, rc 134) and the
 host froze 22 s later, down ~41 h. supervise_skybot.sh logged it as a "clean
 stop": all it could see was "pid gone + STOP present". The exit code died
 with the process, the run log was rotated by the next launch, and the kernel
-log never left the box (docs/foundation/TELEMETRY_INVENTORY_OPS.md 2.1).
+log never left the box (docs/foundation/fnd-009-telemetry-inventory-operations.md 2.1).
 
 This suite runs the REAL supervise_skybot.sh, launch_skybot.sh (with only its
 PREFLIGHT region stripped -- tailscale/socat/java/ollama checks cannot pass
@@ -388,8 +388,44 @@ def main():
         print("  I. second supervisor refused (rc 3, no launch, no rotation); lock frees when holder dies")
     finally:
         for r in roots:
+            _reap(r)
             shutil.rmtree(r, ignore_errors=True)
     print("[%s] ALL PASS" % NAME)
+
+
+def _reap(root):
+    """Kill every process a root left behind BEFORE deleting it.
+
+    Contract I leaves its agent holding on purpose ("its agent lives on"),
+    released by a `release` file — but rmtree deleted that file's directory
+    first, so the agent held forever in a deleted cwd. Found on `main`
+    (2026-10-18): three such fake `run_minecraft.py` processes from passing
+    runs, each enough to make launch_skybot.sh's `pgrep run_minecraft[.]py`
+    refuse a REAL launch with "run alive" (a latch, CLAUDE.md §4.1)."""
+    import signal
+    pids = set()
+    try:
+        pids.add(int(open(os.path.join(root, "runlogs", "skybot_run.pid")).read().strip()))
+    except (OSError, ValueError):
+        pass
+    if os.path.isdir("/proc"):                      # Linux: anything whose cwd is here
+        real = os.path.realpath(root)
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                try:
+                    if os.path.realpath(os.readlink("/proc/%s/cwd" % d)).startswith(real):
+                        pids.add(int(d))
+                except OSError:
+                    pass
+    elif shutil.which("lsof"):                       # macOS: no /proc
+        r = subprocess.run(["lsof", "-t", "+D", root], capture_output=True, text=True)
+        pids.update(int(x) for x in r.stdout.split() if x.isdigit())
+    pids.discard(os.getpid())
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":

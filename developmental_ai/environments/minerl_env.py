@@ -1191,10 +1191,12 @@ class MineRLEnvAdapter(gym.Env):
                 # lateral is that rotated a quarter turn. Getting this sign
                 # wrong is the episodic-bearing bug this repo already shipped
                 # once, so tests/_sensor_bus_smoke.py pins it by cases.
-                _r = float(np.radians(float(_yw)))
-                _fx, _fz = -float(np.sin(_r)), float(np.cos(_r))
-                out["move_fwd"] = _dxz[0] * _fx + _dxz[1] * _fz
-                out["move_lat"] = _dxz[0] * _fz - _dxz[1] * _fx
+                # forward / RIGHT from the one shared projection. This was
+                # `lat = dx*fz - dz*fx`, LEFT-positive, while dead reckoning
+                # and the occupancy map read right-positive (2026-10-17).
+                from developmental_ai.sensors.heading import body_components
+                out["move_fwd"], out["move_lat"] = body_components(
+                    _dxz[0], _dxz[1], float(_yw), "minecraft")
             # ---- DEAD RECKONING (roadmap G3) ----------------------------
             # Integrated from the body-relative components ABOVE, never from
             # the engine's absolute position. Origin is wherever the episode
@@ -2442,7 +2444,7 @@ class MineRLEnvAdapter(gym.Env):
             # the swing streak lives on the adapter, not in `world` — fold it
             # in so the agent can FEEL sustained effort (see PROPRIO_KEYS)
             _w["attack_run"] = float(self._attack_run)
-            # TEMPO (2026-10-11, docs/UNIVERSAL_GAMES.md §10): the game time
+            # TEMPO (2026-10-11, docs/architecture/arc-004-universal-games.md §10): the game time
             # this decision covered. MineRL is synchronous, so it is always
             # action_repeat client ticks at Minecraft's 20 ticks/s -- reported
             # anyway so the one brain's `tempo` sense means the same thing in

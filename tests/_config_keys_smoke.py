@@ -54,12 +54,15 @@ CFG = os.path.join("configs", "minecraft_skybot.yaml")
 # Keys the loop reads that are DELIBERATELY absent from the live config.
 # Each needs a reason. Anything not here and not in the YAML is a typo.
 OPTIONAL = {
+    "realtime_credit": "universal-brain block (core/realtime_credit.py); absent = "
+                       "off, which keeps the legacy brain and synchronous "
+                       "games byte-identical",
     "glue": "glue-layer block; absent means the defaults, and the live run "
             "has never configured it",
     "seed": "absent means a random seed, which is what a lifelong run wants",
     "symbolic_decoder": "the pixel-gated decoder is off in this config; the "
                         "block is only read when it is on",
-    "universal": "the universal-brain block (docs/UNIVERSAL_GAMES.md) exists "
+    "universal": "the universal-brain block (docs/architecture/arc-004-universal-games.md) exists "
                  "only in configs/universal.yaml and the run configs composed "
                  "from it; absent = the legacy Minecraft-only brain, which is "
                  "exactly what this config is",

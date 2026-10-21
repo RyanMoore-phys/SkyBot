@@ -34,7 +34,7 @@ Contracts:
     C. The dwell cost lands in the EXTRINSIC channel — the intrinsic one is
        zeroed inside a GUI, which would erase the cost entirely.
     D. THE TERM RUNS ON STREAM 0 WITHOUT THE VISION SCAFFOLD (2026-10-03,
-       docs/foundation/BASELINE_AUDIT.md §3). The stream-0 dwell block sat
+       docs/foundation/fnd-003-baseline-audit.md §3). The stream-0 dwell block sat
        INSIDE `if not use_dream_actor and self.vision_scaffold is not None:`
        in BOTH live bodies, and the live config runs `llm.vision.enabled:
        false` — so the one stream PPO trains on paid NO dwell cost (measured

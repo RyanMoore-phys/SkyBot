@@ -1,4 +1,4 @@
-"""Crafter → Gymnasium adapter (NEXT_OBJECTIVES.md #1 — the richer env).
+"""Crafter → Gymnasium adapter (gov-002-next-objectives.md #1 — the richer env).
 
 Crafter (Hafner, 2021): 2D open-ended survival with a 22-achievement tech
 tree. Obs IS the game render — (64, 64, 3) uint8 HWC — and the action space

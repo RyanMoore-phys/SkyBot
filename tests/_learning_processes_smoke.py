@@ -42,7 +42,7 @@ from developmental_ai.infra.progress_curiosity import (
 LOOP = os.path.join('developmental_ai', 'core', 'developmental_loop.py')
 EVAL = os.path.join('developmental_ai', 'core', 'evaluation.py')
 LIVE_CALL = ('intrinsic = self._curiosity_reward(\n'
-             '                obs_t, action_tensor, next_obs_t, extra_error=_fr,\n'
+             '                obs_t, _ex_tensor, next_obs_t, extra_error=_fr,\n'
              '                ended=dones, invalid=[bool(restarted[i]) or bool(\n'
              '                    (step_infos[i] or {}).get("env_restarted")) '
              'for i in range(n)])')

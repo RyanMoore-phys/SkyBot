@@ -106,6 +106,7 @@ class RewardMixer:
         return_ratio_cap: float = 0.0,
         ret_ema_alpha: float = 1e-4,
         min_intrinsic_scale: float = 0.1,
+        hold_without_extrinsic: bool = False,
     ):
         self.intrinsic_weight = intrinsic_weight
         self.extrinsic_weight = extrinsic_weight
@@ -150,6 +151,41 @@ class RewardMixer:
         self.min_intrinsic_scale = float(min_intrinsic_scale)
         self._int_ema = 0.0
         self._ext_ema = 0.0
+        # ---- NO TASK, NO ANNEAL (2026-10-18) -----------------------------
+        # The anneal shifts weight from curiosity to the task reward. In a
+        # game whose extrinsic reward is 0 BY DESIGN (Doom in the universal
+        # brain: no engine reads), that shift moved weight onto a stream that
+        # is always 0 — w_int fell ~0.005 per segment (0.695 -> 0.649 in 10
+        # segments on main) toward ZERO total reward after ~8 h, with nothing
+        # to replace it. With this on, the weights are held until the first
+        # extrinsic reward is ever earned; from then on the anneal runs as
+        # before. One rule for every game: a game that pays a task reward
+        # anneals, one that does not keeps its drive. Off = old behaviour.
+        self.hold_without_extrinsic = bool(hold_without_extrinsic)
+        self._ext_seen = False
+
+    def state_dict(self) -> Dict[str, Any]:
+        """Everything the schedule has learned, for a full-policy resume
+        (2026-10-18): before this a relaunch reset the weights to their
+        config values while the policy kept training."""
+        return {"intrinsic_weight": float(self.intrinsic_weight),
+                "extrinsic_weight": float(self.extrinsic_weight),
+                "step_count": int(self.step_count),
+                "solve_ema": float(self._solve_ema),
+                "annealing": bool(self.annealing),
+                "int_ema": float(self._int_ema),
+                "ext_ema": float(self._ext_ema),
+                "ext_seen": bool(self._ext_seen)}
+
+    def load_state_dict(self, st: Dict[str, Any]) -> None:
+        self.intrinsic_weight = float(st.get("intrinsic_weight", self.intrinsic_weight))
+        self.extrinsic_weight = float(st.get("extrinsic_weight", self.extrinsic_weight))
+        self.step_count = int(st.get("step_count", self.step_count))
+        self._solve_ema = float(st.get("solve_ema", self._solve_ema))
+        self.annealing = bool(st.get("annealing", self.annealing))
+        self._int_ema = float(st.get("int_ema", self._int_ema))
+        self._ext_ema = float(st.get("ext_ema", self._ext_ema))
+        self._ext_seen = bool(st.get("ext_seen", self._ext_seen))
 
     def mix(self, intrinsic_reward: float, extrinsic_reward: float,
             update_stats: bool = True) -> float:
@@ -188,6 +224,8 @@ class RewardMixer:
             a = self._ret_ema_alpha
             self._int_ema = (1 - a) * self._int_ema + a * i_abs
             self._ext_ema = (1 - a) * self._ext_ema + a * e_abs
+            if e_abs > 1e-8:
+                self._ext_seen = True
         scaled = float(intrinsic_reward)
         if (self.target_ratio > 0.0
                 and self._ext_ema > 1e-8 and self._int_ema > 1e-8):
@@ -222,6 +260,8 @@ class RewardMixer:
         is a no-op until ``start_anneal()`` fires at the EXPLORE->EXPLOIT
         milestone — so intrinsic weight is held high throughout exploration.
         """
+        if self.hold_without_extrinsic and not self._ext_seen:
+            return          # no task reward has ever been earned: keep the drive
         if self.adaptive_gating:
             # Signal-driven anneal (active from the start, independent of the
             # milestone gate): the more reliably extrinsic reward is being earned,
@@ -499,14 +539,33 @@ class StandaloneActorCritic:
         max_env_steps_per_update: int = 0,
         max_rows_per_update: int = 0,
         rollout_uint8: bool = False,
+        logit_bound_valid_only: bool = False,
+        kl_check: str = "minibatch",
+        kl_check_every: int = 32,
     ):
         assert arch in self.ARCHS, f"unknown policy arch {arch!r}"
+        assert kl_check in ("minibatch", "rollout"), f"unknown kl_check {kl_check!r}"
         self.obs_dim = obs_dim
         self.action_dim = action_dim
         self.gamma = gamma
         self.gae_lambda = gae_lambda
         self.clip_range = clip_range
         self.entropy_coef = entropy_coef
+        # EXPLORATION BOOST after a feature-only resume (2026-10-17): the
+        # entropy coefficient starts at `factor` x and decays linearly back to
+        # 1 x over `updates` PPO updates (see start_entropy_boost). 1.0 / 0 =
+        # off, so every existing caller is byte-identical.
+        self._ent_boost_factor = 1.0
+        self._ent_boost_total = 0
+        self._ent_boost_left = 0
+        # KICKSTARTING (Schmitt et al. 2018; 2026-10-17): a frozen copy of the
+        # OLD policy as teacher; the PPO loss adds w x KL(teacher || student)
+        # with w decaying linearly to 0 over `updates` PPO updates, after
+        # which the teacher is dropped. Off (None) by default.
+        self._teacher = None
+        self._ks_w0 = 0.0
+        self._ks_total = 0
+        self._ks_left = 0
         self.value_coef = value_coef
         # ---- MINIBATCHING (2026-08-02) -----------------------------------
         # `policy.batch_size` shipped in every config from the start and had
@@ -557,6 +616,32 @@ class StandaloneActorCritic:
         # become certain, so gradient and sampling always remain.
         # 0.0 = off = byte-identical for every config that omits it.
         self.logit_range = float(logit_range or 0.0)
+        # ---- THE BOUND COUNTS ONLY ACTIONS THAT EXIST (2026-10-18) -------
+        # The spread was measured over ALL head columns before masking: a
+        # Doom stream's head is 72 wide (48 primitive slots + 24 option
+        # slots) and 56 of them are masked on every Doom row, yet their
+        # logits — untrained, and pulled up by the 48-way distillation —
+        # counted toward the 5.0 budget and could squeeze the 16 live ones.
+        # With this on, mean/spread are taken over the row's VALID actions
+        # (mask applied first); identical when nothing is masked. The
+        # unmasked acting path is bounded the same way, so acting and
+        # training agree (it used to skip the bound while train_step applied
+        # it). Off = old behaviour exactly.
+        self.logit_bound_valid_only = bool(logit_bound_valid_only)
+        # ---- WHERE THE TRUST REGION IS MEASURED (2026-10-18) -------------
+        # "minibatch" (old): k3 KL of the 32 rows just stepped on, tested
+        # after every minibatch; the FIRST noisy 32-row estimate above
+        # target_kl froze the actor, so a segment moved ~0.02 nats and the
+        # live Doom policy stayed ~97 % uniform. "rollout": the k3 KL of the
+        # current policy against the act-time policy over the WHOLE rollout,
+        # every `kl_check_every` minibatch steps and at each epoch end —
+        # the quantity the trust region is about, not a 32-row sample of it.
+        # The minibatch KL stays as a diagnostic (max reported).
+        self.kl_check = str(kl_check)
+        self.kl_check_every = max(1, int(kl_check_every))
+        # fixed policy probe for the I(S;A) / drift readout (measurement
+        # only; captured at the first update of the process, never saved)
+        self._probe = None
         self.last_approx_kl = 0.0
         self.last_epochs_run = 0
         # PPO diagnostics of the most recent update (see COLLECT_STATS).
@@ -863,7 +948,8 @@ class StandaloneActorCritic:
             self._value_clamp_n += int(v.numel())
         return symexp(_c)
 
-    def _bound_logits(self, logits: torch.Tensor) -> torch.Tensor:
+    def _bound_logits(self, logits: torch.Tensor,
+                      mask: Optional[torch.Tensor] = None) -> torch.Tensor:
         """Cap the SPREAD of the action logits, preserving their order.
 
         Rescales (not clips) so relative preferences are kept intact and only
@@ -877,9 +963,24 @@ class StandaloneActorCritic:
         MUST be applied identically when ACTING and when TRAINING, or the
         stored log_probs would not match the ones PPO recomputes and every
         importance ratio would be wrong.
+
+        `mask` (bool, broadcastable to logits) is used only when
+        logit_bound_valid_only is on: the centre and spread are then taken
+        over the valid columns; masked columns are rescaled too but the
+        caller masks them out afterwards anyway.
         """
         if self.logit_range <= 0.0:
             return logits
+        if self.logit_bound_valid_only and mask is not None:
+            m = mask.to(torch.bool).expand_as(logits)
+            n = m.sum(dim=-1, keepdim=True).clamp_min(1)
+            mean = (logits * m).sum(dim=-1, keepdim=True) / n
+            _c = logits - mean
+            big = torch.finfo(logits.dtype).max
+            hi = _c.masked_fill(~m, -big).max(dim=-1, keepdim=True).values
+            lo = _c.masked_fill(~m, big).min(dim=-1, keepdim=True).values
+            _scale = torch.clamp(self.logit_range / (hi - lo + 1e-8), max=1.0)
+            return _c * _scale
         _c = logits - logits.mean(dim=-1, keepdim=True)
         _spread = (_c.max(dim=-1, keepdim=True).values
                    - _c.min(dim=-1, keepdim=True).values)
@@ -1048,11 +1149,20 @@ class StandaloneActorCritic:
                 # masked meta-head (options): sample from the renormalized
                 # distribution over VALID actions only
                 feats = self.actor.shared(aug)
-                logits = self._bound_logits(self.actor.action_head(feats))
+                _raw = self.actor.action_head(feats)
                 mask_t = torch.as_tensor(
                     np.asarray(action_mask, dtype=bool),
-                    device=logits.device).reshape(1, -1)
+                    device=_raw.device).reshape(1, -1)
+                logits = self._bound_logits(_raw, mask_t)
                 logits = logits.masked_fill(~mask_t, -1e9)
+                dist = torch.distributions.Categorical(logits=logits)
+                action = (logits.argmax(dim=-1) if deterministic
+                          else dist.sample())
+                log_prob = dist.log_prob(action)
+            elif self.logit_bound_valid_only and not self.continuous:
+                # bounded exactly as train_step bounds it (see __init__)
+                logits = self._bound_logits(
+                    self.actor.action_head(self.actor.shared(aug)))
                 dist = torch.distributions.Categorical(logits=logits)
                 action = (logits.argmax(dim=-1) if deterministic
                           else dist.sample())
@@ -1253,6 +1363,167 @@ class StandaloneActorCritic:
         if self.rollout_taus:
             return int(sum(self.rollout_taus))
         return len(self.rollout_obs)
+
+    def start_entropy_boost(self, factor: float, updates: int) -> None:
+        """Explore harder for the first `updates` PPO updates after resuming
+        only the feature layers: the action head is fresh, and a fresh head
+        on trained features would otherwise commit fast (the measured history
+        of this project is entropy collapse, not too much exploration)."""
+        self._ent_boost_factor = max(1.0, float(factor))
+        self._ent_boost_total = self._ent_boost_left = max(0, int(updates))
+
+    def effective_entropy_coef(self) -> float:
+        if self._ent_boost_left <= 0 or self._ent_boost_total <= 0:
+            return float(self.entropy_coef)
+        frac = self._ent_boost_left / self._ent_boost_total
+        return float(self.entropy_coef) * (1.0 + (self._ent_boost_factor - 1.0) * frac)
+
+    def start_kickstart(self, actor_state: Dict, weight: float, updates: int) -> None:
+        """Make the stored OLD actor a frozen teacher. Refuses (ValueError)
+        before changing anything if its shapes do not match this policy."""
+        import copy as _copy
+        live = self.actor.state_dict()
+        bad = [k for k, v in actor_state.items()
+               if k not in live or tuple(v.shape) != tuple(live[k].shape)]
+        if bad or set(live) - set(actor_state):
+            raise ValueError(f"kickstart teacher: shape/key mismatch {bad[:3]} — "
+                             f"refusing before copy")
+        t = _copy.deepcopy(self.actor)
+        t.load_state_dict(actor_state)
+        for q in t.parameters():
+            q.requires_grad_(False)
+        t.eval()
+        self._teacher = t
+        self._ks_w0 = max(0.0, float(weight))
+        self._ks_total = self._ks_left = max(0, int(updates))
+
+    def kickstart_weight(self) -> float:
+        if self._teacher is None or self._ks_left <= 0 or self._ks_total <= 0:
+            return 0.0
+        return self._ks_w0 * self._ks_left / self._ks_total
+
+    def load_features(self, state_dict: Dict) -> Dict[str, str]:
+        """Resume ONLY the representation: actor.shared.*, the knowledge
+        conditioner, and a conv encoder if the policy owns one. The action
+        head and the critic stay freshly initialised — they hold the old
+        reward's preferences, which is exactly what made a full resume a
+        latch (entropy collapse under a changed reward). Refuses BEFORE any
+        copy on an arch or shape mismatch. Returns what was loaded/skipped."""
+        sd_arch = state_dict.get("arch", "conv" if "encoder" in state_dict else "flat")
+        if sd_arch != self.arch:
+            raise ValueError(f"policy features: arch stored={sd_arch} live={self.arch}")
+        actor_sd = {k: v for k, v in (state_dict.get("actor") or {}).items()
+                    if k.startswith("shared.")}
+        live = self.actor.state_dict()
+        if not actor_sd:
+            raise ValueError("policy features: checkpoint has no actor.shared layers")
+        bad = [k for k, v in actor_sd.items()
+               if k not in live or tuple(v.shape) != tuple(live[k].shape)]
+        if bad:
+            raise ValueError(f"policy features: shape/key mismatch {bad[:3]} — the "
+                             f"input changed (world-model size?); refusing before copy")
+        plan = {"actor.shared": "loaded"}
+        cond = state_dict.get("conditioner")
+        cond_ok = (self.conditioner is not None and cond is not None and all(
+            k in self.conditioner.state_dict()
+            and tuple(v.shape) == tuple(self.conditioner.state_dict()[k].shape)
+            for k, v in cond.items()))
+        enc = state_dict.get("encoder")
+        enc_ok = (self.encoder is not None and enc is not None and all(
+            k in self.encoder.state_dict()
+            and tuple(v.shape) == tuple(self.encoder.state_dict()[k].shape)
+            for k, v in enc.items()))
+        # every check passed: copy
+        self.actor.load_state_dict({**live, **actor_sd})
+        if cond_ok:
+            self.conditioner.load_state_dict(cond)
+            plan["conditioner"] = "loaded"
+        elif self.conditioner is not None:
+            plan["conditioner"] = "fresh (absent or reshaped)"
+        if enc_ok:
+            self.encoder.load_state_dict(enc)
+            plan["encoder"] = "loaded"
+        plan["action_head"] = "fresh"
+        plan["critic"] = "fresh"
+        return plan
+
+    def load_full(self, state_dict: Dict,
+                  optimizer_state: Optional[Dict] = None) -> Dict[str, str]:
+        """Resume the WHOLE policy — actor (incl. action head), critic,
+        conditioner, a conv encoder, and Adam's moments if given.
+
+        Only for a checkpoint written under the SAME reward function (the
+        loop checks a reward fingerprint before calling this; see
+        DevelopmentalAI._reward_fingerprint). The rule that refuses the bare
+        `policy` component exists because a converged head resumes its
+        optimum under a reward that has since changed; with the reward
+        unchanged that optimum is still the right one, and throwing it away
+        on every relaunch (deploy, crash, scale restart) was what kept the
+        head and critic perpetually fresh.
+
+        Every shape is checked BEFORE any copy; a mismatch raises ValueError
+        and nothing changes. A critic in a different value space is refused
+        too (the features-only path handles that case). The optimizer state
+        is loaded only if its parameter groups match; otherwise Adam starts
+        fresh and the plan says so."""
+        sd_arch = state_dict.get("arch", "conv" if "encoder" in state_dict else "flat")
+        if sd_arch != self.arch:
+            raise ValueError(f"policy full: arch stored={sd_arch} live={self.arch}")
+        if state_dict.get("value_space") != self.value_space:
+            raise ValueError(f"policy full: value_space stored="
+                             f"{state_dict.get('value_space')} live={self.value_space}")
+
+        def _check(name, sd, mod):
+            if mod is None:
+                return
+            if sd is None:
+                raise ValueError(f"policy full: checkpoint has no {name}")
+            live = mod.state_dict()
+            bad = [k for k, v in sd.items()
+                   if k not in live or tuple(v.shape) != tuple(live[k].shape)]
+            missing = sorted(set(live) - set(sd))
+            if bad or missing:
+                raise ValueError(f"policy full: {name} shape/key mismatch "
+                                 f"{(bad + missing)[:3]}; refusing before copy")
+
+        _check("actor", state_dict.get("actor"), self.actor)
+        _check("critic", state_dict.get("critic"), self.critic)
+        _check("conditioner", state_dict.get("conditioner"), self.conditioner)
+        if self.encoder is not None:
+            _check("encoder", state_dict.get("encoder"), self.encoder)
+        # every check passed: copy
+        self.actor.load_state_dict(state_dict["actor"])
+        self.critic.load_state_dict(state_dict["critic"])
+        plan = {"actor": "loaded", "critic": "loaded"}
+        if self.conditioner is not None:
+            self.conditioner.load_state_dict(state_dict["conditioner"])
+            plan["conditioner"] = "loaded"
+        if self.encoder is not None:
+            self.encoder.load_state_dict(state_dict["encoder"])
+            plan["encoder"] = "loaded"
+        plan["optimizer"] = "fresh"
+        if optimizer_state is not None:
+            try:
+                _groups = optimizer_state.get("param_groups") or []
+                _live = self.optimizer.state_dict()["param_groups"]
+                _params = [p for g in self.optimizer.param_groups
+                           for p in g["params"]]
+                # moments must fit the parameters they belong to (a grown
+                # input layer leaves Adam's exp_avg at the OLD width, and
+                # torch would only fail at the first step)
+                _fits = all(
+                    int(i) < len(_params) and all(
+                        tuple(t.shape) == tuple(_params[int(i)].shape)
+                        for k, t in (st or {}).items()
+                        if torch.is_tensor(t) and t.dim() > 0)
+                    for i, st in (optimizer_state.get("state") or {}).items())
+                if ([len(g["params"]) for g in _groups]
+                        == [len(g["params"]) for g in _live]) and _fits:
+                    self.optimizer.load_state_dict(optimizer_state)
+                    plan["optimizer"] = "loaded"
+            except Exception as _e:   # weights are in; Adam simply restarts
+                logger.warning("policy full: optimizer state not loaded (%s)", _e)
+        return plan
 
     def train_step(self, n_epochs: int = 10,
                    last_value=0.0) -> Dict[str, float]:
@@ -1493,6 +1764,9 @@ class StandaloneActorCritic:
         _mb = int(self.minibatch_size or 0)
         _use_mb = 0 < _mb < _n_rows
         _n_updates = 0
+        _ent_coef = self.effective_entropy_coef()     # boosted after a feature resume
+        _ks_w = self.kickstart_weight()               # > 0 only while kickstarting
+        _ks_sum, _ks_n = 0.0, 0
         _stop = False
         _epochs_run = 0
         # ACTOR-ONLY KL STOP (2026-09-01). The 2026-08-05 rollback of
@@ -1505,6 +1779,27 @@ class StandaloneActorCritic:
         # problem it existed to prevent.
         _actor_frozen = False
         _kl_stopped = False
+        _kl_trip = None          # (epoch, update) where the actor froze
+        _kl_rollout = None       # last whole-rollout k3 KL measured
+        _mb_kl_max = 0.0         # largest per-minibatch k3 KL (diagnostic)
+        # actor grad norms of the steps that actually UPDATED the actor
+        # (2026-10-18, RES-001 in docs/research): last_update_stats reduces
+        # grad_norm_actor over the FINAL epoch only, so 0 there can mean the
+        # actor froze epochs earlier. Device tensors, one sync at the end.
+        _gn_applied = []
+        _rollout_mode = (self.kl_check == "rollout" and _use_mb
+                         and not self.continuous)
+
+        def _rollout_kl() -> float:
+            """k3 KL(act-time policy || current) over EVERY rollout row,
+            no grad, no RNG — the same masked, bounded distribution the
+            update and the acting path use."""
+            lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t,
+                                    masks_t)
+            nl = lp.gather(-1, actions.reshape(-1, 1)).reshape(-1)
+            lr = nl - old_log_probs
+            return float(((lr.exp() - 1.0) - lr).mean().item())
+
         _collect = bool(COLLECT_STATS)
         _st_rows = []   # final-epoch per-minibatch stat tensors (on device)
         _st_vals = []   # final-epoch (pred, target) pairs, value space
@@ -1555,13 +1850,29 @@ class StandaloneActorCritic:
                 features = self.actor.shared(aug)
                 if not self.continuous:
                     logits = self._bound_logits(
-                        self.actor.action_head(features))
+                        self.actor.action_head(features), _msk)
                     if _msk is not None:
                         logits = logits.masked_fill(~_msk, -1e9)
                     dist = torch.distributions.Categorical(logits=logits)
                     new_log_probs = dist.log_prob(_act)
                     entropy = dist.entropy().mean()
+                    _ks_term = 0.0
+                    if _ks_w > 0.0:
+                        # KL(teacher || student) on the SAME input the student
+                        # acted on; the teacher is frozen (no gradient)
+                        with torch.no_grad():
+                            _tl = self._bound_logits(self._teacher.action_head(
+                                self._teacher.shared(aug)), _msk)
+                            if _msk is not None:
+                                _tl = _tl.masked_fill(~_msk, -1e9)
+                            _tlp = torch.log_softmax(_tl, dim=-1)
+                        _slp = torch.log_softmax(logits, dim=-1)
+                        _ks_kl = (_tlp.exp() * (_tlp - _slp)).sum(-1).mean()
+                        _ks_term = _ks_w * _ks_kl
+                        _ks_sum += float(_ks_kl.detach())
+                        _ks_n += 1
                 else:
+                    _ks_term = 0.0
                     mean = self.actor.mean_head(features)
                     std = self.actor.log_std.exp()
                     dist = torch.distributions.Normal(mean, std)
@@ -1604,7 +1915,7 @@ class StandaloneActorCritic:
                     loss = self.value_coef * value_loss
                 else:
                     loss = (policy_loss + self.value_coef * value_loss
-                            - self.entropy_coef * entropy)
+                            - _ent_coef * entropy + _ks_term)
 
                 self.optimizer.zero_grad()
                 loss.backward()
@@ -1624,6 +1935,8 @@ class StandaloneActorCritic:
                 _gn_c = torch.nn.utils.clip_grad_norm_(self._clip_critic,
                                                        max_norm=0.5)
                 self.optimizer.step()
+                if not _actor_frozen:          # this step updated the actor
+                    _gn_applied.append(_gn_a.detach().float().reshape(()))
                 if _collect:
                     try:
                         with torch.no_grad():
@@ -1657,8 +1970,20 @@ class StandaloneActorCritic:
                 with torch.no_grad():
                     _kl = float(((ratio - 1.0) - _logratio).mean().item())
                 self.last_approx_kl = _kl
-                if (self.target_kl > 0.0 and _kl > self.target_kl
+                _mb_kl_max = max(_mb_kl_max, _kl)
+                if _rollout_mode:
+                    # the trust region measured where it lives: the whole
+                    # rollout, every kl_check_every steps (see __init__)
+                    if (self.target_kl > 0.0 and not _actor_frozen
+                            and _n_updates % self.kl_check_every == 0):
+                        _kl_rollout = _rollout_kl()
+                        if _kl_rollout > self.target_kl:
+                            _actor_frozen = True
+                            _kl_stopped = True
+                            _kl_trip = (_epochs_run, _n_updates)
+                elif (self.target_kl > 0.0 and _kl > self.target_kl
                         and not _actor_frozen):
+                    _kl_trip = (_epochs_run, _n_updates)
                     _actor_frozen = True
                     _kl_stopped = True
                     if not _use_mb:
@@ -1674,6 +1999,15 @@ class StandaloneActorCritic:
                 if _n_updates >= _max_updates:
                     _stop = True
                     break
+            # epoch end: one more whole-rollout check if the last minibatch
+            # step did not just make one
+            if (_rollout_mode and self.target_kl > 0.0 and not _actor_frozen
+                    and _n_updates % self.kl_check_every != 0):
+                _kl_rollout = _rollout_kl()
+                if _kl_rollout > self.target_kl:
+                    _actor_frozen = True
+                    _kl_stopped = True
+                    _kl_trip = (_epochs_run, _n_updates)
 
         # Clear rollout buffer
         self._clear_rollout()
@@ -1685,6 +2019,31 @@ class StandaloneActorCritic:
             self.last_update_stats = (self._final_epoch_stats(
                 _st_rows, _st_vals, advantages_np, returns_np,
                 int(_n_rows), int(_epochs_run)) if _collect else None)
+        # actor gradient over the steps applied to it, plus where it froze
+        _applied_gn = {"actor_updates_applied": len(_gn_applied),
+                       "grad_norm_actor_applied_mean": None,
+                       "grad_norm_actor_applied_max": None}
+        if _gn_applied:
+            _g = torch.stack(_gn_applied).cpu()
+            _applied_gn["grad_norm_actor_applied_mean"] = float(_g.mean())
+            _applied_gn["grad_norm_actor_applied_max"] = float(_g.max())
+        if COLLECT_STATS and self.last_update_stats is not None:
+            self.last_update_stats.update(_applied_gn)
+            self.last_update_stats.update({
+                "kl_trip_epoch": (None if _kl_trip is None else int(_kl_trip[0])),
+                "kl_trip_update": (None if _kl_trip is None else int(_kl_trip[1]))})
+        # ---- WHAT THE POLICY HAS LEARNED, MEASURED (2026-10-18) ----------
+        # Measurement only: no grad, no RNG, nothing written to the learner.
+        _pol = {}
+        if COLLECT_STATS and not self.continuous:
+            try:
+                _pol = self._policy_info_stats(obs, feats_t, knowledge,
+                                               proprio_t, masks_t)
+            except Exception as _e:              # never into the update
+                logger.warning("policy info stats failed: %s", _e)
+                _pol = {}
+            if self.last_update_stats is not None:
+                self.last_update_stats.update(_pol)
         _vcf = (self._value_clamp_hits / self._value_clamp_n
                 if self._value_clamp_n else 0.0)
         self._value_clamp_hits = self._value_clamp_n = 0
@@ -1696,7 +2055,7 @@ class StandaloneActorCritic:
                 _f = self.actor.shared(self._augment(
                     feats_t if feats_t is not None else self._encode(obs),
                     knowledge, proprio_t))
-                _lg = self._bound_logits(self.actor.action_head(_f))
+                _lg = self._bound_logits(self.actor.action_head(_f), masks_t)
                 if masks_t is not None:
                     _lg = _lg.masked_fill(~masks_t, -1e9)
                 _pr = torch.softmax(_lg, dim=-1)
@@ -1709,7 +2068,16 @@ class StandaloneActorCritic:
         # by the chunk count (the entropy readout drives the "<-- COLLAPSED"
         # diagnostic, so a scaled value there is actively misleading).
         _d = max(1, _n_updates)
+        if self._ent_boost_left > 0:
+            self._ent_boost_left -= 1              # one PPO update (segment) spent
+        if self._teacher is not None:
+            self._ks_left -= 1
+            if self._ks_left <= 0:
+                self._teacher = None               # weaned: the teacher is dropped
         return {
+            "entropy_coef_eff": _ent_coef,
+            "kickstart_weight": _ks_w,
+            "kickstart_kl": (_ks_sum / _ks_n) if _ks_n else 0.0,
             "policy_loss": total_policy_loss / _d,
             "value_loss": total_value_loss / _d,
             "entropy": total_entropy / _d,
@@ -1747,7 +2115,124 @@ class StandaloneActorCritic:
             # safety net; anything non-zero means the critic is diverging and
             # is the finding, not a nuisance to tune away.
             "value_clamped_frac": _vcf,
+            # trust-region forensics (2026-10-18): where the actor froze,
+            # how it was measured, and the noisy per-minibatch maximum
+            "kl_check": self.kl_check if _rollout_mode else "minibatch",
+            "kl_trip_epoch": (None if _kl_trip is None else int(_kl_trip[0])),
+            "kl_trip_update": (None if _kl_trip is None else int(_kl_trip[1])),
+            "approx_kl_rollout": _kl_rollout,
+            "approx_kl_mb_max": float(_mb_kl_max),
+            **_applied_gn,
+            "explained_variance": ((self.last_update_stats or {}).get(
+                "explained_variance") if COLLECT_STATS else None),
+            "clip_frac": ((self.last_update_stats or {}).get("clip_frac")
+                          if COLLECT_STATS else None),
+            **_pol,
         }
+
+    # ---- rollout-wide policy reads (no grad, no RNG) ----------------------
+    def _rollout_logp(self, obs, feats_t, knowledge, proprio_t, masks_t,
+                      chunk: int = 2048) -> torch.Tensor:
+        """log pi(.|s) for every rollout row, exactly as train_step builds it
+        (stored latent / encoded obs, knowledge, proprio, bounded, masked).
+        Shape (N, A)."""
+        out = []
+        n = int(obs.shape[0]) if feats_t is None else int(feats_t.shape[0])
+        with torch.no_grad():
+            for i in range(0, n, chunk):
+                sl = slice(i, i + chunk)
+                _f = feats_t[sl] if feats_t is not None else self._encode(obs[sl])
+                a = self._augment(_f, None if knowledge is None else knowledge[sl],
+                                  None if proprio_t is None else proprio_t[sl])
+                m = None if masks_t is None else masks_t[sl]
+                lg = self._bound_logits(self.actor.action_head(self.actor.shared(a)), m)
+                if m is not None:
+                    lg = lg.masked_fill(~m, -1e9)
+                out.append(torch.log_softmax(lg, dim=-1))
+        return torch.cat(out, dim=0)
+
+    @staticmethod
+    def _info_from_probs(p: torch.Tensor, masks: Optional[torch.Tensor]) -> Dict[str, float]:
+        """I(S;A) of a policy on a set of states (rows of p).
+
+        cond = mean_s H(pi(.|s)); marg = H(mean_s pi(.|s)); I = marg - cond.
+        Rows are grouped by their valid-action set (pi only competes inside
+        it) and the groups weighted by row count; both entropies are also
+        reported normalised by ln(#valid). I > 0 means the action depends on
+        the state; a policy that plays the same (even non-uniform)
+        distribution everywhere has I = 0."""
+        n = int(p.shape[0])
+        if n == 0:
+            return {}
+        if masks is None:
+            groups = [(torch.ones(n, dtype=torch.bool, device=p.device),
+                       int(p.shape[1]))]
+        else:
+            uniq, inv = torch.unique(masks.to(torch.uint8), dim=0,
+                                     return_inverse=True)
+            groups = [(inv == g, int(uniq[g].sum().item()))
+                      for g in range(int(uniq.shape[0]))]
+        c = mg = cn = mn = nv = 0.0
+        for sel, nvalid in groups:
+            q = p[sel].clamp_min(1e-12)
+            w = float(sel.sum().item()) / n
+            h_c = float((-(q * q.log()).sum(-1)).mean().item())
+            pm = q.mean(0)
+            h_m = float(-(pm * pm.log()).sum().item())
+            lnv = float(np.log(max(2, nvalid)))
+            c += w * h_c
+            mg += w * h_m
+            cn += w * h_c / lnv
+            mn += w * h_m / lnv
+            nv += w * nvalid
+        return {"cond_entropy": c, "marg_entropy": mg,
+                "mutual_info": mg - c,
+                "cond_entropy_norm": cn, "marg_entropy_norm": mn,
+                "n_valid_mean": nv}
+
+    def _policy_info_stats(self, obs, feats_t, knowledge, proprio_t,
+                           masks_t) -> Dict[str, Any]:
+        """Per-update policy readouts (measurement only, see train_step):
+        the rollout's I(S;A) and valid-action-normalised entropy, plus a
+        FIXED probe captured at the process's first update — up to 1024
+        rows chosen by stride (no RNG) — re-read every update:
+        probe_mutual_info, probe_cond_entropy_norm and probe_kl_from_first =
+        mean KL(pi_first || pi_now). Nothing here is persisted."""
+        lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t, masks_t)
+        out = self._info_from_probs(lp.exp(), masks_t)
+        n = int(lp.shape[0])
+        if self._probe is None and n > 0:
+            # a latent row is ~KB; a raw pixel row is 196 KB, so a policy
+            # that reads pixels keeps a smaller probe
+            cap = 1024 if feats_t is not None else 128
+            k = max(1, n // cap)
+            idx = torch.arange(0, n, k, device=lp.device)[:cap]
+            self._probe = {
+                "obs": (obs[idx].detach().clone() if feats_t is None else None),
+                "feats": (None if feats_t is None else feats_t[idx].detach().clone()),
+                "knowledge": (None if knowledge is None else knowledge[idx].detach().clone()),
+                "proprio": (None if proprio_t is None else proprio_t[idx].detach().clone()),
+                "masks": (None if masks_t is None else masks_t[idx].detach().clone()),
+                "logp0": lp[idx].detach().clone(),
+            }
+        pr = self._probe
+        if pr is not None:
+            try:
+                plp = self._rollout_logp(pr["obs"], pr["feats"], pr["knowledge"],
+                                         pr["proprio"], pr["masks"])
+                pi = self._info_from_probs(plp.exp(), pr["masks"])
+                p0 = pr["logp0"]
+                kl0 = float((p0.exp() * (p0 - plp)).sum(-1).mean().item())
+                out.update({"probe_mutual_info": pi.get("mutual_info"),
+                            "probe_cond_entropy_norm": pi.get("cond_entropy_norm"),
+                            "probe_kl_from_first": kl0,
+                            "probe_rows": int(p0.shape[0])})
+            except Exception as _e:
+                # a probe whose shapes no longer fit (e.g. a resize between
+                # updates in one process) is dropped, never fatal
+                logger.warning("policy probe dropped: %s", _e)
+                self._probe = None
+        return out
 
     def _final_epoch_stats(self, rows, vals, adv_np, ret_np,
                            n_samples: int, epochs: int):

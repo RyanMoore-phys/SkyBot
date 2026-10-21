@@ -554,7 +554,7 @@ def make_env(
         wrapped = DevelopmentalEnvWrapper(env, normalize_obs=False)
         return wrapped, curriculum_wrapper
 
-    # UNIVERSAL BRAIN (2026-10-11, docs/UNIVERSAL_GAMES.md). `universal` is
+    # UNIVERSAL BRAIN (2026-10-11, docs/architecture/arc-004-universal-games.md). `universal` is
     # the run's universal: block; when present, the stream's adapter is
     # wrapped in SkyBot's fixed-width controller, which also refuses to start
     # unless the observation is the brain's canonical shape. None = every
@@ -568,7 +568,7 @@ def make_env(
             env, action_slots=int(universal["action_slots"]),
             image_size=image_size, channels=1 if grayscale else 3, game=game)
 
-    # THE PLAYER ADAPTER (docs/UNIVERSAL_GAMES.md §11): ANY game, unmodified,
+    # THE PLAYER ADAPTER (docs/architecture/arc-004-universal-games.md §11): ANY game, unmodified,
     # through a screen, speakers, keyboard and mouse. Universal-brain only.
     if env_name.startswith("Player") or (game_cfg or {}).get("backend") == "player":
         if not (universal and universal.get("enabled")):

@@ -126,7 +126,7 @@ DEFAULT_BRAIN_PATHS = tuple(
        "runlogs/anticipation_state.json",
        "skill_bank_mc_rssm/",
        "skill_bank_mc_curiosity/"]
-    # THE UNIVERSAL BRAIN (2026-10-11, docs/UNIVERSAL_GAMES.md): one brain
+    # THE UNIVERSAL BRAIN (2026-10-11, docs/architecture/arc-004-universal-games.md): one brain
     # for every game, under one root, set by configs/universal.yaml. On a
     # host still running the legacy brain these are simply absent and
     # skipped (logged, never an error). Its replay buffer is excluded for the

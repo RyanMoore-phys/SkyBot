@@ -2,7 +2,7 @@
 
 WHAT IS CLAIMED
 
-    "improvement plan.md" §6 Stage 2 gate: "existing SkyBot data can travel
+    "gov-004-improvement-plan.md" §6 Stage 2 gate: "existing SkyBot data can travel
     through the interfaces, and a minimal nonspatial adapter can satisfy the
     same contract without fabricated spatial variables." Plus the §7.4
     regressions this layer is the first line of defence for: "Reset splices
