@@ -291,7 +291,9 @@ indistinguishable from a config change that did not work.
 ## Referenced by
 
 - [ASS-011](../assurance/ass-011-main-evaluation-readiness.md): Main evaluation readiness and run record
+- [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 - [OPS-003](ops-003-minerl-build.md): Building MineRL — the traps
 - [OPS-008](ops-008-host-access.md): Host access: how to reach `main`, and what is never in this repository
+- [OPS-010](ops-010-cluster-storage-and-recovery.md): Cluster storage, retention and recovery plan
 - [SEC-001](../security/sec-001-security-policy.md): Security policy and threat model
 <!-- backlinks:end -->

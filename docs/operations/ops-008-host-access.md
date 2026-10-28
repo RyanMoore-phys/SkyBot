@@ -77,5 +77,7 @@ When access changes, update `CLAUDE.local.md` and the runner `.env` (values), an
 ## Referenced by
 
 - [GOV-014](../governance/gov-014-corrective-plan-after-ab00.md): Corrective plan after the AB-00 interim analysis: source diversity, intrinsic-signal repairs and a fresh control
+- [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 - [OPS-002](ops-002-game-server.md): External Minecraft server mode — full setup (both sides)
+- [OPS-011](ops-011-owner-led-kubernetes-installation.md): Owner-led Kubernetes installation and verification companion
 <!-- backlinks:end -->

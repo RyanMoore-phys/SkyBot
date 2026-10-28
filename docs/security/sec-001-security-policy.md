@@ -79,4 +79,5 @@ or that the repository meets NIST or other compliance requirements.
 
 - [GOV-007](../governance/gov-007-contributor-and-change-guide.md): Contributor and change guide
 - [OPS-008](../operations/ops-008-host-access.md): Host access: how to reach `main`, and what is never in this repository
+- [SEC-002](sec-002-cluster-and-aiops-threat-model.md): Cluster and AIOps threat model
 <!-- backlinks:end -->

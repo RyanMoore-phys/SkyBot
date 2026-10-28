@@ -219,6 +219,7 @@ Set `remote_server: null` to go back to pure-MineRL local worlds — the SkyBot 
 
 - [ASS-020](../assurance/ass-020-recent-changes-static-audit.md): Recent changes: static implementation and documentation audit
 - [GOV-016](../governance/gov-016-predictive-coding-core-plan.md): Implementation plan: predictive-coding core versus the RSSM (WP-20)
+- [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 - [OPS-003](ops-003-minerl-build.md): Building MineRL — the traps
 - [SEC-001](../security/sec-001-security-policy.md): Security policy and threat model
 <!-- backlinks:end -->

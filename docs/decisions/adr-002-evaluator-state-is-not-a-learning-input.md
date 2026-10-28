@@ -44,11 +44,13 @@ decision context.
 - [ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md): Adaptability evaluation protocol (the program's main metric)
 - [ASS-012](../assurance/ass-012-categorical-system-testing-protocol.md): Categorical system testing protocol
 - [ADR-006](adr-006-streams-may-observe-one-another.md): Parallel streams may observe one another
+- [ADR-008](adr-008-cluster-orchestration-and-observer-boundary.md): Cluster orchestration and read-only AIOps boundary
 - [GOV-008](../governance/gov-008-human-like-learning-motivation.md): Human-like learning program: motivation, scope and change record
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
 - [GOV-010](../governance/gov-010-relational-implementation-plan.md): Relational implementation plan: connecting the learning blocks as the map does
 - [GOV-014](../governance/gov-014-corrective-plan-after-ab00.md): Corrective plan after the AB-00 interim analysis: source diversity, intrinsic-signal repairs and a fresh control
 - [GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md): Corrective plan for the categorical-harness findings and the host contract-tier failures
+- [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 - [RES-006](../research/res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
 - [RES-009](../research/res-009-hard-and-deferred-relationships.md): Hard and deferred relationships: lines that cannot yet be built reliably
 <!-- backlinks:end -->

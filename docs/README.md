@@ -116,6 +116,8 @@ line has been recently revalidated.
 | GOV-014 | [Corrective plan after the AB-00 interim analysis](governance/gov-014-corrective-plan-after-ab00.md) | Approved by owner 2026-10-22; documents revised before any change; execution recorded in section 10 | Source diversity (WP-6), repairs to the intrinsic-signal findings F-13 and F-04, and a fresh-control arm; tests and queue changes. |
 | GOV-015 | [Corrective plan for the categorical-harness findings and the host contract-tier failures](governance/gov-015-corrective-plan-categorical-findings.md) | Owner instruction 2026-10-23; plan written, execution recorded in section 9 | Fixes for 24 open findings of ASS-014 (guards, latches, persistence, wrong behaviour), the host contract-tier triage, the new tests, predictions. |
 | GOV-016 | [Implementation plan: predictive-coding core versus the RSSM (WP-20)](governance/gov-016-predictive-coding-core-plan.md) | Owner instruction 2026-10-25; built, nothing run; tests queued on `main` | Second selectable latent core, the pilot gate, the A/B, queue, predictions. |
+| GOV-017 | [Containerization, Kubernetes and AIOps proposal](governance/gov-017-cluster-and-aiops-proposal.md) | Proposed | Owner requirements, document map, scope, risks and unresolved inventory for the cluster program. |
+| GOV-018 | [Cluster and AIOps implementation plan](governance/gov-018-cluster-and-aiops-implementation-plan.md) | Proposed | Phased work packages, owner-led installation, migration, release gates and completion criteria. |
 
 ### Architecture
 
@@ -127,6 +129,9 @@ line has been recently revalidated.
 | ARC-004 | [Universal games](architecture/arc-004-universal-games.md) | In progress | Shared agent and game-adapter design; live-host claims are explicitly bounded. |
 | ARC-005 | [Game onboarding standard](architecture/arc-005-game-onboarding-standard.md) | In progress (built, untested) | The game interface and evaluator-side detector a new game supplies, the shared environment contract and both timing styles, and the evaluator-isolation rule. |
 | ARC-006 | [Relation registry](architecture/arc-006-relation-registry.md) | In progress (built, untested) | Each line of the owner's map as a switchable, measured channel `rel.<FROM>.<TO>`; generated map copy, conformance report, dead-wire alarm and evaluator-leakage guard. RW-8 adds representation metrics, RW-9 peer diagnostics, RW-11 skill diagnostics, and RW-14 context-width telemetry. |
+| ARC-007 | [Cluster platform](architecture/arc-007-cluster-platform.md) | Proposed | Existing GPU and CPU nodes, placement, resource envelopes, networking and availability limits. |
+| ARC-008 | [Training run lifecycle](architecture/arc-008-training-run-lifecycle.md) | Proposed | Run contract, exclusive GPU admission, priority at checkpointed boundaries and world lifecycle. |
+| ARC-009 | [AIOps observation and budget](architecture/arc-009-aiops-observation-and-budget.md) | Proposed | Read-only observation, token limits, separate type credentials and shared USD 20 monthly budget. |
 
 ### Decisions
 
@@ -139,12 +144,14 @@ line has been recently revalidated.
 | ADR-005 | [Order of response when a change needs more compute](decisions/adr-005-compute-pressure-order.md) | Accepted | Reduce model size first, then streams, then stepping rate; thresholds still to define. |
 | ADR-006 | [Parallel streams may observe one another](decisions/adr-006-streams-may-observe-one-another.md) | Accepted | Peer observation is permitted within ADR-001 and ADR-002; mechanism undecided. |
 | ADR-007 | [Two selectable world-model cores until a comparison decides](decisions/adr-007-two-selectable-world-model-cores.md) | Accepted | The RSSM and the predictive-coding core both stay in the tree until WP-20 returns. |
+| ADR-008 | [Cluster orchestration and observer boundary](decisions/adr-008-cluster-orchestration-and-observer-boundary.md) | Proposed | Kubernetes orchestration choices, alternatives and read-only AIOps authority. |
 
 ### Security
 
 | ID | Canonical document | State | Scope |
 |---|---|---|---|
 | SEC-001 | [Security policy and threat model](security/sec-001-security-policy.md) | Active reference | Repository security boundaries, handling, and vulnerability reporting. |
+| SEC-002 | [Cluster and AIOps threat model](security/sec-002-cluster-and-aiops-threat-model.md) | Proposed | Trust boundaries, identities, permissions, disclosure controls and incident response. |
 
 ### Operations
 
@@ -158,6 +165,9 @@ line has been recently revalidated.
 | OPS-006 | [Replication guide](operations/ops-006-replication.md) | Active reference | Reprovisioning from clean machines. |
 | OPS-007 | [Runner mini](operations/ops-007-runner-mini.md) | Active reference | Self-hosted runner deployment on the Linux Mac mini. |
 | OPS-008 | [Host access](operations/ops-008-host-access.md) | Active reference | How to reach `main`, where each value lives (never in the repository), what to ignore as stale, and what to do when a connection fails. |
+| OPS-009 | [Cluster delivery and operations](operations/ops-009-cluster-delivery-and-operations.md) | Proposed | Trusted CI submission, campaign handoff, daily operation, maintenance and rollback. |
+| OPS-010 | [Cluster storage and recovery](operations/ops-010-cluster-storage-and-recovery.md) | Proposed | Durable state, retention, backup, restoration and failure procedures. |
+| OPS-011 | [Owner-led Kubernetes installation](operations/ops-011-owner-led-kubernetes-installation.md) | Proposed | Staged command companion, prerequisites, expected checks and stop conditions for owner execution. |
 
 ### Assurance and evidence
 
@@ -183,6 +193,7 @@ line has been recently revalidated.
 | ASS-018 | [Campaign progress check, 23 October 2026](assurance/ass-018-campaign-progress-2026-10-23.md) | Record; queue running, no behavioural result yet | Queue state, WP-6 coverage pass, contract tier second run (9 red), categorical harness first complete run, time left. |
 | ASS-019 | [Predictive-coding core versus the RSSM: comparison protocol](assurance/ass-019-predictive-coding-core-comparison-protocol.md) | Protocol; pre-registered, no result yet | Pilot gate, same-snapshot A/B, measures, decision rules, limits. |
 | ASS-020 | [Recent changes: static implementation and documentation audit](assurance/ass-020-recent-changes-static-audit.md) | Record; runtime unverified | Source-only audit of PC, evaluation gating, consolidation, launch migration and documentation; no tests run. |
+| ASS-021 | [Cluster and AIOps acceptance plan](assurance/ass-021-cluster-and-aiops-acceptance-plan.md) | Proposed protocol; not frozen, not run | Requirement-linked infrastructure, scheduling, security, budget, recovery and performance validation. |
 
 ### Research
 

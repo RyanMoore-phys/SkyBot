@@ -42,6 +42,7 @@ the detailed rationale.
 - [ADR-006](adr-006-streams-may-observe-one-another.md): Parallel streams may observe one another
 - [GOV-008](../governance/gov-008-human-like-learning-motivation.md): Human-like learning program: motivation, scope and change record
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
+- [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 - [RES-006](../research/res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
 - [RES-007](../research/res-007-hard-and-deferred-differences.md): Hard and deferred differences: what cannot yet be built reliably
 - [RES-009](../research/res-009-hard-and-deferred-relationships.md): Hard and deferred relationships: lines that cannot yet be built reliably

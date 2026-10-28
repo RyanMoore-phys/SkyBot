@@ -119,4 +119,5 @@ difference can be traced to the step that caused it.
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
 - [GOV-011](../governance/gov-011-execution-record-gov-009.md): Execution record: block implementation plan (GOV-009)
 - [GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md): Corrective plan for the categorical-harness findings and the host contract-tier failures
+- [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 <!-- backlinks:end -->
