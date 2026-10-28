@@ -110,3 +110,7 @@ new experiment with episode-separated validation and held-out environments.
 Compare structured models with ordinary baselines under explicit interaction
 and compute budgets over multiple seeds. Require repeatable held-out gains and
 acceptable runtime cost before a separately controlled live integration.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md).

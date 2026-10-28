@@ -577,6 +577,20 @@ class SkillOptionBank:
         except (OSError, AttributeError, TypeError):
             self._refused_mtime.pop(sk.skill_id, None)
 
+    def release_skill(self, skill_id: str) -> Optional[int]:
+        """WP-1 (GOV-011): free the slot bound to a skill that failed
+        probation. The caller guarantees no runtime is using it. Returns the
+        freed slot, or None. The skill is also marked refused so a refresh
+        cannot rebind it before the bank forgets it."""
+        v = self.slot_of_skill(skill_id)
+        if v is None:
+            return None
+        self._bound_ids.discard(skill_id)
+        self._resident.pop(v, None)
+        self.slots[v] = None
+        self.refused[skill_id] = "retired by probation"
+        return v
+
     def slot_of_skill(self, skill_id: str) -> Optional[int]:
         """Current slot binding a skill_id, or None. Identity->position
         resolution for nested invocation (positions are never trusted)."""

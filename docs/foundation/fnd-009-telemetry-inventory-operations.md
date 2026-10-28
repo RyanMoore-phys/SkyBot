@@ -272,7 +272,7 @@ outlives it records `$?`:
 
 ```bash
 setsid bash -c '
-  ./venv_mc/bin/python run_minecraft.py --config configs/minecraft_skybot.yaml \
+  ./venv_mc/bin/python scripts/run.py --config configs/minecraft_skybot.yaml \
       --timesteps "$1" --seed 0 --out minecraft_skybot_results
   rc=$?; printf "%s %s\n" "$rc" "$(date -Is)" > runlogs/agent_exit.status.tmp
   mv -f runlogs/agent_exit.status.tmp runlogs/agent_exit.status' _ "$TS" \
@@ -282,7 +282,7 @@ setsid bash -c '
 - `$!` becomes the wrapper's PID. The wrapper lives exactly as long as python
   plus microseconds, so `skybot_run.pid`, the supervisor's `kill -0` and
   `host_stop_wait.sh` keep working.
-- `pgrep -f "run_minecraft[.]py"` (`:19`) matches the wrapper too, which is
+- `pgrep -f "scripts/run[.]py"` (`:19`) matches the wrapper too, which is
   harmless.
 - `rc > 128` means signal `rc-128`: 134 is ABRT, 137 is KILL (the OOM killer
   or earlyoom), 139 is SEGV, 143 is TERM.
@@ -584,3 +584,7 @@ node1 then holds.
 - Whether the Grafana `grafana_data` volume holds UI-built host dashboards.
 - netconsole support in `main`'s NIC driver (`ethtool -i enp5s0`).
 - Prometheus on-disk growth rate before choosing the retention size.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md), [FND-008](fnd-008-telemetry-inventory-learning.md).

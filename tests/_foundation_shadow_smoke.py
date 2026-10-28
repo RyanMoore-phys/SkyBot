@@ -468,7 +468,10 @@ def test_non_interference():
     finally:
         ShadowRecorder.before_step = orig
     moved = [k for k in bad if bad[k] != offs[True][k]]
-    assert "torch_rng" in moved and len(moved) >= 2, moved
+    # The recorder draws from the TORCH generator, so that fingerprint must move. How many OTHER fingerprints
+    # move with it depends on the device (on the CUDA host only the torch generator did), so the count is not
+    # asserted; what must hold is that the A/B is sensitive to the draw at all. (GOV-015)
+    assert "torch_rng" in moved, moved
     print(f"     falsifier: a recorder drawing 1 torch random/step changes "
           f"{moved} — the A/B detects interference")
     # Falsification witness: the sampling path WOULD have moved the RNG.
@@ -1119,7 +1122,10 @@ def test_pixel_observable():
     finally:
         ShadowRecorder.before_step = orig
     moved = [k for k in bad if bad[k] != off[k]]
-    assert "torch_rng" in moved and len(moved) >= 2, moved
+    # The recorder draws from the TORCH generator, so that fingerprint must move. How many OTHER fingerprints
+    # move with it depends on the device (on the CUDA host only the torch generator did), so the count is not
+    # asserted; what must hold is that the A/B is sensitive to the draw at all. (GOV-015)
+    assert "torch_rng" in moved, moved
     print(f"     falsifier: one torch draw/step in the recorder moves {moved}")
 
 

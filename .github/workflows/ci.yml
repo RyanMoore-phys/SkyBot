@@ -99,8 +99,10 @@ jobs:
       # culprit. The training host actually runs numpy 2.2.6, and the failing suites
       # were then re-run ON the training host against it — all passed. So numpy 2 is
       # production, and `numpy<2` would have made CI green for a stack that
-      # never ships. torch is the real difference: the training host is on 2.6.0 while
-      # an unpinned install pulls something far newer.
+      # never ships. torch is the real difference: the rented host was on 2.6.0 and the
+      # CURRENT host (`main`, venv_mc) is on 2.11.0+cu128; CI pins 2.11.0 CPU
+      # (same release, CPU build; WP-17 / GOV-011). An unpinned install pulls
+      # something newer.
       #
       # WHEN YOU BUMP THE TRAINING HOST, BUMP THESE IN THE SAME CHANGE — a CI that
       # tests a stack the training host does not run is worse than no CI, because it
@@ -183,7 +185,7 @@ jobs:
             # SKYBOT-ONLY. This pipeline exists to deploy SkyBot to a
             # Minecraft server, so the gate is the suites that bear on that.
             # Every one below was VERIFIED to pass on the host's own venv_mc —
-            # Linux, python 3.10, torch 2.6.0, numpy 2.2.6, no crafter, no
+            # Linux, python 3.10, torch 2.6.0 then (2.11.0 now), numpy 2.2.6, no crafter, no
             # minigrid, CUDA hidden — i.e. this exact dependency set.
             TESTS=(
               # the four scripts/deploy_skybot.sh gates the training host launch on

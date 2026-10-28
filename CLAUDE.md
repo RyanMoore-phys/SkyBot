@@ -6,6 +6,63 @@ below was paid for by a multi-day run that produced nothing.
 
 ---
 
+## 0. BRANCH OVERRIDE (owner, 2026-10-20) — read this first
+
+This branch is a **different program** from the rest of this file's history:
+the human-like learning program ([`docs/governance/gov-008-human-like-learning-motivation.md`](docs/governance/gov-008-human-like-learning-motivation.md)).
+Where the sections below disagree with this block, **this block wins**. The
+sections below stay as history and evidence.
+
+- **LEARNED, NOT DECLARED — ALWAYS.** Meaning, skill, goals and checkpoints are
+  earned from experience and never declared, scripted or told to the agent.
+  This holds for every change on this branch, with no exception unless the owner
+  explicitly changes it.
+- **Universal brain only.** There is no legacy Minecraft-only brain on this
+  branch ([ADR-004](docs/decisions/adr-004-retire-the-legacy-brain-on-this-branch.md)).
+  Statements below that treat the legacy brain, its state, `runlogs/games.enabled`
+  absent-means-legacy, "legacy unchanged" or `Minecraft -> legacy` as live no
+  longer apply. Minecraft stays a valid *game* for the universal brain; its
+  return is deferred until after Doom.
+- **Everything is open to change and optimisation.** The standing principles in
+  §1 (learned not declared, one universal brain, no engine reads, no steering)
+  stay in force unless the owner changes them.
+- **Success is adaptability to unfamiliar environments**, measured at
+  owner-set checkpoints that are evaluation-only, never rewards
+  ([ASS-007](docs/assurance/ass-007-adaptability-evaluation-protocol.md)).
+- **A behaviour claim needs five seeds of one hour, positive on all five**, each
+  above its region of uncertainty. Record null and negative results honestly.
+- **When a change needs more compute:** reduce model size, then streams, then
+  stepping rate ([ADR-005](docs/decisions/adr-005-compute-pressure-order.md)).
+- **Streams may observe one another** within the limits of ADR-001 and ADR-002
+  ([ADR-006](docs/decisions/adr-006-streams-may-observe-one-another.md)).
+- **Two layers of change:** blocks ([GOV-009](docs/governance/gov-009-implementation-plan.md)) first, then the relationships between them ([GOV-010](docs/governance/gov-010-relational-implementation-plan.md)); a relationship is built once both blocks **exist**, before either is promoted. **Two test types, both A/B:** T1 tests blocks, T2 tests with and without the relationship ([GOV-010](docs/governance/gov-010-relational-implementation-plan.md) §4A).
+- **Work one difference at a time** (one package per change; each A/B changes one thing, apart from declared minimal wiring). **The implementation plans now exist** ([GOV-009](docs/governance/gov-009-implementation-plan.md), [GOV-010](docs/governance/gov-010-relational-implementation-plan.md)); their **scope was approved by the owner on 2026-10-21**. **Do not change code until the owner issues the first instruction.** The target game is Minecraft (checkpoints: progress, survivability, thrivability, set later); see ASS-007 §15. Development evidence is not program evidence ([ASS-007](docs/assurance/ass-007-adaptability-evaluation-protocol.md) §14.1).
+- **Build status (2026-10-21):** both plans are BUILT BUT UNTESTED in build-only mode. Every new behaviour is behind a default-OFF switch; nothing has been run, tested or promoted. Records: [GOV-011](docs/governance/gov-011-execution-record-gov-009.md), [GOV-012](docs/governance/gov-012-execution-record-gov-010.md) (they list the tests, mock runs and A/Bs still to do). The next step is testing, at the owner's instruction. **Superseded as a status statement** by the Testing-queue bullet below (2026-10-22 onward): the testing phase has begun on `main`, and no behavioural claim exists yet.
+- **Testing queue (2026-10-22):** all A/A, T1/T2 and categorical testing is scheduled unattended on `main` by `tools/campaign.py` ([ASS-013](docs/assurance/ass-013-unattended-test-campaign.md)); its own contracts are `tests/_campaign_smoke.py`. The categorical system tests (CS-0..CS-2, `tests/run_all.py categorical`, [ASS-012](docs/assurance/ass-012-categorical-system-testing-protocol.md) §8) found 28 unfixed defects on their first run ([ASS-014](docs/assurance/ass-014-categorical-harness-first-run-findings.md)); two of them (F-13, F-24) invalidate queued A/Bs until fixed. Add a new test or arm there, not by hand-starting runs. **Tests are queued on `main`, not run on the development machine (owner, 2026-10-23).** The 24 corrections to the ASS-014 findings ([GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md)) are in the code but unverified until the queued `gov015_tests` stages finish.
+- **Entry point renamed (2026-10-25):** the trainer's entry script is `scripts/run.py` (was `run_minecraft.py` in the repo root; it was never Minecraft-specific). The frozen campaign code on `main` still has the old name and is not changed; `tools/campaign.py` matches both. Older docs and audits keep the old name as history.
+- **WP-20, predictive-coding core (2026-10-25):** `world_model.core: pc` swaps the RSSM's amortised posterior for an iteratively settled, precision-weighted one whose prior, posterior and top-down networks learn by LOCAL Hebbian-form updates (`world_model/predictive_coding.py`; the encoder, GRU, decoder and heads still use backprop; `pc_learning: backprop` is the ablation); `rssm` stays the default and **both stay in the tree until the comparison returns** ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md), [RES-010](docs/research/res-010-predictive-coding-core.md), [GOV-016](docs/governance/gov-016-predictive-coding-core-plan.md), [ASS-019](docs/assurance/ass-019-predictive-coding-core-comparison-protocol.md)). Built; **first run 2026-10-26: `pc_tests` failed on contract G (generative error 0.0379 -> 1.5309), so the gate held and the pilot has NOT run** (the diagnostic found the target embedding grows ~4 orders of magnitude while the relative error falls, and the backprop ablation's raw error rises too: the contract was wrong, not the rule; contract G now judges relative error and `pc_tests` then passed; **the pilot gate FAILED on 2026-10-27** (G2, G3, G4: open-loop 1.213 against the RSSM's 0.822, acting time 4.78 x; the Hebbian core was best early and worsened; the backprop ablation was close to the RSSM). A **second attempt with a learning-rate diagnostic is registered and queued** (`pc_pilot2`, arms p2a/p2b gated, three diagnostic arms; prediction written first; the first failure stays on record), [GOV-016](docs/governance/gov-016-predictive-coding-core-plan.md) sections 11c.1, 11d and 11e). Audit corrections applied before any run ([ASS-020](docs/assurance/ass-020-recent-changes-static-audit.md) section 6). Queued on `main` after `gov015_rerun`: `pc_snapshot`, `pc_tests` (REQUIRED suites; `pc_tests_info` is informational and gates nothing), `pc_boot_check`, then `pc_pilot` as a GATE (a failure blocks `t1_wp20_pc_core`, the both-arms five-seed A/B on its own snapshot).
+- **GOV-015 follow-up (2026-10-26):** the re-run of the red categorical scenarios found one real code defect (WP-8 scored a curriculum context change as lost progress; fixed by `CompetenceController.note_context_change`, [GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md) section 9.7) and test defects in the rest; `gov015_verify` confirmed the fix (new green, old red) but five categorical scenarios and a contract-tier traceback stayed red; causes found (macOS `._*` files left in the staged trees by `tar` made a source-walking scenario read a binary stub; two scenarios whose `brk` flag did nothing; two test edits of mine), fixes made and unverified, `gov015_diag2` queued ([GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md) sections 9.9 and 9.10). **Staging rule: `COPYFILE_DISABLE=1` for every `tar`, and copying `tools/campaign.py` into the frozen `code/` changes the evaluator's recorded hash (re-sync it).** The telemetry suite was red because two tools shared the name `tools/learning_report.py` (the per-segment one is now `tools/segment_report.py`; GOV-015 section 9.12). **The WP-20 arm did not boot in the real trainer** (`pc_boot_check` ended `done` while its record said `FAIL exit code 3`; GOV-016 section 11g): read a stage's record, not only its status; `pc_boot_check2` is queued with the logs kept. The older failed stages are reviewed in ASS-017 section 8.
+- **Corrective items (2026-10-22):** after the AB-00 interim analysis ([ASS-015](docs/assurance/ass-015-ab00-interim-analysis.md)) the owner chose source diversity (WP-6), the F-13/F-04 repairs and a fresh-control arm; plan, predictions and execution record are [GOV-014](docs/governance/gov-014-corrective-plan-after-ab00.md). The metric change and the random-policy reference were declined.
+- **Documentation protocol:** follow `docs/README.md` (IDs, naming, register,
+  `tools/check_docs.py`). **Cross-references are reciprocal**: after changing links run
+  `python3 tools/doc_backlinks.py`; never edit a generated "Referenced by" block. Retired files live in `legacy/`
+  and `docs/legacy/` (nothing there is a current instruction). Results are appended, never edited into a protocol.
+- **One hour = one complete seed run** (source training, target exposure and
+  everything), so each seed gives enough data to judge a change on short
+  segments and to promote changes that make SkyBot learn quicker
+  ([ASS-007](docs/assurance/ass-007-adaptability-evaluation-protocol.md) §12).
+- **Minecraft-only code is removed** unless it is literally the game interface
+  (the per-game scripts and configuration every game needs). Anything else that
+  cannot be made universal is removed on judgement; what can be is translated
+  ([ADR-004 Amendment 1](docs/decisions/adr-004-retire-the-legacy-brain-on-this-branch.md)).
+- **Streams may observe a peer's frames, sound and chosen actions**, never its
+  engine state (ADR-006 Amendment 1).
+- **Adding a game must be easy** (GOV-008 WP-16): only a game interface and a
+  checkpoint detector, with no change to the learning code.
+- §3 still applies: no commits, branches or deployment unless the owner asks.
+
+---
+
 ## 1. What this is
 
 A curiosity-driven neurosymbolic RL agent ("SkyBot") that learns Minecraft
@@ -56,7 +113,7 @@ cd <repo root>                                     # your local checkout
 **Known Mac-only red:** `_incident_bundle_smoke` contract I (singleton
 supervisor) times out on macOS because there is no `flock`; it fails the same
 way on an untouched HEAD. It is meant to pass on Linux. It used to leave its
-fake `run_minecraft.py` agent running even when it PASSED (contract I's
+fake `scripts/run.py` agent running even when it PASSED (contract I's
 `release` file was deleted with the temp dir before the agent saw it): three
 such stubs sat on `main` (2026-10-18), and any one makes `launch_skybot.sh`
 refuse a real launch with "run alive". It now reaps every process in its temp
@@ -83,7 +140,7 @@ is a finding, not a chore. A `.pth` file in the venv makes `import developmental
 work from any cwd, but prefix `PYTHONPATH=.` anyway — that's the documented form
 in every test docstring, and it's what works on the training host.
 
-Training does **not** run on the Mac. It runs on a rented GPU training host
+Training does **not** run on the Mac. It runs on the owned host `main` (not a rented pod)
 (`scripts/launch_skybot.sh`, kept alive by `scripts/supervise_skybot.sh`).
 See [`docs/operations/ops-005-operations.md`](docs/operations/ops-005-operations.md).
 
@@ -261,13 +318,14 @@ system.
 
 ## 6. Live infrastructure
 
+- **HOST ACCESS: read [OPS-008](docs/operations/ops-008-host-access.md) before connecting to anything. Never guess a login, key, address or port; the real values are only in the untracked CLAUDE.local.md and the runner `.env`. Everything below that mentions `root@`, a rented pod, `POD_*` or a rotating port is history.**
 - **Training host (since 2026-09-22): the user's own main computer**, not a
   rented training host. Ubuntu Server at its LAN address (`MAIN_HOST` in the runner `.env`;
   real IPs live in the untracked `CLAUDE.local.md`, never in this public repo), on the **LAN and the tailnet
   at once**. RTX 5050 (8 GB), Ryzen 5 5500 (6c/12t), **16 GB RAM**, 256 GB NVMe
   — far tighter than the training host it replaced (16 GB VRAM, 128 cores, 125 GB RAM),
   and several config values were cut to fit (see below). Everything still
-  installs at `/workspace/devai` and deploys as `root@`, deliberately: the box
+  installs at `/workspace/devai` and deploys as `MAIN_USER` (the login recorded in CLAUDE.local.md; never assume `root` or `skybot`, see OPS-008), deliberately: the box
   is shaped like a training host so almost nothing needed changing. **One thing did, and
   it cost a failed deploy (2026-09-22): `/workspace` itself.** On a rented GPU host that
   was the platform-mounted network volume, present before any script ran —
@@ -290,7 +348,7 @@ system.
   the target is the owned box `main`, and the port no longer rotates. There is
   deliberately **no `POD_*` fallback** — every consumer guards with `:?` and
   names the missing variable, so a stale `.env` fails loudly at the preflight
-  instead of expanding to `root@` and reporting `Could not resolve hostname`.
+  instead of expanding to an empty-user `@host` and reporting `Could not resolve hostname`.
 - **`MAIN_USER` (added 2026-09-22) — the login account, was hardcoded `root`.**
   a rented GPU host only ever gave you root; `main` is a normal Ubuntu box, so it is
   `skybot`. Default stays `root`, so a root host is unchanged. **A non-root
@@ -305,7 +363,7 @@ system.
   and no `dns`. A container does not inherit `node1`'s `/etc/hosts`, and mDNS
   (`main.local`) needs an avahi client it does not have — so a name that
   resolves perfectly in your shell fails inside the container as `Could not
-  resolve hostname`. Use `skybot@main` freely in hand-typed commands; leave
+  resolve hostname`. Use `<login>@main` (login in CLAUDE.local.md) in hand-typed commands; leave
   the `.env` on the address. To use the name there too, add
   `extra_hosts: ["main:${MAIN_HOST}"]` to the runner service first.
 - **`podlogs/` is now `runlogs/`, and every `pod_*` file is `host_*` (2026-09-22).**
@@ -888,7 +946,7 @@ browser launchers have only been tested against fakes.
 - A failed Actions run cannot be read from the Mac (no `gh` CLI): ask for
   the step log. **`main` is reachable from the Mac as `<host-login>@<MAIN_HOST>` (login in CLAUDE.local.md)
   only when the user has added the Mac's key** (temporary, 2026-10-17);
-  `skybot@` is refused. Deploy does NOT manage `authorized_keys` — a removed
+  the old `skybot@` login is refused. Deploy does NOT manage `authorized_keys` — a removed
   node1 key must be re-added by hand, or deploy fails at "host reachable".
 - **Experiments on `main` run from an isolated copy** (`~/size_exp/code`,
   rsynced from the Mac), never by editing `/workspace/devai` outside deploy.

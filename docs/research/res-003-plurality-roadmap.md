@@ -374,3 +374,7 @@ Consequences, stated plainly:
    oracle answers whether it dominates.
 
 See `docs/assurance/ass-005-testing-plan.md` for how each of these gets settled.
+
+## Related records
+
+[RES-002](res-002-perspective-learning.md), [RES-001](res-001-central-behavioral-problem-and-plan.md).

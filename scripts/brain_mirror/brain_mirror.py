@@ -1084,7 +1084,7 @@ def restore_plan(cfg, which):
         "#    ~10 min) -- so wait for the process to exit before step 3.",
         "ssh %s %s %s" % (sh, login, q("touch %s/runlogs/STOP" % root)),
         "ssh %s %s %s" % (sh, login, q(
-            "while pgrep -f 'run_minecraft[.]py' >/dev/null; do sleep 10; "
+            "while pgrep -f 'scripts/run[.]py' >/dev/null; do sleep 10; "
             "done; echo STOPPED")),
         "",
         "# 2. Keep what is there now, in case the restore is the mistake:",

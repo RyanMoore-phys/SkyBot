@@ -110,8 +110,13 @@ def make_root():
     b = [i for i, l in enumerate(src) if l.startswith("# ---- PREFLIGHT BEGIN")]
     e = [i for i, l in enumerate(src) if l.startswith("# ---- PREFLIGHT END")]
     check(len(b) == 1 and len(e) == 1 and b[0] < e[0], "launch_skybot.sh PREFLIGHT markers")
+    # WP-15a (2026-10-21): the games-file refusal + compose block is stripped too
+    # (the fake python would pop a queue entry on the compose call).
+    gb = [i for i, l in enumerate(src) if l.startswith("# ---- GAMES BEGIN")]
+    ge = [i for i, l in enumerate(src) if l.startswith("# ---- GAMES END")]
+    check(len(gb) == 1 and len(ge) == 1 and gb[0] < ge[0] < b[0], "launch_skybot.sh GAMES markers")
     with open(os.path.join(root, "scripts", "launch_skybot.sh"), "w") as f:
-        f.write("".join(src[:b[0]] + src[e[0] + 1:]))
+        f.write("".join(src[:gb[0]] + src[ge[0] + 1:b[0]] + src[e[0] + 1:]))
     fake = os.path.join(root, "venv_mc", "bin", "python")
     with open(fake, "w") as f:
         f.write(FAKE)
@@ -399,8 +404,8 @@ def _reap(root):
     Contract I leaves its agent holding on purpose ("its agent lives on"),
     released by a `release` file — but rmtree deleted that file's directory
     first, so the agent held forever in a deleted cwd. Found on `main`
-    (2026-10-18): three such fake `run_minecraft.py` processes from passing
-    runs, each enough to make launch_skybot.sh's `pgrep run_minecraft[.]py`
+    (2026-10-18): three such fake `scripts/run.py` processes from passing
+    runs, each enough to make launch_skybot.sh's `pgrep scripts/run[.]py`
     refuse a REAL launch with "run alive" (a latch, CLAUDE.md §4.1)."""
     import signal
     pids = set()

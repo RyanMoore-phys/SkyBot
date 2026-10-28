@@ -86,6 +86,7 @@ more specific status, the more specific statement governs.
 | [`foundation/`](foundation/) | Shared foundation design, assumptions, and telemetry registers | Cross-cutting contracts and supporting research infrastructure. |
 | [`decisions/`](decisions/) | Architecture decision records | Durable decisions, their context, and consequences. |
 | [`security/`](security/) | Security policy and threat model | Security boundaries, handling practices, and vulnerability reporting. |
+| [`legacy/`](legacy/) | Superseded or retired records, in the same category subfolders (`legacy/decisions/`, `legacy/assurance/`) | Kept for history. An ID is permanent, so a moved record keeps its name, ID and register row; its state says it is legacy. See also the repository-level [`../legacy/`](../legacy/README.md) for retired files that are not documents. |
 | [`../experiments/`](../experiments/) | Preregistrations, generated reports, and experiment records | Immutable or provenance-bearing evidence outputs. |
 
 ## 5. Controlled document register
@@ -106,6 +107,15 @@ line has been recently revalidated.
 | GOV-005 | [Claims and evidence register](governance/gov-005-claims-evidence-register.md) | Register | Material project claims, evidence scope, and limitations. |
 | GOV-006 | [Decision record process](governance/gov-006-decision-record-process.md) | Active reference | How durable decisions are recorded and superseded. |
 | GOV-007 | [Contributor and change guide](governance/gov-007-contributor-and-change-guide.md) | Active reference | Change, documentation, evidence, and security practices. |
+| GOV-008 | [Human-like learning program: motivation](governance/gov-008-human-like-learning-motivation.md) | Proposed | Why SkyBot's learning is being changed, the owner's decisions, candidate work packages, required A/B tests and future documents, and a change log. |
+| GOV-009 | [Implementation plan: human-like learning program](governance/gov-009-implementation-plan.md) | In progress (build-only; untested) | Per-difference theory, intended change, explicit code changes, testing and inclusion procedure; schedule, risks and coverage of every recorded difference. |
+| GOV-010 | [Relational implementation plan](governance/gov-010-relational-implementation-plan.md) | In progress (build-only; untested) | Second layer built on GOV-009: a relation registry and per-cluster plans to connect the learning blocks as the map does. |
+| GOV-011 | [Execution record: block plan](governance/gov-011-execution-record-gov-009.md) | In progress | Package-by-package record of the GOV-009 build (build-only mode): state, files, switches, deviations, tests to run later. |
+| GOV-012 | [Execution record: relational plan](governance/gov-012-execution-record-gov-010.md) | In progress | Package-by-package record of the GOV-010 build (build-only mode). |
+| GOV-013 | [Categorical system testing plan](governance/gov-013-categorical-system-testing-plan.md) | Proposed execution plan; scope confirmed | Functional groups, within-group coherence, cross-group boundaries, readiness gates and serialized host schedule. |
+| GOV-014 | [Corrective plan after the AB-00 interim analysis](governance/gov-014-corrective-plan-after-ab00.md) | Approved by owner 2026-10-22; documents revised before any change; execution recorded in section 10 | Source diversity (WP-6), repairs to the intrinsic-signal findings F-13 and F-04, and a fresh-control arm; tests and queue changes. |
+| GOV-015 | [Corrective plan for the categorical-harness findings and the host contract-tier failures](governance/gov-015-corrective-plan-categorical-findings.md) | Owner instruction 2026-10-23; plan written, execution recorded in section 9 | Fixes for 24 open findings of ASS-014 (guards, latches, persistence, wrong behaviour), the host contract-tier triage, the new tests, predictions. |
+| GOV-016 | [Implementation plan: predictive-coding core versus the RSSM (WP-20)](governance/gov-016-predictive-coding-core-plan.md) | Owner instruction 2026-10-25; built, nothing run; tests queued on `main` | Second selectable latent core, the pilot gate, the A/B, queue, predictions. |
 
 ### Architecture
 
@@ -115,6 +125,8 @@ line has been recently revalidated.
 | ARC-002 | [Flow maps](architecture/arc-002-flow-maps.md) | Active reference | Current data and control paths, tied to observed implementation. |
 | ARC-003 | [General infrastructure](architecture/arc-003-general-infrastructure.md) | Mixed: implemented and proposed | Infrastructure rationale and implementation ledger; use its per-item status. |
 | ARC-004 | [Universal games](architecture/arc-004-universal-games.md) | In progress | Shared agent and game-adapter design; live-host claims are explicitly bounded. |
+| ARC-005 | [Game onboarding standard](architecture/arc-005-game-onboarding-standard.md) | In progress (built, untested) | The game interface and evaluator-side detector a new game supplies, the shared environment contract and both timing styles, and the evaluator-isolation rule. |
+| ARC-006 | [Relation registry](architecture/arc-006-relation-registry.md) | In progress (built, untested) | Each line of the owner's map as a switchable, measured channel `rel.<FROM>.<TO>`; generated map copy, conformance report, dead-wire alarm and evaluator-leakage guard. RW-8 adds representation metrics, RW-9 peer diagnostics, RW-11 skill diagnostics, and RW-14 context-width telemetry. |
 
 ### Decisions
 
@@ -122,7 +134,11 @@ line has been recently revalidated.
 |---|---|---|---|
 | ADR-001 | [One shared brain for universal games](decisions/adr-001-shared-universal-brain.md) | Accepted | One shared policy and world model across supported games. |
 | ADR-002 | [Evaluator state is not a learning input](decisions/adr-002-evaluator-state-is-not-a-learning-input.md) | Accepted | Keep privileged engine state outside learning inputs and targets. |
-| ADR-003 | [Preserve legacy brain isolation](decisions/adr-003-preserve-legacy-brain-isolation.md) | Accepted | Keep legacy Minecraft state separate from the universal path. |
+| ADR-003 | [Preserve legacy brain isolation](legacy/decisions/adr-003-preserve-legacy-brain-isolation.md) | Superseded on this branch (ADR-004) | Keep legacy Minecraft state separate from the universal path. |
+| ADR-004 | [Retire the legacy brain on this branch](decisions/adr-004-retire-the-legacy-brain-on-this-branch.md) | Accepted | The universal brain is the only target on this branch; legacy compatibility is out of scope. |
+| ADR-005 | [Order of response when a change needs more compute](decisions/adr-005-compute-pressure-order.md) | Accepted | Reduce model size first, then streams, then stepping rate; thresholds still to define. |
+| ADR-006 | [Parallel streams may observe one another](decisions/adr-006-streams-may-observe-one-another.md) | Accepted | Peer observation is permitted within ADR-001 and ADR-002; mechanism undecided. |
+| ADR-007 | [Two selectable world-model cores until a comparison decides](decisions/adr-007-two-selectable-world-model-cores.md) | Accepted | The RSSM and the predictive-coding core both stay in the tree until WP-20 returns. |
 
 ### Security
 
@@ -141,17 +157,32 @@ line has been recently revalidated.
 | OPS-005 | [Operations](operations/ops-005-operations.md) | Active reference | Runtime procedures, status, recovery, and backups. |
 | OPS-006 | [Replication guide](operations/ops-006-replication.md) | Active reference | Reprovisioning from clean machines. |
 | OPS-007 | [Runner mini](operations/ops-007-runner-mini.md) | Active reference | Self-hosted runner deployment on the Linux Mac mini. |
+| OPS-008 | [Host access](operations/ops-008-host-access.md) | Active reference | How to reach `main`, where each value lives (never in the repository), what to ignore as stale, and what to do when a connection fails. |
 
 ### Assurance and evidence
 
 | ID | Canonical document | State | Scope |
 |---|---|---|---|
-| ASS-001 | [Continuous-control ablation](assurance/ass-001-ablation-continuous-control.md) | Record | Reported developmental-machinery ablation on Hopper-v4. |
+| ASS-001 | [Continuous-control ablation](legacy/assurance/ass-001-ablation-continuous-control.md) | Record | Reported developmental-machinery ablation on Hopper-v4. |
 | ASS-002 | [Action-stall audit](assurance/ass-002-action-stall-audit.md) | Record | Historical diagnosis and subsequent recovery account. |
 | ASS-003 | [Policy-learning protocol](assurance/ass-003-policy-learning.md) | Protocol / in progress | Preregistered policy-learning diagnosis and evaluation. |
 | ASS-004 | [System report](assurance/ass-004-system-report.md) | Record | Dated system status summary with links to detailed records. |
 | ASS-005 | [Testing plan](assurance/ass-005-testing-plan.md) | Protocol | Verification plan for the foundation machinery. |
 | ASS-006 | [Real-time action-lag incident](assurance/ass-006-realtime-action-lag-incident.md) | Record | Real-time transitions paired with the wrong action; contributing defects, fixes, and verification status. |
+| ASS-007 | [Adaptability evaluation protocol](assurance/ass-007-adaptability-evaluation-protocol.md) | Protocol (draft, not frozen) | The program's main metric (adaptability by owner-set checkpoints) and the five-seed, one-hour evidence standard. |
+| ASS-008 | [Branch documentation audit](assurance/ass-008-audit-adjustments-branch.md) | Record | A reviewer's audit of the branch's documentation and plan: issues and questions, 2026-10-21. |
+| ASS-009 | [Audit response: Adjustments branch](assurance/ass-009-audit-response-adjustments-branch.md) | Record | Disposition of each finding in the branch documentation audit, what was changed, and what the owner must decide. |
+| ASS-010 | [Current system limitations](assurance/ass-010-current-system-limitations.md) | Record | Dated baseline of what the system could not do on 2026-10-21, with the evidence for each limitation. |
+| ASS-011 | [Main evaluation readiness and run record](assurance/ass-011-main-evaluation-readiness.md) | Doom A/A development calibration running on `main` | Records Doom held-out-map evaluation setup, AB-00 schedule, and results. |
+| ASS-012 | [Categorical system testing protocol](assurance/ass-012-categorical-system-testing-protocol.md) | Draft template; harness built, first run recorded in ASS-014; no category run frozen under it | Integration contracts, boundary/fault scenarios, resource criteria and reporting; complements A/A and T1/T2. |
+| ASS-013 | [Unattended test campaign](assurance/ass-013-unattended-test-campaign.md) | Record; installed on `main` and running | The queue that runs A/A, tests, pilots, T1/T2 A/Bs and categorical tests with no operator; its rules and escapes. |
+| ASS-014 | [Categorical harness first-run findings](assurance/ass-014-categorical-harness-first-run-findings.md) | Record; no finding fixed | The 28 defects and design gaps the categorical harness found in its first run, with evidence and the consequences for the queued runs. |
+| ASS-015 | [AB-00 Doom A/A interim analysis](assurance/ass-015-ab00-interim-analysis.md) | Record; interim, AB-00 still running | Sixteen finished A/A runs: operational health, learning signals, why the checkpoint metric is empty, the noise floor that exists, and recommended structural changes. |
+| ASS-016 | [AB-00 final result and the fresh-control comparison](assurance/ass-016-ab00-final-and-fresh-control.md) | Record; AB-00 complete, fresh control complete | Twenty A/A runs and ten fresh-control runs: no transfer visible on the held-out maps, the ten-pair noise floor, and what it means. |
+| ASS-017 | [Host test stages and two queue incidents](assurance/ass-017-host-test-stages-and-queue-incidents.md) | Record; contract tier re-queued, five suites unexplained | First host run of the unit and contract tiers (13 red suites classified), the latch that blocked every A/B, and the restart hazard. |
+| ASS-018 | [Campaign progress check, 23 October 2026](assurance/ass-018-campaign-progress-2026-10-23.md) | Record; queue running, no behavioural result yet | Queue state, WP-6 coverage pass, contract tier second run (9 red), categorical harness first complete run, time left. |
+| ASS-019 | [Predictive-coding core versus the RSSM: comparison protocol](assurance/ass-019-predictive-coding-core-comparison-protocol.md) | Protocol; pre-registered, no result yet | Pilot gate, same-snapshot A/B, measures, decision rules, limits. |
+| ASS-020 | [Recent changes: static implementation and documentation audit](assurance/ass-020-recent-changes-static-audit.md) | Record; runtime unverified | Source-only audit of PC, evaluation gating, consolidation, launch migration and documentation; no tests run. |
 
 ### Research
 
@@ -162,6 +193,11 @@ line has been recently revalidated.
 | RES-003 | [Plurality roadmap](research/res-003-plurality-roadmap.md) | In progress | Phased work toward richer observation structure. |
 | RES-004 | [RSSM size experiment](research/res-004-rssm-size-experiment.md) | Protocol / in progress | Evidence plan for model-size and growth decisions. |
 | RES-005 | [Skill discovery](research/res-005-skill-discovery.md) | Proposed | Game-agnostic discovery and validation of repeatable effects. |
+| RES-006 | [Human-like learning gap analysis](research/res-006-human-like-learning-gap-analysis.md) | Record | Dated term-by-term and relationship-level comparison of SkyBot against the AI-counterpart learning map (`assets/ai_learning.mmd`). |
+| RES-007 | [Hard and deferred differences](research/res-007-hard-and-deferred-differences.md) | Proposed | Register of map differences that cannot be built reliably now: reason, interim approximation, and revisit trigger. |
+| RES-008 | [Relationship gap analysis](research/res-008-relationship-gap-analysis.md) | Record | Every line of `assets/ai_learning.mmd` (326 compared) against SkyBot: connected, partial, missing, deliberate or not established. |
+| RES-009 | [Hard and deferred relationships](research/res-009-hard-and-deferred-relationships.md) | Proposed | Register of map lines that cannot be built reliably now: reason, interim approximation, revisit trigger. |
+| RES-010 | [Predictive coding as the world model's latent core](research/res-010-predictive-coding-core.md) | Proposed; built behind a default-off switch, untested | Motivation, design mapped onto the RSSM, hypotheses with ways to fail, out of scope. |
 
 ### Foundation
 
@@ -194,7 +230,12 @@ When adding or materially revising a canonical document:
    conditions. Record deviations and results separately.
 6. For historical records, append corrections with dates and preserve the
    original finding, including retractions and superseding evidence.
-7. Use the Git commit as the revision event. A substantive change should make
+7. **Cross-references are reciprocal.** If a document links another, the other must link back, and no controlled
+   document may stand alone. Cite related records in the document's own "Related records" section; the
+   generated "Referenced by" block at the end of each file lists the documents that cite it but that it does
+   not cite. Never edit that block by hand: run `python3 tools/doc_backlinks.py` after changing links (it is
+   idempotent), and `python3 tools/check_docs.py` fails on a stale block or an isolated document.
+8. Use the Git commit as the revision event. A substantive change should make
    its reason and affected document IDs clear in the change description.
 
 Review a document when its linked code or configuration changes, a procedure
@@ -234,8 +275,8 @@ workflow and provenance references.
 
 The `documentation` job in `.github/workflows/ci.yml` runs
 `python tools/check_docs.py` on a hosted runner. It checks canonical document
-names and IDs, index registration, and local Markdown links in the root README
-and `docs/`. This is a static
+names and IDs, index registration, local Markdown links in the root README
+and `docs/`, and reciprocal cross-references (`tools/doc_backlinks.py`). This is a static
 documentation integrity check; it does not execute project tests or validate
 the factual currency of operational and research statements.
 

@@ -137,7 +137,8 @@ def load_game(name: str, games_dir: str) -> Dict[str, Any]:
 
 
 def compose(games: List[str], base_path: str, universal_path: str,
-            games_dir: str, seed_new_brain: bool = False) -> Dict[str, Any]:
+            games_dir: str, seed_new_brain: bool = False,
+            phase: str = "source") -> Dict[str, Any]:
     if not games:
         raise ComposeError("no games enabled")
     with open(base_path) as f:
@@ -214,10 +215,22 @@ def compose(games: List[str], base_path: str, universal_path: str,
                 raise ComposeError(
                     f"{name}: {len(ctrl)} controller slots > the brain's "
                     f"universal.action_slots={slots}")
-        for _ in range(int(g.get("streams", 1))):
+        _n_g = int(g.get("streams", 1))
+        for _k in range(_n_g):
+            _gc = copy.deepcopy(g)
+            # WP-6 (GOV-011): per-stream map assignment, held-out maps and
+            # visual options. A game that sets none of those keys, in the
+            # source phase, is returned unchanged.
+            sys.path.insert(0, ROOT)
+            from developmental_ai.environments.data_diversity import (
+                LeakError, configure_stream)
+            try:
+                _gc = configure_stream(_gc, _k, _n_g, phase)
+            except (LeakError, ValueError) as e:
+                raise ComposeError(f"{name}: {e}")
             streams.append({"game": name, "env_name": g["env_name"],
                             "backend": g.get("backend"),
-                            "game_cfg": copy.deepcopy(g)})
+                            "game_cfg": _gc})
 
     primary = ordered[0]
     cfg = deep_merge(cfg, docs[primary].get("primary") or {})
@@ -246,6 +259,9 @@ def main(argv=None) -> int:
     ap.add_argument("--universal", default=os.path.join(ROOT, "configs/universal.yaml"))
     ap.add_argument("--games-dir", default=os.path.join(ROOT, "configs/games"))
     ap.add_argument("--out", default="runlogs/run_config.yaml")
+    ap.add_argument("--phase", choices=("source", "target"), default="source",
+                    help="WP-6: 'source' can never use game.held_out_maps; "
+                         "'target' plays only them")
     ap.add_argument("--record-scale", action="store_true",
                     help="the launch: a NEW brain takes universal.initial_scale, recorded in the scale file")
     a = ap.parse_args(argv)
@@ -253,7 +269,7 @@ def main(argv=None) -> int:
              if a.games else read_games_file(a.games_file))
     try:
         cfg = compose(games, a.base, a.universal, a.games_dir,
-                      seed_new_brain=a.record_scale)
+                      seed_new_brain=a.record_scale, phase=a.phase)
     except (ComposeError, OSError, yaml.YAMLError) as e:
         print(f"COMPOSE FAILED: {e}", file=sys.stderr)
         return 2

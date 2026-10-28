@@ -156,6 +156,26 @@ CONTRACT = [
     "tests/_telemetry_ingest_smoke.py",
     # learning.jsonl: signed reward parts reconcile with the mixed reward.
     "tests/_learning_telemetry_smoke.py",
+    # The unattended test campaign (tools/campaign.py, ASS-013): ordering, pause/resume, gates,
+    # reboot recovery, host exclusivity, frozen code. Fake stages only; starts no trainer.
+    "tests/_campaign_smoke.py",
+    # GOV-014 corrective items: guard polarity (F-13), consolidation strength (F-04), diverse source phase (WP-6).
+    "tests/_guard_polarity_smoke.py",
+    "tests/_consolidation_strength_smoke.py",
+    "tests/_wp6_diversity_smoke.py",
+    # GOV-015 corrective items: finiteness guards (F-01..F-28 G class), controller re-arm and stale-state release (F-09, F-25).
+    "tests/_nonfinite_guards_smoke.py",
+    "tests/_latch_rearm_smoke.py",
+    # GOV-015 9.6: WP-8 does not score a curriculum context change as lost progress.
+    "tests/_context_hold_smoke.py",
+    # WP-20 (GOV-016): the predictive-coding latent core is a drop-in for the RSSM core.
+    "tests/_predictive_coding_smoke.py",
+    "tests/_pc_pilot_gate_smoke.py",
+    "tests/_pc_pilot2_smoke.py",
+    "tests/_pc_target_norm_smoke.py",
+    "tests/_arm_boot_check_smoke.py",
+    "tests/_pc_loop_smoke.py",
+    "tests/_report_tools_smoke.py",
 ]
 
 # These need the full stack (gymnasium / minerl) and so only run on the training host.
@@ -186,6 +206,14 @@ LEGACY = [
     # Runner-only (not in ci.yml's core list); runs wherever gymnasium does.
     "tests/_farm_damping_smoke.py",
 ]
+
+
+# The categorical system tests (GOV-013 / ASS-012: CT-01..08 within groups, BND-01..07 between
+# them). The files do not exist yet; the campaign's `cat_harness` stage runs this tier and stays
+# BLOCKED (not failed) until they do. Not part of `all`: it is the host-side integration layer.
+CATEGORICAL = sorted(
+    os.path.join("tests", f) for f in os.listdir("tests")
+    if f.startswith("_categorical_") and f.endswith("_smoke.py")) if os.path.isdir("tests") else []
 
 
 def run(path: str, timeout: int = 900):
@@ -245,11 +273,16 @@ def _ci_parity():
 
 
 def main(which: str = "all") -> int:
-    groups = {"unit": UNIT, "contract": CONTRACT, "legacy": LEGACY}
+    groups = {"unit": UNIT, "contract": CONTRACT, "legacy": LEGACY,
+              "categorical": CATEGORICAL}
     if which == "all":
         order = [("unit", UNIT), ("contract", CONTRACT), ("legacy", LEGACY)]
     else:
         order = [(which, groups[which])]
+
+    if which == "categorical" and not CATEGORICAL:
+        print("NO categorical tests exist yet (GOV-013 CS-1/CS-2 not built): this is not a pass.")
+        return 2
 
     drift = _ci_parity()
     if drift:

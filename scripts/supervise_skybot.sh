@@ -95,7 +95,7 @@ RUNLOG=runlogs/minecraft_skybot_run.log
 mkdir -p runlogs
 
 # SINGLETON (2026-10-09). Two supervisors were started 114 s apart (21:19:35,
-# 21:21:29) and BOTH launched: launch_skybot.sh's `pgrep run_minecraft` guard
+# 21:21:29) and BOTH launched: launch_skybot.sh's `pgrep scripts/run` guard
 # only sees the agent once python is up, ~2 min after its supervisor starts,
 # so the second launch fell straight through that window. Two full agents ->
 # 4-6 Java clients + two ~5 GB trainers on a 16 GB box: swap 4.06/4.09 GB

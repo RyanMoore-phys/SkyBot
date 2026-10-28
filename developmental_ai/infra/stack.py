@@ -787,6 +787,8 @@ class InfraStack:
                 d = self.drift.segment_report()
                 if d:
                     lines.append("  infra/drift: " + d)
+                    # WP-9 (GOV-011): counted so an adaptation response can see it
+                    self.drift_alarms = getattr(self, "drift_alarms", 0) + 1
                     if self.trace is not None:
                         self.trace.dump(os.path.join(
                             self.log_dir, "decision_traces.jsonl"),

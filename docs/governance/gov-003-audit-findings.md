@@ -733,3 +733,7 @@ A 5-dimension × adversarial-refutation review (28 agents) over the arch-v3 diff
 - **tests:** `tests/_data_diet_smoke.py` (22 contracts: the span-vs-60-ticks arithmetic as an executable assertion, replay-ratio band, horizon, buffer round-trip/wrap/shrink/cap/manifest-refusal/shape-refusal/multi-stream/fewer-streams, and the motion+heading senses). `_proprioception_smoke.py` updated 10 -> 13 with the rationale rather than a bare number bump.
 - **NOT TRAINING HOST-PROVEN.** The box has been offline since ~2026-08-20. The falsifiable live outcomes are: `AsyncWM ... skip X%` staying near 0, `wm_fidelity` improving, peak VRAM against the recorded 1.59 GB, RSS against 125 GB — and the one that actually matters, **a log finally breaking**.
 - **NECESSARY, NOT SUFFICIENT.** Finding #73 measured extrinsic return at 0.17% of the training signal (582:1), and #75 found the policy may take one gradient step per 5.3 minutes. A better-fed world model that still cannot see why a log matters is a better model of a world it has no reason to act in.
+
+## Related records
+
+[ASS-002](../assurance/ass-002-action-stall-audit.md), [GOV-004](gov-004-improvement-plan.md).

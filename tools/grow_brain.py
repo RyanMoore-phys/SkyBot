@@ -69,7 +69,8 @@ def nearest_rung(d: Dims) -> str:
 
 # ------------------------------------------------------------- replay reader
 def replay_windows(replay_dir: str, seq: int, n: int, seed: int,
-                   newest: bool = False) -> Optional[Dict[str, torch.Tensor]]:
+                   newest: bool = False, oldest: bool = False
+                   ) -> Optional[Dict[str, torch.Tensor]]:
     """n windows of length `seq` read from a saved replay buffer (memory-
     mapped, read-only). newest=True takes each stream's most recent windows
     (held-out for a relearned model, which is trained on the older part)."""
@@ -99,6 +100,8 @@ def replay_windows(replay_dir: str, seq: int, n: int, seed: int,
         if newest:
             s0 = hi - (i // len(cols)) * seq
             s0 = max(start, s0)
+        elif oldest:                      # WP-10 retention probe: the oldest data
+            s0 = min(hi, start + (i // len(cols)) * seq)
         else:
             s0 = int(rng.integers(start, max(start + 1, hi - 4 * seq)))
         O.append(np.asarray(ob[s0:s0 + seq]))
@@ -206,7 +209,9 @@ def _grow_readers(ckpt: str, old_wm, grown, old: Dims, new: Dims, b: Dict,
 
 def resize(ckpt: str, target: str, scale_file: str, streams: Optional[int] = None,
            tol: float = 1e-4, shrink_tol: float = 1.10, shrink_steps: int = 2000,
-           device: str = "cpu", dry_run: bool = False, seed: int = 0) -> Dict:
+           device: str = "cpu", dry_run: bool = False, seed: int = 0,
+           expand_optim: bool = False, full_tol: bool = False,
+           mech_tol: float = 0.25) -> Dict:
     stamp = time.strftime("%Y%m%dT%H%M%S")
     policy_writes: List[Tuple[str, object]] = []
     if not os.path.isfile(os.path.join(ckpt, ARCH_FILE)):
@@ -241,12 +246,15 @@ def resize(ckpt: str, target: str, scale_file: str, streams: Optional[int] = Non
                                       seed, report)
     else:
         new_wm, rep = _relearn_smaller(arch, old_wm, new, replay, shrink_steps,
-                                       shrink_tol, device, seed)
+                                       shrink_tol, device, seed, full_tol, mech_tol)
         report.update(rep)
         if new_wm is None:
             report["result"] = "shrink REFUSED — the bigger model stays"
     if dry_run or report["result"].startswith(("unchanged", "shrink REFUSED")):
         report["written"] = False
+        if (report["result"].startswith("shrink REFUSED") and not dry_run
+                and "shrink_held_out_recon" in report):
+            _note_refusal(scale_file, report)      # WP-10: saturation evidence
         if not report["result"].startswith("shrink REFUSED") and streams is not None:
             _write_scale(scale_file, nearest_rung(old), streams, report, dry_run,
                          encoder=arch.get("hidden_dim"))
@@ -267,7 +275,15 @@ def resize(ckpt: str, target: str, scale_file: str, streams: Optional[int] = Non
         # would load them and fail at the first step. Moved aside; Adam
         # restarts, the weights do not.
         _po = os.path.join(ckpt, "policy_optim.pt")
-        if os.path.isfile(_po):
+        if os.path.isfile(_po) and expand_optim:
+            # WP-10: keep the moments; the loop expands them at resume
+            from developmental_ai.world_model.growth_optim import write_sidecar
+            _bo = _backup(_po, stamp)
+            if _bo:
+                report["backups"].append(_bo)
+            write_sidecar(ckpt, old, new, stamp)
+            report["optim"] = "kept; expanded at resume (sidecar written)"
+        elif os.path.isfile(_po):
             os.replace(_po, f"{_po}.pre_resize_{stamp}")
             report.setdefault("moved_aside_optim", []).append("policy_optim.pt")
     report["moved_aside"] = _aside_latent_sized(ckpt, old, stamp)
@@ -275,6 +291,32 @@ def resize(ckpt: str, target: str, scale_file: str, streams: Optional[int] = Non
     _write_scale(scale_file, target, streams, report, False,
                  encoder=arch.get("hidden_dim"))
     return report
+
+
+def _note_refusal(scale_file, report) -> None:
+    """Record a shrink refused by the tolerance in scale.json (read by
+    infra/scale_order.py as 'the next smaller rung failed': saturation
+    evidence, ADR-005 Amendment 1). Expires there; never blocks a grow."""
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(scale_file)), exist_ok=True)
+        cur = {}
+        if os.path.isfile(scale_file):
+            try:
+                cur = json.load(open(scale_file))
+            except (OSError, ValueError):
+                cur = {}
+        ref = cur.setdefault("refused_shrinks", {})
+        ref[report["to"]] = {"from": report["from"], "to": report["to"],
+                             "t": time.time(), "stamp": report.get("stamp"),
+                             "evidence": {k: report[k] for k in
+                                          ("shrink_held_out_recon", "shrink_mechanism",
+                                           "shrink_retention") if k in report}}
+        tmp = scale_file + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(cur, f, indent=1, default=str)
+        os.replace(tmp, scale_file)
+    except OSError:
+        pass
 
 
 def _write_scale(scale_file, size, streams, report, dry, encoder=None):
@@ -305,7 +347,8 @@ def _write_scale(scale_file, size, streams, report, dry, encoder=None):
 
 
 def _relearn_smaller(arch, big, new: Dims, replay: str, steps: int, tol: float,
-                     device: str, seed: int):
+                     device: str, seed: int, full: bool = False,
+                     mech_tol: float = 0.25):
     """Train a smaller model on the brain's own saved experience; accept it
     only if its held-out reconstruction is within `tol` x the big one's."""
     seq = 32
@@ -340,6 +383,42 @@ def _relearn_smaller(arch, big, new: Dims, replay: str, steps: int, tol: float,
                                      "steps": steps}}
     if got > ref * tol:
         return None, rep
+    if full:
+        # ADR-005 Amendment 2: the loss is not the only measure. MECHANISM =
+        # action attribution (rolled-action KL minus true-action KL) on the
+        # same held-out windows; RETENTION = reconstruction on the OLDEST
+        # windows. Either regressing beyond its tolerance refuses the shrink.
+        # (mech_tol and `tol` stand in for the A/A noise floor until measured.)
+        def attribution(m):
+            m.eval()
+            S, C = m.rssm.stochastic_size, m.rssm.stochastic_classes
+            o, a = held["observations"].to(dev), held["actions"].to(dev)
+            p = held.get("proprio")
+            p = None if p is None else p.to(dev)
+
+            def kl(act):
+                with torch.no_grad():
+                    _, inf = m.observe_sequence(o, act, p)
+                    lsm = torch.nn.functional.log_softmax
+                    pri = lsm(inf["prior_logits"].reshape(-1, S, C).float(), -1)
+                    post = lsm(inf["posterior_logits"].reshape(-1, S, C).float(), -1)
+                    return float((post.exp() * (post - pri)).sum(-1).sum(-1).mean())
+            g = kl(torch.roll(a, 1, dims=1)) - kl(a)
+            m.train()
+            return g
+        gb, gs = attribution(big), attribution(small)
+        rep["shrink_mechanism"] = {"attribution_big": gb, "attribution_small": gs,
+                                   "tol": mech_tol}
+        old_w = replay_windows(replay, seq, 16, seed, oldest=True)
+        if old_w is not None:
+            held_new, held = held, old_w
+            rb, rs = held_recon(big), held_recon(small)
+            held = held_new
+            rep["shrink_retention"] = {"big": rb, "small": rs, "tol": tol}
+            if rs > rb * tol:
+                return None, rep
+        if gb > 0 and gs < gb * (1.0 - mech_tol):
+            return None, rep
     rep["result"] = f"shrunk (relearned in {steps} steps, held-out {got:.4f} vs {ref:.4f})"
     return small.cpu(), rep
 
@@ -357,6 +436,15 @@ def main(argv=None) -> int:
     ap.add_argument("--shrink-steps", type=int, default=2000)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--expand-optim", action="store_true",
+                    default=os.environ.get("SKYBOT_GROW_EXPAND_OPTIM", "") == "1",
+                    help="WP-10: keep the policy's Adam moments across a grow "
+                         "(expanded at resume) instead of moving them aside")
+    ap.add_argument("--full-tolerance", action="store_true",
+                    default=os.environ.get("SKYBOT_SHRINK_FULL_TOL", "") == "1",
+                    help="WP-10: a shrink must also keep action attribution and "
+                         "retention on the oldest windows (ADR-005 Amendment 2)")
+    ap.add_argument("--mech-tol", type=float, default=0.25)
     a = ap.parse_args(argv)
     target, streams = a.to, a.streams
     if a.apply_pending:
@@ -375,7 +463,9 @@ def main(argv=None) -> int:
         ap.error("--to (or --apply-pending with a request) is required")
     try:
         rep = resize(a.checkpoints, target, a.scale_file, streams, a.tol, a.shrink_tol,
-                     a.shrink_steps, a.device, a.dry_run)
+                     a.shrink_steps, a.device, a.dry_run,
+                     expand_optim=a.expand_optim, full_tol=a.full_tolerance,
+                     mech_tol=a.mech_tol)
         rc = 0
     except (GrowthError, OSError) as e:
         rep, rc = {"result": f"REFUSED: {e}"}, 1

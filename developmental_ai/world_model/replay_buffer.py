@@ -301,7 +301,7 @@ MEMORY_BUDGET = _MemoryBudget()
 
 
 def bytes_per_row(obs_dim: int, action_dim: int, proprio_dim: int = 0,
-                  obs_uint8: bool = False) -> int:
+                  obs_uint8: bool = False, policy_cols: bool = False) -> int:
     """Bytes ONE transition occupies across every column of a growable
     buffer: observations, actions, rew/done/priority (4 B each), restart
     (1 B) and the proprio column. THE PROPRIO COLUMN WAS MISSING from the
@@ -311,7 +311,8 @@ def bytes_per_row(obs_dim: int, action_dim: int, proprio_dim: int = 0,
     return (int(obs_dim) * (1 if obs_uint8 else 4)
             + int(action_dim) * 4
             + (4 + 4 + 4 + 1)
-            + int(proprio_dim or 0) * 4)
+            + int(proprio_dim or 0) * 4
+            + (12 if policy_cols else 0))   # WP-2: logp, value, reward
 
 
 class ReplayBuffer:
@@ -345,10 +346,19 @@ class ReplayBuffer:
         growth: Optional[Dict] = None,
         proprio_dim: int = 0,
         sensor_layout: str = "",
+        policy_cols: bool = False,
     ):
         self.capacity = capacity
         self.obs_dim = obs_dim
         self.action_dim = action_dim
+        # ---- POLICY COLUMNS (WP-2, GOV-011; default OFF) ------------------
+        # The behaviour policy's log-prob and value for the decision that
+        # produced each row, and the reward the policy was PAID for it (the
+        # mixed reward; the `rewards` column holds the extrinsic/shaped
+        # reward only). NaN = unknown (an option step, a stream not in PPO,
+        # a row from an older buffer). Off = no column, no file, byte-
+        # identical saves. Older buffers always load: the columns read NaN.
+        self.policy_cols = bool(policy_cols)
         # ---- PROPRIOCEPTION COLUMN (2026-09-18) --------------------------
         # The world model used to see pixels and the intended action only, so
         # "I turned my head" and "the world spun" were the same observation.
@@ -425,6 +435,10 @@ class ReplayBuffer:
             self.proprio = (BlockArray(self._block, (self.proprio_dim,),
                                        np.float32)
                             if self.proprio_dim else None)
+            self.pol_logp, self.pol_value, self.pol_reward = (
+                (BlockArray(self._block, (), np.float32, fill=np.nan)
+                 for _ in range(3)) if self.policy_cols
+                else (None, None, None))
         else:
             self.observations = np.zeros((capacity, obs_dim), dtype=_obs_dtype)
             self.actions = np.zeros((capacity, action_dim), dtype=np.float32)
@@ -433,6 +447,10 @@ class ReplayBuffer:
             self.proprio = (np.zeros((capacity, self.proprio_dim),
                                      dtype=np.float32)
                             if self.proprio_dim else None)
+            self.pol_logp, self.pol_value, self.pol_reward = (
+                (np.full(capacity, np.nan, dtype=np.float32)
+                 for _ in range(3)) if self.policy_cols
+                else (None, None, None))
         # ---- RESTART IS NOT A DEATH (2026-09-01) -------------------------
         # The loop stores `done = terminal or crash_restart`, because for the
         # ADVANTAGE trace both sever the trajectory identically. For the
@@ -590,6 +608,9 @@ class ReplayBuffer:
         done: bool,
         restart: bool = False,
         proprio: Optional[np.ndarray] = None,
+        policy_logp: Optional[float] = None,
+        policy_value: Optional[float] = None,
+        policy_reward: Optional[float] = None,
     ) -> None:
         """
         Add a single transition to the buffer.
@@ -648,6 +669,14 @@ class ReplayBuffer:
                 self.proprio[self.position] = (
                     np.zeros(self.proprio_dim, np.float32) if proprio is None
                     else np.asarray(proprio, np.float32)[:self.proprio_dim])
+            if self.pol_logp is not None:       # WP-2 (NaN = unknown)
+                _nan = float("nan")
+                self.pol_logp[self.position] = (
+                    _nan if policy_logp is None else policy_logp)
+                self.pol_value[self.position] = (
+                    _nan if policy_value is None else policy_value)
+                self.pol_reward[self.position] = (
+                    _nan if policy_reward is None else policy_reward)
             # New experience enters at max priority so PER will sample it soon.
             self.priorities[self.position] = self.max_priority
 
@@ -675,9 +704,19 @@ class ReplayBuffer:
                 self.episode_starts.append(self.position)
                 self._current_episode_start = self.position
 
+    def set_last_policy_reward(self, reward: float) -> None:
+        """WP-2: write the reward the policy was paid for the row `add()`
+        just wrote (the mixed reward is only known after the write). No-op
+        without the policy columns."""
+        if self.pol_reward is None:
+            return
+        with self._lock:
+            self.pol_reward[(self.position - 1) % self.capacity] = float(reward)
+
     def _row_bytes(self) -> int:
         return bytes_per_row(self.obs_dim, self.action_dim,
-                             self.proprio_dim, self._obs_uint8)
+                             self.proprio_dim, self._obs_uint8,
+                             getattr(self, "policy_cols", False))
 
     def maybe_grow(self) -> bool:
         """Append one block to every column if the buffer is nearly full.
@@ -724,7 +763,8 @@ class ReplayBuffer:
             # of a column that has not grown yet.
             for _c in (self.observations, self.actions, self.rewards,
                        self.dones, self.priorities, self.restarts,
-                       self.proprio):
+                       self.proprio, self.pol_logp, self.pol_value,
+                       self.pol_reward):
                 if _c is None:      # proprio column absent (proprio_dim == 0)
                     continue
                 _c.add_block()
@@ -944,6 +984,14 @@ class ReplayBuffer:
         # whereas a silent zero tensor would look like a body that reads flat.
         if pp_seqs is not None:
             batch["proprio"] = torch.from_numpy(pp_seqs).to(device)
+        if self.pol_logp is not None:
+            # WP-2: the behaviour policy's columns for the same windows
+            _pi = (indices[:, None] + np.arange(seq_len)[None, :]) % self.capacity
+            for _k, _c in (("policy_logp", self.pol_logp),
+                           ("policy_value", self.pol_value),
+                           ("policy_reward", self.pol_reward)):
+                batch[_k] = torch.from_numpy(
+                    np.asarray(_c[_pi], dtype=np.float32)).to(device)
         # HOW MANY WINDOWS THE GOAL STRATUM ACTUALLY HAD TO CHOOSE FROM.
         # This is the measurement that tells us whether the threshold above
         # is doing anything: if the pool was previously ~every window and is
@@ -1226,6 +1274,9 @@ class ReplayBuffer:
                 ("restarts", self.restarts)]
         if self.proprio is not None:
             cols.append(("proprio", self.proprio))
+        if self.pol_logp is not None:
+            cols += [("pol_logp", self.pol_logp), ("pol_value", self.pol_value),
+                     ("pol_reward", self.pol_reward)]
         return cols
 
     @staticmethod
@@ -1461,6 +1512,16 @@ class ReplayBuffer:
                 "priorities": self.priorities, "restarts": self.restarts}
         if self.proprio is not None:
             _dst["proprio"] = self.proprio
+        if self.pol_logp is not None:
+            # WP-2: a buffer saved without the columns loads with NaN
+            # (unknown); a buffer saved WITH them loads into one without
+            # them by simply not reading them.
+            for _k, _c in (("pol_logp", self.pol_logp),
+                           ("pol_value", self.pol_value),
+                           ("pol_reward", self.pol_reward)):
+                _dst[_k] = _c
+                _fp = os.path.join(path, _k + ".npy")
+                cols[_k] = self._open_col(_fp) if os.path.isfile(_fp) else None
         with self._lock:
             for k, dst in _dst.items():
                 src = cols.get(k)
@@ -1472,7 +1533,9 @@ class ReplayBuffer:
                 for i in range(0, n, rows):
                     j = min(n, i + rows)
                     if src is None:
-                        dst[i:j] = (False if k == "restarts" else 0.0)
+                        dst[i:j] = (False if k == "restarts"
+                                    else float("nan") if k.startswith("pol_")
+                                    else 0.0)
                     elif k == "restarts":
                         dst[i:j] = np.asarray(
                             src[start + i:start + j]).astype(bool)
@@ -1582,8 +1645,10 @@ class MultiStreamReplayBuffer:
         growth: Optional[Dict] = None,
         proprio_dim: int = 0,
         sensor_layout: str = "",
+        policy_cols: bool = False,
     ):
         self.num_streams = num_streams
+        self.policy_cols = bool(policy_cols)
         self.obs_dim = obs_dim
         self.action_dim = action_dim
         self.proprio_dim = int(proprio_dim or 0)
@@ -1601,7 +1666,7 @@ class MultiStreamReplayBuffer:
             MEMORY_BUDGET.configure(float(_g.get("max_ram_frac", 0.6)),
                                     float(_g.get("hard_max_gb", 0.0)))
             _row = bytes_per_row(obs_dim, action_dim, self.proprio_dim,
-                                 obs_uint8)
+                                 obs_uint8, self.policy_cols)
             _blk = max(1000, int(_g.get("block_transitions", 25000)))
             _free = MEMORY_BUDGET.limit - MEMORY_BUDGET.reserved
             _fit = int(_free // max(1, num_streams * _row))
@@ -1634,6 +1699,7 @@ class MultiStreamReplayBuffer:
                 # came from.
                 proprio_dim=self.proprio_dim,
                 sensor_layout=sensor_layout,
+                policy_cols=self.policy_cols,
             )
             for _ in range(num_streams)
         ]
@@ -1666,9 +1732,16 @@ class MultiStreamReplayBuffer:
         return sum(s.capacity for s in self.streams)
 
     def add(self, observation, action, reward, done, stream: int = 0,
-            restart: bool = False, proprio=None) -> None:
+            restart: bool = False, proprio=None, policy_logp=None,
+            policy_value=None, policy_reward=None) -> None:
         self.streams[stream].add(observation, action, reward, done,
-                                 restart=restart, proprio=proprio)
+                                 restart=restart, proprio=proprio,
+                                 policy_logp=policy_logp,
+                                 policy_value=policy_value,
+                                 policy_reward=policy_reward)
+
+    def set_last_policy_reward(self, stream: int, reward: float) -> None:
+        self.streams[stream].set_last_policy_reward(reward)
 
     def save(self, path: str, max_transitions: Optional[int] = None) -> int:
         """Persist every stream under `path/stream_<i>`. Returns total written.
@@ -1821,6 +1894,7 @@ class MultiStreamReplayBuffer:
         counts = [base + (1 if k < remainder else 0) for k in range(n_ready)]
 
         obs_l, act_l, rew_l, cont_l, w_l, pp_l = [], [], [], [], [], []
+        pol_l = []
         stream_ids, local_idx = [], []
         # SUMMED ACROSS STREAMS, not averaged: the question this answers is
         # "how many goal windows exist in the whole brain's experience", and
@@ -1847,6 +1921,8 @@ class MultiStreamReplayBuffer:
             w_l.append(sub["weights"])
             if "proprio" in sub:
                 pp_l.append(sub["proprio"])
+            if "policy_logp" in sub:
+                pol_l.append(sub)
             _rp = int(sub.get("reward_pool", -1))
             if _rp >= 0:
                 pool_total = max(0, pool_total) + _rp
@@ -1872,6 +1948,9 @@ class MultiStreamReplayBuffer:
         # this batch", which the world model already handles.
         if pp_l and len(pp_l) == len(obs_l):
             batch["proprio"] = torch.cat(pp_l, dim=0)
+        if pol_l and len(pol_l) == len(obs_l):      # WP-2 policy columns
+            for _k in ("policy_logp", "policy_value", "policy_reward"):
+                batch[_k] = torch.cat([q[_k] for q in pol_l], dim=0)
         batch["reward_pool"] = int(pool_total)
         return batch
 

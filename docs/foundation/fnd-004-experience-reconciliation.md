@@ -68,3 +68,7 @@ else, so it cannot reach held-out data (`SplitLeakError`) or evaluator data
 - The index is rebuilt by scanning every chunk on open. That is fine at
   offline scale. A persistent index is the first thing to add if open time
   becomes a measured cost.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md).

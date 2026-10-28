@@ -104,7 +104,7 @@ def wm_cfg() -> Dict:
     return cfg["world_model"]
 
 
-def build(size: str, image_size: int, device):
+def build(size: str, image_size: int, device, core: str = "rssm", pc: dict = None):
     """The same constructor call the loop makes (developmental_loop.py ~612)."""
     import torch
     from developmental_ai.world_model.rssm import WorldModel
@@ -119,6 +119,11 @@ def build(size: str, image_size: int, device):
         # the exact live model. The faithful run is on main (CUDA): --device cuda.
         w = dict(w, flow_head=False)
         OVERRIDES["flow_head"] = False
+    pcx = dict(pc or {})
+    if core == "pc_bp":                       # WP-20 ablation: settling kept, ordinary (backprop) networks
+        core, pcx["pc_learning"] = "pc", "backprop"
+    elif core == "pc":
+        pcx.setdefault("pc_learning", "hebbian")
     torch.manual_seed(0)
     m = WorldModel(
         obs_dim=3 * image_size * image_size, action_dim=ACTION_DIM,
@@ -153,6 +158,7 @@ def build(size: str, image_size: int, device):
         recon_reduction=str(w.get("recon_reduction", "mean")),
         inverse_input=str(w.get("inverse_input", "latent")),
         fused_adam=bool(w.get("fused_adam", False)),
+        core=core, **pcx,                       # WP-20 (GOV-016): "rssm" (default) or "pc" (hebbian / backprop)
     ).to(device)
     m.action_shift = bool(w.get("causal_align", True))
     return m, int(w.get("batch_size", 8)), int(w.get("sequence_length", 32))
@@ -200,7 +206,10 @@ def evaluate(m, obs, act, starts, seq, device, context=16, horizon=12) -> Dict[s
             st = {"h": states["h"][:, -1], "z": states["z"][:, -1]}
             preds = []
             for k in range(horizon):
-                st = m.rssm.imagine_step(st, a[:, context + k])
+                # CAUSAL ALIGNMENT (ASS-020 F-02, fixed 2026-10-25): a[:, t] is the action taken AT o_t, so it
+                # carries o_t to o_(t+1); the state after observing frame context-1 needs a[:, context-1] to
+                # predict frame context. (This read a[:, context + k] before: one frame late.)
+                st = m.rssm.imagine_step(st, a[:, context - 1 + k])
                 lat = torch.cat([st["h"], st["z"]], dim=-1)
                 preds.append(m.decoder(lat).reshape(o.shape[0], -1))
             pred = torch.stack(preds, 1).clamp(0, 1)
@@ -235,7 +244,7 @@ def act_ms(m, obs, act, device, streams: int = 2, reps: int = 100) -> float:
 
 
 def train(data: str, sizes: List[str], steps: int, eval_every: int, device_name: str,
-          out: str, held_frac: float = 0.15, n_eval: int = 64) -> None:
+          out: str, held_frac: float = 0.15, n_eval: int = 64, cores=("rssm",), pc: dict = None) -> None:
     import torch
     device = torch.device(device_name)
     if device.type == "mps":
@@ -250,14 +259,18 @@ def train(data: str, sizes: List[str], steps: int, eval_every: int, device_name:
     image_size = obs.shape[-1]
     results = {"data": data, "frames": int(len(obs)), "episodes": int(len(eps)),
                "held_episodes": n_held, "steps": steps, "device": device_name, "runs": {}}
-    for size in sizes:
-        m, B, T = build(size, image_size, device)
+    runs = [(size, core) for size in sizes for core in cores]
+    for size_, core in runs:
+        # a plain RSSM-only sweep keeps its historical key (the size); a comparison keys "size:core"
+        size = size_ if tuple(cores) == ("rssm",) else f"{size_}:{core}"
+        m, B, T = build(size_, image_size, device, core=core, pc=pc)
         tr_starts, ev_starts = windows(ep, T, tr), windows(ep, T, held)
         rng = np.random.default_rng(1234)                  # SAME batches for every size
         ev = ev_starts[np.random.default_rng(99).choice(len(ev_starts),
                                                         min(n_eval, len(ev_starts)),
                                                         replace=False)]
-        params = sum(p.numel() for p in m.parameters())
+        # the PC core's locally-learned weights are buffers, not parameters: count them or G0 would flatter it
+        params = sum(p.numel() for p in m.parameters()) + (m.rssm.local_values() if hasattr(m.rssm, "local_values") else 0)
         print(f"\n== {size}: {params / 1e6:.1f}M params, batch {B}x{T}, "
               f"{len(tr_starts)} train windows, {len(ev)} held-out windows", flush=True)
         curve, t_train = [], 0.0
@@ -279,7 +292,7 @@ def train(data: str, sizes: List[str], steps: int, eval_every: int, device_name:
             if bad:
                 print(f"  {size:6s} DIVERGED at step {s} ({', '.join(bad)} non-finite) "
                       f"on {device_name}", flush=True)
-                results["runs"][size] = {"params": params, "dims": SIZES[size],
+                results["runs"][size] = {"params": params, "dims": SIZES[size_], "core": core,
                                          "diverged_at": s, "curve": curve}
                 break
             if s % eval_every == 0 or s == steps:
@@ -292,9 +305,12 @@ def train(data: str, sizes: List[str], steps: int, eval_every: int, device_name:
         results["world_model"] = {"recon_reduction": m.recon_reduction,
                                   "inverse_input": m.inverse_input}
         if "diverged_at" not in results["runs"].get(size, {}):
-            results["runs"][size] = {"params": params, "dims": SIZES[size],
+            results["runs"][size] = {"params": params, "dims": SIZES[size_], "core": core,
                                      "s_per_step": t_train / steps, "curve": curve,
                                      "act_ms_2_streams": act_ms(m, obs, act, device)}
+            if getattr(m.rssm, "is_predictive_coding", False):
+                results["runs"][size]["pc_refused"] = m.rssm.refused + m.rssm.hebbian_refused
+                results["runs"][size]["pc_obs_var"] = float(m.rssm.obs_var)
             print(f"  {size:6s} acting: {results['runs'][size]['act_ms_2_streams']:.1f} ms "
                   f"per perception step for 2 streams", flush=True)
         if device.type == "cuda":
@@ -320,6 +336,9 @@ def main(argv=None) -> int:
     t = sub.add_parser("train")
     t.add_argument("--data", required=True)
     t.add_argument("--sizes", default="tiny,small,medium,live")
+    t.add_argument("--cores", default="rssm", help="comma list of rssm,pc,pc_bp (WP-20: pc = Hebbian, pc_bp = backprop ablation); more than one keys results size:core")
+    t.add_argument("--pc-iters", type=int, default=4)
+    t.add_argument("--pc-step", type=float, default=0.5)
     t.add_argument("--steps", type=int, default=3000)
     t.add_argument("--eval-every", type=int, default=250)
     t.add_argument("--device", default="cpu")
@@ -329,7 +348,8 @@ def main(argv=None) -> int:
         collect(a.frames, a.out, a.seed)
     else:
         train(a.data, [s.strip() for s in a.sizes.split(",")], a.steps, a.eval_every,
-              a.device, a.out)
+              a.device, a.out, cores=tuple(c.strip() for c in a.cores.split(",")),
+              pc={"pc_iters": a.pc_iters, "pc_step": a.pc_step})
     return 0
 
 

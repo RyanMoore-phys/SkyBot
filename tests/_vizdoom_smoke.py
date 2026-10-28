@@ -294,6 +294,10 @@ def main():
         d = np.hypot(info["world"]["x"] - here[0], info["world"]["z"] - here[1])
         check(info["rewind"] and d < 1.0,
               "J. rewind serviced on the clock thread: back within %.2f blocks" % d)
+        # Think time, as in a live run (~165 ms): `step` waits for ONE fresh tic and plays it with the NEW slot, so called
+        # with no gap the whole interval is that single tic and "executed" is the new action (measured 3 / purity 1.0 on
+        # both the old and the corrected tree, 3 runs of 3, 2026-10-26). With a gap the interval is the reset's no-op tics.
+        time.sleep(0.2)
         _, _, _, _, ir = env.step(3)
         check(ir.get("executed_action") == 0 and ir.get("executed_purity") == 1.0
               and info.get("held_action") == 0,

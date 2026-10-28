@@ -9,12 +9,13 @@ without an active exception` (C++ abort -> SIGABRT -> a core dump of a
 and stayed down ~41 h.
 
 Contracts (source-level; no Minecraft needed):
-    A. run_minecraft.main() calls _close_bounded(agent) in a `finally`, so a
+    A. scripts/run.py main() calls _close_bounded(agent) in a `finally`, so a
        clean stop, a reached budget and an exception all close the agent.
     B. _close_bounded is time-bounded (a hung client cannot block exit) and
        never re-raises over the run's own outcome.
     C. close() stops the WM trainer BEFORE it closes envs.
     D. launch_skybot.sh disables core dumps before it starts python.
+    E. launch_skybot.sh's one-trainer guard names both entry-point names (ASS-020 F-06).
 
 Run: PYTHONPATH=. python tests/_clean_exit_smoke.py
 """
@@ -33,7 +34,7 @@ def _func(tree, name):
 
 
 def main():
-    src = open("run_minecraft.py").read()
+    src = open(os.path.join("scripts", "run.py")).read()
     tree = ast.parse(src)
     m = _func(tree, "main")
     finals = [t for t in ast.walk(m) if isinstance(t, ast.Try) and t.finalbody]
@@ -65,11 +66,17 @@ def main():
     print("  C. close(): WM trainer stopped + joined before env.close()")
 
     sh = open(os.path.join("scripts", "launch_skybot.sh")).read()
-    launch = "./venv_mc/bin/python run_minecraft.py"
+    launch = "./venv_mc/bin/python scripts/run.py"
     assert "\nulimit -c 0" in sh and launch in sh and \
         sh.index("\nulimit -c 0") < sh.index(launch), \
         "core dumps must be off before python starts"
     print("  D. launch_skybot.sh: ulimit -c 0 before the agent starts")
+    # E. ASS-020 F-06: while a renamed tree and a frozen old-name copy can coexist on the host, the launcher's
+    # one-trainer guard must see BOTH entry-point names (a guard blind to one is a second trainer).
+    guard = [ln for ln in sh.splitlines() if "REFUSED: run alive" in ln]
+    assert guard and "run_minecraft" in guard[0] and "scripts/run" in guard[0], \
+        "the one-trainer guard must name both run_minecraft and scripts/run"
+    print("  E. launch_skybot.sh: the one-trainer guard names both entry-point names")
     print(f"[{NAME}] ALL PASS")
 
 

@@ -1314,6 +1314,24 @@ class WorldModel(nn.Module):
         recon_reduction: str = "mean",
         inverse_input: str = "latent",
         fused_adam: bool = False,
+        # WP-19 (GOV-011): contrastive / predictive auxiliary loss on the
+        # encoder embeddings with encoder-only augmentation. None = off and
+        # the model is exactly the old one (no module, no keys).
+        repr_aux: Optional[dict] = None,
+        # WP-20 (GOV-016): the latent core. "rssm" = the historical amortised posterior (default; every
+        # existing config and checkpoint). "pc" = predictive_coding.PredictiveCodingCore (iterative,
+        # precision-weighted settling). Both stay in the tree until the WP-20 comparison decides.
+        core: str = "rssm",
+        pc_iters: int = 4,
+        pc_step: float = 0.5,
+        pc_weight: float = 1.0,
+        pc_prior_precision: float = 1.0,
+        # WP-20: how the PC core's own networks learn. "hebbian" = local error x activity updates (buffers, no
+        # autograd gradient on them); "backprop" = the earlier version (ordinary networks), kept as an ablation.
+        pc_learning: str = "hebbian",
+        pc_hebbian_lr: float = 0.01,
+        pc_hebbian_iters: int = 6,
+        pc_target_norm: bool = False,
     ):
         super().__init__()
         # EVERY CONSTRUCTOR ARGUMENT, as given (2026-10-17, stage D). The
@@ -1376,7 +1394,19 @@ class WorldModel(nn.Module):
         else:
             self.encoder = ObservationEncoder(obs_dim, hidden_dim)
 
-        self.rssm = RSSM(
+        if core not in ("rssm", "pc"):
+            raise ValueError("world_model.core must be 'rssm' or 'pc', got %r" % (core,))
+        self.core = core
+        self.pc_weight = float(pc_weight)
+        _core_cls, _core_kw = RSSM, {}
+        if core == "pc":
+            from developmental_ai.world_model.predictive_coding import PredictiveCodingCore
+            _core_cls = PredictiveCodingCore
+            _core_kw = dict(pc_iters=int(pc_iters), pc_step=float(pc_step),
+                            pc_prior_precision=float(pc_prior_precision),
+                            learning=str(pc_learning), hebbian_lr=float(pc_hebbian_lr),
+                            hebbian_iters=int(pc_hebbian_iters), target_norm=bool(pc_target_norm))
+        self.rssm = _core_cls(
             # Encoder output dim + proprio. NOTE this is why nothing may read
             # `rssm.obs_dim` as "the encoder's width" any more — read
             # `encoder.vec_dim` for that.
@@ -1387,6 +1417,7 @@ class WorldModel(nn.Module):
             deterministic_size=deterministic_size,
             hidden_size=hidden_dim,
             film_conditioning=film_conditioning,
+            **_core_kw,
         )
 
         # Decoder needs latent_dim from RSSM — rebuild CNN decoder with correct dim
@@ -1556,6 +1587,16 @@ class WorldModel(nn.Module):
         # bf16 alone does not fit. 40-60% of activation memory for ~25-30%
         # more compute, and mathematically identical.
         self.grad_checkpoint = bool(grad_checkpoint)
+
+        # WP-19: auxiliary representation heads (registered BEFORE the
+        # optimizer so their parameters are trained with the model).
+        self.repr_aux = None
+        if repr_aux and bool(repr_aux.get("enabled", False)):
+            if not pixel_obs:
+                raise ValueError("representation aux loss needs pixel_obs")
+            from developmental_ai.world_model.representation import (
+                RepresentationAux)
+            self.repr_aux = RepresentationAux(self.encoder.vec_dim, repr_aux)
 
         # Optimizer for all world model parameters (includes inverse head if present)
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
@@ -2012,9 +2053,14 @@ class WorldModel(nn.Module):
             reconstruction error (the priority signal) as a detached tensor.
         """
         # Forward pass through the sequence
+        _collect = (getattr(self.rssm, "hebbian", False) and self.training and torch.is_grad_enabled())
+        if _collect:
+            self.rssm.begin_collect()          # WP-20: remember the steps the local update will learn from
         states, infos = self.observe_sequence(
             observations, actions, proprio,
             return_maps=self.slots_enabled)
+        if _collect:
+            self.rssm.end_collect()
 
         # Get latent representations
         batch_size, seq_len, _ = observations.shape
@@ -2263,6 +2309,14 @@ class WorldModel(nn.Module):
                 infos["prior_logits"].detach(),
                 infos["posterior_logits"].detach())
 
+        # 2b. WP-20: the predictive-coding core's top-down prediction of the observation embedding. Absent for
+        # the RSSM, so its loss dict and total are exactly the old ones.
+        pc_loss = None
+        if getattr(self.rssm, "is_predictive_coding", False):
+            with torch.autocast("cuda", enabled=False):
+                pc_loss = self.rssm.generative_loss(
+                    states["h"].float(), states["z"].float(), infos["embed"])
+
         # 3. Reward prediction loss — TWOHOT distributional, CLASS-BALANCED.
         # The goal reward fires on ~1% of steps. A scalar MSE head collapses to
         # the majority mean (~0) and goes BLIND to the goal; the twohot head
@@ -2452,6 +2506,7 @@ class WorldModel(nn.Module):
             + flow_smooth_scale * flow_smooth_loss
             + (self.latent_horizon_weight if n_h else 0.0) * horizon_loss
             + (self.slot_weight if self.slots_enabled else 0.0) * slot_loss
+            + (self.pc_weight * pc_loss if pc_loss is not None else 0.0)
         )
 
         losses = {
@@ -2477,6 +2532,8 @@ class WorldModel(nn.Module):
             # achieves, the decomposition is not buying anything.
             "slot": slot_loss,
         }
+        if pc_loss is not None:
+            losses["pc"] = pc_loss
 
         if return_per_sample:
             # Per-sequence reconstruction error is the PER priority signal.
@@ -2524,6 +2581,15 @@ class WorldModel(nn.Module):
         else:
             losses = out
 
+        if self.repr_aux is not None:
+            # WP-19: auxiliary term on AUGMENTED COPIES of a few frames; the
+            # main loss above saw the original batch (never augmented).
+            with torch.autocast("cuda", dtype=self.amp_dtype or torch.bfloat16,
+                                enabled=_use_amp):
+                _ra = self.repr_aux.loss(self.encoder, observations)
+            losses["repr_aux"] = _ra
+            losses["total"] = losses["total"] + _ra
+
         if (self._want_fused and not self.optimizer.state
                 and next(self.parameters()).is_cuda):
             _lr = self.optimizer.param_groups[0]["lr"]
@@ -2534,9 +2600,28 @@ class WorldModel(nn.Module):
 
         # Gradient clipping for stability (DreamerV3 uses 100.0)
         _gn = torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=100.0)
-        self.optimizer.step()
+        # GOV-015 F-02: a non-finite observation gives a non-finite gradient;
+        # one optimiser step on it makes every parameter NaN for good. Refuse
+        # the step (parameters and optimiser state untouched). A finite
+        # gradient takes the unchanged path.
+        if bool(torch.isfinite(_gn)):
+            self.optimizer.step()
+            if getattr(self.rssm, "hebbian", False):
+                self.rssm.hebbian_update()       # WP-20: the latent core's local (Hebbian) learning step
+        else:
+            self.optimizer.zero_grad()
+            if getattr(self.rssm, "hebbian", False):
+                self.rssm.discard_collected()
+            self.nonfinite_steps = getattr(self, "nonfinite_steps", 0) + 1
+            if self.nonfinite_steps in (1, 100) or self.nonfinite_steps % 1000 == 0:
+                import logging
+                logging.getLogger(__name__).warning("world model step refused: non-finite gradient "
+                               "(%d so far); parameters unchanged",
+                               self.nonfinite_steps)
 
         metrics = {k: v.item() for k, v in losses.items()}
+        if self.repr_aux is not None:
+            metrics.update(self.repr_aux.last)
         if COLLECT_STATS:
             self.last_step_stats = self._step_stats(metrics, _gn)
         self._stats_logits = None

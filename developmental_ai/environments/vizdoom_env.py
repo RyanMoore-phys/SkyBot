@@ -108,6 +108,15 @@ class ViZDoomEnvAdapter(gym.Env):
                              "every game's slot 0 is its no-op (universal.py)")
         self.maps = list(self.game_cfg.get("maps") or ["MAP01"])
         self._map_i = 0
+        # WP-6 (GOV-011): per-stream map assignment, a time schedule for
+        # re-assignment and the no-leakage check. Nothing changes unless the
+        # composer wrote `stream_maps` / `map_schedule` / `held_out_maps`.
+        self._map_sched: List[dict] = []
+        self._t_born = time.time()
+        if (self.game_cfg.get("stream_maps") or self.game_cfg.get("map_schedule")
+                or self.game_cfg.get("held_out_maps")):
+            from developmental_ai.environments.data_diversity import adapter_maps
+            self.maps, self._map_sched = adapter_maps(self.game_cfg)
         rom = self.game_cfg.get("rom", "roms/doom/freedoom2.wad")
         if not os.path.isfile(rom):
             raise FileNotFoundError(
@@ -161,6 +170,9 @@ class ViZDoomEnvAdapter(gym.Env):
                       "ITEMCOUNT", "SECRETCOUNT", "SELECTED_WEAPON_AMMO"]
         g.set_available_game_variables([getattr(vzd.GameVariable, v)
                                         for v in self._vars])
+        if self.game_cfg.get("visual_stream"):       # WP-6: configuration only
+            from developmental_ai.environments.data_diversity import apply_visual
+            apply_visual(g, vzd, self.game_cfg["visual_stream"])
         g.init()
         self._g = g
 
@@ -209,6 +221,14 @@ class ViZDoomEnvAdapter(gym.Env):
         self.exits = 0
         self.rewinds_done = 0
         self.fresh_starts = 0
+        # EVALUATOR-ONLY cumulative totals (2026-10-21, ASS-011 review): the game's
+        # KILLCOUNT / ITEMCOUNT are PER-LIFE values that reset on death or a new level, so
+        # a sparse log line can read 0 although earlier lives had kills. The totals below
+        # are running sums of increments (RED channel; no consumer in the learning path).
+        self._ev_kills_total = 0.0
+        self._ev_items_total = 0.0
+        self._ev_prev_kills = 0.0
+        self._ev_prev_items = 0.0
         self._audio_nonsilent = 0
         self._audio_warned = False
         self._log_every = int(self.game_cfg.get("log_every", 5000))
@@ -393,7 +413,13 @@ class ViZDoomEnvAdapter(gym.Env):
                 info["sensors"] = self._sensor_bus.neutral_policy()
             info["sensor_layout"] = self._sensor_bus.layout_hash()
         # RED: evaluation only — no consumer in the learning path reads it
+        _k, _i = float(v["KILLCOUNT"]), float(v["ITEMCOUNT"])
+        self._ev_kills_total += (_k - self._ev_prev_kills) if _k >= self._ev_prev_kills else _k
+        self._ev_items_total += (_i - self._ev_prev_items) if _i >= self._ev_prev_items else _i
+        self._ev_prev_kills, self._ev_prev_items = _k, _i
         info["evaluator"] = {"map": self.maps[self._map_i],
+                             "kills_total": self._ev_kills_total,
+                             "items_total": self._ev_items_total,
                              "kills": v["KILLCOUNT"], "items": v["ITEMCOUNT"],
                              "secrets": v["SECRETCOUNT"],
                              "health": v["HEALTH"], "armor": v["ARMOR"],
@@ -654,7 +680,50 @@ class ViZDoomEnvAdapter(gym.Env):
                               self._purity_sum / max(1, self._purity_n), 3))
             logger.info("doom stream %d: %s", self.stream_index, ev)
 
+    def curriculum_options(self):
+        """WP-3: the difficulty levers this adapter offers a curriculum:
+        source maps (never held-out ones; nothing in the target phase) and
+        the skill levels listed in `game.curriculum_skills`. None = none."""
+        if str(self.game_cfg.get("phase", "source")) != "source":
+            return None
+        held = set(str(m) for m in (self.game_cfg.get("held_out_maps") or []))
+        maps = [m for m in (self.game_cfg.get("maps") or []) if str(m) not in held]
+        return {"pool": str(self.game_cfg.get("name", "doom")), "maps": maps,
+                "skills": list(self.game_cfg.get("curriculum_skills") or [])}
+
+    def set_context(self, ctx) -> None:
+        """WP-3: queue a context (`map`, `skill`) for the next episode start.
+        A held-out map is refused."""
+        held = set(str(m) for m in (self.game_cfg.get("held_out_maps") or []))
+        if ctx and str(ctx.get("map")) in held:
+            raise ValueError("curriculum context names a held-out map")
+        self._ctx_pending = dict(ctx) if ctx else None
+
+    def _scheduled_map(self, map_name: str) -> str:
+        """WP-6: apply the stream's map schedule at an episode start. The
+        phase changes the list and restarts it at its first map; with no
+        schedule the name passes through untouched."""
+        ctx, self._ctx_pending = getattr(self, "_ctx_pending", None), None
+        if ctx:                              # WP-3 curriculum context
+            if ctx.get("skill") is not None:
+                try:
+                    self._g.set_doom_skill(int(ctx["skill"]))
+                except Exception:
+                    pass                     # a lever the engine refuses
+            if ctx.get("map") is not None and ctx["map"] != map_name:
+                self.maps, self._map_i = [str(ctx["map"])], 0
+                return self.maps[0]
+        if not self._map_sched:
+            return map_name
+        from developmental_ai.environments.data_diversity import schedule_maps
+        cur = schedule_maps(self._map_sched, time.time() - self._t_born)
+        if cur and cur != self.maps:
+            self.maps, self._map_i = cur, 0
+            return self.maps[0]
+        return map_name
+
     def _new_episode(self, map_name: str) -> None:
+        map_name = self._scheduled_map(map_name)
         self._g.set_doom_map(map_name)
         self._g.new_episode()
 

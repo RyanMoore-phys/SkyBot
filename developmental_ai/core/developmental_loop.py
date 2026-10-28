@@ -670,7 +670,14 @@ class DevelopmentalAI:
             flow_smooth_weight=float(wm_cfg.get("flow_smooth_weight", 0.05)),
             recon_residual_lambda=float(
                 wm_cfg.get("recon_residual_lambda", 0.0)),
-            latent_horizons=wm_cfg.get("latent_horizons") or [],
+            # WP-19: extra horizons are APPENDED to the world model's own list
+            # (representation.extra_horizons; empty = unchanged).
+            latent_horizons=(list(wm_cfg.get("latent_horizons") or [])
+                             + list((self.config.get("representation", {})
+                                     or {}).get("extra_horizons") or [])),
+            repr_aux=(dict(self.config.get("representation", {}) or {})
+                      if bool((self.config.get("representation", {}) or {})
+                              .get("enabled", False)) else None),
             latent_horizon_weight=float(
                 wm_cfg.get("latent_horizon_weight", 1.0)),
             # ---- OBJECT SLOTS (roadmap R1-R4) -----------------------------
@@ -714,6 +721,16 @@ class DevelopmentalAI:
             recon_reduction=str(wm_cfg.get("recon_reduction", "mean")),
             inverse_input=str(wm_cfg.get("inverse_input", "latent")),
             fused_adam=bool(wm_cfg.get("fused_adam", False)),
+            # WP-20 (GOV-016): "rssm" (default) or "pc"; both are in the tree until the comparison decides
+            core=str(wm_cfg.get("core", "rssm")),
+            pc_iters=int(wm_cfg.get("pc_iters", 4)),
+            pc_step=float(wm_cfg.get("pc_step", 0.5)),
+            pc_weight=float(wm_cfg.get("pc_weight", 1.0)),
+            pc_prior_precision=float(wm_cfg.get("pc_prior_precision", 1.0)),
+            pc_learning=str(wm_cfg.get("pc_learning", "hebbian")),
+            pc_hebbian_lr=float(wm_cfg.get("pc_hebbian_lr", 0.01)),
+            pc_hebbian_iters=int(wm_cfg.get("pc_hebbian_iters", 6)),
+            pc_target_norm=bool(wm_cfg.get("pc_target_norm", False)),
         ).to(self.device)
         # Causal action alignment (ON by default since the July 2026 audit —
         # CODE_AUDIT_2026-07.md §A). When on, the WM learns true
@@ -838,6 +855,10 @@ class DevelopmentalAI:
                 growth=wm_cfg.get("buffer_growth"),
                 proprio_dim=self._wm_proprio_dim,
                 sensor_layout=self._sensor_layout_hash,
+                # WP-2 (GOV-011): policy log-prob / value / paid-reward
+                # columns for off-policy consolidation. Off by default.
+                policy_cols=bool((self.config.get("consolidation", {}) or {})
+                                 .get("store_policy_columns", False)),
             )
         else:
             self.replay_buffer = ReplayBuffer(
@@ -851,6 +872,10 @@ class DevelopmentalAI:
                 growth=wm_cfg.get("buffer_growth"),
                 proprio_dim=self._wm_proprio_dim,
                 sensor_layout=self._sensor_layout_hash,
+                # WP-2 (GOV-011): policy log-prob / value / paid-reward
+                # columns for off-policy consolidation. Off by default.
+                policy_cols=bool((self.config.get("consolidation", {}) or {})
+                                 .get("store_policy_columns", False)),
             )
         # Prioritized + asynchronous replay are opt-in. When both are off, the
         # buffer behaves exactly like the original uniform/synchronous sampler.
@@ -1660,6 +1685,45 @@ class DevelopmentalAI:
         else:
             # "none" (default) or symbolic off: no policy broadcast channel.
             knowledge_dim = 0
+        # WP-18 (GOV-011): queryable episodic memory. The retrieval vector is
+        # appended to the knowledge vector (same position, same gate), so the
+        # policy input grows by its width ONLY when the switch is on.
+        self._kd_base = knowledge_dim
+        self._om = None
+        self._om_dim = 0
+        if bool((self.config.get("outcome_memory", {}) or {}).get("enabled", False)):
+            from developmental_ai.core.outcome_memory import retrieval_dim
+            self._om_dim = retrieval_dim(self.action_dim if self.is_discrete else 0)
+            knowledge_dim = knowledge_dim + self._om_dim
+        # WP-12 (GOV-011): peer observation. Its CONTEXT vector joins the
+        # knowledge vector only when peer_observation.context.enabled.
+        self._peer = None
+        self._peer_pred = None
+        self._pc_dim = 0
+        _pc = self.config.get("peer_observation", {}) or {}
+        if bool(_pc.get("enabled", False)) and bool(
+                (_pc.get("context", {}) or {}).get("enabled", False)):
+            from developmental_ai.core.peer_observation import context_dim
+            self._pc_dim = context_dim(self.action_dim if self.is_discrete else 0)
+            knowledge_dim = knowledge_dim + self._pc_dim
+        # WP-7 (GOV-011): short window of recent latents read by a small gated
+        # attention layer; its summary joins the knowledge vector ONLY when
+        # attention_memory.enabled (width unchanged while OFF).
+        self._am = None
+        self._am_dim = 0
+        _ac = self.config.get("attention_memory", {}) or {}
+        if bool(_ac.get("enabled", False)):
+            self._am_dim = int(_ac.get("out_dim", 32))
+            knowledge_dim = knowledge_dim + self._am_dim
+        # WP-11 (GOV-011): risk feature (continue-head based) joins the knowledge
+        # vector ONLY when risk.enabled (width unchanged while OFF).
+        self._rk = None
+        self._rk_dim = 0
+        _rkc = self.config.get("risk", {}) or {}
+        if bool(_rkc.get("enabled", False)):
+            from developmental_ai.core.risk import risk_dim
+            self._rk_dim = risk_dim(_rkc)
+            knowledge_dim = knowledge_dim + self._rk_dim
         # Back-compat alias (older code paths reference self.episodic_memory).
         self.episodic_memory = (
             self.broadcaster
@@ -2639,7 +2703,7 @@ class DevelopmentalAI:
 
         # ---- SELECTIVE RESUME (2026-08-03) -------------------------------
         # MEASURED: load_checkpoint() exists but NOTHING in the launch path
-        # calls it — not run_minecraft.py, not launch_skybot.sh. Its only
+        # calls it — not scripts/run.py, not launch_skybot.sh. Its only
         # callers are the demo/eval/transfer scripts. So every restart threw
         # away the world model, policy, curiosity, dream actor and glue layer
         # and relearned from scratch, while the skill bank (goals, minted
@@ -3032,6 +3096,24 @@ class DevelopmentalAI:
                         _opt = torch.load(_op, map_location=self.device)
                     except Exception as _oe:
                         logger.warning("resume: policy_optim.pt unreadable (%s)", _oe)
+                # WP-10 (GOV-011): after a grow made with --expand-optim the
+                # moments are carried across the widened input layer; no
+                # sidecar (the default) = nothing happens here.
+                try:
+                    from developmental_ai.world_model.growth_optim import (
+                        consume_sidecar, expand_adam_state)
+                    _gs = consume_sidecar(checkpoint_dir)
+                    if _gs is not None and _opt is not None:
+                        _pl = [p_ for g_ in self.policy.optimizer.param_groups
+                               for p_ in g_["params"]]
+                        _opt, _grep = expand_adam_state(_opt, _pl, *_gs)
+                        logger.info("resume: policy Adam moments expanded across "
+                                    "the growth (%d tensors)",
+                                    len(_grep["expanded"]))
+                except Exception as _ge:
+                    _opt = None                  # fresh Adam, as before WP-10
+                    logger.warning("resume: Adam expansion failed (%s); Adam "
+                                   "restarts", _ge)
                 try:
                     plan = self.policy.load_full(sd, _opt)
                 except ValueError as e:
@@ -3292,7 +3374,7 @@ class DevelopmentalAI:
             # configured budget, exactly as before.
             total_timesteps = self._ll_ctrl.budget(_cfg_budget)
 
-        # `loop.checkpoint_interval` had NO reader: run_minecraft.py calls
+        # `loop.checkpoint_interval` had NO reader: scripts/run.py calls
         # run() without save_interval, so the config value was inert and the
         # hardcoded 10000 default applied silently. An explicit argument still
         # wins (harnesses that pass one keep their behaviour).
@@ -3527,6 +3609,13 @@ class DevelopmentalAI:
                     _frame = self._unlock_frame.get(slot)
                     _pre = self._preconditions_from_latent(slot)
                     _name, _desc = self._grounded_skill_name(slot, _pre)
+                    if (getattr(self, "_disc", None)
+                            and str(slot_name).startswith("effect_")):
+                        # WP-1: a learned effect key names its own skill
+                        _name = str(slot_name)
+                        _desc = (f"Reproduces learned effect {slot_name} "
+                                 f"(found from the agent's own surprise; "
+                                 f"episode {self.total_episodes}).")
                     # ---- FOSSIL GUARD (2026-07-27 stall assessment) -------
                     # Refuse to mint a slot whose NAME encodes no grounded
                     # effect (`discovered_N`, `break_air`). Those are evidence
@@ -3598,6 +3687,8 @@ class DevelopmentalAI:
             if (self.broadcaster is not None
                     and hasattr(self.broadcaster, "save_state")):
                 self.broadcaster.save_state(self._broadcaster_state_path)
+                if getattr(self, "_disc", None):
+                    self._disc.save()
             # Consolidate working-set paging: drain page events (bounds the
             # queues on a multi-day run) + persist the long-term index.
             self._drain_goal_paging()
@@ -4008,10 +4099,22 @@ class DevelopmentalAI:
             # six torch.save calls, serially blocking the stream for the rest
             # of a multi-day run. Comparing against the last checkpoint's step
             # is correct in both modes and cannot be fooled by episode length.
+            # WALL-CLOCK CADENCE (WP-17, GOV-011): also checkpoint when
+            # loop.checkpoint_wall_minutes of real time passed since the last
+            # save (0 = off: only the step interval, as before). Bounds what a
+            # power loss or reboot loses when steps are slow.
+            _wall_s = 60.0 * float((self.config.get("loop", {}) or {}).get(
+                "checkpoint_wall_minutes", 0) or 0)
+            _now_w = time.time()
+            if getattr(self, "_last_checkpoint_wall", None) is None:
+                self._last_checkpoint_wall = _now_w
             if (self.total_timesteps
                     - getattr(self, "_last_checkpoint_step", 0)
-                    >= save_interval):
+                    >= save_interval) or (
+                    _wall_s > 0 and _now_w - self._last_checkpoint_wall
+                    >= _wall_s):
                 self._last_checkpoint_step = self.total_timesteps
+                self._last_checkpoint_wall = _now_w
                 self._save_checkpoint()
 
         # FINAL CHECKPOINT (2026-08-11, review finding). The only save site is
@@ -5718,7 +5821,8 @@ class DevelopmentalAI:
                 # come from a distribution the model never trained on.
                 encoded_next = self.world_model.embed(
                     next_obs_t, self._wm_proprio_batch(step_infos, n))
-                rssm_state, _ = self.world_model.rssm.observe_step(
+                _rssm_prev = rssm_state      # WP-5/WP-1: state BEFORE the step
+                rssm_state, _obs_mi = self.world_model.rssm.observe_step(
                     rssm_state, _ex_tensor, encoded_next
                 )
                 latent = self.world_model.rssm.get_latent(rssm_state)
@@ -5738,6 +5842,29 @@ class DevelopmentalAI:
             # segment resumes at, which is exactly what V(s_last) means.
             if self.policy.arch == "rssm":
                 self._bootstrap_latent = latent.detach()
+            # INFORMATION GAIN (WP-5, GOV-011; off unless curiosity.info_gain
+            # .weight > 0). ONE helper for both stepping bodies (CLAUDE.md 4.2).
+            self._info_gain_step(_rssm_prev, _ex_tensor, _obs_mi, intrinsic,
+                                 dones, restarted, step_infos)
+            # SKILL DISCOVERY (WP-1, GOV-011; off unless goals.discovery
+            # .enabled). Pays no reward. ONE helper for both stepping bodies.
+            self._skill_trigger_step(_rssm_prev, _ex_tensor, _obs_mi, obs_t,
+                                     next_obs_t, dones, restarted, step_infos)
+            # OUTCOME MEMORY (WP-18, GOV-011; off unless
+            # outcome_memory.enabled). Pays no reward. ONE helper for both bodies.
+            self._outcome_memory_step(_rssm_prev, _ex_tensor, _obs_mi, next_obs_t,
+                                      intrinsic, dones, restarted, step_infos)
+            # PEER OBSERVATION (WP-12, GOV-011; off unless
+            # peer_observation.enabled). Pays no reward. ONE helper for both bodies.
+            self._peer_observation_step(_ex_tensor, next_obs_t, dones, restarted,
+                                        step_infos)
+            # ATTENTION MEMORY (WP-7, GOV-011; off unless
+            # attention_memory.enabled). Pays no reward. ONE helper for both bodies.
+            self._attention_memory_step(latent, dones, restarted, step_infos,
+                                        (_rssm_prev, _ex_tensor, _obs_mi))
+            # RISK FEATURE (WP-11, GOV-011; off unless risk.enabled). A state
+            # input, never a reward. ONE helper for both stepping bodies.
+            self._risk_step(latent, dones, restarted, step_infos)
 
             # pair fresh unlocks with the latent of the stream that earned
             # them (context provenance for skill minting / the brain graph)
@@ -6128,11 +6255,13 @@ class DevelopmentalAI:
                 if self._brain_clock % self._brain_interval == 0:
                     self.brain_emitter.emit(self.total_episodes,
                                             self.total_timesteps)
+            _pc = self._policy_cols(n, primary_pol)
             for e_i in range(n):
                 self.replay_buffer.add(
                     obs_list[e_i], _ex_actions[e_i],
                     prim_extrinsic if e_i == 0 else rewards[e_i],
                     dones[e_i], stream=e_i,
+                    policy_logp=_pc[e_i][0], policy_value=_pc[e_i][1],
                     # WHICH KIND OF `done` THIS IS (2026-09-01). Both the
                     # loop-level step timeout (`restarted`) and the
                     # adapter-caught crash (`env_restarted`) rebuild the
@@ -6198,6 +6327,8 @@ class DevelopmentalAI:
                 mixed = self.reward_mixer.mix(
                     float(intrinsic[0].item()), prim_extrinsic)
                 self._lt_commit(mixed, intrinsic, prim_extrinsic)
+                if getattr(self.replay_buffer, "policy_cols", False):
+                    self.replay_buffer.set_last_policy_reward(0, float(mixed))
                 # running "typical surprise" baseline — the denominator of
                 # mastery's WM-fidelity ratio. Updated EVERY primary step
                 # (not just during options), or the baseline would be biased
@@ -6413,6 +6544,27 @@ class DevelopmentalAI:
                     "policy_entropy", deque(maxlen=100)).append(
                         float(pm["entropy"]))
             self._phase_mark("ppo", _pt_ppo)
+
+        # CONSOLIDATION (WP-2, GOV-011; off unless consolidation.enabled)
+        self._consolidation_phase()
+        # CURRICULUM (WP-3, GOV-011; off unless curriculum.enabled)
+        self._curriculum_phase()
+        # PLANNING / UNCERTAINTY / CALIBRATION (WP-4, GOV-011; off unless
+        # planning.enabled). Learning-phase only; NOT in the acting step.
+        self._planning_phase()
+        # PEER OBSERVATION: auxiliary prediction + diversity (WP-12, GOV-011)
+        self._peer_phase()
+        # COMPETENCE (WP-8, GOV-011; off unless competence.enabled)
+        self._competence_phase()
+        # ADAPTIVE OPTIMISATION / PLASTICITY (WP-9, GOV-011; off unless
+        # adaptive_optim.enabled)
+        self._adaptive_optim_phase()
+        # ONLINE HYPERPARAMETER ADAPTATION (WP-13, GOV-011; off unless
+        # meta_adapt.enabled). Owns only its own registry names.
+        self._meta_adapt_phase()
+        # RELATION REGISTRY: per-segment channel statistics (R1/RW-15,
+        # GOV-012; observation only, off unless relations.enabled)
+        self._relations_phase()
 
         return {
             "episode_reward": episode_reward,
@@ -7021,7 +7173,8 @@ class DevelopmentalAI:
                 # come from a distribution the model never trained on.
                 encoded_next = self.world_model.embed(
                     next_obs_t, self._wm_proprio_batch(step_infos, n))
-                rssm_state, _ = self.world_model.rssm.observe_step(
+                _rssm_prev = rssm_state      # WP-5/WP-1: state BEFORE the step
+                rssm_state, _obs_mi = self.world_model.rssm.observe_step(
                     rssm_state, _ex_tensor, encoded_next
                 )
                 latent = self.world_model.rssm.get_latent(rssm_state)
@@ -7041,6 +7194,29 @@ class DevelopmentalAI:
             # segment resumes at, which is exactly what V(s_last) means.
             if self.policy.arch == "rssm":
                 self._bootstrap_latent = latent.detach()
+            # INFORMATION GAIN (WP-5, GOV-011; off unless curiosity.info_gain
+            # .weight > 0). ONE helper for both stepping bodies (CLAUDE.md 4.2).
+            self._info_gain_step(_rssm_prev, _ex_tensor, _obs_mi, intrinsic,
+                                 dones, restarted, step_infos)
+            # SKILL DISCOVERY (WP-1, GOV-011; off unless goals.discovery
+            # .enabled). Pays no reward. ONE helper for both stepping bodies.
+            self._skill_trigger_step(_rssm_prev, _ex_tensor, _obs_mi, obs_t,
+                                     next_obs_t, dones, restarted, step_infos)
+            # OUTCOME MEMORY (WP-18, GOV-011; off unless
+            # outcome_memory.enabled). Pays no reward. ONE helper for both bodies.
+            self._outcome_memory_step(_rssm_prev, _ex_tensor, _obs_mi, next_obs_t,
+                                      intrinsic, dones, restarted, step_infos)
+            # PEER OBSERVATION (WP-12, GOV-011; off unless
+            # peer_observation.enabled). Pays no reward. ONE helper for both bodies.
+            self._peer_observation_step(_ex_tensor, next_obs_t, dones, restarted,
+                                        step_infos)
+            # ATTENTION MEMORY (WP-7, GOV-011; off unless
+            # attention_memory.enabled). Pays no reward. ONE helper for both bodies.
+            self._attention_memory_step(latent, dones, restarted, step_infos,
+                                        (_rssm_prev, _ex_tensor, _obs_mi))
+            # RISK FEATURE (WP-11, GOV-011; off unless risk.enabled). A state
+            # input, never a reward. ONE helper for both stepping bodies.
+            self._risk_step(latent, dones, restarted, step_infos)
 
             # ---- IMAGINATION CURIOSITY (primary stream, INTRINSIC only) ----
             # Rolls the WM forward from the live latent: pays for reaching
@@ -7860,11 +8036,13 @@ class DevelopmentalAI:
                 if self._brain_clock % self._brain_interval == 0:
                     self.brain_emitter.emit(self.total_episodes,
                                             self.total_timesteps)
+            _pc = self._policy_cols(n, primary_pol)
             for e_i in range(n):
                 self.replay_buffer.add(
                     obs_list[e_i], _ex_actions[e_i],
                     prim_extrinsic if e_i == 0 else rewards[e_i],
                     dones[e_i], stream=e_i,
+                    policy_logp=_pc[e_i][0], policy_value=_pc[e_i][1],
                     # WHICH KIND OF `done` THIS IS (2026-09-01). Both the
                     # loop-level step timeout (`restarted`) and the
                     # adapter-caught crash (`env_restarted`) rebuild the
@@ -7930,6 +8108,8 @@ class DevelopmentalAI:
                 mixed = self.reward_mixer.mix(
                     float(intrinsic[0].item()), prim_extrinsic)
                 self._lt_commit(mixed, intrinsic, prim_extrinsic)
+                if getattr(self.replay_buffer, "policy_cols", False):
+                    self.replay_buffer.set_last_policy_reward(0, float(mixed))
                 # running "typical surprise" baseline — the denominator of
                 # mastery's WM-fidelity ratio. Updated EVERY primary step
                 # (not just during options), or the baseline would be biased
@@ -8444,6 +8624,27 @@ class DevelopmentalAI:
                     "policy_entropy", deque(maxlen=100)).append(
                         float(pm["entropy"]))
             self._phase_mark("ppo", _pt_ppo)
+
+        # CONSOLIDATION (WP-2, GOV-011; off unless consolidation.enabled)
+        self._consolidation_phase()
+        # CURRICULUM (WP-3, GOV-011; off unless curriculum.enabled)
+        self._curriculum_phase()
+        # PLANNING / UNCERTAINTY / CALIBRATION (WP-4, GOV-011; off unless
+        # planning.enabled). Learning-phase only; NOT in the acting step.
+        self._planning_phase()
+        # PEER OBSERVATION: auxiliary prediction + diversity (WP-12, GOV-011)
+        self._peer_phase()
+        # COMPETENCE (WP-8, GOV-011; off unless competence.enabled)
+        self._competence_phase()
+        # ADAPTIVE OPTIMISATION / PLASTICITY (WP-9, GOV-011; off unless
+        # adaptive_optim.enabled)
+        self._adaptive_optim_phase()
+        # ONLINE HYPERPARAMETER ADAPTATION (WP-13, GOV-011; off unless
+        # meta_adapt.enabled). Owns only its own registry names.
+        self._meta_adapt_phase()
+        # RELATION REGISTRY: per-segment channel statistics (R1/RW-15,
+        # GOV-012; observation only, off unless relations.enabled)
+        self._relations_phase()
 
         return {
             "episode_reward": episode_reward,
@@ -9522,11 +9723,39 @@ class DevelopmentalAI:
         return self.env.reset()
 
     def _current_knowledge_feature(self) -> Optional[np.ndarray]:
+        """Knowledge vector for the policy; with WP-18 on, the stream-0
+        retrieval vector is appended, then (WP-12) the peer-context vector
+        (zeros until each has data)."""
+        base = self._current_knowledge_feature_base()
+        if not (self._om_dim or self._pc_dim or self._am_dim or self._rk_dim):
+            return base
+        if base is None:
+            base = np.zeros(self._kd_base, dtype=np.float32)
+        parts = [base.reshape(-1)]
+        if self._om_dim:
+            om = self._om
+            parts.append(om.feature(0) if om is not None
+                         else np.zeros(self._om_dim, dtype=np.float32))
+        if self._pc_dim:
+            pb = self._peer
+            parts.append(pb.context(0) if pb is not None
+                         else np.zeros(self._pc_dim, dtype=np.float32))
+        if self._am_dim:
+            am = self._am
+            parts.append(am.feature() if am is not None
+                         else np.zeros(self._am_dim, dtype=np.float32))
+        if self._rk_dim:
+            rk = self._rk
+            parts.append(rk.feature() if rk is not None
+                         else np.zeros(self._rk_dim, dtype=np.float32))
+        return np.concatenate(parts).astype(np.float32)
+
+    def _current_knowledge_feature_base(self) -> Optional[np.ndarray]:
         """Current KG knowledge vector as a detached numpy feature for policy
         conditioning, or None when symbolic conditioning is off. Before the
         first embedding update the vector is None -> return zeros so the policy
         input keeps a fixed shape (the gate sees a null feature)."""
-        if not self.symbolic_enabled or self.policy.knowledge_dim == 0:
+        if not self.symbolic_enabled or self._kd_base == 0:
             return None
         if self.symbolic_broadcast_lesion:
             # Rung 6 lesion: the channel (KG / episodic / affordance) is built and
@@ -9550,14 +9779,14 @@ class DevelopmentalAI:
                 return self.broadcaster.constant_feature().astype(np.float32)
             # "zero" (or fallback when the broadcaster lacks a control method):
             # all-zeros — presence severed, clean control, possibly OOD.
-            return np.zeros(self.policy.knowledge_dim, dtype=np.float32)
+            return np.zeros(self._kd_base, dtype=np.float32)
         if self.broadcaster is not None:
             # Within-episode broadcast (episodic working memory or symbolic
             # affordance/task-phase vector) — Rung 6 redesign.
             return self.broadcaster.feature().astype(np.float32)
         kv = self.glue.knowledge_integrator.knowledge_vector
         if kv is None:
-            return np.zeros(self.policy.knowledge_dim, dtype=np.float32)
+            return np.zeros(self._kd_base, dtype=np.float32)
         return kv.detach().cpu().numpy().astype(np.float32).reshape(-1)
 
     # -----------------------------------------------------------------------
@@ -9721,6 +9950,7 @@ class DevelopmentalAI:
             src = {}
             for name, attr in (("coverage", "_cov_sum"), ("gaze", "_gaze_sum"),
                                ("episodic", "_epi_sum"),
+                               ("info_gain", "_ig_sum"),
                                ("novelty", "_nov_sum"),
                                ("symbols", "_sym_sum"),
                                ("sym_center", "_symc_sum"),
@@ -10110,6 +10340,10 @@ class DevelopmentalAI:
                 except Exception as exc:
                     logger.debug("skill stats unavailable: %r", exc)
 
+            # relation-channel statistics (R1/RW-15): the last segment summary
+            _rl = getattr(self, "_relations_last", None)
+            if _rl:
+                rec["relations"] = _rl
             sink.write(rec)
         except Exception as exc:                       # pragma: no cover
             # Never let the tracker take the run down with it.
@@ -11515,17 +11749,28 @@ class DevelopmentalAI:
             from developmental_ai.curiosity.episodic_novelty import EpisodicNovelty
             _ec = (self.config.get("curiosity", {}) or {}).get("episodic", {}) or {}
             self._episodic = EpisodicNovelty(
-                k=int(_ec.get("k", 10)), capacity=int(_ec.get("capacity", 2000)))
+                k=int(_ec.get("k", 10)), capacity=int(_ec.get("capacity", 2000)),
+                cluster_distance=float(_ec.get("cluster_distance", 0.0)))
+            # WP-5 (GOV-011): per-term income share cap, OFF at 0.
+            _cs = float(_ec.get("cap_share", 0.0) or 0.0)
+            if _cs > 0.0:
+                from developmental_ai.curiosity.intrinsic_balance import ShareCap
+                self._episodic_cap = ShareCap(
+                    _cs, floor=float(_ec.get("cap_floor", 0.002)))
         _keys = []
         for i in range(n):
             _k = self._view_key(next_obs_t[i])
             _keys.append(_k)
             b = self._episodic.bonus(i, _k)
             if b:
-                intrinsic[i] = intrinsic[i] + w * b
+                _pay = w * b
+                _cap = getattr(self, "_episodic_cap", None)
+                if _cap is not None:     # WP-5 share cap (off unless set)
+                    _pay = _cap.limit(i, _pay, float(intrinsic[i]))
+                intrinsic[i] = intrinsic[i] + _pay
                 if i == 0:
-                    self._epi_sum = getattr(self, "_epi_sum", 0.0) + w * b
-                    self._epi_step0 = w * b
+                    self._epi_sum = getattr(self, "_epi_sum", 0.0) + _pay
+                    self._epi_step0 = _pay
             ended = (bool(dones[i]) or bool(restarted[i])
                      or bool((step_infos[i] or {}).get("env_restarted"))) if i < len(dones) else False
             if ended:
@@ -11533,6 +11778,744 @@ class DevelopmentalAI:
         self._vk_step = (int(self.total_timesteps), _keys)
         self._epi_n = getattr(self, "_epi_n", 0) + 1
         return intrinsic
+
+    def _policy_cols(self, n: int, primary_pol):
+        """WP-2: per-stream (log_prob, value) of the policy decision made at
+        this step, for the replay's policy columns; (None, None) = unknown
+        (an option step, a stream not in PPO). Cheap no-op when the columns
+        are off. The mixed reward is written later by
+        `set_last_policy_reward` (stream 0 only in this build)."""
+        out = [(None, None)] * n
+        if not getattr(self.replay_buffer, "policy_cols", False):
+            return out
+        try:
+            oe = self.option_executor
+            if oe is not None:
+                pp = getattr(oe, "_primary_primitive", None)
+                sc = getattr(oe, "_scout_primitive", None)
+            else:
+                pp = primary_pol
+                sc = getattr(self, "_noopt_pol", None)
+            if pp:
+                out[0] = (float(pp["log_prob"]), float(pp["value"]))
+            if sc:
+                for e in range(1, min(n, len(sc))):
+                    d = sc[e]
+                    if d:
+                        out[e] = (float(d["log_prob"]), float(d["value"]))
+        except Exception:
+            pass
+        return out
+
+    def _consolidation_phase(self):
+        """WP-2: one consolidation phase per segment, after PPO. ONE helper
+        for both stepping bodies. Off unless consolidation.enabled."""
+        C = getattr(self, "_cons", None)
+        if C is None:
+            self._cons = False
+            _c = dict(self.config.get("consolidation", {}) or {})
+            if bool(_c.get("enabled", False)) and not self.policy.continuous:
+                from developmental_ai.policy.consolidation import Consolidator
+                self._cons = Consolidator(_c)
+                self._cons_path = os.path.join(self.skill_bank.storage_dir,
+                                               "consolidation.pt")
+                if os.path.exists(self._cons_path):
+                    try:
+                        self._cons.load_state_dict(
+                            torch.load(self._cons_path, map_location="cpu"),
+                            self.policy)
+                    except Exception as exc:
+                        logger.warning("consolidation state not restored: %r",
+                                       exc)
+            C = self._cons
+        if C is False:
+            return
+        try:
+            with self._wm_param_lock:
+                m = C.run(self.policy, self.world_model, self.replay_buffer,
+                          self.device)
+            if m:
+                print("  infra/consolidation: " + C.report())
+                self._standby_refresh_policy()
+                try:
+                    torch.save(C.state_dict(), self._cons_path + ".tmp")
+                    os.replace(self._cons_path + ".tmp", self._cons_path)
+                except Exception:
+                    pass
+        except Exception as exc:
+            if not getattr(self, "_cons_warned", False):
+                self._cons_warned = True
+                logger.warning("consolidation phase failed (idle): %r", exc,
+                               exc_info=True)
+
+    def _curriculum_phase(self):
+        """WP-3: once per segment, measure each stream's fresh-data loss and
+        action attribution on its newest window, let the bandit re-assign
+        contexts (map / difficulty) through the adapter's `set_context`.
+        ONE helper for both stepping bodies. Off unless curriculum.enabled."""
+        Cu = getattr(self, "_curr", None)
+        if Cu is None:
+            self._curr = False
+            _c = dict(self.config.get("curriculum", {}) or {})
+            if bool(_c.get("enabled", False)) and self._parallel_envs:
+                from developmental_ai.environments.universal import find_attr
+                from developmental_ai.core.curriculum import CurriculumScheduler
+                sch = CurriculumScheduler(_c, os.path.join(
+                    self.skill_bank.storage_dir, "curriculum.json"))
+                opts = {}
+                for e, env in enumerate(self._parallel_envs):
+                    f = find_attr(env, "curriculum_options")
+                    opts[e] = f() if callable(f) else None
+                if sch.register(opts):
+                    self._curr = sch
+                    self._curr_seq = int(_c.get("seq_len", 32))
+            Cu = self._curr
+        if Cu is False:
+            return
+        try:
+            from developmental_ai.core.curriculum import measure_streams
+            from developmental_ai.environments.universal import find_attr
+            with self._wm_param_lock:
+                meas = measure_streams(self.world_model, self.replay_buffer,
+                                       self._curr_seq, self.device)
+            for e, ctx in Cu.step(meas).items():
+                f = find_attr(self._parallel_envs[e], "set_context")
+                if callable(f):
+                    f(ctx)
+                    _cc = getattr(self, "_comp", None)
+                    if _cc:                   # GOV-015 9.6: WP-8 must not score the switch as lost progress
+                        _cc.note_context_change(e)
+            print("  infra/curriculum: " + Cu.last_report)
+        except Exception as exc:
+            if not getattr(self, "_curr_warned", False):
+                self._curr_warned = True
+                logger.warning("curriculum phase failed (idle): %r", exc,
+                               exc_info=True)
+
+    # GOV-015 F-09: a controller phase that raised was released and then idled
+    # for the rest of the run (`self._x = False`). CLAUDE.md 4.1: a guard needs
+    # an escape the agent can reach. Now it is re-armed after a hold of 1, 2,
+    # 4, ... segments (cap 32); the failure count is forgiven after 16 clean
+    # segments. A persistent fault costs one warning and one failed attempt
+    # per 32 segments, never the whole run.
+    def _phase_failed(self, key):
+        h = self.__dict__.setdefault("_phase_hold", {})
+        n = (h[key][0] if key in h else 0) + 1
+        h[key] = [n, min(32, 2 ** (n - 1)), 0]
+
+    def _phase_rearm(self, key) -> bool:
+        h = self.__dict__.get("_phase_hold", {}).get(key)
+        if not h:
+            return False                      # disabled by config, not failed
+        if h[1] > 0:
+            h[1] -= 1
+            return False
+        setattr(self, key, None)              # rebuilt by the phase's own setup
+        return True
+
+    def _phase_ok(self, key):
+        h = self.__dict__.get("_phase_hold", {}).get(key)
+        if h:
+            h[2] += 1
+            if h[2] >= 16:
+                del self.__dict__["_phase_hold"][key]
+
+    def _competence_phase(self):
+        """WP-8: per-context competence from learning progress and action
+        attribution (the newest never-trained window of each stream); moves
+        ONLY the registry coefficients it owns (mixer.intrinsic_gain, and the
+        entropy-target scale WP-9 reads). Never a reward. ONE helper for both
+        stepping bodies. Off unless competence.enabled."""
+        Cc = getattr(self, "_comp", None)
+        if Cc is False and self._phase_rearm("_comp"):
+            Cc = None
+        if Cc is None:
+            self._comp = False
+            _c = dict(self.config.get("competence", {}) or {})
+            if bool(_c.get("enabled", False)) and getattr(
+                    self.world_model, "rssm", None) is not None:
+                from developmental_ai.core.coefficients import registry_for
+                from developmental_ai.core.competence import (
+                    CompetenceController)
+                self._comp = CompetenceController(_c, registry_for(self))
+            Cc = self._comp
+        if Cc is False or not Cc.due():
+            return
+        try:
+            from developmental_ai.core.curriculum import measure_streams
+            with self._wm_param_lock:
+                meas = measure_streams(self.world_model, self.replay_buffer,
+                                       Cc.seq_len, self.device)
+            out = Cc.update(meas)
+            g = Cc.reg.get("mixer.intrinsic_gain", 1.0)
+            self.reward_mixer.intrinsic_gain = float(g)
+            print("  infra/competence: " + Cc.report(out))
+            self._phase_ok("_comp")
+        except Exception as exc:
+            Cc.release()                       # coefficients return to base
+            self.reward_mixer.intrinsic_gain = 1.0
+            self._comp = False
+            self._phase_failed("_comp")
+            logger.warning("competence phase failed (idle, released): %r", exc,
+                           exc_info=True)
+
+    def _adaptive_optim_phase(self):
+        """WP-9: learning-rate schedules, entropy controller, return
+        normaliser, dormant-unit monitor/refresh and the drift response, all
+        through the coefficient registry (owner wp9_adaptive). ONE helper for
+        both stepping bodies. Off unless adaptive_optim.enabled."""
+        Ao = getattr(self, "_ao", None)
+        if Ao is False and self._phase_rearm("_ao"):
+            Ao = None
+        if Ao is None:
+            self._ao = False
+            _c = dict(self.config.get("adaptive_optim", {}) or {})
+            if bool(_c.get("enabled", False)) and not self.policy.continuous:
+                from developmental_ai.core.coefficients import registry_for
+                from developmental_ai.policy.adaptive_optim import AdaptiveOptim
+                self._ao = AdaptiveOptim(_c, registry_for(self), self.policy)
+            Ao = self._ao
+        if Ao is False:
+            return
+        try:
+            wmo = [getattr(getattr(self, "_wm_train", None), "optimizer", None),
+                   getattr(self.world_model, "optimizer", None)]
+            line = Ao.run(self.policy, wmo, float(self.lifetime_timesteps),
+                          int(getattr(getattr(self, "infra", None),
+                                      "drift_alarms", 0) or 0))
+            if line:
+                print("  infra/adaptive: " + line)
+            self._phase_ok("_ao")
+        except Exception as exc:
+            Ao.release(self.policy)             # coefficients return to base
+            self._ao = False
+            self._phase_failed("_ao")
+            logger.warning("adaptive optimisation failed (idle, released): %r",
+                           exc, exc_info=True)
+
+    def _meta_adapt_phase(self):
+        """WP-13: hill-climb a few PPO coefficients (clip range, GAE lambda,
+        value coefficient) on learning progress, through the coefficient
+        registry (owner wp13_meta, names disjoint from WP-8/WP-9). Never a
+        reward. ONE helper for both stepping bodies. Off unless
+        meta_adapt.enabled."""
+        Ma = getattr(self, "_ma", None)
+        if Ma is False and self._phase_rearm("_ma"):
+            Ma = None
+        if Ma is None:
+            self._ma = False
+            _c = dict(self.config.get("meta_adapt", {}) or {})
+            if (bool(_c.get("enabled", False)) and not self.policy.continuous
+                    and getattr(self.world_model, "rssm", None) is not None):
+                from developmental_ai.core.coefficients import registry_for
+                from developmental_ai.core.meta_adapt import HyperAdapter
+                self._ma = HyperAdapter(_c, registry_for(self), self.policy)
+            Ma = self._ma
+        if Ma is False or not Ma.due():
+            return
+        try:
+            from developmental_ai.core.curriculum import measure_streams
+            with self._wm_param_lock:
+                meas = measure_streams(self.world_model, self.replay_buffer,
+                                       Ma.seq_len, self.device)
+            Ma.update(meas)
+            for a, v in Ma.values().items():
+                setattr(self.policy, a, float(v))
+            print("  infra/meta: " + Ma.report())
+            self._phase_ok("_ma")
+        except Exception as exc:
+            for a, v in Ma.release().items():     # back to base
+                setattr(self.policy, a, float(v))
+            self._ma = False
+            self._phase_failed("_ma")
+            logger.warning("meta adaptation failed (idle, released): %r", exc,
+                           exc_info=True)
+
+    def _relations_phase(self):
+        """R1 / RW-15 (GOV-012): once per segment, read every ENABLED relation
+        channel's probe, summarise (mean, spread, last, n), evaluate the
+        dead-wire alarms, print one line and stash the summary for the metrics
+        record. OBSERVATION ONLY: nothing is written back and nothing gates.
+        ONE helper for both stepping bodies. Off unless relations.enabled
+        (then the registry module is never imported)."""
+        Rg = getattr(self, "_rel", None)
+        if Rg is None:
+            self._rel = False
+            _c = dict(self.config.get("relations", {}) or {})
+            if bool(_c.get("enabled", False)):
+                from developmental_ai.core.relations import (
+                    build_default_registry)
+                self._rel = build_default_registry(_c)
+            Rg = self._rel
+        if Rg is False:
+            return
+        try:
+            Rg.wire_all(self)                   # GOV-012 RW-1..6 wired channels
+            Rg.sample_all(self)
+            Rg.end_segment()
+            self._relations_last = Rg.last_segment
+            print("  infra/relations: " + Rg.line())
+        except Exception as exc:
+            try:
+                Rg.release_all(self)            # wired channels back to neutral
+            except Exception:
+                pass
+            self._rel = False                   # idle
+            logger.warning("relation registry failed (idle): %r", exc,
+                           exc_info=True)
+
+    def _attention_memory_step(self, latent, dones, restarted, step_infos,
+                               step_ctx=None):
+        """WP-7: push each stream's post-observe latent into its window,
+        refresh stream 0's gated-attention summary, train the layer on
+        next-latent prediction every few steps (pays nothing), and report cost
+        and slot-head cost. Off unless attention_memory.enabled."""
+        if not self._am_dim:
+            # slot-head cost report only (existing `slots.enabled` switch)
+            if getattr(self.world_model, "slot_module", None) is None:
+                return
+            self._am_cost_n = getattr(self, "_am_cost_n", 0) + 1
+            if self._am_cost_n % 1024 == 0:
+                try:
+                    from developmental_ai.core.attention_memory import (
+                        CostReport, slot_cost)
+                    cr = getattr(self, "_am_cost", None)
+                    if cr is None:
+                        cr = self._am_cost = CostReport(os.path.join(
+                            self.skill_bank.storage_dir, "attention_cost.json"))
+                    slot_cost(self.world_model, cr)
+                    print("  infra/attention: slots cost " + cr.line())
+                    cr.write()
+                except Exception:
+                    pass
+            return
+        try:
+            if self._am is None:
+                from developmental_ai.core.attention_memory import (
+                    AttentionMemory)
+                self._am = AttentionMemory(
+                    self.config.get("attention_memory", {}),
+                    int(getattr(self, "_num_envs", 1) or 1), self.device,
+                    os.path.join(self.skill_bank.storage_dir,
+                                 "attention_memory.pt"))
+            n = int(latent.shape[0])
+            ended = [bool(dones[i]) or bool(restarted[i])
+                     or bool((step_infos[i] or {}).get("env_restarted"))
+                     for i in range(n)]
+            if getattr(self._am, "bias_fn", None) is not None and step_ctx:
+                # RW-2: this step's surprise for the salience bias (cached, so
+                # free when WP-5 / WP-1 / WP-18 already computed it)
+                self._am_sp = self._step_surprise(*step_ctx, dones, restarted,
+                                                  step_infos)
+            self._am.observe(latent, ended)
+            if self._am.step_i % self._am.report_every == 0:
+                from developmental_ai.core.attention_memory import slot_cost
+                slot_cost(self.world_model, self._am.cost)
+                print("  infra/attention: " + self._am.report())
+                self._am.cost.write()
+                self._am.save()
+        except Exception as exc:
+            if not getattr(self, "_am_warned", False):
+                self._am_warned = True
+                logger.warning("attention memory failed (idle): %r", exc,
+                               exc_info=True)
+
+    def _risk_step(self, latent, dones, restarted, step_infos):
+        """WP-11: risk = 1 - P(continue) from the world model's own continue
+        head on each stream's post-observe latent, labelled from the stream's
+        own terminal events for the optional short-horizon head and the
+        calibration report; stream 0's feature joins the policy's knowledge
+        vector. Pays NO reward. Off unless risk.enabled."""
+        if not self._rk_dim:
+            return
+        try:
+            if self._rk is None:
+                from developmental_ai.core.risk import RiskEstimator
+                self._rk = RiskEstimator(
+                    self.config.get("risk", {}),
+                    int(getattr(self, "_num_envs", 1) or 1), self.device,
+                    os.path.join(self.skill_bank.storage_dir, "risk.pt"))
+            n = int(latent.shape[0])
+            rst = [bool(restarted[i])
+                   or bool((step_infos[i] or {}).get("env_restarted"))
+                   for i in range(n)]
+            died = [bool(dones[i]) and not rst[i] for i in range(n)]
+            ended = [died[i] or rst[i] for i in range(n)]
+            self._rk.observe(latent, self.world_model.continue_predictor,
+                             died, ended)
+            if self._rk.step_i % self._rk.report_every == 0:
+                print("  infra/risk: " + self._rk.report())
+                self._rk.save()
+        except Exception as exc:
+            if not getattr(self, "_rk_warned", False):
+                self._rk_warned = True
+                logger.warning("risk feature failed (idle): %r", exc,
+                               exc_info=True)
+
+    def _peer_board(self):
+        """WP-12: the PeerBoard, built on first use; None when off or when
+        there is a single stream (no peers)."""
+        if self._peer is None and not getattr(self, "_peer_off", False):
+            _c = dict(self.config.get("peer_observation", {}) or {})
+            n = int(getattr(self, "_num_envs", 1) or 1)
+            if not bool(_c.get("enabled", False)) or n < 2:
+                self._peer_off = True
+                return None
+            from developmental_ai.core.peer_observation import PeerBoard
+            self._peer = PeerBoard(_c, self.action_dim, self.is_discrete,
+                                   self.device)
+        return self._peer
+
+    def _peer_observation_step(self, ex_tensor, next_obs_t, dones, restarted,
+                               step_infos):
+        """WP-12: publish each stream's view and chosen action to the peer
+        board (the ONLY fields the channel allows: no reward, counter, engine
+        state or flag crosses). Refreshes nothing else; the observer reads
+        its context lazily. Off unless peer_observation.enabled."""
+        pb = self._peer_board()
+        if pb is None:
+            return
+        try:
+            n = int(ex_tensor.shape[0])
+            keys = []
+            for i in range(n):
+                k = self._step_view_key(i)
+                if k is None:
+                    k = self._view_key(next_obs_t[i])
+                keys.append(k)
+                act = int(ex_tensor[i].argmax()) if self.is_discrete else None
+                pb.publish(i, k, act)
+                if (bool(dones[i]) or bool(restarted[i])
+                        or bool((step_infos[i] or {}).get("env_restarted"))):
+                    pb.mark_break(i)
+            if self._step_view_key(0) is None:
+                self._vk_step = (int(self.total_timesteps), keys)
+        except Exception as exc:
+            if not getattr(self, "_peer_warned", False):
+                self._peer_warned = True
+                logger.warning("peer observation failed (idle): %r", exc,
+                               exc_info=True)
+
+    def _peer_phase(self):
+        """WP-12: once per segment, train the auxiliary peer predictor (next
+        action / next view of a peer; rewards nothing) and report diversity,
+        lag and the peer-derived hypotheses count. Off unless
+        peer_observation.enabled."""
+        pb = self._peer
+        if pb is None:
+            self._last_peer_metrics = None
+            return
+        try:
+            _c = dict(self.config.get("peer_observation", {}) or {})
+            pc = _c.get("predictor", {}) or {}
+            m = {}
+            if bool(pc.get("enabled", True)) and self.is_discrete:
+                data = pb.pairs(int(pc.get("batch", 64)))
+                if data is not None:
+                    if self._peer_pred is None:
+                        from developmental_ai.core.peer_observation import PeerPredictor
+                        self._peer_pred = PeerPredictor(
+                            data[0].shape[-1], self.action_dim,
+                            int(pc.get("hidden", 128)),
+                            float(pc.get("lr", 1e-3))).to(self.device)
+                    acc = {}
+                    steps = int(pc.get("steps", 8))
+                    for _ in range(steps):
+                        d = pb.pairs(int(pc.get("batch", 64)))
+                        if d is None:
+                            break
+                        r = self._peer_pred.step(*d, train=True)
+                        for k, v in r.items():
+                            acc[k] = acc.get(k, 0.0) + v / steps
+                    m = acc
+            dv = pb.diversity()
+            self._last_peer_metrics = {
+                "peer_streams": float(dv.get("streams", 0.0)),
+                "peer_coverage": float(dv.get("coverage", 0.0)),
+                "peer_overlap": float(dv.get("overlap", 0.0)),
+                "peer_entropy": float(dv.get("entropy", 0.0)),
+                "peer_lag": float(pb.last_lag),
+                "peer_hypotheses": float(len(pb.hypotheses())),
+                "action_prediction_gain": (
+                    float(m["act_acc"] - m["repeat_acc"])
+                    if "act_acc" in m and "repeat_acc" in m else None),
+                "view_prediction_gain": (
+                    float(m["frame_cos"] - m["nochange_cos"])
+                    if "frame_cos" in m and "nochange_cos" in m else None),
+            }
+            print("  infra/peers: " + " ".join(
+                [f"cov {dv['coverage']:.0f} overlap {dv['overlap']:.2f} "
+                 f"entropy {dv['entropy']:.2f} lag {pb.last_lag:.1f} "
+                 f"hyp {len(pb.hyp)}"]
+                + [f"{k} {v:.3f}" for k, v in m.items()]))
+        except Exception as exc:
+            if not getattr(self, "_peer_warned2", False):
+                self._peer_warned2 = True
+                logger.warning("peer phase failed (idle): %r", exc, exc_info=True)
+
+    def _planning_phase(self):
+        """WP-4: once per segment, after PPO. Plans from replayed states
+        through the world model, trains the ensemble heads, updates the
+        calibration monitor and the policy temperature, reports plan-versus-
+        habit, and (planning.distill.weight > 0) pulls the policy toward the
+        plan on the states the arbiter picks. ONE helper for both stepping
+        bodies. Off unless planning.enabled."""
+        P = getattr(self, "_plan", None)
+        if P is None:
+            self._plan = False
+            _c = dict(self.config.get("planning", {}) or {})
+            if (bool(_c.get("enabled", False)) and self.is_discrete
+                    and self.policy.arch == "rssm"):
+                from developmental_ai.core.planning import PlanningPhase
+                self._plan = PlanningPhase(
+                    _c, self.action_dim, self.world_model.rssm.latent_dim,
+                    self.device)
+                self._plan_path = os.path.join(self.skill_bank.storage_dir,
+                                               "planning.pt")
+                if os.path.exists(self._plan_path):
+                    try:
+                        self._plan.load_state_dict(
+                            torch.load(self._plan_path, map_location=self.device))
+                    except Exception as exc:
+                        logger.warning("planning state not restored: %r", exc)
+                if bool((_c.get("acting", {}) or {}).get("enabled", False)):
+                    logger.warning("planning.acting.enabled is set but acting-"
+                                   "time planning is NOT wired in this build "
+                                   "(GOV-011 D-30); learning-phase planning only")
+            P = self._plan
+        if P is False:
+            return
+        try:
+            with self._wm_param_lock:
+                m = P.run(self.policy, self.world_model, self.replay_buffer,
+                          self.device)
+            if m:
+                print("  infra/planning: " + P.report())
+                if P.dist_w > 0.0:
+                    self._standby_refresh_policy()
+                try:
+                    torch.save(P.state_dict(), self._plan_path + ".tmp")
+                    os.replace(self._plan_path + ".tmp", self._plan_path)
+                except Exception:
+                    pass
+        except Exception as exc:
+            if not getattr(self, "_plan_warned", False):
+                self._plan_warned = True
+                logger.warning("planning phase failed (idle): %r", exc,
+                               exc_info=True)
+
+    def _step_surprise(self, rssm_prev, ex_tensor, model_info, dones,
+                       restarted, step_infos):
+        """This step's StepSurprise (curiosity/action_surprise.py), computed
+        once per step and shared by the information-gain term (WP-5) and the
+        skill trigger (WP-1). None when the brain's actions are not discrete
+        or the inputs are missing."""
+        _c = getattr(self, "_as_cache", None)
+        if _c is not None and _c[0] is model_info:
+            return _c[1]
+        res = None
+        try:
+            if model_info is not None and rssm_prev is not None:
+                from developmental_ai.curiosity.action_surprise import (
+                    GuardClock, StepSurprise)
+                n = int(ex_tensor.shape[0])
+                if getattr(self, "_as_clock", None) is None:
+                    _k = int(((self.config.get("curiosity", {}) or {})
+                              .get("action_surprise", {}) or {}).get("k_guard", 8))
+                    self._as_clock = GuardClock(_k)
+                _ended = [bool(dones[i]) or bool(restarted[i])
+                          or bool((step_infos[i] or {}).get("env_restarted"))
+                          for i in range(n)]
+                guard = self._as_clock.update(n, _ended)
+                with self._wm_param_lock, torch.no_grad():
+                    res = StepSurprise(
+                        self.world_model.rssm, rssm_prev, ex_tensor,
+                        model_info, guard, bool(self.is_discrete))
+        except Exception as exc:
+            if not getattr(self, "_as_warned", False):
+                self._as_warned = True
+                logger.warning("action surprise unavailable (information "
+                               "gain and skill trigger idle): %r", exc)
+            res = None
+        self._as_cache = (model_info, res)
+        return res
+
+    def _info_gain_step(self, rssm_prev, ex_tensor, model_info, intrinsic,
+                        dones, restarted, step_infos):
+        """WP-5 information gain: pay `curiosity.info_gain.weight` x the part
+        of the world model's surprise that the agent's own action explains,
+        on EVERY stream, in every game; added to `intrinsic` after the
+        observe step (like imagination curiosity). Off at weight 0."""
+        _t = getattr(self, "_ig_term", None)
+        if _t is None:
+            _g = (self.config.get("curiosity", {}) or {}).get("info_gain", {}) or {}
+            _w = float(_g.get("weight", 0.0) or 0.0)
+            if _w <= 0.0:
+                self._ig_term = False
+            else:
+                from developmental_ai.curiosity.intrinsic_balance import (
+                    InfoGainTerm)
+                self._ig_term = InfoGainTerm(
+                    _w, floor=float(_g.get("floor", 0.5)),
+                    clip=float(_g.get("clip", 5.0)),
+                    agency_frac=float(_g.get("agency_frac", 0.0)),
+                    cap_share=float(_g.get("cap_share", 0.0) or 0.0),
+                    cap_floor=float(_g.get("cap_floor", 0.002)))
+            _t = self._ig_term
+        if _t is False:
+            return
+        sp = self._step_surprise(rssm_prev, ex_tensor, model_info, dones,
+                                 restarted, step_infos)
+        if sp is None:
+            return
+        n = int(intrinsic.shape[0])
+        pays = _t.pay(sp, [float(intrinsic[i]) for i in range(n)])
+        for i in range(n):
+            if pays[i]:
+                intrinsic[i] = intrinsic[i] + pays[i]
+        if pays and pays[0]:
+            self._ig_sum = getattr(self, "_ig_sum", 0.0) + pays[0]
+        self._ig_n = getattr(self, "_ig_n", 0) + 1
+        self._ig_agency = getattr(self, "_ig_agency", 0.0) + _t.last_mean_agency
+
+    def _outcome_memory_step(self, rssm_prev, ex_tensor, model_info, next_obs_t,
+                             intrinsic, dones, restarted, step_infos):
+        """WP-18: write each stream's (view, action, outcome-after-horizon)
+        and refresh stream 0's retrieval vector. Outcomes are learned
+        quantities only (view change, world-model surprise, the drive paid).
+        Discrete actions only. Off unless outcome_memory.enabled."""
+        if not self._om_dim:
+            return
+        try:
+            if self._om is None:
+                from developmental_ai.core.outcome_memory import OutcomeMemory
+                self._om = OutcomeMemory(
+                    self.config.get("outcome_memory", {}), self.action_dim,
+                    self.is_discrete, self.device)
+            n = int(intrinsic.shape[0])
+            sp = self._step_surprise(rssm_prev, ex_tensor, model_info, dones,
+                                     restarted, step_infos)
+            _keys = []
+            for i in range(n):
+                key = self._step_view_key(i)
+                if key is None:
+                    key = self._view_key(next_obs_t[i])
+                _keys.append(key)
+                ended = (bool(dones[i]) or bool(restarted[i])
+                         or bool((step_infos[i] or {}).get("env_restarted")))
+                act = None
+                if self.is_discrete and ex_tensor is not None:
+                    act = int(ex_tensor[i].argmax())
+                s = float(sp.s[i]) if sp is not None else 0.0
+                self._om.observe(i, key, act, s, float(intrinsic[i]), ended)
+            if self._step_view_key(0) is None:    # share this step's keys (WP-12)
+                self._vk_step = (int(self.total_timesteps), _keys)
+        except Exception as exc:
+            if not getattr(self, "_om_warned", False):
+                self._om_warned = True
+                logger.warning("outcome memory failed (idle): %r", exc,
+                               exc_info=True)
+
+    def _skill_trigger_step(self, rssm_prev, ex_tensor, model_info, obs_t,
+                            next_obs_t, dones, restarted, step_infos):
+        """WP-1 game-agnostic skill discovery (RES-005): surprise x agency
+        trigger -> effect key -> goal broadcaster; probation retires skills
+        that do not reproduce their effect. Pays NO reward. State and logic
+        live in skill_bank/effect_discovery.py."""
+        D = getattr(self, "_disc", None)
+        if D is None:
+            self._disc = False
+            _g = (self.config.get("goals", {}) or {}).get("discovery", {})
+            if isinstance(_g, str):
+                _g = {"enabled": _g == "surprise_agency"}
+            _g = dict(_g or {})
+            if (self.broadcaster is not None and bool(_g.get("enabled", False))
+                    and hasattr(self.broadcaster, "update_triggered")):
+                from developmental_ai.skill_bank.effect_discovery import (
+                    EffectDiscovery)
+                self._disc = EffectDiscovery(
+                    _g, os.path.join(self.skill_bank.storage_dir,
+                                     "effect_discovery.pt"),
+                    cue_dim=int(getattr(self.broadcaster, "pool", 192)))
+                self.broadcaster.discovery_mode = True
+                self._disc_feed_kg = bool(_g.get("feed_knowledge_graph", False))
+                self._disc_retire_q = []
+            D = self._disc
+        if D is False:
+            return
+        n = int(ex_tensor.shape[0])
+        sp = self._step_surprise(rssm_prev, ex_tensor, model_info, dones,
+                                 restarted, step_infos)
+        keys = []
+        for i in range(n):
+            k = self._step_view_key(i)
+            if k is None:
+                k = self._view_key(next_obs_t[i])
+            keys.append(k)
+        ended = [bool(dones[i]) or bool(restarted[i])
+                 or bool((step_infos[i] or {}).get("env_restarted"))
+                 for i in range(n)]
+        oe = self.option_executor
+        running = [None] * n
+        if oe is not None:
+            for e in range(min(n, len(oe.runtimes))):
+                rt = oe.runtimes[e]
+                running[e] = (rt.skill_id if rt.active
+                              else oe.last_closed_this_step[e])
+        D.refresh_if_needed(getattr(self, "_nov_enc_stamp", None),
+                            self._view_key)
+        prot = {k[1] for k in self.broadcaster.slot_of
+                if isinstance(k, tuple) and k and k[0] == "effect"}
+        res = D.step(sp, keys, obs_t, next_obs_t, ended,
+                     int(self.total_timesteps), running, protected=prot)
+        for (i, key, cue) in res["resolved"]:
+            self.broadcaster.update_triggered(i, key, cue)
+            if oe is not None:
+                oe.note_effect(i, key)
+        for v in res["verdicts"]:
+            if v["verdict"] == "retire":
+                self._disc_retire_q.append(v)
+            elif getattr(self, "_disc_feed_kg", False):
+                try:       # behind goals.discovery.feed_knowledge_graph
+                    from developmental_ai.knowledge_graph.knowledge_graph \
+                        import SymbolicFact
+                    self.knowledge_graph.add_fact(SymbolicFact(
+                        v["sid"], "causes", v["key"],
+                        confidence=float(max(0.0, min(1.0, 1.0 - v["p"]))),
+                        source="effect_discovery",
+                        timestamp=int(self.total_timesteps)))
+                except Exception as exc:
+                    logger.warning("effect-key fact not added: %r", exc)
+        if self._disc_retire_q:
+            self._disc_process_retirements()
+
+    def _disc_process_retirements(self):
+        """Retire skills that failed probation once no stream is running
+        them: free the option slot, forget the skill, re-open the mint gate
+        with the doubled hold (re-eligibility is by distinct episodes)."""
+        import re
+        oe = self.option_executor
+        rest = []
+        for v in self._disc_retire_q:
+            sid = v["sid"]
+            busy = oe is not None and (
+                any(rt.skill_id == sid for rt in oe.runtimes)
+                or any(fr.skill_id == sid for st in oe.substacks for fr in st))
+            if busy:
+                rest.append(v)
+                continue
+            if oe is not None:
+                oe.bank.release_skill(sid)
+            self.skill_bank.retire_skill(sid)
+            m = re.match(r"^ach_(\d+)_", sid)
+            if m:
+                self.broadcaster.retire_slot(int(m.group(1)), int(v["hold"]))
+            self._disc.probation.drop(sid)
+            logger.info("probation RETIRED %s (%d/%d successes, p=%.3f vs "
+                        "base %.3f); re-eligible after %d more distinct "
+                        "episodes", sid, v["succ"], v["n"], v["p"],
+                        v["base"], v["hold"])
+        self._disc_retire_q = rest
 
     def _step_view_key(self, stream: int):
         """Stream `stream`'s frozen-encoder view key for THIS step, as
@@ -12293,6 +13276,9 @@ class DevelopmentalAI:
         acfg = ((self.config.get("infra", {}) or {}).get("autoscaler") or {})
         if not decision or decision.get("action") == "hold" or not acfg.get("actuate", False):
             return False
+        if decision.get("action") in ("slow_stepping", "restore_stepping"):
+            # WP-10: advice only; no stepping-rate actuator exists (D-56)
+            return False
         path = str(acfg.get("restart_file", os.path.join("runlogs", "SCALE_RESTART")))
         try:
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -12358,6 +13344,9 @@ class DevelopmentalAI:
                 sig.replay_ratio = (int(self._wm_frames_trained) - prev[1]) / new
                 n = max(1, int(getattr(self, "_num_envs", 1) or 1))
                 sig.act_s = (now - prev[2]) / (new / n)    # seconds per decision, per stream
+                if bool((self.config.get("realtime_credit", {}) or {}).get(
+                        "enabled", False)):
+                    sig.game_s_per_decision = sig.act_s    # WP-10: real-time game
         if torch.cuda.is_available() and self.device.type == "cuda":
             try:
                 tot = torch.cuda.get_device_properties(self.device).total_memory
@@ -13449,6 +14438,7 @@ class DevelopmentalAI:
             for _src, _attr in (("coverage", "_cov_sum"),
                                 ("gaze", "_gaze_sum"),
                                 ("episodic", "_epi_sum"),
+                                ("info_gain", "_ig_sum"),
                                 ("novelty", "_nov_sum"),
                                 ("symbols", "_sym_sum"),
                                 ("sym_center", "_symc_sum"),
@@ -13459,6 +14449,13 @@ class DevelopmentalAI:
                 _v = float(getattr(self, _attr, 0.0) or 0.0)
                 if _v:
                     _ledger_snapshot[_src] = _v
+            # WP-5 ledger split (switch curiosity.report_split): the base is
+            # learning progress + episodic novelty; book them apart.
+            if (self.config.get("curiosity", {}) or {}).get("report_split"):
+                _lp2 = (float(getattr(self, "_cen_base", 0.0) or 0.0)
+                        - float(getattr(self, "_cen_epi", 0.0) or 0.0))
+                if _lp2:
+                    _ledger_snapshot["learning_progress"] = _lp2
             _mag = (float(getattr(self, "_mag_turn", 0.0) or 0.0)
                     + float(getattr(self, "_mag_other", 0.0) or 0.0))
             if _mag:
@@ -14472,6 +15469,19 @@ class DevelopmentalAI:
                       f"{_ep.size(0) if _ep is not None else 0}")
                 self._epi_sum = 0.0
                 self._epi_n = 0
+            _gn = int(getattr(self, "_ig_n", 0) or 0)
+            if _gn:
+                # WP-5 information gain (stream 0's payment; every stream paid)
+                print(f"  Info gain: "
+                      f"{getattr(self, '_ig_sum', 0.0)/max(1,_gn):+.4f}/step "
+                      f"(stream 0) | mean agency "
+                      f"{getattr(self, '_ig_agency', 0.0)/max(1,_gn):+.3f} nats")
+                self._ig_sum = 0.0
+                self._ig_n = 0
+                self._ig_agency = 0.0
+            if getattr(self, "_disc", None):
+                print("  infra/skills: " + self._disc.report())
+                self._disc.save()
         except Exception as _exc:
             if not getattr(self, "_term_lines_warned", False):
                 self._term_lines_warned = True
@@ -14685,7 +15695,10 @@ class DevelopmentalAI:
                     # effects the goal system needs producible: caused-event
                     # kinds. "break" is what every current goal consumes;
                     # derived generically would read the goal ontology (#40).
-                    "required_effects": ["break"],
+                    # WP-1: with discovery on there is no declared effect
+                    # to require; keys exist only once seen.
+                    "required_effects": ([] if getattr(self, "_disc", None)
+                                         else ["break"]),
                 }
                 # world-model size x stream count (infra/autoscaler.py):
                 # measured only when the autoscaler is configured on

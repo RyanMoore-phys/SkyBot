@@ -586,6 +586,29 @@ def make_env(
         wrapped = DevelopmentalEnvWrapper(env, normalize_obs=False)
         return wrapped, curriculum_wrapper
 
+    # PLUGIN GAMES (WP-16, ARC-005): a game that names its own adapter class in
+    # its YAML (`backend: plugin`, `adapter: "pkg.module:Class"`) is added by
+    # files only; this is the one generic hook, nothing game-specific here.
+    # Off unless a game's YAML asks for it.
+    if (game_cfg or {}).get("backend") == "plugin":
+        if not (universal and universal.get("enabled")):
+            raise ValueError("plugin games run only on the universal brain")
+        import importlib
+        _mod, _, _cls = str(game_cfg.get("adapter", "")).partition(":")
+        if not _mod or not _cls:
+            raise ValueError("backend plugin needs adapter: 'pkg.module:Class'")
+        env = getattr(importlib.import_module(_mod), _cls)(
+            game=game_cfg, image_size=image_size, sensors_cfg=sensors_cfg,
+            stream_index=stream_index, seed=seed,
+            action_slots=int(universal["action_slots"]))
+        env = _universal_wrap(env, game_cfg.get("name", "plugin"))
+        curriculum_wrapper = None
+        if curriculum:
+            curriculum_wrapper = CurriculumWrapper(env)
+            env = curriculum_wrapper
+        wrapped = DevelopmentalEnvWrapper(env, normalize_obs=False)
+        return wrapped, curriculum_wrapper
+
     # DOOM (ViZDoom + Freedoom): screen, stereo sound, controller from the
     # game YAML. Universal-brain only — it has no meaning outside one.
     if env_name.startswith("ViZDoom"):

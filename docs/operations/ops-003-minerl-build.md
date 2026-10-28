@@ -86,3 +86,7 @@ frozen daytime, SLIM observation (POV + inventory + `ObserveFromFullStats(
 The network volume forbids chown → use `rsync -rlptz` (or `-rlpt`), **NOT `-az`**
 (which exits 23 on the chown failure — files still copy but the non-zero rc is
 alarming).
+
+## Related records
+
+[OPS-005](ops-005-operations.md), [OPS-002](ops-002-game-server.md).

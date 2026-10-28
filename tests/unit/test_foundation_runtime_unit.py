@@ -87,7 +87,7 @@ def validate_rejects_none_and_wrong_schema():
 
 
 @case
-def resolve_config_mirrors_run_minecraft():
+def resolve_config_mirrors_run():
     c = manifest.resolve_config("configs/minecraft_skybot.yaml", seed=7,
                                 forever=True)
     assert c["seed"] == 7

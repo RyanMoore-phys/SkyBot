@@ -42,7 +42,12 @@ import torch
 
 class EpisodicNovelty:
     def __init__(self, k: int = 10, capacity: int = 2000, eps: float = 1e-3,
-                 c: float = 1e-3, dm_decay: float = 0.99):
+                 c: float = 1e-3, dm_decay: float = 0.99,
+                 cluster_distance: float = 0.0):
+        # cluster_distance (NGU's xi, WP-5 arm; 0 = off = the original form):
+        # neighbour distances, in units of their running mean, below this are
+        # treated as zero, so near-identical views stop paying.
+        self.cluster_distance = float(cluster_distance)
         self.k, self.capacity = int(k), int(capacity)
         self.eps, self.c, self.dm_decay = float(eps), float(c), float(dm_decay)
         self._mem: Dict[int, torch.Tensor] = {}      # stream -> (n, D), normalised
@@ -75,7 +80,10 @@ class EpisodicNovelty:
             dm = self._dm.get(s)
             dm = km if dm is None else self.dm_decay * dm + (1.0 - self.dm_decay) * km
             self._dm[s] = dm
-            K = self.eps / (kn / (dm + 1e-8) + self.eps)
+            dn = kn / (dm + 1e-8)
+            if self.cluster_distance > 0.0:
+                dn = (dn - self.cluster_distance).clamp(min=0.0)
+            K = self.eps / (dn + self.eps)
             out = float(self.c ** 0.5 / torch.sqrt(K.sum() + self.c))
         if mem is None:
             mem = e

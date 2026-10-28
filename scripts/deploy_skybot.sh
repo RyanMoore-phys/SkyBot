@@ -110,7 +110,7 @@ fi
 echo "==> stopping any live run (a second run would fight for the clients)"
 # STOP-FILE FIRST so the supervisor treats this as deliberate, not a crash,
 # and does not immediately relaunch the old code underneath us.
-# BY PID, NEVER `pkill -f run_minecraft` — a pattern match on that string also
+# BY PID, NEVER `pkill -f scripts/run` — a pattern match on that string also
 # matches the cmdline of THIS SSH INVOCATION, so the remote shell kills itself
 # and, under `set -e`, the deploy silently aborts leaving the old run alive.
 # supervise_skybot.sh documents the same self-match trap for pgrep. The
@@ -137,7 +137,7 @@ $SSH_CMD "${MAIN_USER}@$HOST" '
   fi
   pkill -9 -x java 2>/dev/null || true          # -x: exact name, cannot self-match
   sleep 3
-  LEFT=$(ps -eo args | grep -c "[r]un_minecraft")
+  LEFT=$(ps -eo args | grep -cE "[r]un_minecraft[.]py|scripts/[r]un[.]py")
   echo "    stopped (agent procs left=$LEFT java=$(pgrep -cx java))"
   [ "$LEFT" -eq 0 ] || { echo "    REFUSED: an agent process survived"; exit 1; }'
 
@@ -180,7 +180,7 @@ echo "==> syncing code (-rlptz, NOT -az: the network volume forbids chown)"
 # host FAILS those suites on ModuleNotFoundError, which reads like a code bug.
 rsync -rlptz --stats \
   -e "$RSH" \
-  developmental_ai configs scripts tests tools experiments run_minecraft.py \
+  developmental_ai configs scripts tests tools experiments \
   "${MAIN_USER}@$HOST:/workspace/devai/"
 
 echo "==> smoke-testing ON THE TRAINING HOST (the only tree that matters)"

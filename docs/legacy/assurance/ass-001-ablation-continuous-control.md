@@ -1,6 +1,6 @@
 # Ablation — Developmental machinery on continuous control (Hopper-v4)
 
-> **Document control:** [ASS-001](../README.md#assurance-and-evidence) · Assurance / evaluation record · **State:** Record · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-001](../../README.md#assurance-and-evidence) · Assurance / evaluation record · **State:** Record · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Claim (one line):** the developmental components are *task-appropriate, not
 universally beneficial* — on a continuous-control task, **intrinsic-motivation
@@ -115,3 +115,7 @@ _mj_longrun.sh    # 5 seeds × 3 arms, 300k steps (initial)
 _mj_extra.sh      # seeds 5,6,7 (confirmatory)
 _mj_analyze.py    # combined n=8 mean ± sd + Welch t-tests
 ```
+
+## Related records
+
+[GOV-001](../../governance/gov-001-research-roadmap.md), [ASS-005](../../assurance/ass-005-testing-plan.md).

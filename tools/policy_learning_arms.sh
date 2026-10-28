@@ -12,13 +12,13 @@ c.setdefault("infra",{})["farm_key"]="engine"
 '
 wait_stop() { # until the agent is gone
   for i in $(seq 1 200); do pgrep -f "$1/runlogs/run_config" >/dev/null || pgrep -f "SKYBOT_ROOT=$1" >/dev/null || break
-    ps -eo args | grep -q "[r]un_minecraft.py --config runlogs/run_config.yaml" || break; sleep 5; done; }
+    ps -eo args | grep -q "([r]un_minecraft|scripts/[r]un)[.]py --config runlogs/run_config.yaml" || break; sleep 5; done; }
 start() { M=$1
   ( export SKYBOT_ROOT=$M; cd $M; rm -f runlogs/STOP
     setsid nohup bash scripts/supervise_skybot.sh 4000000 > runlogs/supervisor.log 2>&1 < /dev/null & )
   sleep 40; }
 stop() { M=$1; touch $M/runlogs/STOP
-  for i in $(seq 1 120); do ps -eo args | grep -q "[r]un_minecraft.py --config runlogs/run_config.yaml" || break; sleep 5; done
+  for i in $(seq 1 120); do ps -eo args | grep -q "([r]un_minecraft|scripts/[r]un)[.]py --config runlogs/run_config.yaml" || break; sleep 5; done
   sleep 8; }
 snap() { A=$1; M=$EXP/$A/devai; D=$EXP/results/$A; mkdir -p $D
   cp $M/runlogs/minecraft_skybot_run.log* $M/runlogs/learning.jsonl $M/runlogs/supervisor.log $EXP/$A/samples.log $D/ 2>/dev/null

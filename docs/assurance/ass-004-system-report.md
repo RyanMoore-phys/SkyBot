@@ -247,3 +247,7 @@ nothing above it does.
 - The scoreboard has not moved: **13,305 blocks broken → 35 logs**, and
   chopping a tree has never been learned. That remains the only number that
   matters.
+
+## Related records
+
+[ASS-002](ass-002-action-stall-audit.md), [ARC-001](../architecture/arc-001-architecture.md), [GOV-001](../governance/gov-001-research-roadmap.md).

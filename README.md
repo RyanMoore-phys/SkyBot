@@ -22,6 +22,12 @@ they do.
 </div>
 
 > [!NOTE]
+> **Current scope (branch `Adjustments`, 2026-10-25).** This branch develops the human-like learning program
+> ([GOV-008](docs/governance/gov-008-human-like-learning-motivation.md)) on a single universal brain
+> ([ADR-004](docs/decisions/adr-004-retire-the-legacy-brain-on-this-branch.md)); Doom is the development proxy and Minecraft is the target game,
+> returning after Doom. The Minecraft-only description in this file is the project's original motivation and is kept as history.
+
+> [!NOTE]
 > This is an active research project, not a library. The headline objective —
 > chopping a tree — **has not been learned yet**, and the README says so on
 > purpose. See [the standing principle](#the-standing-principle).

@@ -633,3 +633,7 @@ reward, gate or advisor.
     never reports its own `dropped`, grad spikes and client rebuilds are not
     tracked, and ingest has a dead `curiosity` column while
     `reconstruction_error` sits in `extra`.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md), [FND-009](fnd-009-telemetry-inventory-operations.md).

@@ -38,7 +38,10 @@ def main() -> int:
 
     for path in canonical:
         relative = path.relative_to(DOCS)
-        expected_prefix = CATEGORIES.get(relative.parts[0]) if len(relative.parts) > 1 else None
+        # docs/legacy/<category>/<same name> holds superseded or retired records: same naming, same IDs,
+        # still registered (an ID is permanent). 2026-10-22.
+        parts = relative.parts[1:] if relative.parts[0] == "legacy" else relative.parts
+        expected_prefix = CATEGORIES.get(parts[0]) if len(parts) > 1 else None
         match = NAME.fullmatch(path.name)
         if not match or not expected_prefix or match.group("prefix") != expected_prefix:
             errors.append(f"{path.relative_to(ROOT)}: filename does not follow the category naming protocol")
@@ -70,6 +73,17 @@ def main() -> int:
                 continue
             if not target.exists():
                 errors.append(f"{source.relative_to(ROOT)}: broken local link: {raw}")
+
+    # Reciprocal references: if A links B, B links A (generated block); no document is an island.
+    sys.path.insert(0, str(ROOT / "tools"))
+    import doc_backlinks
+    new_text, islands = doc_backlinks.compute()
+    for doc_path, text in new_text.items():
+        if doc_path.read_text(encoding="utf-8") != text:
+            errors.append(f"{doc_path.relative_to(ROOT)}: generated 'Referenced by' block is stale "
+                          "(run python3 tools/doc_backlinks.py)")
+    for island in islands:
+        errors.append(f"{island}: links to no other document and no document links it")
 
     if errors:
         print("Documentation integrity check failed:", file=sys.stderr)

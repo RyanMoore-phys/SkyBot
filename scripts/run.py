@@ -1,4 +1,8 @@
-"""Minecraft (MineRL Treechop) training run — with gameplay VIDEO.
+"""THE trainer entry point for every game (was run_minecraft.py until 2026-10-25; the name was history).
+
+The text below is the original Minecraft (MineRL Treechop) description, kept for the record.
+
+Minecraft (MineRL Treechop) training run — with gameplay VIDEO.
 
 Real Minecraft via the MineRL adapter, driven by the full developmental stack
 (CNN world model + dreaming + DISCOVERED goal channel + per-achievement skill
@@ -14,7 +18,7 @@ Writes watchable MP4s of what the agent actually sees/does:
 
 MUST run headless under xvfb:
     xvfb-run -a -s "-screen 0 640x480x24" \
-      ./venv_mc/bin/python -u run_minecraft.py --timesteps 150000
+      ./venv_mc/bin/python -u scripts/run.py --timesteps 150000
 """
 
 from __future__ import annotations
@@ -22,7 +26,12 @@ from __future__ import annotations
 import argparse
 import copy
 import logging
+import os
 import sys
+
+# This file lives in scripts/: put the repository root (its parent) first on the path so `developmental_ai`
+# imports whatever the working directory is.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np
 import yaml

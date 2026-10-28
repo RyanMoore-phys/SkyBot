@@ -297,6 +297,10 @@ def build_from_arch(arch: Dict, dims: Optional[Dims] = None):
     """The same architecture, optionally at new RSSM dims."""
     from developmental_ai.world_model.rssm import WorldModel
     kw = dict(arch)
+    if dims is not None and kw.get("core", "rssm") != "rssm":
+        # WP-20: growth knows the RSSM's h/z column layout only. A resized predictive-coding core would
+        # silently lose its generative head; refuse until a growth rule is written for it (GOV-016).
+        raise ValueError("growing a world model with core=%r is not supported" % kw["core"])
     if kw.get("sensor_image_specs") is not None:
         kw["sensor_image_specs"] = [tuple(x) for x in kw["sensor_image_specs"]]
     if dims is not None:

@@ -149,3 +149,7 @@ surfaced a real *compose-time* bug invisible to every isolated rung test
 (dream-augment was silently incompatible with symbolic-on — since fixed). So: it
 **coheres and develops autonomously**, but "smoothly" required fixing composition
 failures that only appear when everything is on at once.
+
+## Related records
+
+[ARC-001](arc-001-architecture.md), [ARC-004](arc-004-universal-games.md).

@@ -32,7 +32,7 @@ Contracts:
        is a real reading in every game rather than "unknown" in Minecraft.
     G. game_ctl.sh, end to end in a temp root: enable switches to universal;
        disabling the LAST game is refused with its exits named (no latch);
-       an unknown game is refused; legacy returns to the old brain (with a
+       an unknown game is refused; the removed `legacy` action is refused and changes nothing (it once returned to the old brain, with a
        .bak); the composed file parses through the same composer.
 
 Run: PYTHONPATH=. python tests/_universal_loop_smoke.py
@@ -100,8 +100,10 @@ def main():
           "E. ViZDoom refuses to run outside the universal brain")
     # ---- F
     ls = read("scripts/launch_skybot.sh")
-    check("CONFIG=configs/minecraft_skybot.yaml\n" in ls and '--config "$CONFIG"' in ls,
-          "F. absent games file -> the legacy config, unchanged")
+    # ADR-004 / WP-15a (2026-10-21): there is no legacy brain on this branch, so an ABSENT games file is a
+    # REFUSAL that names the action releasing it (it used to select the legacy config).
+    check("REFUSED: $GAMES_FILE does not exist" in ls and "action=enable" in ls and '--config "$CONFIG"' in ls,
+          "F. absent games file -> a refusal naming the release (no legacy brain; ADR-004)")
     check("tools/compose_run_config.py --games-file" in ls
           and "CONFIG=runlogs/run_config.yaml" in ls, "F. present -> composed at launch")
     i = ls.index("# MINECRAFT-ONLY PREFLIGHT")
@@ -134,7 +136,7 @@ def main():
         check(r.returncode == 0 and "UNIVERSAL" in r.stdout and os.path.isfile(f),
               "G. first enable switches the host to the universal brain")
         r = ctl("doom", "disable")
-        check(r.returncode == 3 and "legacy" in r.stdout and "Enable another" in r.stdout,
+        check(r.returncode == 3 and "universal brain" in r.stdout and "Enable another" in r.stdout,
               "G. disabling the LAST game refused, exits named")
         check(ctl("pokemon", "enable").returncode == 2, "G. unknown game refused")
         ctl("minecraft", "enable")
@@ -148,8 +150,8 @@ def main():
               and [s["game"] for s in c["parallel_envs"]["streams"]][0] == "minecraft",
               "G. the managed file composes; Minecraft takes slot 0")
         r = ctl("any", "legacy")
-        check(r.returncode == 0 and not os.path.exists(f) and os.path.exists(f + ".bak"),
-              "G. legacy returns to the old brain (games file kept as .bak)")
+        check(r.returncode == 2 and "usage" in r.stdout and os.path.exists(f) and not os.path.exists(f + ".bak"),
+              "G. the removed `legacy` action is refused by name and leaves the games file alone (ADR-004: there is no old brain)")
     finally:
         shutil.rmtree(td, ignore_errors=True)
     print(f"[{NAME}] ALL PASS")

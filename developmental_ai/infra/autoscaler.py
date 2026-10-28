@@ -41,6 +41,10 @@ THE RULES, in priority order:
      `gap_up` < `gap_down` is the hysteresis band: no decision flips back and
      forth on noise.
 
+WP-10 (GOV-011): with `adr005.enabled` rule 2 (over budget) follows ADR-005's
+order (model, then streams, then stepping rate) through
+infra/scale_order.py; off, it is the `_shrink_or` fallback below, unchanged.
+
 NO LATCH (CLAUDE.md §4.1): every HOLD names what releases it, the cooldown is
 counted in segments and always expires, sizes and streams are bounded at both
 ends, and a recommendation that cannot be applied (already at a bound) falls
@@ -50,7 +54,8 @@ through to the other dial or to HOLD — it never repeats itself forever.
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import asdict, dataclass, field
+import math
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Deque, Dict, List, Optional
 
 # The size ladder: same names as tools/rssm_size_experiment.py.
@@ -78,6 +83,9 @@ class Signals:
     act_budget_s: Optional[float] = None
     vram_frac: Optional[float] = None
     novelty: Optional[float] = None
+    # WP-10 (GOV-011): game time per decision, only for a real-time game
+    # (None = synchronous game or unknown); used to log what slowing implies.
+    game_s_per_decision: Optional[float] = None
 
 
 @dataclass
@@ -131,6 +139,13 @@ class Autoscaler:
         self.hist: Deque[Signals] = deque(maxlen=max(2, self.window))
         self.segments_since_change = 10 ** 9
         self.history: List[Decision] = []
+        # WP-10 (GOV-011): ADR-005 order of response to compute pressure.
+        # None (the default) = the old `_shrink_or` fallback, unchanged.
+        self.order = None
+        _oc = c.get("adr005") or {}
+        if _oc.get("enabled", False):
+            from developmental_ai.infra.scale_order import PressureOrder
+            self.order = PressureOrder(_oc, self)
 
     # ------------------------------------------------------------ helpers
     def _dec(self, action, reason, sig, releases="", size=None, streams=None) -> Decision:
@@ -175,6 +190,18 @@ class Autoscaler:
         except (TypeError, ValueError):
             return
         self.segments_since_change = max(0, n)
+        # GOV-015 F-23: the ADR-005 stepping scale was saved but never read
+        # back, so the restore-first rule and the comparison fingerprint were
+        # lost at the very restart that applied it. Restored within its bounds.
+        od = (state or {}).get("order")
+        if self.order is not None and isinstance(od, dict):
+            try:
+                v = float(od.get("step_scale"))
+                if math.isfinite(v):
+                    self.order.step_scale = min(self.order.max_step_scale,
+                                                max(1.0, v))
+            except (TypeError, ValueError):
+                pass
 
     def _plateaued(self) -> Optional[bool]:
         f = [h.wm_fresh for h in self.hist if h.wm_fresh is not None]
@@ -186,6 +213,8 @@ class Autoscaler:
 
     def _shrink_or(self, sig, reason, releases):
         """Shrink the model; at the minimum size, fall back to fewer streams."""
+        if self.order is not None:
+            return self.order.respond(sig, reason, releases)
         if self.size > self.min_size:
             return self._dec(SHRINK, reason, sig, releases, size=self.size - 1)
         if self.streams > self.min_streams:
@@ -196,6 +225,13 @@ class Autoscaler:
 
     # --------------------------------------------------------------- decide
     def observe(self, sig: Signals) -> Decision:
+        # GOV-015 F-28: infinity (like NaN) is invalid evidence, not pressure.
+        # `act_s = +inf` read as a blown latency budget and `vram_frac = +inf`
+        # as a full GPU, both giving an actuated SHRINK. Unknown instead.
+        bad = {k: None for k, v in asdict(sig).items()
+               if isinstance(v, float) and not math.isfinite(v)}
+        if bad:
+            sig = replace(sig, **bad)
         self.hist.append(sig)
         self.segments_since_change += 1
         d = self._decide(sig)
@@ -210,6 +246,8 @@ class Autoscaler:
             if self.actuate:
                 self.size = SIZE_NAMES.index(d.target_size)
                 self.streams = d.target_streams
+                if self.order is not None:
+                    self.order.apply(d)
         return d
 
     def _decide(self, s: Signals) -> Decision:
@@ -229,6 +267,9 @@ class Autoscaler:
             return self._shrink_or(s, f"VRAM {s.vram_frac:.0%} > cap {self.vram_cap:.0%}",
                                    "VRAM is under the cap")
         # 3. patience
+        if (self.order is not None and self.order.step_scale > 1.0
+                and self.segments_since_change >= self.cooldown):
+            return self.order.restore(s)      # no pressure: undo slowing first
         if self.segments_since_change < self.cooldown:
             return self._dec(HOLD, "cooling down after the last change", s,
                              f"{self.cooldown - self.segments_since_change} more segment(s)")
@@ -277,9 +318,12 @@ class Autoscaler:
                          f"fresh/train leaves [{self.gap_up}, {self.gap_down}]")
 
     def state(self) -> Dict[str, Any]:
-        return {"size": SIZE_NAMES[self.size], "streams": self.streams,
-                "segments_since_change": min(self.segments_since_change, 10 ** 6),
-                "last": asdict(self.history[-1]) if self.history else None}
+        st = {"size": SIZE_NAMES[self.size], "streams": self.streams,
+              "segments_since_change": min(self.segments_since_change, 10 ** 6),
+              "last": asdict(self.history[-1]) if self.history else None}
+        if self.order is not None:
+            st["order"] = self.order.state()
+        return st
 
 
 def _r(x, nd=4):

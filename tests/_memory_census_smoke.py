@@ -284,7 +284,9 @@ def test_modules(rec, ai):
         truth = sum(p.numel() * p.element_size() for p in mod.parameters())
         assert by_path[attr]["param_bytes"] == truth, (attr, truth,
                                                        by_path[attr])
-        assert "cpu" in by_path[attr]["by_device"]
+        # the census names the device the module actually lives on (the host holds modules on the GPU)
+        want = {str(p.device.type) for p in mod.parameters()}
+        assert want <= {str(d).split(":")[0] for d in by_path[attr]["by_device"]}, (want, by_path[attr]["by_device"])
     opts = rec["objects"]["optimizers"]
     assert opts, "no optimizer found by the walk"
     assert any(o["state_bytes"] > 0 for o in opts), opts

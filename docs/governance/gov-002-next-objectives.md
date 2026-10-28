@@ -156,3 +156,7 @@ real test, if that thread is ever picked back up.
 never wipe skill_bank_data, pre-registered metrics, always a vanilla
 baseline, report function not experience. New one from this audit: reward
 changes require a full-run canary — the baseline arm IS the canary.*
+
+## Related records
+
+[GOV-001](gov-001-research-roadmap.md), [GOV-004](gov-004-improvement-plan.md), [GOV-014](gov-014-corrective-plan-after-ab00.md).

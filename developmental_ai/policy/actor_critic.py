@@ -109,6 +109,12 @@ class RewardMixer:
         hold_without_extrinsic: bool = False,
     ):
         self.intrinsic_weight = intrinsic_weight
+        # WP-8 (GOV-011): multiplier owned by the competence controller via the
+        # coefficient registry; 1.0 = old behaviour exactly. Not in state_dict.
+        self.intrinsic_gain = 1.0
+        # RW-7 (GOV-012): multiplier written by the relation registry (ST-20,
+        # learnability frontier -> objective); 1.0 = old behaviour exactly.
+        self.frontier_gain = 1.0
         self.extrinsic_weight = extrinsic_weight
         self.initial_intrinsic_weight = intrinsic_weight
         self.decay_rate = decay_rate
@@ -239,7 +245,8 @@ class RewardMixer:
                 # never deleted.
                 scaled *= max(self.min_intrinsic_scale,
                               self.target_ratio / ratio)
-        mixed = (self.intrinsic_weight * scaled +
+        mixed = (self.intrinsic_weight * self.intrinsic_gain
+                 * self.frontier_gain * scaled +
                  self.extrinsic_weight * extrinsic_reward)
         if update_stats:
             self.step_count += 1
@@ -647,6 +654,10 @@ class StandaloneActorCritic:
         # PPO diagnostics of the most recent update (see COLLECT_STATS).
         # None until the first update; L logs null for it.
         self.last_update_stats: Optional[Dict[str, Any]] = None
+        # WP-9 (GOV-011): optional return-range normaliser. None / 1.0 = the
+        # value loss is exactly the old one. Set by policy/adaptive_optim.py.
+        self.return_normalizer = None
+        self.return_scale = 1.0
         # PPO update-rate forensics (2026-08-23). Under options a stored ROW
         # spans tau env steps, so the row count — not the env-step count —
         # is what the collapse guard divides by. Kept on the object so the
@@ -776,6 +787,9 @@ class StandaloneActorCritic:
         # current policy — the failure mode where an agent learns to see what
         # pays rather than what is there.
         self.optimizer = torch.optim.Adam(params, lr=learning_rate)
+        # GOV-015 F-19: the configured rate, kept apart from the optimizer's live
+        # (scaled, restorable) one, so a schedule always applies to the base.
+        self.base_lr = float(learning_rate)
         # Clip groups, built ONCE. The actor and the critic are clipped
         # SEPARATELY (see train_step): with one shared clip, a value-loss
         # spike consumed the whole norm budget and scaled the policy gradient
@@ -1703,6 +1717,8 @@ class StandaloneActorCritic:
 
         advantages = torch.FloatTensor(advantages_np).to(self.device)
         returns = torch.FloatTensor(returns_np).to(self.device)
+        if self.return_normalizer is not None:
+            self.return_scale = float(self.return_normalizer.update(returns_np))
 
         # ---- ENTROPY-COLLAPSE FORENSICS (2026-08-03) --------------------
         # Entropy falls to EXACTLY 0.00/2.48 within a couple of segments of
@@ -1906,6 +1922,8 @@ class StandaloneActorCritic:
                 value_loss = F.mse_loss(
                     new_values,
                     symlog(_ret) if self.value_space == "symlog" else _ret)
+                if self.return_scale != 1.0:       # WP-9: scale-free value loss
+                    value_loss = value_loss / (self.return_scale ** 2)
 
                 # ACTOR FROZEN once the KL budget is spent, critic still
                 # learning — see `_actor_frozen` above. Dropping the policy

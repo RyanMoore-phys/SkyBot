@@ -165,3 +165,7 @@ Anything that needs the training host is listed at the end.
    comparisons mean anything.
 8. Process RSS and VRAM: use the host's node exporter or `ps`, because the
    run does not log them.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md).

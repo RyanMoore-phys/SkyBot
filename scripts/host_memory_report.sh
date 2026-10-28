@@ -39,7 +39,7 @@ for d in /proc/[0-9]*; do
     fi
     cmd="$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null | cut -c1-90)"
     case "$cmd" in
-        *run_minecraft.py*|*developmental_ai*) grp="agent" ;;
+        *scripts/run.py*|*developmental_ai*) grp="agent" ;;
         *java*|*minecraft*|*Malmo*|*mcp*)       grp="java"  ;;
         *ollama*)                               grp="ollama" ;;
         *dockerd*|*containerd*|*docker*)        grp="docker" ;;

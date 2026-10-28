@@ -136,7 +136,8 @@ def main():
     check(loop.count("intrinsic = self._episodic_novelty(next_obs_t, intrinsic, dones,") == 2,
           "F. both stepping bodies call the one episodic helper (CLAUDE.md §4.2)")
     helper = loop[loop.index("    def _episodic_novelty"):loop.index("    def _view_key")]
-    check("for i in range(n)" in helper and "intrinsic[i] = intrinsic[i] + w * b" in helper,
+    check("for i in range(n)" in helper and "_pay = w * b" in helper
+          and "intrinsic[i] = intrinsic[i] + _pay" in helper,   # WP-5 routes the payment through the share cap
           "F. it pays EVERY stream, not only stream 0")
 
     # ---------------------------------------------------------------- G

@@ -120,3 +120,7 @@ function its own deep copy of each case. It then checks four things:
 It returns the timings of both functions. Contract F checks that the helper
 catches a 1e-4 perturbation, a moved NaN, a change of dtype kind, a different
 mutation, and a mismatched exception.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md).

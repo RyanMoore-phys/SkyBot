@@ -4,7 +4,7 @@
         --config configs/minecraft_skybot.yaml --seed 0 --out runlogs/manifest.json
     PYTHONPATH=. python tools/run_manifest.py compare a.json b.json
 
-`build` mirrors run_minecraft.py's config resolution (--seed, --forever).
+`build` mirrors scripts/run.py's config resolution (--seed, --forever).
 `--no-hash-checkpoints` skips hashing brain state (a multi-GB skill bank);
 those hashes are then recorded as "unknown", never omitted.
 `compare` prints differing dotted keys (timestamps ignored); exit 1 if any.

@@ -77,7 +77,7 @@ jobs:
         if: ${{ github.event.inputs.action == 'status' }}
         run: |
           # Patterns are SPLIT so this command line cannot match itself:
-          # `pgrep -f run_minecraft` matches the shell running the pgrep.
+          # `pgrep -f scripts/run` matches the shell running the pgrep.
           bash scripts/host_exec.sh '
             cd /workspace/devai 2>/dev/null || { echo "no /workspace/devai"; exit 0; }
             R="run_min""ecraft"; S="supervise""_skybot"
@@ -93,7 +93,7 @@ jobs:
               sed "s/#.*//" runlogs/games.enabled | grep -qiw minecraft || MC=0
               echo "games:      $(sed "s/#.*//" runlogs/games.enabled | tr -s " \n" " ")"
             else
-              echo "games:      legacy Minecraft brain (no runlogs/games.enabled)"
+              echo "games:      NONE (no runlogs/games.enabled; launch refuses until a game is enabled)"
             fi
             [ "$MC" = 1 ] && NEED="" || NEED=" (not needed: minecraft not enabled)"
             echo "== bridge =="
@@ -241,7 +241,7 @@ jobs:
             [ -w /workspace/devai ] || { echo "NOT WRITABLE by $(whoami)"; exit 1; }
             df -h /workspace/devai | tail -1'
           rsync -rlptz -e "$SSH" \
-            developmental_ai configs scripts tests tools experiments run_minecraft.py requirements.txt \
+            developmental_ai configs scripts tests tools experiments requirements.txt \
             "${MAIN_USER:-root}@$MAIN_HOST:/workspace/devai/"
           # TS_AUTHKEY (optional, runner .env) lets stage 1c join the tailnet
           # non-interactively so the training host comes out already reachable.

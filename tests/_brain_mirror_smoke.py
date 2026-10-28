@@ -328,7 +328,7 @@ def _main(tmp):
                 hits += ["%s: %s" % (fn, m) for m in ipv4.findall(f.read())]
     check(not hits, "no IPv4 address in any tracked brain_mirror file %s"
           % hits)
-    if shutil.which("git"):
+    if shutil.which("git") and os.path.isdir(os.path.join(REPO, ".git")):   # the campaign's test tree has no repository
         g1 = subprocess.run(["git", "-C", REPO, "check-ignore", "-q",
                              "scripts/brain_mirror/brain_mirror.env"])
         g2 = subprocess.run(["git", "-C", REPO, "check-ignore", "-q",

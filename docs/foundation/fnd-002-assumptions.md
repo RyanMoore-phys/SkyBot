@@ -79,3 +79,7 @@ hurt_recent, carrying, swing, pitch, moved, head_sin, head_cos.
 - **EO2:** the scoreboard output is evaluator-only, but the engine break
   counts behind it also drive the AM7 reward decay. So the counter is not
   evaluator-only at its source.
+
+## Related records
+
+[FND-001](fnd-001-ab-protocol.md), [FND-006](fnd-006-milestones.md).

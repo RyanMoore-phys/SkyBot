@@ -62,6 +62,20 @@ OPTIONAL = {
     "seed": "absent means a random seed, which is what a lifelong run wants",
     "symbolic_decoder": "the pixel-gated decoder is off in this config; the "
                         "block is only read when it is on",
+    # GOV-009 / GOV-010 packages, built DEFAULT-OFF (GOV-011, GOV-012): the block is absent from the run
+    # config and only the arm overlays of the test campaign (tools/campaign_arms.py) add it. Absent = off.
+    "adaptive_optim": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "attention_memory": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "competence": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "consolidation": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "curriculum": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "meta_adapt": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "outcome_memory": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "peer_observation": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "planning": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "relations": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "representation": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
+    "risk": "default-OFF package block (GOV-009 / GOV-010); absent means the package is off",
     "universal": "the universal-brain block (docs/architecture/arc-004-universal-games.md) exists "
                  "only in configs/universal.yaml and the run configs composed "
                  "from it; absent = the legacy Minecraft-only brain, which is "
