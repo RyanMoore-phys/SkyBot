@@ -79,11 +79,11 @@ rcon.port=25575
 rcon.password=<pick-something-long>
 ```
 
-Restart, then send commands with the bundled `scripts/rcon.py` (mcrcon isn't in
+Restart, then send commands with the bundled `scripts/game_server/rcon.py` (mcrcon isn't in
 Ubuntu's repos):
 
 ```bash
-python3 scripts/rcon.py 127.0.0.1 25575 '<password>' "difficulty peaceful" "time set day" "gamerule doDaylightCycle false" "weather clear" "gamerule doWeatherCycle false"
+python3 scripts/game_server/rcon.py 127.0.0.1 25575 '<password>' "difficulty peaceful" "time set day" "gamerule doDaylightCycle false" "weather clear" "gamerule doWeatherCycle false"
 ```
 
 Frozen peaceful daytime helps the bot's vision model (constant lighting), the
@@ -188,7 +188,7 @@ ever stopped. Left as-is deliberately; worth revisiting if that ever bites.
   (`Player###`), not a name you set.
 - **It spawns empty-handed** — a foreign server is authoritative over inventory,
   so the iron-axe handout doesn't stick; it punches trees barehanded (slower).
-  `python3 scripts/rcon.py ... "give <name> minecraft:iron_axe"` helps a lot.
+  `python3 scripts/game_server/rcon.py ... "give <name> minecraft:iron_axe"` helps a lot.
 - **Auto-rejoin**: a kick/disconnect leaves the client on a static screen; the
   adapter detects the frozen POV (150 motion-commanded steps with no frame
   change) and rebuilds → the fresh mission rejoins automatically. Hard socket

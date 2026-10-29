@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---- FOSSIL SLOT NAMES (2026-07-27) --------------------------------------
-# ONE definition, shared by the mint guard here and scripts/retire_fossil_skills.py.
+# ONE definition, shared by the mint guard here and scripts/maintenance/retire_fossil_skills.py.
 # A fossil is a slot whose NAME encodes no grounded, breakable effect:
 #   `discovered_N` — an ungrounded signature cluster (the junk-goal factory)
 #   `break_air`    — an effect that is not a block at all

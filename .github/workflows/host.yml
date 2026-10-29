@@ -246,7 +246,7 @@ jobs:
           # TS_AUTHKEY (optional, runner .env) lets stage 1c join the tailnet
           # non-interactively so the training host comes out already reachable.
           $SSH "${MAIN_USER:-root}@$MAIN_HOST" "cd /workspace/devai && TS_AUTHKEY='${TS_AUTHKEY:-}' \
-            nohup bash scripts/provision_host.sh > runlogs/provision.log 2>&1 < /dev/null &
+            nohup bash scripts/provisioning/provision_host.sh > runlogs/provision.log 2>&1 < /dev/null &
             echo started"
           echo "provisioning started; polling stage markers"
           for i in $(seq 1 110); do

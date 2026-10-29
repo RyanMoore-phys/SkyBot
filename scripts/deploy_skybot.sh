@@ -192,13 +192,13 @@ $SSH_CMD "${MAIN_USER}@$HOST" '
   [ -x ./venv_mc/bin/python ] || {
     echo "    NOT PROVISIONED: /workspace/devai/venv_mc/bin/python is absent."
     echo "    This host has never been set up. Run, on the host:"
-    echo "      cd /workspace/devai && nohup bash scripts/provision_host.sh \\"
+    echo "      cd /workspace/devai && nohup bash scripts/provisioning/provision_host.sh \\"
     echo "        > runlogs/provision.log 2>&1 &   # 40-60 min, builds MineRL"
     exit 2; }
-  ./venv_mc/bin/python tests/_reward_fixes_smoke.py \
-    && ./venv_mc/bin/python tests/_centering_drive_smoke.py \
-    && ./venv_mc/bin/python tests/_resume_smoke.py \
-    && ./venv_mc/bin/python tests/_stall_fixes_smoke.py' \
+  ./venv_mc/bin/python tests/curiosity/_reward_fixes_smoke.py \
+    && ./venv_mc/bin/python tests/curiosity/_centering_drive_smoke.py \
+    && ./venv_mc/bin/python tests/loop/_resume_smoke.py \
+    && ./venv_mc/bin/python tests/audits/_stall_fixes_smoke.py' \
   || { echo "REFUSED: host-side smoke test failed — not launching"; exit 1; }
 
 if [ "$LAUNCH" != "1" ]; then

@@ -166,7 +166,7 @@ TREECHOP_MACROS: list = [
     # still turn fast when it wants to.
     #
     # APPEND ONLY, like the 10->12 widening before it. Indices 0-12 keep
-    # their exact meaning; tests/_action_widening_smoke.py pins the five
+    # their exact meaning; tests/policy/_action_widening_smoke.py pins the five
     # conditions that make a stored narrower head safe to load.
     #
     # NOTHING HERE IS A SKILL. These are finer versions of buttons the agent
@@ -210,7 +210,7 @@ TREECHOP_MACROS: list = [
     # EVIDENCE. Hotbar keys are the player's actual mechanism, and they are
     # real — Stage 0 measured hotbar.1-9 inside MineRL's 24-key space.
     #
-    # THE CASE AGAINST, WHICH WON. tests/_action_widening_smoke.py already
+    # THE CASE AGAINST, WHICH WON. tests/policy/_action_widening_smoke.py already
     # carried `# still no hotbar keys (deliberate: minimal exploration
     # burden)` — a decision someone made and pinned in a test. Nine more
     # macros is a 32% larger action space, and MEASUREMENT MADE THE TRADE
@@ -1190,7 +1190,7 @@ class MineRLEnvAdapter(gym.Env):
                 # unit vector is therefore (-sin, +cos) in (x, z), and
                 # lateral is that rotated a quarter turn. Getting this sign
                 # wrong is the episodic-bearing bug this repo already shipped
-                # once, so tests/_sensor_bus_smoke.py pins it by cases.
+                # once, so tests/perception/_sensor_bus_smoke.py pins it by cases.
                 # forward / RIGHT from the one shared projection. This was
                 # `lat = dx*fz - dz*fx`, LEFT-positive, while dead reckoning
                 # and the occupancy map read right-positive (2026-10-17).
@@ -2412,7 +2412,7 @@ class MineRLEnvAdapter(gym.Env):
         # action, and `fovea_delta` differenced t-1 against t-2. The one
         # sensor whose entire purpose is "did THIS swing land" structurally
         # could not see this swing. Found 2026-09-21 while sub-phasing `env`;
-        # pinned by test_sensors_see_this_step in tests/_sensor_bus_smoke.py.
+        # pinned by test_sensors_see_this_step in tests/perception/_sensor_bus_smoke.py.
         #
         # Safe to hoist: nothing between here and the return reads or mutates
         # `obs["pov"]`, and `_pov_to_obs` reads nothing else.

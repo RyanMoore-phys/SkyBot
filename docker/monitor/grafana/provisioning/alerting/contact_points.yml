@@ -2,7 +2,7 @@ apiVersion: 1
 
 # PLACEHOLDER contact point for the SkyBot alert rules (skybot_alerts.yml).
 #
-# NO SECRET LIVES IN THIS FILE, and none may (tests/_no_secrets_smoke.py).
+# NO SECRET LIVES IN THIS FILE, and none may (tests/ops/_no_secrets_smoke.py).
 # The URL below is a deliberate dead end on localhost, so a fresh stack
 # provisions cleanly and the rules evaluate and show in Alerting -> Alert
 # rules, but nothing is delivered anywhere yet.

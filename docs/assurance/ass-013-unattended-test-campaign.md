@@ -14,7 +14,7 @@ new testing, so that I do not need to start the runs by hand; analyse the logs o
 One driver, `tools/campaign.py`, runs the whole testing queue on `main`, serially, with no operator. It owns
 order, gates, resume and a status report. It owns no learning code and makes no verdict: arms come from
 `tools/campaign_arms.py`, runs from `tools/eval_runner.py` and `tools/eval_run.sh`, scoring from
-`tools/eval_analyze.py`. Its own contracts are `tests/_campaign_smoke.py` (in the `contract` tier of
+`tools/eval_analyze.py`. Its own contracts are `tests/campaign/_campaign_smoke.py` (in the `contract` tier of
 `tests/run_all.py`). Everything it produces is development evidence (ASS-007 14.1).
 
 ## 2. The queue (in order; `campaign.py plan` prints the live version)
@@ -137,7 +137,7 @@ runs are replayed, so their partial logs (copied to `results/` only at the end o
 **Limits, stated plainly.**
 - A **real power cut or reboot has not been rehearsed** on `main`: it would cost the running seed up to an hour.
   The repair is tested against the real runner's `EvalState` with an injected boot time
-  (`tests/_campaign_smoke.py` N, O), and a driver restart while a run is live was done on the host and reattached.
+  (`tests/campaign/_campaign_smoke.py` N, O), and a driver restart while a run is live was done on the host and reattached.
 - A seed cut mid-way is **replayed from its start**, so each power cut costs up to one run (about an hour, ten
   at the very worst for an unlucky T2 block); a brain checkpoint half-written at the cut is not used because the
   run is rebuilt.

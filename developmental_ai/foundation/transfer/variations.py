@@ -14,7 +14,7 @@
                                                   actuators the body ignores
 
 Each wrapper is itself an EnvironmentAdapter and passes
-check_adapter_conformance (tests/_foundation_transfer_smoke.py), and each
+check_adapter_conformance (tests/foundation/_foundation_transfer_smoke.py), and each
 is tested to change only its own factor: the others are bit-identical
 under a matched rollout. Scope, episode ids and seq are the inner
 adapter's, so stale-action rejection stays the inner adapter's job; spec

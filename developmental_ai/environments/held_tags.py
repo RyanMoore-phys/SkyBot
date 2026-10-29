@@ -2,7 +2,7 @@
 
 Kept OUT of developmental_ai.core on purpose: importing that package builds
 the whole loop, and the real-time adapters call this on their first step —
-inside the game's clock (tests/_vizdoom_smoke.py J measured the cost).
+inside the game's clock (tests/environments/_vizdoom_smoke.py J measured the cost).
 See developmental_ai/core/realtime_credit.py for the bug and the fix.
 """
 from typing import Dict, Sequence, Tuple

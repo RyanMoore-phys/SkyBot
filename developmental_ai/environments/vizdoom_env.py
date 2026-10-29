@@ -27,7 +27,7 @@ ONE FRAME OF REFERENCE FOR THE WHOLE BRAIN
                   x = doom_x, z = -doom_y (Doom's +y is north, MC's +z south)
         heading   Doom angle: 0 = east, counter-clockwise.
                   MC yaw:     0 = south (+z), clockwise.   yaw = -(angle + 90)
-    tests/_vizdoom_smoke.py pins the heading conversion by cases.
+    tests/environments/_vizdoom_smoke.py pins the heading conversion by cases.
 
 EPISODES (docs §3.4)
     death       terminated=True; the next reset() reloads the CURRENT map.
@@ -240,7 +240,7 @@ class ViZDoomEnvAdapter(gym.Env):
         # at its real speed (35 tics/s) on its own clock instead of one
         # still per decision. Off unless the loop's viewer asks for it
         # (set_keep_tic_frames), so a training run without a viewer steps
-        # exactly as before. tests/_vizdoom_smoke.py pins that stepping one
+        # exactly as before. tests/environments/_vizdoom_smoke.py pins that stepping one
         # tic at a time is the SAME game as stepping action_repeat at once.
         self.keep_tic_frames = False
         self.tic_seconds = 1.0 / 35.0             # Doom's fixed tic rate
@@ -572,7 +572,7 @@ class ViZDoomEnvAdapter(gym.Env):
             # -- a guard become a latch (CLAUDE.md 4.1). env_restarted is the
             # discontinuity both bodies honour: death_reset, a bounded
             # reset(), and the replay restart flag, so nothing is spliced
-            # across the jump in game state. tests/_vizdoom_smoke.py pins it.
+            # across the jump in game state. tests/environments/_vizdoom_smoke.py pins it.
             info = {"game": "doom", "rewind": True, "env_restarted": True,
                     "gui_open": False}
             if self.realtime:

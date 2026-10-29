@@ -208,7 +208,7 @@ supervisor stops relaunching (it stays alive, idle). **To re-open** — any one:
 `runlogs/supervisor.log` is still truncated by every launcher (`>`); the
 supervisor keeps the last 5 sessions as `supervisor.log.1..5`.
 
-**Kernel log off-box.** `sudo bash scripts/host_hardening.sh --apply
+**Kernel log off-box.** `sudo bash scripts/provisioning/host_hardening.sh --apply
 --netconsole node1` streams kernel messages as UDP to a LAN receiver; on node1
 run `nc -u -l 6666 >> netconsole.log`.
 

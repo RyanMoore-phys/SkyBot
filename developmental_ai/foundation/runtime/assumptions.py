@@ -93,7 +93,7 @@ _REGISTER: List[Assumption] = [
     Assumption("FM3", FRAMEWORK_MATH,
                "Shaping forms: progress potentials telescope (gamma*phi' - "
                "phi); state costs use the plain difference (gamma=1).",
-               "CLAUDE.md §4.3; tests/_gui_farm_smoke.py", None),
+               "CLAUDE.md §4.3; tests/curiosity/_gui_farm_smoke.py", None),
     Assumption("FM4", FRAMEWORK_MATH,
                "Heading conventions and dead-reckoning integration at fixed "
                "scales (DR_SCALES) over sensed body motion.",

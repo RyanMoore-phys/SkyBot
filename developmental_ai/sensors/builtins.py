@@ -13,7 +13,7 @@ step:
 
 Nothing here reaches into the env object, so a sensor can be exercised in a
 test with a hand-built context and no Minecraft at all — which is what makes
-every contract in tests/_sensor_bus_smoke.py runnable offline.
+every contract in tests/perception/_sensor_bus_smoke.py runnable offline.
 """
 
 from __future__ import annotations

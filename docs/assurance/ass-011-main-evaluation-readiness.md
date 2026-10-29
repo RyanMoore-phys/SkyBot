@@ -43,10 +43,10 @@ The local branch is `Adjustments`, at working-tree `HEAD` `f4164b4e94b3c2dc20d7f
 GOV-009 WP-14 specifies synthetic known-effect and null-effect analysis,
 censoring cases, scripted detector trajectories, and an A/A calibration.
 The repository's focused synthetic procedure is
-[`tests/_eval_machinery_smoke.py`](../../tests/_eval_machinery_smoke.py):
+[`tests/campaign/_eval_machinery_smoke.py`](../../tests/campaign/_eval_machinery_smoke.py):
 
 ```bash
-PYTHONPATH=. python tests/_eval_machinery_smoke.py
+PYTHONPATH=. python tests/campaign/_eval_machinery_smoke.py
 ```
 
 Its documented methodology checks the 40/20-minute phase split and fresh
@@ -189,7 +189,7 @@ with corrected code on 2026-10-22 (section 9).
 - [GOV-012 — Execution record for GOV-010](../governance/gov-012-execution-record-gov-010.md), built-but-untested relation work and pending A/Bs.
 - [OPS-005 — Operations](../operations/ops-005-operations.md), safe host deployment and run handling.
 - [OPS-007 — Runner mini](../operations/ops-007-runner-mini.md), documented host connection check.
-- [`tests/_eval_machinery_smoke.py`](../../tests/_eval_machinery_smoke.py), synthetic WP-14 procedure.
+- [`tests/campaign/_eval_machinery_smoke.py`](../../tests/campaign/_eval_machinery_smoke.py), synthetic WP-14 procedure.
 - [`tools/eval_runner.py`](../../tools/eval_runner.py) and [`tools/eval_run.sh`](../../tools/eval_run.sh), runner and isolated phase execution implementation.
 
 ## 8. Review corrections (2026-10-21, applied after Luna's run began)

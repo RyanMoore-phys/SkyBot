@@ -64,7 +64,7 @@ def rotate_translate(grid: np.ndarray, d_yaw: float,
 
     Rotation is the inverse of the body's turn; translation is NOT the
     inverse, because the backward map already carries that inversion. Both
-    are pinned by trajectory in tests/_spatial_memory_smoke.py, because this
+    are pinned by trajectory in tests/perception/_spatial_memory_smoke.py, because this
     is precisely the class of error that looks plausible on a static frame
     and is wrong the moment anything moves.
 

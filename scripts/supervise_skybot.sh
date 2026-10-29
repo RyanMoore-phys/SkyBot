@@ -66,7 +66,7 @@
 #   setsid nohup bash scripts/supervise_skybot.sh 4000000 \
 #       > runlogs/supervisor.log 2>&1 < /dev/null &
 # SKYBOT_ROOT and the SKYBOT_SUP_* timings exist for
-# tests/_incident_bundle_smoke.py; the defaults are the production values.
+# tests/ops/_incident_bundle_smoke.py; the defaults are the production values.
 set -u
 cd "${SKYBOT_ROOT:-/workspace/devai}"
 
@@ -110,7 +110,7 @@ mkdir -p runlogs
 # includes every `sleep`: a killed supervisor does NOT kill its sleep child,
 # and an orphaned `sleep $BACKOFF` (up to 300 s) holding fd 9 would refuse
 # deploy_skybot.sh's relaunch right after its `pkill supervise_skybot`
-# (caught by tests/_incident_bundle_smoke.py contract I). Any new child
+# (caught by tests/ops/_incident_bundle_smoke.py contract I). Any new child
 # process added below needs 9>&- too. If flock is missing we warn and run
 # unguarded rather than refuse.
 LOCKF=runlogs/supervisor.lock

@@ -69,5 +69,6 @@ Future action-capable AIOps requires a new scope decision, explicit allowed acti
 ## Referenced by
 
 - [ARC-009](../architecture/arc-009-aiops-observation-and-budget.md): AIOps observation, reporting and API budget
+- [ASS-022](../assurance/ass-022-cluster-implementation-findings.md): Cluster implementation: local findings and follow-up register
 - [OPS-009](../operations/ops-009-cluster-delivery-and-operations.md): Cluster delivery, automatic training and routine operations
 <!-- backlinks:end -->

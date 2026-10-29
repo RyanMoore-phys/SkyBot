@@ -1377,7 +1377,7 @@ tools/reward_replay.py   #55  offline counterfactual scoring of trajectories
                          through the REAL reward primitives
 tools/teacher_probe.py   #2   contrastive teacher-discrimination battery
                          (CLI + library, --fake for offline tests)
-tests/_behavior_suite.py #54  asserted PREFERENCE ORDER of the assembled
+tests/campaign/_behavior_suite.py #54  asserted PREFERENCE ORDER of the assembled
                          economy: chop-log must out-earn dirt-farm /
                          sky-stare / pillar by >= 3x (it does: 23.9 vs 0.54
                          / 1.35 / <1)
@@ -1529,7 +1529,7 @@ watching a co-present adult demonstrate — was invisible. Now:
 (host terminated; this wave ships with the next VM)
 
 The pre-boot assessment named four structural issues in how SkyBot learns;
-all four are now code, smoke-tested (`tests/_preboot_wave_smoke.py`, 8
+all four are now code, smoke-tested (`tests/audits/_preboot_wave_smoke.py`, 8
 contracts) with the full local regression sweep green:
 
 * **1. Perception and familiarity now persist** (the biggest restart tax:
@@ -1582,7 +1582,7 @@ for 2+ hours, gaze pinned at +90, every vision predicate DEGENERATE, magnet
 at w=0/target=None, seg extrinsic 0, help requests unanswered. After the
 first fixes were staged, the SAME run flipped to the −90 clamp (sky), which
 exposed the fifth item below. Five fixes, all smoke-tested
-(`tests/_unstuck_wave_smoke.py`) with the full local regression sweep
+(`tests/audits/_unstuck_wave_smoke.py`) with the full local regression sweep
 green:
 
 * **#46 Unstuck advisor ✅ — help requests get answered, by the VLM.** At
@@ -1630,7 +1630,7 @@ green:
 ### Persistence fixes (2026-08-17) — deployed with the fifth wave
 
 Two restart/storage defects found while auditing what actually learns
-(`tests/_persistence_fixes_smoke.py`; verified on the training host GPU):
+(`tests/loop/_persistence_fixes_smoke.py`; verified on the training host GPU):
 
 * **Skill deltas were never compressed on a GPU box.** The bank writes its
   shared base encoder with `.cpu()` and reads it back with

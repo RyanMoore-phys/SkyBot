@@ -32,7 +32,7 @@ gpu-metrics:
 
 Neither has ever seen the training host's NVIDIA GPU. That is
 `nvidia_gpu_exporter` on the training host, installed by
-`scripts/install_host_exporters.sh` and scraped as a separate Prometheus job.
+`scripts/provisioning/install_host_exporters.sh` and scraped as a separate Prometheus job.
 
 Confusing the two costs a day: you watch a GPU graph, conclude the training GPU
 is healthy, and it is a different machine's integrated graphics.
@@ -43,7 +43,7 @@ is healthy, and it is a different machine's integrated graphics.
 
 ```bash
 # on the new host
-bash scripts/install_host_exporters.sh
+bash scripts/provisioning/install_host_exporters.sh
 ```
 
 `node_exporter` on :9100 always; `nvidia_gpu_exporter` on :9835 only where
@@ -179,9 +179,9 @@ uncommitted copy on node1 and route the default policy to it.
 runlogs/learning.jsonl --positions runlogs/position_trace.jsonl --png` writes
 `runlogs/learning_report/report.md` (+ PNGs) from the raw JSONL alone.
 
-*Note (2026-10-28).* `tools/learning_report.py` was silently overwritten on 2026-10-20 by an unrelated per-segment tool and has been restored from the 2026-10-08 version; the other tool is `tools/segment_report.py` ([GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md) section 9.12; guarded by `tests/_report_tools_smoke.py`).
+*Note (2026-10-28).* `tools/learning_report.py` was silently overwritten on 2026-10-20 by an unrelated per-segment tool and has been restored from the 2026-10-08 version; the other tool is `tools/segment_report.py` ([GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md) section 9.12; guarded by `tests/campaign/_report_tools_smoke.py`).
 
-`tests/_telemetry_ingest_smoke.py` runs **every** dashboard and alert query
+`tests/infra/_telemetry_ingest_smoke.py` runs **every** dashboard and alert query
 against a synthetic producer-shaped ingest: a renamed key fails CI instead of
 showing an empty panel.
 

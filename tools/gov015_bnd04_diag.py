@@ -13,7 +13,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "tests"))
+sys.path.insert(0, os.path.join(ROOT, "tests", "categorical"))
 
 
 OUT = sys.__stdout__          # the scenario module may redirect sys.stdout while it runs (the first run of this tool printed nothing)
@@ -30,11 +30,11 @@ def main() -> int:
         import types
         from categorical_lib import seed_all
         # the scenario module ends with `sys.exit(H.finish())`, which would run the whole suite on import: load it without that
-        src = open(os.path.join(ROOT, "tests", "_categorical_boundaries_smoke.py")).read()
+        src = open(os.path.join(ROOT, "tests", "categorical", "_categorical_boundaries_smoke.py")).read()
         assert src.rstrip().endswith("sys.exit(H.finish())")
         src = src.rstrip()[: -len("sys.exit(H.finish())")] + "pass\n"
         B = types.ModuleType("bnd_diag")
-        B.__file__ = os.path.join(ROOT, "tests", "_categorical_boundaries_smoke.py")
+        B.__file__ = os.path.join(ROOT, "tests", "categorical", "_categorical_boundaries_smoke.py")
         exec(compile(src, B.__file__, "exec"), B.__dict__)
     except Exception as e:                                   # pragma: no cover
         import traceback

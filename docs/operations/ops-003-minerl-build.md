@@ -2,12 +2,12 @@
 
 > **Document control:** [OPS-003](../README.md#operations) · Operations / build · **State:** Active reference · **Custodian:** Repository maintainer · Revision history: Git.
 
-`scripts/provision_host.sh` automates all of this. You should not need to run
+`scripts/provisioning/provision_host.sh` automates all of this. You should not need to run
 any of it by hand — but when a build fails, this is why. Every trap below
 breaks the build SILENTLY, which is what makes them expensive.
 
 MineRL v1.0.0 + MCP-Reborn is **notoriously fragile** to build. The authoritative
-script is `data/scripts/provision_host.sh` (also `scripts/provision_host.sh` in the
+script is `data/scripts/provisioning/provision_host.sh` (also `scripts/provisioning/provision_host.sh` in the
 parent repo). This doc explains the non-obvious traps so you can debug it — do
 NOT try to reproduce the build by hand from memory; run the script and consult
 this when a step fails.

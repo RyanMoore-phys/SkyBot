@@ -63,7 +63,7 @@ def symexp(x: torch.Tensor) -> torch.Tensor:
 # loss_<name>, the unclamped KL, the pre-clip grad norm and the prior /
 # posterior entropies). All of it is computed under no_grad from tensors the
 # step already produced and draws no random numbers, so parameters and RNG
-# are byte-identical on or off (tests/_ml_stats_smoke.py). Cost: ONE extra
+# are byte-identical on or off (tests/infra/_ml_stats_smoke.py). Cost: ONE extra
 # device sync per gradient step (a single .tolist() of four scalars).
 COLLECT_STATS = True
 
@@ -788,7 +788,7 @@ class CNNDecoder(nn.Module):
 # not learned yet. Both are worth being curious about and neither can be
 # obtained by standing still: no ego-motion -> no predicted flow -> no
 # residual -> no income. That property is the reason this design is safe to
-# attach to the curiosity channel at all, and `tests/_perspective_smoke.py`
+# attach to the curiosity channel at all, and `tests/perception/_perspective_smoke.py`
 # asserts it directly.
 #
 # COST. Everything here runs inside world-model TRAINING, on replayed
@@ -829,7 +829,7 @@ def flow_warp(img: torch.Tensor, flow: torch.Tensor) -> torch.Tensor:
     #
     # WHY NO TEST CAUGHT IT: the zero-motion contract gates on `motion_floor`
     # BEFORE the warp runs, so identical frames returned 0 by the gate and
-    # never exercised this path. tests/_perspective_smoke.py now asserts the
+    # never exercised this path. tests/perception/_perspective_smoke.py now asserts the
     # identity directly.
     return F.grid_sample(img, grid, mode="bilinear",
                          padding_mode="border", align_corners=True)
@@ -937,7 +937,7 @@ def ego_from_proprio(pp_t: torch.Tensor, pp_t1: torch.Tensor,
     along and whichever way the angle grows — the convention cancels. That is
     why no convention argument appears here, while DeadReckoner (which must
     turn a heading into a direction in the world) takes one. The contract in
-    tests/_perspective_smoke.py pins the sign with a known-answer case rather
+    tests/perception/_perspective_smoke.py pins the sign with a known-answer case rather
     than trusting this paragraph.
 
     THE STORED PAIR IS RESCALED, NOT UNIT (fixed 2026-10-04). The env writes
@@ -952,7 +952,7 @@ def ego_from_proprio(pp_t: torch.Tensor, pp_t1: torch.Tensor,
     flow_mode: raw — so this fix changes no live number today.
 
     SIGN, pinned against the world (tests/unit/test_world_model_unit.py, and
-    DeadReckoner's convention in tests/_oracle_isolation_smoke.py F):
+    DeadReckoner's convention in tests/perception/_oracle_isolation_smoke.py F):
     Minecraft yaw grows CLOCKWISE seen from above (yaw 0 faces +z/south,
     90 faces -x/west), and d_yaw > 0 exactly when yaw grew — i.e. a turn to
     the RIGHT (south -> west) is positive.

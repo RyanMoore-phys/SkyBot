@@ -189,11 +189,11 @@ The deterministic layer of this protocol exists as code. Results of its first ru
 
 | File | What it is |
 |---|---|
-| `tests/categorical_lib.py` | The shared `Harness`. Not a test; it enforces the rules below |
-| `tests/categorical_manifest.py` | CS-0: each category's blocks, relation clusters, module files, switches and **disposition** (implemented, partial, observation-only, excluded), with the boundary table |
-| `tests/_categorical_inventory_smoke.py` | Checks the manifest against the code: files exist, switches exist in `configs/universal.yaml`, every wired channel is claimed by exactly one category |
-| `tests/_categorical_cat01..cat07_smoke.py` | CT-01 to CT-08 for each group, on the real module objects |
-| `tests/_categorical_boundaries_smoke.py` | BND-01 to BND-07 plus the two controller combinations of section 4, composed in the loop's real phase order, and extra cross-group paths found in the code |
+| `tests/categorical/categorical_lib.py` | The shared `Harness`. Not a test; it enforces the rules below |
+| `tests/categorical/categorical_manifest.py` | CS-0: each category's blocks, relation clusters, module files, switches and **disposition** (implemented, partial, observation-only, excluded), with the boundary table |
+| `tests/categorical/_categorical_inventory_smoke.py` | Checks the manifest against the code: files exist, switches exist in `configs/universal.yaml`, every wired channel is claimed by exactly one category |
+| `tests/categorical/_categorical_cat01..cat07_smoke.py` | CT-01 to CT-08 for each group, on the real module objects |
+| `tests/categorical/_categorical_boundaries_smoke.py` | BND-01 to BND-07 plus the two controller combinations of section 4, composed in the loop's real phase order, and extra cross-group paths found in the code |
 
 **Run:** `PYTHONPATH=. ./venv/bin/python tests/run_all.py categorical` (about 70 s, CPU, no game, no GPU, no
 trainer), or any one file. `CATEGORICAL_OUT=<dir>` also writes one JSON record per file (contract id, required,

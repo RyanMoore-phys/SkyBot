@@ -1,0 +1,96 @@
+name: cluster-infrastructure
+
+on:
+  pull_request:
+    paths: ['developmental_ai/cluster/**', 'deploy/kubernetes/**', 'docker/cluster/**', 'docker/trainer/**', 'docker/minecraft/**', 'tests/infra/_cluster_infrastructure_smoke.py', '.github/workflows/cluster.yml']
+  push:
+    paths: ['developmental_ai/cluster/**', 'deploy/kubernetes/**', 'docker/cluster/**', 'docker/trainer/**', 'docker/minecraft/**', 'tests/infra/_cluster_infrastructure_smoke.py', '.github/workflows/cluster.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Build/publish the platform image after checks (configured digest-pinned base required)
+        type: boolean
+        default: false
+      submit:
+        description: Submit the reviewed run request through the private runner (requires cluster environment)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  local-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python tests/infra/_cluster_infrastructure_smoke.py
+      - run: python tools/check_docs.py
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: local-checks
+    runs-on: ubuntu-latest
+    environment: cluster
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify base digest and compute image name
+        env:
+          PYTHON_IMAGE: ${{ vars.CLUSTER_PYTHON_IMAGE }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import os, re
+          assert re.fullmatch(r'[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}', os.environ['PYTHON_IMAGE'])
+          with open(os.environ['GITHUB_ENV'], 'a') as out:
+              out.write('CLUSTER_IMAGE=ghcr.io/' + os.environ['REPOSITORY'].lower() + '/cluster\n')
+          PY
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/cluster/Dockerfile
+          push: true
+          tags: ${{ env.CLUSTER_IMAGE }}:${{ github.sha }}
+          build-args: PYTHON_IMAGE=${{ vars.CLUSTER_PYTHON_IMAGE }}
+          provenance: true
+          sbom: true
+
+  submit:
+    if: github.event_name == 'workflow_dispatch' && inputs.submit && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.CLUSTER_SUBMISSION_ENABLED == 'true' && github.repository == vars.CLUSTER_TRUSTED_REPOSITORY
+    needs: local-checks
+    runs-on: [self-hosted, skybot]
+    environment: cluster
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submit reviewed immutable request
+        env:
+          SKYBOT_RUN_API: ${{ secrets.CLUSTER_RUN_API }}
+          SKYBOT_SUBMIT_TOKEN: ${{ secrets.CLUSTER_SUBMIT_TOKEN }}
+          SKYBOT_RUN_REQUEST: ${{ vars.CLUSTER_RUN_REQUEST_JSON }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, subprocess, tempfile
+          with tempfile.TemporaryDirectory() as directory:
+              root = pathlib.Path(directory)
+              token = root / 'token'
+              token.write_text(os.environ['SKYBOT_SUBMIT_TOKEN'])
+              token.chmod(0o600)
+              request = root / 'request.json'
+              request.write_text(os.environ['SKYBOT_RUN_REQUEST'])
+              subprocess.run(['python3', '-m', 'developmental_ai.cluster.cli', 'submit', str(request),
+                              '--url', os.environ['SKYBOT_RUN_API'], '--token-file', str(token)], check=True)
+          PY

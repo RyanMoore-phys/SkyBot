@@ -170,7 +170,7 @@ as the world model learns — an absolute floor would eventually call every
 stream stuck. **Detection latency is ~(2 − ratio) windows** after reward
 collapses: the window *mean* must first fall to the line (~0.75 window of
 zeros at ratio 0.25), then stay there one full window. Measured in
-`tests/_rewind_smoke.py`: 107 s for a 60 s window — ≈ 5¼ min at the default
+`tests/environments/_rewind_smoke.py`: 107 s for a 60 s window — ≈ 5¼ min at the default
 180 s, which is why the ring keeps 15 minutes.
 
 **Rewind.** On stuck, the adapter ends the step with `truncated=True,
@@ -282,7 +282,7 @@ Doom froze between decisions, so the viewer showed ~0.1 fps.
 |---|---|---|
 | **R1** game clock | `realtime: true` (Doom): a clock thread steps the engine one tic every 1/35 s with the HELD buttons; `step()` only sets buttons and returns the newest frame + how many tics passed. Every engine call (ticks, deaths, map changes, save/load) is on that thread. The viewer is fed by the clock itself. New GREEN sense **`tempo`** = game time since the last decision. | 34.9 fps, 0 late tics; 0.5 s of thinking = 18 tics in the next decision; fast brain = 1 tic per decision (35/s, never twice on a tic); rewind restores within 0.05 blocks |
 | **R2** inference copy | `async_wm.inference_copy`: the trainer trains its own copy (`_wm_train`, with the optimizer) and publishes into `self.world_model` every `publish_every` (4) gradient steps, holding the lock only for the copy. | acting thread: 0 samples waiting on the lock (was ~61%); 400 decisions in ~30 s vs ~15 s per decision before |
-| **R3** standby actor | Between segments (PPO update, dream training, reports, checkpoints) a standby thread plays every real-time stream with a frozen policy copy (refreshed when PPO lands) and the published world model; the loop takes the streams back with their newest frame and belief, and marks the replay gap. | `tests/_standby_actor_smoke.py`; live: handoff logged per boundary |
+| **R3** standby actor | Between segments (PPO update, dream training, reports, checkpoints) a standby thread plays every real-time stream with a frozen policy copy (refreshed when PPO lands) and the published world model; the loop takes the streams back with their newest frame and belief, and marks the replay gap. | `tests/policy/_standby_actor_smoke.py`; live: handoff logged per boundary |
 
 Consequences, stated plainly:
 
@@ -340,7 +340,7 @@ Reward is 0.0; curiosity pays. The honest scoreboard for Minecraft moves to
 the Paper server (RCON scoreboard, RED) at stage P3.
 
 **Status:** P1 core built and tested with fake backends
-(`tests/_player_adapter_smoke.py`, 34 contracts). **Unproven on the host.**
+(`tests/environments/_player_adapter_smoke.py`, 34 contracts). **Unproven on the host.**
 Stage P0 (`tools/player_spike.py`) must run on `main` first — it measures
 grab rate (≥ 30 fps), key→pixel latency (≤ 50 ms), XTest relative mouse, and
 audio — and decides whether XTest is enough or a per-seat uinput backend is
@@ -375,7 +375,7 @@ to `configs/games/<name>.yaml` to use it).
 Every game process carries `SKYBOT_SEAT=<display>`; teardown kills every
 process with that marker, because Steam and browsers re-parent their children
 out of the process group the seat started. Contracts:
-`tests/_launchers_smoke.py`.
+`tests/environments/_launchers_smoke.py`.
 
 ## 12. Installing games — the LAN game depot (2026-10-14)
 
@@ -402,7 +402,7 @@ What a game needs is declared in its YAML (`game.install`: `apt`,
   `zipfile`, no `unzip`) — and saves the verified copy to the depot.
 
 Operating it: `docs/operations/ops-005-operations.md`, "Game depot". Contracts:
-`tests/_game_install_smoke.py`.
+`tests/environments/_game_install_smoke.py`.
 
 ## 9. Known limits and open questions
 

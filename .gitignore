@@ -97,7 +97,7 @@ outputs/
 # The repo is PUBLIC. Game files never enter it. Everything lives under
 # roms/<game>/, populated by scripts/fetch_roms.sh (free games) or by hand
 # (your own dumps of commercial games); only roms/README.md is tracked.
-# Guarded by tests/_no_secrets_smoke.py (contract C), so a later edit that
+# Guarded by tests/ops/_no_secrets_smoke.py (contract C), so a later edit that
 # re-includes a ROM fails CI instead of publishing it.
 /roms/*
 !/roms/README.md

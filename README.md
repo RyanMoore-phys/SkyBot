@@ -53,7 +53,7 @@ they do.
 > **Meaning and skill are earned from experience, never declared.**
 
 This is a constraint, not a slogan. The build fails if a scripted macro appears
-in the config — `tests/_no_scripted_skills_smoke.py` enforces it. If you think
+in the config — `tests/policy/_no_scripted_skills_smoke.py` enforces it. If you think
 you need to hand the agent a "chop tree" primitive, the answer is no, and the
 test will say so.
 

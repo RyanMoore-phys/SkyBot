@@ -3,7 +3,7 @@
 > **Document control:** [FND-001](../README.md#foundation) · Foundation / experiment protocol · **State:** Protocol · **Custodian:** Repository maintainer · Revision history: Git.
 
 Implements plan §7.2. Code: `developmental_ai/foundation/experiments/ab.py`.
-CLI: `tools/ab_compare.py`. Contracts: `tests/_foundation_ab_smoke.py`,
+CLI: `tools/ab_compare.py`. Contracts: `tests/foundation/_foundation_ab_smoke.py`,
 `tests/unit/test_foundation_ab_unit.py`.
 
 The harness exists because of CLAUDE.md §9: the reward number has been wrong

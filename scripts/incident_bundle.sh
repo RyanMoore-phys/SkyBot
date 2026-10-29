@@ -16,7 +16,7 @@
 # Exit code / signal / t_end come from runlogs/skybot_run.exit, written by the
 # exit wrapper in launch_skybot.sh. Missing -> null, never an error.
 #
-# CONTRACTS (tests/_incident_bundle_smoke.py)
+# CONTRACTS (tests/ops/_incident_bundle_smoke.py)
 #   * summary.json {"schema":"skybot.incident","v":1,"class","exit_code",
 #     "signal","t_start","t_end","run_id","git_rev","config_hash", ...}.
 #   * written to .partial-* and mv'd into place: a puller (node1's

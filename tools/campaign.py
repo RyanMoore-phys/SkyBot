@@ -38,7 +38,7 @@ Design rules (each one answers a recorded failure; CLAUDE.md 4.1 guard-becomes-l
 Evidence class: everything here is development evidence (ASS-007 14.1). Results are filed
 under <root>/stages/<id>/ and <root>/analysis/; verdicts are made by the analysis records,
 not by this driver.
-NOT RUN on the host at build time; tests/_campaign_smoke.py exercises it with fake stages.
+NOT RUN on the host at build time; tests/campaign/_campaign_smoke.py exercises it with fake stages.
 """
 from __future__ import annotations
 
@@ -130,7 +130,7 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # OLD code (frozen copy) run with the NEW tests, which must fail (a test that cannot fail proves nothing).
     gov = os.path.join(c.root, "gov015_code")
     gnew, gold = os.path.join(c.root, "gov015_test_new"), os.path.join(c.root, "gov015_test_old")
-    new_suites = "tests/_nonfinite_guards_smoke.py tests/_latch_rearm_smoke.py"
+    new_suites = "tests/loop/_nonfinite_guards_smoke.py tests/loop/_latch_rearm_smoke.py"
 
     def gov_cmd(tree, body):
         sh = (f"[ -d {shlex.quote(gov)} ] || {{ echo 'gov015_code is not staged'; exit 3; }}; "
@@ -156,32 +156,32 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # whole output; _vizdoom_smoke runs 3x on both trees (a timing contract: flaky or deterministic?).
     cats = "boundaries cat01 cat02 cat03 cat04 cat05 cat06 cat07"
     rr_sh = gov_cmd(gnew, new_body) + (
-        f"for s in {cats}; do echo \"=== NEW $s\"; {shlex.quote(py)} tests/_categorical_${{s}}_smoke.py 2>&1 | grep -vE 'Warning|init\\.|PyKEEN|Geometric|Stable-Base' || true; done; "
-        f"for i in 1 2 3; do echo \"=== NEW vizdoom run $i\"; {shlex.quote(py)} tests/_vizdoom_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; done; "
-        f"for t in _clean_exit _incident_bundle; do echo \"=== NEW $t (run.py rename)\"; {shlex.quote(py)} tests/${{t}}_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS|Error' || rc=1; done; "
+        f"for s in {cats}; do echo \"=== NEW $s\"; {shlex.quote(py)} tests/categorical/_categorical_${{s}}_smoke.py 2>&1 | grep -vE 'Warning|init\\.|PyKEEN|Geometric|Stable-Base' || true; done; "
+        f"for i in 1 2 3; do echo \"=== NEW vizdoom run $i\"; {shlex.quote(py)} tests/environments/_vizdoom_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; done; "
+        f"for t in loop/_clean_exit ops/_incident_bundle; do echo \"=== NEW $t (run.py rename)\"; {shlex.quote(py)} tests/${{t}}_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS|Error' || rc=1; done; "
         f"echo '=== NEW foundation runtime unit'; {shlex.quote(py)} tests/unit/test_foundation_runtime_unit.py 2>&1 | tail -3 || rc=1; "
-        f"echo '=== NEW universal_loop'; {shlex.quote(py)} tests/_universal_loop_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; "
+        f"echo '=== NEW universal_loop'; {shlex.quote(py)} tests/environments/_universal_loop_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; "
         f"{old_body} ln -sfn /workspace/devai/roms {shlex.quote(gold)}/roms; cd {shlex.quote(gold)}; export PYTHONPATH={shlex.quote(gold)}; "
-        f"for i in 1 2 3; do echo \"=== OLD vizdoom run $i\"; {shlex.quote(py)} tests/_vizdoom_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; done; exit $rc")
+        f"for i in 1 2 3; do echo \"=== OLD vizdoom run $i\"; {shlex.quote(py)} tests/environments/_vizdoom_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; done; exit $rc")
     add(id="gov015_rerun", title="GOV-015 re-run: full output of the corrected categorical suites, vizdoom J on both trees (3x), universal-loop G",
         kind="cmd", cmd=["bash", "-c", rr_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.3)
     # GOV-015 9.6: the two contracts the re-run showed to be test defects (vizdoom J has no think time; universal-loop G tests the
     # removed `legacy` action) are corrected; this re-runs only them, on the staged tree, to confirm.
     rr2 = (f"cd {shlex.quote(gov)}; rc=0; export PYTHONPATH={shlex.quote(gov)}; echo '=== universal_loop'; "
-           f"{shlex.quote(py)} tests/_universal_loop_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; "
-           f"for i in 1 2 3; do echo \"=== vizdoom run $i\"; {shlex.quote(py)} tests/_vizdoom_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; done; exit $rc")
+           f"{shlex.quote(py)} tests/environments/_universal_loop_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; "
+           f"for i in 1 2 3; do echo \"=== vizdoom run $i\"; {shlex.quote(py)} tests/environments/_vizdoom_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS' || rc=1; done; exit $rc")
     add(id="gov015_rerun2", title="GOV-015 re-run 2: vizdoom J (3x) and universal-loop G after the two test corrections",
         kind="cmd", cmd=["bash", "-c", rr2], cwd=c.root, env={}, requires=["gov015_rerun"], on_fail="continue", est_hours=0.2)
     # GOV-015 9.6 verification (separate from the re-run above): the fix for the competence/context-switch defect, the
     # corrected categorical scenarios, and the two tiers they must not break. The new tree is rebuilt from the staged copy;
     # the OLD code runs the new suite and must FAIL it (failure-before evidence: a test that cannot fail proves nothing).
     ver_sh = gov_cmd(gnew, new_body) + (
-        "echo '=== NEW _context_hold'; " + f"{shlex.quote(py)} tests/_context_hold_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS|Error'; [ ${{PIPESTATUS[0]}} -eq 0 ] || rc=1; "
-        f"for s in {cats}; do echo \"=== NEW $s\"; {shlex.quote(py)} tests/_categorical_${{s}}_smoke.py 2>&1 | grep -E '^\\[categorical|FAIL|BLOCKED'; [ ${{PIPESTATUS[0]}} -eq 0 ] || rc=1; done; "
+        "echo '=== NEW _context_hold'; " + f"{shlex.quote(py)} tests/categorical/_context_hold_smoke.py 2>&1 | grep -E 'FAIL|ALL PASS|Error'; [ ${{PIPESTATUS[0]}} -eq 0 ] || rc=1; "
+        f"for s in {cats}; do echo \"=== NEW $s\"; {shlex.quote(py)} tests/categorical/_categorical_${{s}}_smoke.py 2>&1 | grep -E '^\\[categorical|FAIL|BLOCKED'; [ ${{PIPESTATUS[0]}} -eq 0 ] || rc=1; done; "
         f"for t in unit contract; do echo \"=== NEW tier $t\"; {shlex.quote(py)} tests/run_all.py $t 2>&1 | tail -4; [ ${{PIPESTATUS[0]}} -eq 0 ] || rc=1; done; "
         f"{old_body} ln -sfn /workspace/devai/roms {shlex.quote(gold)}/roms; cd {shlex.quote(gold)}; export PYTHONPATH={shlex.quote(gold)}; "
         f"echo '=== OLD _context_hold (must FAIL)'; "
-        f"if {shlex.quote(py)} tests/_context_hold_smoke.py >/dev/null 2>&1; then echo 'UNEXPECTED PASS on the old code'; rc=1; else echo 'failed on the old code, as required'; fi; exit $rc")
+        f"if {shlex.quote(py)} tests/categorical/_context_hold_smoke.py >/dev/null 2>&1; then echo 'UNEXPECTED PASS on the old code'; rc=1; else echo 'failed on the old code, as required'; fi; exit $rc")
     add(id="gov015_verify", title="GOV-015 9.6 verification: context-hold suite (new green, old red), the corrected categorical suites, unit and contract tiers",
         kind="cmd", cmd=["bash", "-c", ver_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.5)
     # GOV-015 9.9: five categorical scenarios and one contract-tier traceback stayed red after the verification. This stage
@@ -189,7 +189,7 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # required by nothing and cannot pause the campaign.
     diag_sh = gov_cmd(gnew, new_body) + (
         "export CAT_TRACE=1; for s in cat05 cat06 boundaries; do echo \"=== $s (full tracebacks)\"; "
-        f"{shlex.quote(py)} tests/_categorical_${{s}}_smoke.py 2>&1 | grep -E -A16 'TRACEBACK|^  FAIL' | grep -vE 'Warning|PyKEEN' | head -150; done; "
+        f"{shlex.quote(py)} tests/categorical/_categorical_${{s}}_smoke.py 2>&1 | grep -E -A16 'TRACEBACK|^  FAIL' | grep -vE 'Warning|PyKEEN' | head -150; done; "
         f"echo '=== BND-04 arms'; {shlex.quote(py)} tools/gov015_bnd04_diag.py 2>&1 | tail -60; "
         f"echo '=== contract tier (failing suites with context)'; {shlex.quote(py)} tests/run_all.py contract 2>&1 | grep -E -B4 -A14 'Traceback|FAIL' | head -120; exit 0")
     add(id="gov015_diag2", title="GOV-015 9.9 diagnostic: full tracebacks of the red categorical scenarios, the BND-04 arm trajectories and the contract-tier failure",
@@ -201,6 +201,10 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     add(id="gov015_diag3", title="GOV-015 9.11 diagnostic: BND-04 arm trajectories (hold, context count, progress) and the CT-03 curriculum pulls",
         kind="cmd", cmd=["bash", "-c", diag3_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.1)
     add(id="gov015_verify2", title="GOV-015 9.10 verification (second): the same checks as gov015_verify on the corrected tests and staging",
+        kind="cmd", cmd=["bash", "-c", ver_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.5)
+    # GOV-015 9.16: BND-04 CT-03 now asserts the entropy-target scale its oracle names (it counted 7 of the 8 required checks); the same
+    # checks again under a new id so the earlier results stay on record.
+    add(id="gov015_verify3", title="GOV-015 9.16 verification (third): the same checks on the corrected BND-04 CT-03 (entropy-target scale asserted)",
         kind="cmd", cmd=["bash", "-c", ver_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.5)
     # GOV-015 9.13: the BND-04 probe printed nothing on its first run (the scenario module takes over stdout); the tool now writes to the real
     # stdout. The contract tier is listed in full so every red suite is named. Reports only.
@@ -225,8 +229,8 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # ASS-020 F-01: the suites that decide whether the PC build is sane gate the pilot and, through it, the A/B. The wider
     # list (the unit tier and suites that exercise the campaign, the entry point and growth) is recorded but required by
     # NOTHING: a suite that is red for an unrelated reason must not latch the experiment shut (CLAUDE.md 4.1).
-    pc_req = "tests/_predictive_coding_smoke.py tests/_pc_pilot_gate_smoke.py tests/_config_keys_smoke.py"
-    pc_info = "tests/_campaign_smoke.py tests/_clean_exit_smoke.py tests/_incident_bundle_smoke.py tests/_growth_smoke.py"
+    pc_req = "tests/world_model/_predictive_coding_smoke.py tests/world_model/_pc_pilot_gate_smoke.py tests/infra/_config_keys_smoke.py"
+    pc_info = "tests/campaign/_campaign_smoke.py tests/loop/_clean_exit_smoke.py tests/ops/_incident_bundle_smoke.py tests/world_model/_growth_smoke.py"
 
     def pc_sh(suites, unit):
         return (f"cd {shlex.quote(pcc)}; rc=0; export PYTHONPATH={shlex.quote(pcc)}; "
@@ -261,7 +265,7 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     p2_dir = os.path.join(c.stages, "pc_pilot2")
     add(id="pc_pilot2_tests", title="WP-20 second pilot: the tool's few-step smoke (registration, unchanged gate, a real CPU run of every arm kind)",
         kind="cmd", on_fail="continue", requires=["pc_snapshot"], est_hours=0.1, cwd=pcc, env={"PYTHONPATH": pcc, "CUDA_VISIBLE_DEVICES": ""},
-        cmd=["bash", "-c", f"cd {shlex.quote(pcc)}; {shlex.quote(py)} tests/_pc_pilot2_smoke.py 2>&1 | grep -vE 'Warning|PyKEEN'| tail -40; exit ${{PIPESTATUS[0]}}"])
+        cmd=["bash", "-c", f"cd {shlex.quote(pcc)}; {shlex.quote(py)} tests/world_model/_pc_pilot2_smoke.py 2>&1 | grep -vE 'Warning|PyKEEN'| tail -40; exit ${{PIPESTATUS[0]}}"])
     add(id="pc_pilot2", title="WP-20 PILOT, SECOND ATTEMPT (registered arms p2a/p2b gated; lr/clip diagnostic arms reported) on the first pilot's data, tiny, 3000 steps",
         kind="cmd", on_fail="continue", requires=["pc_snapshot", "pc_tests", "pc_pilot2_tests"], est_hours=1.6, cwd=pcc, env={"PYTHONPATH": pcc},
         cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(p2_dir)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
@@ -272,8 +276,8 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # same data. Nothing is gated, no attempt is counted, nothing requires it.
     n_dir = os.path.join(c.stages, "pc_pilot3_diag")
     add(id="pc_norm_tests", title="WP-20 target-normalisation suite plus the required PC suites on the refreshed snapshot",
-        kind="cmd", cmd=["bash", "-c", pc_sh("tests/_pc_target_norm_smoke.py tests/_predictive_coding_smoke.py tests/_pc_pilot_gate_smoke.py "
-                                             "tests/_pc_pilot2_smoke.py tests/_config_keys_smoke.py", False)],
+        kind="cmd", cmd=["bash", "-c", pc_sh("tests/world_model/_pc_target_norm_smoke.py tests/world_model/_predictive_coding_smoke.py tests/world_model/_pc_pilot_gate_smoke.py "
+                                             "tests/world_model/_pc_pilot2_smoke.py tests/infra/_config_keys_smoke.py", False)],
         cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.1)
     add(id="pc_pilot3_diag", title="WP-20 DIAGNOSTIC ONLY: RSSM vs the Hebbian core with pc_target_norm (lr 0.05 and 0.01) on the first pilot's data (nothing gated)",
         kind="cmd", on_fail="continue", requires=["pc_snapshot", "pc_norm_tests"], est_hours=0.7, cwd=pcc, env={"PYTHONPATH": pcc},
@@ -285,13 +289,27 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # visibly. This re-boots the arm on the refreshed snapshot (it rewrites the arm's entry in arm_boot_checks.json, which is what blocks or
     # releases the A/B). Its own suite first; nothing requires it, it cannot pause the campaign.
     add(id="pc_boot_tests", title="WP-20 boot-check tool suite (keeps logs, strict exit) and the report-tools suite on the refreshed snapshot",
-        kind="cmd", cmd=["bash", "-c", pc_sh("tests/_arm_boot_check_smoke.py tests/_report_tools_smoke.py", False)],
+        kind="cmd", cmd=["bash", "-c", pc_sh("tests/campaign/_arm_boot_check_smoke.py tests/campaign/_report_tools_smoke.py", False)],
         cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.05)
     # GOV-016 11g: the first test that runs the PC core inside the real loop (construction, acting, training through the loop's own path,
     # publishing the buffers to the acting copy, a checkpoint). It runs BEFORE the 4-minute boot so a loop-level defect shows with a traceback.
     add(id="pc_loop_tests", title="WP-20 live-loop suite: the PC core built, acted, trained, published and checkpointed by the real loop (Crafter, CPU)",
-        kind="cmd", cmd=["bash", "-c", pc_sh("tests/_pc_loop_smoke.py", False).replace("grep -vE 'Warning|PyKEEN|Geometric|Stable-Base' | tail -40", "grep -vE 'Warning|PyKEEN|Geometric|Stable-Base' | tail -80")],
+        kind="cmd", cmd=["bash", "-c", pc_sh("tests/world_model/_pc_loop_smoke.py", False).replace("grep -vE 'Warning|PyKEEN|Geometric|Stable-Base' | tail -40", "grep -vE 'Warning|PyKEEN|Geometric|Stable-Base' | tail -80")],
         cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.1)
+    # GOV-016 11k: pc_loop_tests failed because its Crafter harness needs a package the host does not have (the test is rebuilt on the CartPole
+    # harness of _learning_telemetry_smoke); both PC boot checks failed because tools/eval_run.sh matched the entry point with a BASIC regex
+    # holding an alternation (fixed with grep -E; tests/campaign/_launcher_alive_smoke.py). New ids so the failed records stay on record.
+    add(id="pc_loop_tests2", title="WP-20 live-loop suite, rebuilt on the CartPole harness (no Crafter): the PC core built, acted, trained, published and checkpointed by the real loop",
+        kind="cmd", cmd=["bash", "-c", pc_sh("tests/world_model/_pc_loop_smoke.py", False).replace("grep -vE 'Warning|PyKEEN|Geometric|Stable-Base' | tail -40", "grep -vE 'Warning|PyKEEN|Geometric|Stable-Base' | tail -80")],
+        cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.1)
+    add(id="pc_launcher_tests", title="Launcher suite: the agent-alive test in tools/eval_run.sh matches both entry-point names (no basic-regex alternation anywhere in tools/ or scripts/)",
+        kind="cmd", cmd=["bash", "-c", pc_sh("tests/campaign/_launcher_alive_smoke.py", False)],
+        cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.05)
+    add(id="pc_boot_check3", title="WP-20: boot the predictive-coding arm a third time, on the snapshot with the launcher fixed, keeping the logs (4 min)",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "pc_boot_tests", "pc_launcher_tests"], est_hours=0.1, cwd=pcc, env={},
+        cmd=[py, os.path.join(pcc, "tools/arm_boot_check.py"), "--exp", os.path.join(c.stages, "pc_boot_check3"),
+             "--code", pcc, "--venv", c.venv, "--overlays", c.overlays, "--names", "wp20_pc_core",
+             "--minutes", "4", "--out", os.path.join(c.analysis, "arm_boot_checks.json"), "--strict"])
     add(id="pc_boot_check2", title="WP-20: boot the predictive-coding arm again on the refreshed snapshot, keeping the logs, failing loudly (4 min)",
         kind="cmd", on_fail="continue", requires=["pc_snapshot", "pc_boot_tests"], est_hours=0.1, cwd=pcc, env={},
         cmd=[py, os.path.join(pcc, "tools/arm_boot_check.py"), "--exp", os.path.join(c.stages, "pc_boot_check2"),
@@ -305,6 +323,14 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
         cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(n4)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
              f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(n4)}/data.npz; cd {shlex.quote(pcc)}; "
              f"{shlex.quote(py)} tools/pc_pilot2.py --data {shlex.quote(n4)}/data.npz --out {shlex.quote(n4)} --device cuda --steps 3000 --arms rssm,d_norm_c01,d_norm_c002"])
+    # GOV-016 11l: diagnostic only. pc_pilot4_diag rejected "a smaller clip helps" (the step stayed pinned at every clip and the head got worse as
+    # the clip shrank), so the normalised target with a LARGER clip, the one untried cell. Nothing gated, no attempt counted.
+    n5 = os.path.join(c.stages, "pc_pilot5_diag")
+    add(id="pc_pilot5_diag", title="WP-20 DIAGNOSTIC ONLY: normalised Hebbian core with a larger step clip (0.2, 0.5) against the RSSM (nothing gated)",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "pc_norm_tests"], est_hours=0.7, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(n5)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(n5)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/pc_pilot2.py --data {shlex.quote(n5)}/data.npz --out {shlex.quote(n5)} --device cuda --steps 3000 --arms rssm,d_norm_c20,d_norm_c50"])
     ev("t1_wp20_pc_core", "T1 WP-20 wp20_pc_core: RSSM vs predictive coding, both on the snapshot (5 seeds each)",
        [("baseline", "-"), ("changed", os.path.join(c.overlays, "wp20_pc_core.yaml"))], [1, 2, 3, 4, 5],
        ["pc_pilot", "pc_boot_check"], 10.0, code_root=pcc)
@@ -350,8 +376,8 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
         # The per-contract records (ASS-012 7) are archived under the stage directory.
         env={"PYTHONPATH": code, "CATEGORICAL_OUT": os.path.join(c.stages, "cat_harness", "records")},
         on_fail="continue", requires=["tests_unit"], est_hours=0.5,
-        needs_glob=("tests/_categorical_*_smoke.py",
-                    "CS-1/CS-2 harness not built (no tests/_categorical_*_smoke.py; GOV-013 4)"))
+        needs_glob=(("tests/_categorical_*_smoke.py", "tests/categorical/_categorical_*_smoke.py"),
+                    "CS-1/CS-2 harness not built (no tests/_categorical_*_smoke.py or tests/categorical/_categorical_*_smoke.py; GOV-013 4)"))
     add(id="cat_sizing", title="Independent sizing pilot (baseline, 20 min, seed 99, resources sampled)",
         kind="cmd", cmd=["bash", os.path.join(code, "tools/eval_run.sh"), "source", "sizing_s99", "99", "-",
                          "doom", "20"], cwd=code, requires=["cat_harness"], est_hours=0.4, sample=True,
@@ -563,7 +589,9 @@ class Campaign:
     def block_reason(self, s: Dict[str, Any]) -> Optional[str]:
         if s.get("blocked"):
             return s["blocked"]
-        if s.get("needs_glob") and not sorted(Path(self.c.code).glob(s["needs_glob"][0])):
+        _pats = s["needs_glob"][0] if s.get("needs_glob") else ()      # one pattern, or one per test-tree layout (flat, or grouped by subsystem)
+        _pats = (_pats,) if isinstance(_pats, str) else tuple(_pats)
+        if s.get("needs_glob") and not any(sorted(Path(self.c.code).glob(pt)) for pt in _pats):
             return s["needs_glob"][1]
         if s.get("boot_arms"):
             bp = os.path.join(self.c.analysis, "arm_boot_checks.json")

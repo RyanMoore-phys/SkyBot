@@ -103,8 +103,8 @@ If P-1 is wrong the miss is recorded in section 9 with the cause, as [GOV-014](g
 
 | Suite | Covers | Fails before because |
 |---|---|---|
-| `tests/_nonfinite_guards_smoke.py` | item 1: one NaN or infinity into each site leaves state unchanged and finite; a finite stream is bit-identical to the old result | each site propagates NaN for good |
-| `tests/_latch_rearm_smoke.py` | item 2: after a transient fault every phase resumes within the bound; a persistent fault stays bounded and warns; release restores entropy and trial values | phases are idle for the run |
+| `tests/loop/_nonfinite_guards_smoke.py` | item 1: one NaN or infinity into each site leaves state unchanged and finite; a finite stream is bit-identical to the old result | each site propagates NaN for good |
+| `tests/loop/_latch_rearm_smoke.py` | item 2: after a transient fault every phase resumes within the bound; a persistent fault stays bounded and warns; release restores entropy and trial values | phases are idle for the run |
 | `tests/_restore_fidelity_smoke.py` | item 3: save, restore, continue equals uninterrupted (lr schedule, stepping scale); a width mismatch leaves the target untouched | the restore rebases or half-copies |
 | `tests/_peer_and_window_smoke.py` | item 4: window never spans episodes; board refuses every bad view in every ring state without burning a stamp; reading is a pure read; spaced replay samples | each is the recorded wrong behaviour |
 
@@ -164,13 +164,13 @@ Every other result below is therefore **unverified until the queued stages finis
 
 | Test | Change | Why |
 |---|---|---|
-| `tests/_nonfinite_guards_smoke.py` (new) | contracts A to I for F-01, F-05, F-07, F-10, F-12, F-14, F-20, F-27 and a finite-input parity check, with a falsifier | direct unit contracts for the guards |
-| `tests/_latch_rearm_smoke.py` (new) | contracts A to H for the re-arm schedule, its bound, the wiring hold, competence stale-state release and non-finite readings | direct unit contracts for F-09, F-25, F-11 |
-| `tests/categorical_lib.py` | `accept_nonfinite`, `reintroduce_nonfinite` | the harness requires every scenario to detect a deliberate break; for a fixed defect the break must put the defect back |
-| `tests/_categorical_cat04/05/07_smoke.py`, `_categorical_boundaries_smoke.py`, `_categorical_cat06_smoke.py` | breaks that put the guard-less behaviour back (6 scenarios), the F-17, F-19 and F-24 breaks, a real width/stamp break and a fourth width check; re-arm helpers bound with the phases | the placeholder breaks assumed the defect was present |
-| `tests/_categorical_cat03_smoke.py` | the window after a boundary is empty, then restarts with the next latent | it encoded the F-08 behaviour (n = 1 holding the old latent) |
-| `tests/_config_keys_smoke.py`, `_universal_loop_smoke.py` F, `_no_engine_reward_smoke.py` F | the 12 package blocks declared optional; refusal instead of the legacy config ([ADR-004](../decisions/adr-004-retire-the-legacy-brain-on-this-branch.md)); the share-cap payment path | stale assertions after the build phase ([ASS-017](../assurance/ass-017-host-test-stages-and-queue-incidents.md)) |
-| `tests/_memory_census_smoke.py`, `_foundation_shadow_smoke.py`, `_foundation_mechanisms_smoke.py`, `_brain_mirror_smoke.py` | device-aware; torch generator must move (count not asserted); 60 epochs and tolerance 0.03; skip without a repository | assumptions that held on the Mac only ([ASS-018](../assurance/ass-018-campaign-progress-2026-10-23.md)) |
+| `tests/loop/_nonfinite_guards_smoke.py` (new) | contracts A to I for F-01, F-05, F-07, F-10, F-12, F-14, F-20, F-27 and a finite-input parity check, with a falsifier | direct unit contracts for the guards |
+| `tests/loop/_latch_rearm_smoke.py` (new) | contracts A to H for the re-arm schedule, its bound, the wiring hold, competence stale-state release and non-finite readings | direct unit contracts for F-09, F-25, F-11 |
+| `tests/categorical/categorical_lib.py` | `accept_nonfinite`, `reintroduce_nonfinite` | the harness requires every scenario to detect a deliberate break; for a fixed defect the break must put the defect back |
+| `tests/categorical/_categorical_cat04/05/07_smoke.py`, `_categorical_boundaries_smoke.py`, `_categorical_cat06_smoke.py` | breaks that put the guard-less behaviour back (6 scenarios), the F-17, F-19 and F-24 breaks, a real width/stamp break and a fourth width check; re-arm helpers bound with the phases | the placeholder breaks assumed the defect was present |
+| `tests/categorical/_categorical_cat03_smoke.py` | the window after a boundary is empty, then restarts with the next latent | it encoded the F-08 behaviour (n = 1 holding the old latent) |
+| `tests/infra/_config_keys_smoke.py`, `_universal_loop_smoke.py` F, `_no_engine_reward_smoke.py` F | the 12 package blocks declared optional; refusal instead of the legacy config ([ADR-004](../decisions/adr-004-retire-the-legacy-brain-on-this-branch.md)); the share-cap payment path | stale assertions after the build phase ([ASS-017](../assurance/ass-017-host-test-stages-and-queue-incidents.md)) |
+| `tests/infra/_memory_census_smoke.py`, `_foundation_shadow_smoke.py`, `_foundation_mechanisms_smoke.py`, `_brain_mirror_smoke.py` | device-aware; torch generator must move (count not asserted); 60 epochs and tolerance 0.03; skip without a repository | assumptions that held on the Mac only ([ASS-018](../assurance/ass-018-campaign-progress-2026-10-23.md)) |
 | `tests/run_all.py` | registers the two new suites | |
 | `tools/campaign.py` | stages `gov015_tests` and `gov015_tests_before` | queueing on `main` |
 
@@ -314,7 +314,7 @@ Found by reading the code and the main trees; **none of the fixes is verified ye
 
 **Frozen-hash side effect, again.** Copying `tools/campaign.py` into the frozen `code/` changes the hash the evaluator recorded for every earlier stage; the recorded hash was updated in all fourteen `eval_state.json` files (backups `*.pre_campaign_hash2`) so that a restart of a running stage does not stop with `FrozenConfigChanged`. The recipe is the cause and should be changed (open owner decision: let the evaluator ignore the driver, or run the driver from outside `code/`).
 
-**Staged now.** `tools/campaign.py` (the stages below), `tools/gov015_bnd04_diag.py`, the `CAT_TRACE` option of `tests/categorical_lib.py` (prints the full traceback of a raised scenario) and the test changes above.
+**Staged now.** `tools/campaign.py` (the stages below), `tools/gov015_bnd04_diag.py`, the `CAT_TRACE` option of `tests/categorical/categorical_lib.py` (prints the full traceback of a raised scenario) and the test changes above.
 
 **Queued** (behind `t1_wp11_risk`): `gov015_diag2` (reports, gates nothing). To follow it, once its result is read: a new stage id re-running the categorical suites and the contract tier on the corrected tests.
 
@@ -334,7 +334,7 @@ Found by reading the code and the main trees; **none of the fixes is verified ye
 **Changes.**
 - The per-segment tool moved to `tools/segment_report.py` (its logic unchanged; a note at the top records the history). It also had a defect: `--json out.json` read `out.json` as a run log and raised `FileNotFoundError`; the output path is now skipped.
 - The telemetry report was restored from `5a6484d` as `tools/learning_report.py`.
-- New suite [`tests/_report_tools_smoke.py`](../../tests/_report_tools_smoke.py): each tool documents its own interface and not the other's; the telemetry tool's `--help` lists every option the telemetry suite passes; the per-segment tool reports a synthetic six-segment log and writes its `--json` file, and a log with no segments reports no metric (falsifier); nothing under `tools/` or `scripts/` calls `learning_report.py` with a bare log.
+- New suite [`tests/campaign/_report_tools_smoke.py`](../../tests/campaign/_report_tools_smoke.py): each tool documents its own interface and not the other's; the telemetry tool's `--help` lists every option the telemetry suite passes; the per-segment tool reports a synthetic six-segment log and writes its `--json` file, and a log with no segments reports no metric (falsifier); nothing under `tools/` or `scripts/` calls `learning_report.py` with a bare log.
 - Registered in `tests/run_all.py` (contract tier). **Verification is queued**: `gov015_verify2` runs the contract tier, which now includes `_telemetry_ingest_smoke` (restored tool) and the new suite; neither has been run yet, and the restored report has not been run against the current telemetry schema, so check 8 may still reveal drift since 2026-10-08.
 - ASS-003 (which analysed with the per-segment tool under its old name) and OPS-004 (which documents the telemetry one) stay as written; each has a dated note.
 
@@ -357,6 +357,22 @@ Found by reading the code and the main trees; **none of the fixes is verified ye
 **Still open: BND-04 CT-03** (inconclusive, 7 of 8 checks). Its snapshot records the curriculum pulls but nothing asserts them, and whether they legitimately move with one valid stream beside the NaN one is not known. `gov015_diag4` prints them. The threshold is not lowered.
 
 **Queue.** `gov015_verify2` is reset (driver stopped) to re-run on the corrected tests.
+
+### 9.15 Results read on 2026-10-28 (`gov015_verify2`, `gov015_diag4`, `pc_boot_tests`)
+
+- **BND-04 CT-05 is fixed.** The second verification (run after the 9.14 change) reports the boundaries suite at **64 passed, 6 blocked, 1 failed** (was 63, 6 and 2). All seven category suites pass (cat01 8, cat02 20, cat03 8, cat04 28, cat05 29, cat06 27, cat07 25). `_context_hold_smoke` passes on the new code and fails on the old, as required.
+- **Still red: BND-04 CT-03** (inconclusive, 7 of 8 checks). The `gov015_diag4` probe printed the curriculum pulls with one NaN stream and one valid stream: before `[7, 5]`, after `[9, 5]` (the same for an infinite value), with the valid stream measured both times. The eighth check is still not identified; the next step is to read the scenario's check list against these numbers. The threshold is not lowered.
+- **The contract tier is green on the host.** `gov015_diag4` lists every contract suite as PASS, including `_telemetry_ingest_smoke` (the restored report tool, 9.12), `_report_tools_smoke`, `_campaign_smoke` and the WP-20 suites. This closes the open item of 9.13. One suite is skipped because `crafter` is not installed on the host; the skip message says such suites "run on CI and the training host", which is wrong for the host (see GOV-016 section 11k, where it also broke my `_pc_loop_smoke`). Which suite is skipped has not been recorded, so the contract tier is green but not complete.
+- **`_report_tools_smoke` passes** on the refreshed snapshot (`pc_boot_tests`, rc 0, after the check C correction of 9.13); the failure in the verification log came from the earlier staging.
+- **A launcher defect found while reading the PC boot check** (`tools/eval_run.sh`, a basic regular expression with an alternation, introduced by the 2026-10-25 rename): GOV-016 section 11k. It is a defect in this tree, not in the frozen tree, and it is not fixed yet.
+
+### 9.16 BND-04 CT-03: the missing eighth check (2026-10-28)
+
+**Cause (by reading; verified by the re-run, not yet).** The scenario's oracle says an invalid measurement "leaves every controller's state finite and unchanged and does not displace mixer.intrinsic_gain **or the entropy-target scale**". The snapshot recorded both (`gain` and `ets`) but only the gain was asserted. The checks counted 1 + 2 + 1 + 1 + 1 + 1 = 7 against `min_exercised=8`, so the scenario was INCONCLUSIVE by design (a scenario that exercises fewer checks than it promised does not pass). The threshold was right and the scenario was short of the check its own oracle names.
+
+**Change.** One assertion, counted once: the entropy-target scale stays finite and within two slew steps (2 x `STEP`, the bound used for the gain) of its value before the invalid measurements. `min_exercised` stays 8. If the check fails on the real code, that is a finding (an invalid measurement displaced a controller), not a reason to change the check. The curriculum pull counts the probe printed (`[7, 5]` to `[9, 5]` for NaN and for inf, with the valid stream measured both times) are the valid stream's own pulls and are not asserted: the oracle does not claim they are unchanged.
+
+**Queue.** `gov015_verify3` (same checks as the earlier verifications, new id).
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

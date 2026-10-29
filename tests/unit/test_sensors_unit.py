@@ -1,6 +1,6 @@
 """Unit cases for the sensor bus and every registered sensor.
 
-CONTRACTS vs UNITS. tests/_sensor_bus_smoke.py argues the DESIGN — that RED
+CONTRACTS vs UNITS. tests/perception/_sensor_bus_smoke.py argues the DESIGN — that RED
 cannot reach the policy, that a native crop recovers what downsampling
 destroys. This file checks the PARTS: every sensor's width, range, neutral
 value, and behaviour on the malformed inputs a live client actually produces

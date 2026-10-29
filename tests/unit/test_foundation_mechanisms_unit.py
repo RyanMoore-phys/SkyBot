@@ -6,7 +6,7 @@ transition stream rule, the proper scores, the constant-velocity floor,
 rollout shapes, Prediction records, the fixture's physics, and shadow
 safety (fitting does not advance the global torch RNG). The design claims
 (held-out scores, symmetry falsification, reset exclusion on a full stream,
-law diagnostics, drift) live in tests/_foundation_mechanisms_smoke.py.
+law diagnostics, drift) live in tests/foundation/_foundation_mechanisms_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_mechanisms_unit.py
 """

@@ -21,7 +21,7 @@ WHAT IT READS, AND HOW
     sealed chunk (copying a LIVE store) is tolerated by the store's own
     recovery, which in readonly mode only NOTES what it would quarantine;
     this tool counts those notes and reports the records lost.
-    tests/_foundation_shadow_report_smoke.py proves the directory is
+    tests/foundation/_foundation_shadow_report_smoke.py proves the directory is
     byte-identical before and after.
 
 THE PARTITION RULE (plan §7.4: RED never reaches a learning path)

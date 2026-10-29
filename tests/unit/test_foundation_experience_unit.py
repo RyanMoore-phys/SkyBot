@@ -6,7 +6,7 @@ that should trip it AND a neighbouring input that should not, so a refusal
 that fires on everything fails here too). The design claims — crash
 recovery, bounded growth under 10x writes, sampling under extreme skew,
 evaluator privacy, reconstruction — live in
-tests/_foundation_experience_smoke.py.
+tests/foundation/_foundation_experience_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_experience_unit.py
 """

@@ -18,7 +18,7 @@ apiVersion: 1
 # Thresholds are starting points (docs/foundation/fnd-009-telemetry-inventory-operations.md
 # 2.4); calibrate against a real thrash export before trusting them.
 # Routing: these go to the default notification policy. See contact_points.yml.
-# tests/_telemetry_ingest_smoke.py runs every SQL query here against a
+# tests/infra/_telemetry_ingest_smoke.py runs every SQL query here against a
 # synthetic ingest, so a renamed key or table goes red in CI, not silent.
 
 groups:

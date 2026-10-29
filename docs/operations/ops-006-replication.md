@@ -58,7 +58,7 @@ Copy the repo there, then:
 
 ```bash
 cd /workspace/devai
-nohup bash scripts/provision_host.sh > runlogs/provision.log 2>&1 &
+nohup bash scripts/provisioning/provision_host.sh > runlogs/provision.log 2>&1 &
 tail -f runlogs/provision.log
 ```
 
@@ -99,7 +99,7 @@ else is treated as a Tailscale address and uses `tailscale nc`.
 
 ```bash
 ss -tln | grep 127.0.0.1:25565                       # bridge listening
-python3 scripts/mc_ping.py 127.0.0.1 25565 754       # server answers through it
+python3 scripts/game_server/mc_ping.py 127.0.0.1 25565 754       # server answers through it
 ```
 
 Both must pass. The launcher runs the same ping in its preflight and refuses to
@@ -152,7 +152,7 @@ Then install host exporters on **every** machine you want graphed, including
 the training host:
 
 ```bash
-bash scripts/install_host_exporters.sh
+bash scripts/provisioning/install_host_exporters.sh
 ```
 
 It installs `node_exporter` (:9100) and, where an NVIDIA GPU is present,

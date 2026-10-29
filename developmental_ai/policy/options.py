@@ -482,7 +482,7 @@ class SkillOptionBank:
         in_dim = int(actor_sd["shared.0.weight"].shape[1])
         hidden = int(actor_sd["shared.0.weight"].shape[0])
         # KDIM FROM THE CONDITIONER ITSELF, NOT BY SUBTRACTION (fix
-        # 2026-08-01, caught by tests/_skybot_boot_smoke.py).
+        # 2026-08-01, caught by tests/loop/_skybot_boot_smoke.py).
         # The actor input is [features, PROPRIO, gated_knowledge], so
         #     in_dim - enc_dim  ==  proprio_dim + kdim
         # and inferring kdim by subtraction over-counts it by exactly the

@@ -78,9 +78,9 @@ Known constraints to preserve in that inventory:
 
 | Package | Deliverable | Completion condition |
 |---|---|---|
-| CS-0 Inventory (BUILT 2026-10-22: `tests/categorical_manifest.py` + inventory test) | Category manifests mapping WP/RW, line IDs, switches, producer/consumer sites, state, cadence and limitations | Every required member has an explicit implementation/readiness disposition |
-| CS-1 Within-group harness (BUILT 2026-10-22: `tests/_categorical_cat01..07_smoke.py`, ASS-012 section 8) | Standalone contract scenarios for ASS-012 CT-01 through CT-08, using real module composition where available | Applicable contracts pass and deliberate broken connections are detected |
-| CS-2 Boundary harness (BUILT 2026-10-22: `tests/_categorical_boundaries_smoke.py`) | ASS-012 boundary matrix using the same component instances and realistic phase ordering | Each available required boundary passes; absent interfaces are blocked/deferred explicitly |
+| CS-0 Inventory (BUILT 2026-10-22: `tests/categorical/categorical_manifest.py` + inventory test) | Category manifests mapping WP/RW, line IDs, switches, producer/consumer sites, state, cadence and limitations | Every required member has an explicit implementation/readiness disposition |
+| CS-1 Within-group harness (BUILT 2026-10-22: `tests/categorical/_categorical_cat01..07_smoke.py`, ASS-012 section 8) | Standalone contract scenarios for ASS-012 CT-01 through CT-08, using real module composition where available | Applicable contracts pass and deliberate broken connections are detected |
+| CS-2 Boundary harness (BUILT 2026-10-22: `tests/categorical/_categorical_boundaries_smoke.py`) | ASS-012 boundary matrix using the same component instances and realistic phase ordering | Each available required boundary passes; absent interfaces are blocked/deferred explicitly |
 | CS-3 Doom operational pilots | Serialized fixed-duration runs on `main`, isolated roots, frozen overlays and resource measurements | Required flows were actually exercised and limits met; inactivity is inconclusive |
 | CS-4 Combined operational run | One declared composition with state/recovery and resource checks | No unresolved required contract failure; report partial coverage accurately |
 | CS-5 Behavioral handoff | Results linked to existing T1/T2 and final combined A/B protocols | Integration readiness is established without treating it as promotion evidence |

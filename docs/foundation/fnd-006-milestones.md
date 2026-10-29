@@ -34,7 +34,7 @@ py3.12 / torch 2.10 / numpy 1.26. CI now also runs the unit and contract tiers.
   is false, so stream 0 paid nothing in a menu. It now runs in both live
   bodies on `info["gui_open"]`, as a plain difference into prim_extrinsic:
   entering costs -0.05, each pinned step pays exactly 0, leaving refunds
-  +0.05. `tests/_gui_farm_smoke.py` D.
+  +0.05. `tests/curiosity/_gui_farm_smoke.py` D.
 - **The episodic body re-adopts cost potentials at episode start.**
   `_run_episode_parallel` never reset `_gui_dwell_phi` / `_pitch_level_phi`,
   so a reset taken inside a menu paid a phantom refund. `_gui_farm_smoke.py` E.

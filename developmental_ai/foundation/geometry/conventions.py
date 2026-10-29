@@ -5,12 +5,12 @@ and attaches it to its frames (`FrameGraph.add_frame(..., convention=...)`).
 Each declaration carries known-answer cases and is checked by `verify()` at
 registration, because a convention table "is exactly the kind of thing that
 looks right and is off by a sign" (sensors/heading.py, which this mirrors —
-the parity is pinned in tests/_foundation_geometry_smoke.py).
+the parity is pinned in tests/foundation/_foundation_geometry_smoke.py).
 
 Minecraft: x east, y up, z south (right-handed). Yaw 0 faces +z (south),
 yaw 90 faces -x (west) — "yaw grows clockwise seen from above". The SIGN is
 derived from the known answers, not from the word "clockwise" (see the note
-in heading.py and contract F of tests/_oracle_isolation_smoke.py). Pitch +90
+in heading.py and contract F of tests/perception/_oracle_isolation_smoke.py). Pitch +90
 looks straight down.
 """
 

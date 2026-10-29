@@ -26,7 +26,7 @@ EXP=${EVAL_EXP:-$HOME/eval_exp}; V=${EVAL_VENV:-/workspace/devai/venv_mc}; CODE=
 ROOT=$EXP/runs/$RID; M=$ROOT/devai; RES=$ROOT/results/$PHASE
 mkdir -p "$ROOT" "$RES"
 
-alive() { ps -eo args | grep -q "([r]un_minecraft|scripts/[r]un)[.]py --config runlogs/run_config.yaml"; }
+alive() { ps -eo args | grep -Eq "([r]un_minecraft|scripts/[r]un)[.]py --config runlogs/run_config.yaml"; }
 hms()   { date +%H:%M:%S; }
 
 build_root() {

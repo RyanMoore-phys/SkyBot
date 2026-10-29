@@ -37,7 +37,7 @@ THE FIX (three parts; synchronous games are untouched)
        drive.
 
 Everything here is pure Python except `lookahead_latent`, so it can be
-unit-tested without a world model (tests/_realtime_credit_smoke.py G).
+unit-tested without a world model (tests/policy/_realtime_credit_smoke.py G).
 """
 
 from __future__ import annotations

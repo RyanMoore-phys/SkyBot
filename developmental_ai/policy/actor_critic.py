@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # final-epoch means of the PPO diagnostics. Everything it computes is
 # detached, under no_grad, and draws NO random numbers, so parameters and RNG
 # state after an update are byte-identical with it on or off
-# (tests/_ml_stats_smoke.py flips this flag to prove exactly that). The
+# (tests/infra/_ml_stats_smoke.py flips this flag to prove exactly that). The
 # per-minibatch values stay on-device and are pulled back with ONE .tolist()
 # after the loop: one extra device sync per update, not per minibatch.
 COLLECT_STATS = True

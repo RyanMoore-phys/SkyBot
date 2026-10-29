@@ -3,7 +3,7 @@
 > **Document control:** [FND-002](../README.md#foundation) · Foundation / assumption register · **State:** Register · **Custodian:** Repository maintainer · Revision history: Git.
 
 Machine-readable twin: `developmental_ai/foundation/runtime/assumptions.py`.
-`tests/_foundation_baseline_smoke.py` checks that the sensor table below, the
+`tests/foundation/_foundation_baseline_smoke.py` checks that the sensor table below, the
 Python register and the live sensor registry (`developmental_ai/sensors`) all
 agree. If you add, remove or reclassify a sensor, update all three or the
 build fails.

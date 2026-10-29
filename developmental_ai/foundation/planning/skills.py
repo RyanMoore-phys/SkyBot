@@ -59,7 +59,7 @@ WHAT IS CLAIMED
     4. OPTIONS ARE SMDP: `smdp_return` discounts rewards inside an option by
        gamma^k and the bootstrap by gamma^tau, tau = the option's real
        duration. Treating a tau-step option as one step overvalues long
-       options (tests/_foundation_planning_smoke.py has the witness).
+       options (tests/foundation/_foundation_planning_smoke.py has the witness).
 
 ESCAPE PATHS (CLAUDE.md §4.1)
     * A learned initiation set that says "never" would starve itself of the

@@ -8,7 +8,7 @@
 #
 # NOTE ON SCOPE: intel_gpu_top reads /dev/dri — node1's INTEGRATED graphics.
 # It has never measured main's RTX 5050. Main is covered separately by
-# scripts/install_host_exporters.sh (nvidia_gpu_exporter on :9835).
+# scripts/provisioning/install_host_exporters.sh (nvidia_gpu_exporter on :9835).
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y --no-install-recommends \
     intel-gpu-tools jq && rm -rf /var/lib/apt/lists/*

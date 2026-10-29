@@ -49,6 +49,9 @@ ARMS = {                      # name: (core, pc kwargs for the constructor, attr
     # GOV-016 11i (diagnostic only): the normalised head's step is still pinned at the clip, so a smaller clip
     "d_norm_c01": ("pc", {"pc_iters": 4, "pc_step": 0.5, "pc_hebbian_lr": 0.05, "pc_target_norm": True}, {"hebbian_clip": 0.01}),
     "d_norm_c002": ("pc", {"pc_iters": 4, "pc_step": 0.5, "pc_hebbian_lr": 0.05, "pc_target_norm": True}, {"hebbian_clip": 0.002}),
+    # GOV-016 11l (diagnostic only): the one untried cell, the normalised target with a LARGER clip
+    "d_norm_c20": ("pc", {"pc_iters": 4, "pc_step": 0.5, "pc_hebbian_lr": 0.05, "pc_target_norm": True}, {"hebbian_clip": 0.2}),
+    "d_norm_c50": ("pc", {"pc_iters": 4, "pc_step": 0.5, "pc_hebbian_lr": 0.05, "pc_target_norm": True}, {"hebbian_clip": 0.5}),
 }
 DEFAULT_ARMS = ("rssm", "p2a", "p2b", "d_lr001", "d_lr02", "d_clip")      # what the second pilot ran (unchanged)
 

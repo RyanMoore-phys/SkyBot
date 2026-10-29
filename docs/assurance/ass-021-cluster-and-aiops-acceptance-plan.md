@@ -64,6 +64,7 @@ Current evidence: document structure and links can be checked locally. All runti
 ## Referenced by
 
 - [ARC-009](../architecture/arc-009-aiops-observation-and-budget.md): AIOps observation, reporting and API budget
+- [ASS-022](ass-022-cluster-implementation-findings.md): Cluster implementation: local findings and follow-up register
 - [ADR-008](../decisions/adr-008-cluster-orchestration-and-observer-boundary.md): Cluster orchestration and read-only AIOps boundary
 - [OPS-011](../operations/ops-011-owner-led-kubernetes-installation.md): Owner-led Kubernetes installation and verification companion
 <!-- backlinks:end -->

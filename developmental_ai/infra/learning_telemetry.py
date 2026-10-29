@@ -5,7 +5,7 @@ training or normalisation. The loop hands it values it has ALREADY computed;
 it never draws a random number, never mutates an argument and never calls a
 method with side effects on a learner (the pop_*_stats readers are the
 producers' own consume-once counters, which exist for this file alone).
-`tests/_learning_telemetry_smoke.py` proves the learner is byte-identical with
+`tests/infra/_learning_telemetry_smoke.py` proves the learner is byte-identical with
 it on or off.
 
 WHY THIS EXISTS. metrics.jsonl carries the ledger's SHARES (unsigned) and

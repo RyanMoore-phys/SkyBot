@@ -157,11 +157,11 @@ mechanism, because the primary metric cannot currently discriminate (section 9).
 
 | Test | Kind | Covers |
 |---|---|---|
-| `tests/_guard_polarity_smoke.py` (new, `contract` tier) | contract | B1: producer meaning; both consumers skip boundary rows and pay/fire mid-life; a planted inverted consumer is caught; default parity |
-| `tests/_consolidation_strength_smoke.py` (new, `contract` tier) | contract | B2: update norm rises with strength with AWR off; strength 1 equals the previous formula; base lr captured once; release returns to base |
-| `tests/_wp6_diversity_smoke.py` (new, `contract` tier) | contract | C: `_games` merge, rotation coverage, no held-out map, composer `LeakError`, absent-key parity |
-| `tests/_campaign_smoke.py` (revised) | contract | fresh-control stage and analysis exist and are ordered; `wp6_coverage_check` gates `t1_wp6_diversity`; `t2_rw6_strategy` blocked by F-24 until fixed; arm overlays validate |
-| `tests/_categorical_cat04_smoke.py`, `_categorical_cat02_smoke.py` (unchanged files) | categorical | P-B1 and P-B2: exactly two scenarios flip; the rest of the failing list is unchanged |
+| `tests/curiosity/_guard_polarity_smoke.py` (new, `contract` tier) | contract | B1: producer meaning; both consumers skip boundary rows and pay/fire mid-life; a planted inverted consumer is caught; default parity |
+| `tests/policy/_consolidation_strength_smoke.py` (new, `contract` tier) | contract | B2: update norm rises with strength with AWR off; strength 1 equals the previous formula; base lr captured once; release returns to base |
+| `tests/environments/_wp6_diversity_smoke.py` (new, `contract` tier) | contract | C: `_games` merge, rotation coverage, no held-out map, composer `LeakError`, absent-key parity |
+| `tests/campaign/_campaign_smoke.py` (revised) | contract | fresh-control stage and analysis exist and are ordered; `wp6_coverage_check` gates `t1_wp6_diversity`; `t2_rw6_strategy` blocked by F-24 until fixed; arm overlays validate |
+| `tests/categorical/_categorical_cat04_smoke.py`, `_categorical_cat02_smoke.py` (unchanged files) | categorical | P-B1 and P-B2: exactly two scenarios flip; the rest of the failing list is unchanged |
 | `tests/run_all.py` (revised) | registry | the three new suites in the `contract` tier |
 
 Each new suite is shown to fail against the code before the change (GOV-009 P5) and to pass after.
@@ -226,9 +226,9 @@ make that a tested statement. Its results stay a valid A/A reference for the new
 | Step | Status | Evidence |
 |---|---|---|
 | Documents revised before changes | done 2026-10-22 | this record, [GOV-009](gov-009-implementation-plan.md) Amendment 8, [ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md) Amendment 8 |
-| B1 F-13 consumers inverted | **done** 2026-10-22 | `curiosity/intrinsic_balance.py` and `skill_bank/effect_discovery.py`, one test each, comments naming the polarity; `tests/_guard_polarity_smoke.py` failed on the old code (5 checks) and passes |
-| B2 F-04 lr scaling | **done** 2026-10-22 | `policy/consolidation.py` `_scale_lr`; `tests/_consolidation_strength_smoke.py` failed on the old code (update norm 0.0019845 at all three strengths) and passes; the strength-1 lr is exactly the previous lr |
-| C `_games` overlay, arm generator, coverage check | **done offline**; live check queued | `tools/eval_run.sh`, `tools/campaign_arms.py`, `tools/map_coverage_check.py`; `tests/_wp6_diversity_smoke.py` passes (28 of 28 source maps started on, no held-out map, planted leak refused, old merge shown to fail). The live 6-minute check is the campaign stage `wp6_coverage_check` |
+| B1 F-13 consumers inverted | **done** 2026-10-22 | `curiosity/intrinsic_balance.py` and `skill_bank/effect_discovery.py`, one test each, comments naming the polarity; `tests/curiosity/_guard_polarity_smoke.py` failed on the old code (5 checks) and passes |
+| B2 F-04 lr scaling | **done** 2026-10-22 | `policy/consolidation.py` `_scale_lr`; `tests/policy/_consolidation_strength_smoke.py` failed on the old code (update norm 0.0019845 at all three strengths) and passes; the strength-1 lr is exactly the previous lr |
+| C `_games` overlay, arm generator, coverage check | **done offline**; live check queued | `tools/eval_run.sh`, `tools/campaign_arms.py`, `tools/map_coverage_check.py`; `tests/environments/_wp6_diversity_smoke.py` passes (28 of 28 source maps started on, no held-out map, planted leak refused, old merge shown to fail). The live 6-minute check is the campaign stage `wp6_coverage_check` |
 | A fresh-control stage | **done** (queued) | `fresh_control` and `an_fresh_control` in `tools/campaign.py`; planned at 3.4 h |
 | Tests written, fail before, pass after | done | the three new suites; `_campaign_smoke` revised and passing |
 | P-B1 and P-B2 predictions checked | done | section 4 outcome: categorical failing scenarios 41 to 39 |

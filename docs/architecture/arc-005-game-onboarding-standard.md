@@ -58,7 +58,7 @@ template base class implements both styles and the contract check fails a game t
 
 Detectors live in `developmental_ai/evaluator/`. **No module outside that package imports it**, and
 the package imports nothing from the learner. The import-graph test
-`tests/_evaluator_isolation_smoke.py` scans every module for all import forms and has its own
+`tests/campaign/_evaluator_isolation_smoke.py` scans every module for all import forms and has its own
 falsification cases. The checkpoint ladder per game is the **owner's** to define (ASS-007 section
 15); `detectors/template.py` and `detectors/synthetic.py` carry placeholder ladders only.
 
@@ -89,8 +89,8 @@ It exists only to prove sections 1 and 3; it is never enabled for a real run and
 
 ## 7. Limits and open points
 
-* Untested. The tests exist as files: `tests/_evaluator_isolation_smoke.py`,
-  `tests/_synthetic_game_onboarding_smoke.py`.
+* Untested. The tests exist as files: `tests/campaign/_evaluator_isolation_smoke.py`,
+  `tests/environments/_synthetic_game_onboarding_smoke.py`.
 * The template's `_proprio` default is zeros. Existing adapters reuse Minecraft's `_proprio`
   (`vizdoom_env` imports the MineRL adapter class); translating that to a game-neutral body-sense
   helper is part of WP-15b (deferred), not done here.

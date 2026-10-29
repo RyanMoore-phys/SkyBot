@@ -73,7 +73,7 @@ baseline).
 without someone fixing suites unrelated to the A/B arms.
 
 **Fix.** `arm_boot_checks` now requires only `ab00`; the test tiers are informational and gate nothing. A test
-(`tests/_campaign_smoke.py`) sets `tests_contract` to failed and asserts the boot checks, the WP-6 check and a T1 A/B
+(`tests/campaign/_campaign_smoke.py`) sets `tests_contract` to failed and asserts the boot checks, the WP-6 check and a T1 A/B
 are not blocked. The test tiers now run from a separate complete tree (`test_code`, built from the frozen copy plus
 `test_extras` and the host ROMs), so the frozen copy stays the code under test, and `tests_contract` was re-queued.
 
@@ -126,6 +126,8 @@ Appended; sections 1-7 are as written. Read from the stage logs and the campaign
 | `t1_wp20_pc_core` | blocked | **the WP-20 arm's boot check failed** (`exit code 3`, agent never came up), which my earlier reports missed | GOV-016 11g; `pc_boot_check2` queued with the logs kept. |
 
 **Options for the frozen-code decision** (none applied): (A) land the GOV-015 and competence fixes in a new frozen copy and re-run the shared baseline (`ab_baseline`, 5 h) and every A/B that must be read against it; (B) run the categorical chain on a corrected snapshot, as WP-20 does for its own A/B (the operational pilots then test the corrected code, and are not compared with the older A/Bs); (C) keep them blocked. B is the cheapest and keeps every existing comparison intact; A is the cleanest; neither changes a result already recorded.
+
+**Added 2026-10-28.** Option A or B would have launched evaluations through the staged tree's `tools/eval_run.sh`, whose agent-alive test (a basic regex with an alternation, from the entry-point rename) could never match, so every launch would have ended "agent never came up" after 120 seconds ([GOV-016](../governance/gov-016-predictive-coding-core-plan.md) 11k). It is fixed in the staged tree (`grep -E`, with `tests/campaign/_launcher_alive_smoke.py`); the frozen `code/` copy uses the old entry-point name and is unaffected. Whichever option is chosen, run the launcher suite on the tree that becomes the code under test before any evaluation starts.
 
 **Process findings from this review.** (1) A stage can end `done` while its record says FAIL (the boot check): read the record, not the status. (2) A tool that deletes its evidence on exit (the boot check removed the booted root) cannot explain its failure. (3) Staging with `tar` on macOS leaves `._*` files in the target (GOV-015 9.10). (4) Copying the driver into the frozen `code/` changes the evaluator's recorded hash (GOV-015 9.10).
 

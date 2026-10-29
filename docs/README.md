@@ -117,7 +117,7 @@ line has been recently revalidated.
 | GOV-015 | [Corrective plan for the categorical-harness findings and the host contract-tier failures](governance/gov-015-corrective-plan-categorical-findings.md) | Owner instruction 2026-10-23; plan written, execution recorded in section 9 | Fixes for 24 open findings of ASS-014 (guards, latches, persistence, wrong behaviour), the host contract-tier triage, the new tests, predictions. |
 | GOV-016 | [Implementation plan: predictive-coding core versus the RSSM (WP-20)](governance/gov-016-predictive-coding-core-plan.md) | Owner instruction 2026-10-25; built, nothing run; tests queued on `main` | Second selectable latent core, the pilot gate, the A/B, queue, predictions. |
 | GOV-017 | [Containerization, Kubernetes and AIOps proposal](governance/gov-017-cluster-and-aiops-proposal.md) | Proposed | Owner requirements, document map, scope, risks and unresolved inventory for the cluster program. |
-| GOV-018 | [Cluster and AIOps implementation plan](governance/gov-018-cluster-and-aiops-implementation-plan.md) | Proposed | Phased work packages, owner-led installation, migration, release gates and completion criteria. |
+| GOV-018 | [Cluster and AIOps implementation plan](governance/gov-018-cluster-and-aiops-implementation-plan.md) | In progress; local implementation authorized | Phased work packages, owner-led installation, migration, release gates and completion criteria; local results in ASS-022. |
 
 ### Architecture
 
@@ -194,6 +194,7 @@ line has been recently revalidated.
 | ASS-019 | [Predictive-coding core versus the RSSM: comparison protocol](assurance/ass-019-predictive-coding-core-comparison-protocol.md) | Protocol; pre-registered, no result yet | Pilot gate, same-snapshot A/B, measures, decision rules, limits. |
 | ASS-020 | [Recent changes: static implementation and documentation audit](assurance/ass-020-recent-changes-static-audit.md) | Record; runtime unverified | Source-only audit of PC, evaluation gating, consolidation, launch migration and documentation; no tests run. |
 | ASS-021 | [Cluster and AIOps acceptance plan](assurance/ass-021-cluster-and-aiops-acceptance-plan.md) | Proposed protocol; not frozen, not run | Requirement-linked infrastructure, scheduling, security, budget, recovery and performance validation. |
+| ASS-022 | [Cluster implementation findings](assurance/ass-022-cluster-implementation-findings.md) | In progress; local checks passed, live infrastructure unverified | Implemented components, quick test results, limitations and numbered follow-up tasks after GOV-018. |
 
 ### Research
 

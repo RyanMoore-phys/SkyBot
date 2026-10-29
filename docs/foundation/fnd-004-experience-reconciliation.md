@@ -6,7 +6,7 @@ Plan Stage 5 item 1 says to work out what replay, episodic memory and
 long-term storage are each responsible for before adding another store. Code:
 `developmental_ai/foundation/experience/`. Tests:
 `tests/unit/test_foundation_experience_unit.py` and
-`tests/_foundation_experience_smoke.py`.
+`tests/foundation/_foundation_experience_smoke.py`.
 
 ## What already exists
 

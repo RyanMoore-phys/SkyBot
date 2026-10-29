@@ -138,7 +138,7 @@ services:
 
   # INTEL iGPU ONLY — this is node1's integrated graphics via /dev/dri. It has
   # never measured main's RTX 5050; that is nvidia_gpu_exporter on main:9835,
-  # installed by scripts/install_host_exporters.sh. Confusing the two cost a
+  # installed by scripts/provisioning/install_host_exporters.sh. Confusing the two cost a
   # day of assuming main's GPU was being watched when nothing was.
   gpu-metrics:
     build:

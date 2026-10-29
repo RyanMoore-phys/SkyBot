@@ -16,7 +16,7 @@ latent core learn locally, with no autograd gradient on their weights:
 Each is a `LocalPCMLP`: a two-layer network whose hidden layer is itself a predictive-coding node (a value node
 and an error node), relaxed for a few steps; the update is  dW_l = lr * e_l * a_(l-1)^T  with e_l the layer's own
 prediction error. At equilibrium that approaches the backpropagation gradient as the hidden precision grows (a known
-predictive-coding result; tests/_predictive_coding_smoke.py H checks the cosine, not equality) but is computed from local terms only. The weights are BUFFERS, not
+predictive-coding result; tests/world_model/_predictive_coding_smoke.py H checks the cosine, not equality) but is computed from local terms only. The weights are BUFFERS, not
 parameters: the optimiser never sees them, and autograd flows THROUGH them to their inputs only (a conduit), so
 the rest of the model can still be trained.
 

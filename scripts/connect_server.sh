@@ -136,7 +136,7 @@ case "${1:-}" in
     sleep 2
     ss -tln 2>/dev/null | grep -q "127.0.0.1:25565" || { echo "bridge FAILED"; cat runlogs/socat_mc.log; exit 1; }
     echo "bridge up ($MODE): 127.0.0.1:25565 -> $IP:25565"
-    if timeout 12 python3 scripts/mc_ping.py 127.0.0.1 25565 754 2>/dev/null | grep -E "version|players"; then
+    if timeout 12 python3 scripts/game_server/mc_ping.py 127.0.0.1 25565 754 2>/dev/null | grep -E "version|players"; then
       echo "SERVER REACHABLE — ready. Launch: bash scripts/launch_skybot.sh 1000000"
     else
       echo "WARN: bridge up but server did not answer the MC ping."

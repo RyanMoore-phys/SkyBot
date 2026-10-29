@@ -218,7 +218,7 @@ separate input change with its own blast radius.
 ## 6. Verification
 
 ```bash
-PYTHONPATH=. ./venv/bin/python tests/_perspective_smoke.py
+PYTHONPATH=. ./venv/bin/python tests/perception/_perspective_smoke.py
 ```
 
 Nine contracts, all synthetic or static — **no host run required**:

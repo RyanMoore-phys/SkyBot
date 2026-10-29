@@ -16,9 +16,9 @@ monitor stack), `node2` (brain mirror), `paper-server`.
   at exit. That is a C++ abort, so SIGABRT (`run_minecraft.py` `_close_bounded`
   docstring, uncommitted diff).
 - 2026-10-06 03:07:58 UTC: `main` stopped logging mid-stream, 22 s after the
-  agent aborted at exit (`scripts/host_hardening.sh:4-6`). This followed a
+  agent aborted at exit (`scripts/provisioning/host_hardening.sh:4-6`). This followed a
   *clean* `runlogs/STOP`.
-- No OOM kill, panic or core dump was recorded (`scripts/host_hardening.sh:25-29`).
+- No OOM kill, panic or core dump was recorded (`scripts/provisioning/host_hardening.sh:25-29`).
   Memory was near-full with swap climbing (`:37-41`).
 - After ~41 h a human powered the host down by hand.
 
@@ -144,7 +144,7 @@ state or exits.**
   `paper-server:9100`, `main:9100`.
 - Job `gpu` (`:39-42`): `main:9835` (`nvidia_gpu_exporter`).
 - On `main`, both exporters are systemd binaries, LAN-bound, with
-  `CPUQuota=10%` and `MemoryMax=128M` (`scripts/install_host_exporters.sh:66-89`).
+  `CPUQuota=10%` and `MemoryMax=128M` (`scripts/provisioning/install_host_exporters.sh:66-89`).
   `node_exporter` v1.12.1 runs with **no extra flags** (`:93-95`), so it has
   **no textfile collector on main**.
 - **Retention: the default, 15 days.** The compose service sets no `command:`
@@ -205,7 +205,7 @@ state or exits.**
   because nothing panicked.
 - **pstore**, **panic→reboot**, the **hardware watchdog**, **printk 7**,
   optional **hung_task_panic**, **NVMe APST off** and **earlyoom** are all
-  offered by `scripts/host_hardening.sh` (`:71-119`). It is dry-run by default
+  offered by `scripts/provisioning/host_hardening.sh` (`:71-119`). It is dry-run by default
   (`:47-52`), so whether any of it has been applied is **UNVERIFIED**. earlyoom
   logs to the journal (`:45`), which is on the same disk.
 - **Core dumps** are off for the agent (`launch_skybot.sh:115`).
@@ -576,7 +576,7 @@ node1 then holds.
 ## 3. UNVERIFIED (check on the hosts)
 
 - journald `Storage=` and `SyncIntervalSec` on `main`: `systemd-analyze cat-config systemd/journald.conf`.
-- Which `host_hardening.sh` options were applied: `sudo bash scripts/host_hardening.sh`
+- Which `host_hardening.sh` options were applied: `sudo bash scripts/provisioning/host_hardening.sh`
   (the dry run prints current state).
 - Whether `nvidia_gpu_exporter` exposes per-process memory, despite
   `prometheus.yml:35`.

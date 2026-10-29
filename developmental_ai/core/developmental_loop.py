@@ -127,7 +127,7 @@ _WM_ECONOMY_PREFIXES = ("reward_predictor", "reward_bins")
 # world-model restore ALSO pay the magnet's full cold-start tax, silently, in
 # the one situation where that hurts most. If you add an encoder-derived field
 # to that state (a latent centroid, an LSH bucket), put `magnet` back —
-# tests/_review_fixes_smoke.py asserts the state's key set precisely so this
+# tests/audits/_review_fixes_smoke.py asserts the state's key set precisely so this
 # decision cannot be made by accident.
 _RESUME_ENCODER_KEYED = ("perception", "familiarity",
                          # the policy's feature layers read the world model's
@@ -305,7 +305,7 @@ class DevelopmentalAI:
         # configs and for a requested-but-downgraded parallel config; the
         # escape is parallel_envs.allow_legacy_single_env: true. Non-Minecraft
         # configs that never asked for parallel keep the historical default.
-        # tests/_collection_path_smoke.py holds the rule.
+        # tests/foundation/_collection_path_smoke.py holds the rule.
         from developmental_ai.foundation.runtime.collection_path import (
             select_collection_path)
         self._collection_path = select_collection_path(self.config)
@@ -483,7 +483,7 @@ class DevelopmentalAI:
         # nothing misbehaved and nobody noticed. That is the trap: change
         # llm.vision.forward_actions and the probe silently keeps aiming at
         # the old action. Found by AST-auditing every config.get() literal
-        # against the live YAML; see tests/_config_keys_smoke.py.
+        # against the live YAML; see tests/infra/_config_keys_smoke.py.
         _fwd = list(((self.config.get("llm", {}) or {}).get("vision", {})
                      or {}).get("forward_actions", [1, 2, 6]) or [1])
         self._flow_probe_idx = int(
@@ -768,7 +768,7 @@ class DevelopmentalAI:
         # never raises into the loop (one warning, then self-disabled for
         # the run; relaunch to re-enable). Wired into _run_episode_parallel
         # and _collect_segment with identical call text; NOT into
-        # _run_episode. tests/_foundation_shadow_smoke.py holds all of this.
+        # _run_episode. tests/foundation/_foundation_shadow_smoke.py holds all of this.
         from developmental_ai.foundation.runtime.shadow import ShadowRecorder
         self._shadow = ShadowRecorder.from_config(
             self.config, bus=self._sensor_bus, action_dim=self.action_dim,
@@ -2184,7 +2184,7 @@ class DevelopmentalAI:
             # never sees the task. That is what "reward does not work" IS.
             #
             # 0.0 still means OFF, which remains the default for every config
-            # that does not ask for it (tests/_stall_fixes_smoke.py pins that
+            # that does not ask for it (tests/audits/_stall_fixes_smoke.py pins that
             # default, and the guard only ever SHRINKS intrinsic, never
             # amplifies it, so it cannot detonate a task-free warmup).
             return_ratio_cap=pol_cfg.get("return_ratio_cap", 0.0),
@@ -3621,7 +3621,7 @@ class DevelopmentalAI:
                     # effect (`discovered_N`, `break_air`). Those are evidence
                     # that SOMETHING happened, not evidence of a capability;
                     # minting them is what filled this bank with 48 slots and
-                    # 0 usable skills. scripts/retire_fossil_skills.py cleaned
+                    # 0 usable skills. scripts/maintenance/retire_fossil_skills.py cleaned
                     # them once, but nothing stopped them coming back — so the
                     # guard belongs HERE, at the moment of creation, not in a
                     # tool that runs afterwards.
@@ -4082,7 +4082,7 @@ class DevelopmentalAI:
             #
             # Placed at the point where all three stepping bodies have already
             # converged, so it cannot drift between duplicated bodies (§4.2).
-            # tests/_metrics_sink_smoke.py asserts this appears exactly ONCE.
+            # tests/infra/_metrics_sink_smoke.py asserts this appears exactly ONCE.
             self._emit_metrics(episode_metrics)
 
             # ---- Checkpointing ----
@@ -4640,7 +4640,7 @@ class DevelopmentalAI:
 
         Only adapters that can rewind expose `observe_reward` (Doom now);
         for every other env this is a no-op. Called ONCE per step in BOTH
-        live bodies (CLAUDE.md 4.2; tests/_universal_loop_smoke.py counts 2).
+        live bodies (CLAUDE.md 4.2; tests/environments/_universal_loop_smoke.py counts 2).
         """
         if self._stream_spec(0) is None:
             return
@@ -4666,7 +4666,7 @@ class DevelopmentalAI:
 
     # ---- REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py) -----------
     # One helper per job, each called ONCE per stepping body (CLAUDE.md §4.2;
-    # tests/_realtime_credit_smoke.py F counts them).
+    # tests/policy/_realtime_credit_smoke.py F counts them).
     def _rt_mask(self, n: int) -> List[bool]:
         """Which streams run on their own clock, from the composed config —
         stable across a stream rebuild. All False when the switch is off or
@@ -4960,7 +4960,7 @@ class DevelopmentalAI:
     def _reset_stream_potentials(self, e_i: int) -> None:
         """A potential must not cross a gap in time any more than a world
         boundary: the same per-stream resets the ADVANCE block performs on a
-        death (that block is the reference; tests/_universal_loop_smoke.py
+        death (that block is the reference; tests/environments/_universal_loop_smoke.py
         checks the two stay in step), minus the env reset itself."""
         self._drop_curiosity_batch()
         self._sc_phi.pop(e_i, None)
@@ -10159,7 +10159,7 @@ class DevelopmentalAI:
         MEASURES NOTHING NEW. Every value here is already computed for the
         segment log; this only serialises it so a dashboard can read it and a
         host death cannot take it. Called from exactly one site (see §4.2 note
-        there) and asserted as such by tests/_metrics_sink_smoke.py.
+        there) and asserted as such by tests/infra/_metrics_sink_smoke.py.
 
         Defensive throughout: a monitoring path must never be able to kill the
         run it monitors, so every read is a .get()/getattr() and the whole
@@ -10167,7 +10167,7 @@ class DevelopmentalAI:
         """
         # ---- MEMORY CENSUS HOOK (2026-10-07): MEASUREMENT ONLY ------------
         # Rides THIS site so there is still exactly one emission site (§4.2;
-        # tests/_metrics_sink_smoke.py). Placed BEFORE the sink check so it
+        # tests/infra/_metrics_sink_smoke.py). Placed BEFORE the sink check so it
         # does not depend on metrics being enabled. Throttled by
         # diagnostics.memory_census_every_s; `touch runlogs/MEMCENSUS` forces
         # one at the next segment. Read-only (infra/memory_census.py) and
@@ -13063,7 +13063,7 @@ class DevelopmentalAI:
 
         NOT A REWARD. These enter proprioception and nothing else, on the
         doctrine _reach_sense states: a felt affordance, not a rangefinder,
-        and not a payment. tests/_perspective_smoke.py holds the contract that
+        and not a payment. tests/perception/_perspective_smoke.py holds the contract that
         nothing downstream of them can pay while the agent stands still.
         """
         out = dict(self._FLOW_NEUTRAL)
@@ -13084,7 +13084,7 @@ class DevelopmentalAI:
     # read-only: values the body already computed, the executor's state via
     # the shadow's read-only action_sources(), the producers' own pop_*
     # counters. Nothing here can change reward, actions, replay or training
-    # (tests/_learning_telemetry_smoke.py proves it byte-for-byte), and the
+    # (tests/infra/_learning_telemetry_smoke.py proves it byte-for-byte), and the
     # telemetry object swallows its own errors.
     def _lt_begin(self, intrinsic) -> None:
         if self._ltel is not None:

@@ -14,7 +14,7 @@
 # a run launched with a dead bridge would strand the primary in a
 # connect-fail rebuild loop.
 set -e
-# SKYBOT_ROOT exists for tests/_incident_bundle_smoke.py, which runs this
+# SKYBOT_ROOT exists for tests/ops/_incident_bundle_smoke.py, which runs this
 # script in a temp copy; on the host it is always /workspace/devai.
 cd "${SKYBOT_ROOT:-/workspace/devai}"
 TS=${1:-1000000}
@@ -40,7 +40,7 @@ GAMES_FILE=runlogs/games.enabled
 CONFIG=runlogs/run_config.yaml
 MC_ON=1
 DOOM_ON=0
-# ---- GAMES BEGIN (tests/_incident_bundle_smoke.py strips to GAMES END: it fakes python) ----
+# ---- GAMES BEGIN (tests/ops/_incident_bundle_smoke.py strips to GAMES END: it fakes python) ----
 if [ ! -f "$GAMES_FILE" ]; then
   echo "REFUSED: $GAMES_FILE does not exist, so no game is enabled. There is no"
   echo "  legacy Minecraft-only brain on this branch. Release: run a game workflow"
@@ -69,7 +69,7 @@ echo "$_GAMES" | grep -qx doom && DOOM_ON=1
   || { echo "REFUSED: could not compose a run config from $GAMES_FILE"; exit 1; }
 echo "  universal brain: games=$(echo $_GAMES | tr ' ' ',') config=$CONFIG"
 # ---- GAMES END ------------------------------------------------------------
-# ---- PREFLIGHT BEGIN (tests/_incident_bundle_smoke.py strips to END) ------
+# ---- PREFLIGHT BEGIN (tests/ops/_incident_bundle_smoke.py strips to END) ------
 # ASS-020 F-06: both entry-point names while a renamed tree and a frozen old-name copy can coexist on the host
 if pgrep -f "(run_minecraft|scripts/run)[.]py" >/dev/null; then echo "REFUSED: run alive"; exit 1; fi
 # ---- PLAYER-ADAPTER GAMES: the game + capture tools exist ------------------
@@ -183,7 +183,7 @@ fi
 if [ "$MC_ON" = 1 ]; then
 pgrep -x tailscaled >/dev/null || { echo "REFUSED: tailscaled down"; exit 1; }
 ss -tln | grep -q "127.0.0.1:25565" || { echo "REFUSED: socat bridge down"; exit 1; }
-timeout 12 python3 scripts/mc_ping.py 127.0.0.1 25565 754 >/dev/null 2>&1 \
+timeout 12 python3 scripts/game_server/mc_ping.py 127.0.0.1 25565 754 >/dev/null 2>&1 \
     || { echo "REFUSED: server unreachable through bridge"; exit 1; }
 pgrep -f "Xvfb [:]77" >/dev/null || { nohup Xvfb :77 -screen 0 800x600x24 >/dev/null 2>&1 < /dev/null & sleep 2; }
 # MineRL client logs (logs/mc_<port>.log) had no cap: two reached 6.1 GB on

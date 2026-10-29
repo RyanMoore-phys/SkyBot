@@ -38,10 +38,11 @@ sections below stay as history and evidence.
 - **Two layers of change:** blocks ([GOV-009](docs/governance/gov-009-implementation-plan.md)) first, then the relationships between them ([GOV-010](docs/governance/gov-010-relational-implementation-plan.md)); a relationship is built once both blocks **exist**, before either is promoted. **Two test types, both A/B:** T1 tests blocks, T2 tests with and without the relationship ([GOV-010](docs/governance/gov-010-relational-implementation-plan.md) §4A).
 - **Work one difference at a time** (one package per change; each A/B changes one thing, apart from declared minimal wiring). **The implementation plans now exist** ([GOV-009](docs/governance/gov-009-implementation-plan.md), [GOV-010](docs/governance/gov-010-relational-implementation-plan.md)); their **scope was approved by the owner on 2026-10-21**. **Do not change code until the owner issues the first instruction.** The target game is Minecraft (checkpoints: progress, survivability, thrivability, set later); see ASS-007 §15. Development evidence is not program evidence ([ASS-007](docs/assurance/ass-007-adaptability-evaluation-protocol.md) §14.1).
 - **Build status (2026-10-21):** both plans are BUILT BUT UNTESTED in build-only mode. Every new behaviour is behind a default-OFF switch; nothing has been run, tested or promoted. Records: [GOV-011](docs/governance/gov-011-execution-record-gov-009.md), [GOV-012](docs/governance/gov-012-execution-record-gov-010.md) (they list the tests, mock runs and A/Bs still to do). The next step is testing, at the owner's instruction. **Superseded as a status statement** by the Testing-queue bullet below (2026-10-22 onward): the testing phase has begun on `main`, and no behavioural claim exists yet.
-- **Testing queue (2026-10-22):** all A/A, T1/T2 and categorical testing is scheduled unattended on `main` by `tools/campaign.py` ([ASS-013](docs/assurance/ass-013-unattended-test-campaign.md)); its own contracts are `tests/_campaign_smoke.py`. The categorical system tests (CS-0..CS-2, `tests/run_all.py categorical`, [ASS-012](docs/assurance/ass-012-categorical-system-testing-protocol.md) §8) found 28 unfixed defects on their first run ([ASS-014](docs/assurance/ass-014-categorical-harness-first-run-findings.md)); two of them (F-13, F-24) invalidate queued A/Bs until fixed. Add a new test or arm there, not by hand-starting runs. **Tests are queued on `main`, not run on the development machine (owner, 2026-10-23).** The 24 corrections to the ASS-014 findings ([GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md)) are in the code but unverified until the queued `gov015_tests` stages finish.
+- **Testing queue (2026-10-22):** all A/A, T1/T2 and categorical testing is scheduled unattended on `main` by `tools/campaign.py` ([ASS-013](docs/assurance/ass-013-unattended-test-campaign.md)); its own contracts are `tests/campaign/_campaign_smoke.py`. The categorical system tests (CS-0..CS-2, `tests/run_all.py categorical`, [ASS-012](docs/assurance/ass-012-categorical-system-testing-protocol.md) §8) found 28 unfixed defects on their first run ([ASS-014](docs/assurance/ass-014-categorical-harness-first-run-findings.md)); two of them (F-13, F-24) invalidate queued A/Bs until fixed. Add a new test or arm there, not by hand-starting runs. **Tests are queued on `main`, not run on the development machine (owner, 2026-10-23).** The 24 corrections to the ASS-014 findings ([GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md)) are in the code but unverified until the queued `gov015_tests` stages finish.
 - **Entry point renamed (2026-10-25):** the trainer's entry script is `scripts/run.py` (was `run_minecraft.py` in the repo root; it was never Minecraft-specific). The frozen campaign code on `main` still has the old name and is not changed; `tools/campaign.py` matches both. Older docs and audits keep the old name as history.
-- **WP-20, predictive-coding core (2026-10-25):** `world_model.core: pc` swaps the RSSM's amortised posterior for an iteratively settled, precision-weighted one whose prior, posterior and top-down networks learn by LOCAL Hebbian-form updates (`world_model/predictive_coding.py`; the encoder, GRU, decoder and heads still use backprop; `pc_learning: backprop` is the ablation); `rssm` stays the default and **both stay in the tree until the comparison returns** ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md), [RES-010](docs/research/res-010-predictive-coding-core.md), [GOV-016](docs/governance/gov-016-predictive-coding-core-plan.md), [ASS-019](docs/assurance/ass-019-predictive-coding-core-comparison-protocol.md)). Built; status as of 2026-10-28 (details in GOV-016 sections 11c to 11j): `pc_tests` passed after contract G was corrected (the contract was wrong, not the rule); **the pilot gate FAILED twice** (attempt 1: G2, G3, G4; attempt 2, arms p2a/p2b: G3 reconstruction 2.1-2.2 x the RSSM's and G4 acting time 3.2-4.9 x; the first open-loop failure was largely measurement noise, so the failures that stand are reconstruction and cost); a faster learning rate collapses the latent, so slow learning is not the main problem; the generative head's local rule does not converge (diagnostics `pc_pilot3_diag`, `pc_pilot4_diag`); **the PC arm did not boot in the real trainer** (`pc_boot_check` ended `done` while its record said FAIL, GOV-016 11g; `pc_loop_tests` and `pc_boot_check2` are queued). A pilot pass would only license the five-seed A/B; the RSSM stays the default until that returns (GOV-016 11h). `t1_wp20_pc_core` stays blocked.
+- **WP-20, predictive-coding core (2026-10-25):** `world_model.core: pc` swaps the RSSM's amortised posterior for an iteratively settled, precision-weighted one whose prior, posterior and top-down networks learn by LOCAL Hebbian-form updates (`world_model/predictive_coding.py`; the encoder, GRU, decoder and heads still use backprop; `pc_learning: backprop` is the ablation); `rssm` stays the default and **both stay in the tree until the comparison returns** ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md), [RES-010](docs/research/res-010-predictive-coding-core.md), [GOV-016](docs/governance/gov-016-predictive-coding-core-plan.md), [ASS-019](docs/assurance/ass-019-predictive-coding-core-comparison-protocol.md)). Built; status as of 2026-10-28 (details in GOV-016 sections 11c to 11j): `pc_tests` passed after contract G was corrected (the contract was wrong, not the rule); **the pilot gate FAILED twice** (attempt 1: G2, G3, G4; attempt 2, arms p2a/p2b: G3 reconstruction 2.1-2.2 x the RSSM's and G4 acting time 3.2-4.9 x; the first open-loop failure was largely measurement noise, so the failures that stand are reconstruction and cost); a faster learning rate collapses the latent, so slow learning is not the main problem; the generative head's local rule does not converge (diagnostics `pc_pilot3_diag`, `pc_pilot4_diag`); **the PC arm's boot failures were a launcher defect, not the core** (`tools/eval_run.sh` `alive()` used a basic regex with an alternation and could never match the renamed entry point, so a healthy agent was reported as never coming up; fixed with `grep -E` and `tests/campaign/_launcher_alive_smoke.py`, staged 2026-10-28, GOV-016 11k and 11l; the re-check `pc_boot_check3` and the live-loop test `pc_loop_tests2`, now on a CartPole harness because `crafter` is not on the host, are queued behind `t2_rw1`); a smaller step clip did not help the head (H-sat rejected, 11k) and a larger one is queued as a diagnostic (`pc_pilot5_diag`). A pilot pass would only license the five-seed A/B; the RSSM stays the default until that returns (GOV-016 11h). `t1_wp20_pc_core` stays blocked.
 - **GOV-015 follow-up (2026-10-26):** the re-run of the red categorical scenarios found one real code defect (WP-8 scored a curriculum context change as lost progress; fixed by `CompetenceController.note_context_change`, [GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md) section 9.7) and test defects in the rest; `gov015_verify` confirmed the fix (new green, old red) but five categorical scenarios and a contract-tier traceback stayed red; causes found (macOS `._*` files left in the staged trees by `tar` made a source-walking scenario read a binary stub; two scenarios whose `brk` flag did nothing; two test edits of mine), fixes made and unverified, `gov015_diag2` queued ([GOV-015](docs/governance/gov-015-corrective-plan-categorical-findings.md) sections 9.9 and 9.10). **Staging rule: `COPYFILE_DISABLE=1` for every `tar`, and copying `tools/campaign.py` into the frozen `code/` changes the evaluator's recorded hash (re-sync it).** The telemetry suite was red because two tools shared the name `tools/learning_report.py` (the per-segment one is now `tools/segment_report.py`; GOV-015 section 9.12). **The WP-20 arm did not boot in the real trainer** (`pc_boot_check` ended `done` while its record said `FAIL exit code 3`; GOV-016 section 11g): read a stage's record, not only its status; `pc_boot_check2` is queued with the logs kept. The older failed stages are reviewed in ASS-017 section 8.
+- **Cluster and AIOps program (2026-10-28):** containerization, a Kubernetes cluster and a read-only budgeted AIOps observer are PROPOSED and partly scaffolded, not installed ([GOV-017](docs/governance/gov-017-cluster-and-aiops-proposal.md), [GOV-018](docs/governance/gov-018-cluster-and-aiops-implementation-plan.md), [ADR-008](docs/decisions/adr-008-cluster-orchestration-and-observer-boundary.md), [ASS-021](docs/assurance/ass-021-cluster-and-aiops-acceptance-plan.md); what exists and what was checked is the register [ASS-022](docs/assurance/ass-022-cluster-implementation-findings.md), code in `developmental_ai/cluster/`, manifests in `deploy/kubernetes/`, suites `tests/infra/_cluster_*_smoke.py`). It is inactive and opt-in: it touches no live training and the campaign still owns the host (ASS-022 CL-07). The owner installs Kubernetes personally ([OPS-011](docs/operations/ops-011-owner-led-kubernetes-installation.md)). Its short suites are the one exception to "tests run on `main`" (GOV-018 section 9). Paid API use stays off until CL-10.
 - **Corrective items (2026-10-22):** after the AB-00 interim analysis ([ASS-015](docs/assurance/ass-015-ab00-interim-analysis.md)) the owner chose source diversity (WP-6), the F-13/F-04 repairs and a fresh-control arm; plan, predictions and execution record are [GOV-014](docs/governance/gov-014-corrective-plan-after-ab00.md). The metric change and the random-policy reference were declined.
 - **Documentation protocol:** follow `docs/README.md` (IDs, naming, register,
   `tools/check_docs.py`). **Cross-references are reciprocal**: after changing links run
@@ -95,7 +96,7 @@ them, and broke the ledger, in every other game (§10, 2026-10-18).
 
 **The standing principle:** meaning and skill are *earned from experience, never
 declared*. The agent gets pixels and buttons and has to find out what they do.
-This is enforced by `tests/_no_scripted_skills_smoke.py`, which fails the build
+This is enforced by `tests/policy/_no_scripted_skills_smoke.py`, which fails the build
 if a scripted option reappears in the config. If you think you need a scripted
 macro — you don't; see §4.1.
 
@@ -107,7 +108,7 @@ macro — you don't; see §4.1.
 
 ```bash
 cd <repo root>                                     # your local checkout
-./venv/bin/python tests/_gui_farm_smoke.py        # Python 3.10 (was 3.9.6; measured 3.10.22 on 2026-10-14)
+./venv/bin/python tests/curiosity/_gui_farm_smoke.py        # Python 3.10 (was 3.9.6; measured 3.10.22 on 2026-10-14)
 ```
 
 **Known Mac-only red:** `_incident_bundle_smoke` contract I (singleton
@@ -132,6 +133,8 @@ PYTHONPATH=. python tests/run_all.py contract   # design arguments, ~10s
 PYTHONPATH=. python tests/run_all.py legacy     # needs gymnasium -> host only
 PYTHONPATH=. python tests/run_all.py all        # exit code = failing suites
 ```
+
+**Layout (2026-10-28).** Suites live in `tests/<group>/` (grouped by subsystem; `tests/README.md` lists the groups) and the offline tools in `scripts/<group>/` (`scripts/README.md`); operational entry points stay at the top of `scripts/`. File names did not change. A suite finds the repo root with three `dirname`s, so move one only together with that line. The campaign runs the frozen `code/` copy (flat layout) and the staged copies (grouped layout): `tools/campaign.py` accepts both for `cat_harness`, and staging the grouped layout must replace `tests/` and `scripts/` in the staged tree with `rsync --delete`, not copy files over it.
 
 **The two tiers mean different things.** A `unit` failure is a bug in a
 function. A `contract` failure means a DESIGN CLAIM stopped holding — those
@@ -224,7 +227,7 @@ was never reset. Now `_collect_segment` counts raised steps per stream
 `parallel_envs.heal_max_per_hour`, default 6) after
 `heal_after_failures` (default 3) or at once when a reset raises. The
 episodic body already heals at its boundary via `_parallel_reset`.
-`tests/_dead_stream_smoke.py` asserts the wiring.
+`tests/environments/_dead_stream_smoke.py` asserts the wiring.
 
 **A Minecraft-only gate around SHARED code (2026-10-18).** In the progress
 printer, every per-term income line AND the per-segment reset of its sum
@@ -255,7 +258,7 @@ was being *paid* to stare at the pitch clamp.
 
 **Rule:** telescoping potentials are for *progress*. A **state cost** must use
 the **plain difference** (`γ = 1`), so it charges on entry, refunds on exit, and
-pays exactly **0** while pinned. `tests/_gui_farm_smoke.py` encodes both forms —
+pays exactly **0** while pinned. `tests/curiosity/_gui_farm_smoke.py` encodes both forms —
 the flawed one is kept as a regression witness.
 
 Corollary: a telescoping potential **structurally cannot discourage dwelling**.
@@ -615,7 +618,7 @@ agent's own view, memory per stream per life) pays EVERY stream of EVERY
 game, from one helper in both stepping bodies. Chosen by the user from a
 graded comparison on real Doom (`docs/research/res-004-rssm-size-experiment.md`, "Replacing
 coverage"): 0.375x on the farm loop vs 0.96x for the old coverage-era view
-term. `tests/_no_engine_reward_smoke.py` asserts every game composes the
+term. `tests/curiosity/_no_engine_reward_smoke.py` asserts every game composes the
 IDENTICAL curiosity block. The legacy Minecraft-only brain is unchanged.
 Before adding ANY reward term, ask: could a player see this, in every game?
 - **Dead reckoning was integrating sideways motion BACKWARDS — fixed
@@ -660,7 +663,7 @@ read `[h, z]` and `h_{t+1}` is built FROM `a_t`, so its 0.000 loss was the
 answer read off its own input. Fixes are config keys set only in
 `configs/universal.yaml` (`world_model.recon_reduction: sum`,
 `inverse_input: embed`); the legacy Minecraft brain is unchanged.
-`tests/_posterior_collapse_smoke.py`. **Lesson: `kl 0.110` is not a healthy
+`tests/world_model/_posterior_collapse_smoke.py`. **Lesson: `kl 0.110` is not a healthy
 number — it is the floor. Watch z-info, not the clamped KL.** The autoscaler
 logs z-info every segment and holds while it is below 1 nat.
 
@@ -677,7 +680,7 @@ logs z-info every segment and holds while it is below 1 nat.
   the model yet (stage D). Signals: fresh-data loss on each stream's newest
   window (never sampled for training — `replay_buffer.newest_sequence`),
   training loss, z-info, replay ratio, seconds per decision, VRAM.
-  `tests/_autoscaler_smoke.py`.
+  `tests/infra/_autoscaler_smoke.py`.
 - **Overhead, measured:** world-model training is kernel-launch-bound at the
   live batch 8 (batch 16 = +57 % frames trained/s for live, 4.9 GB; batch 32
   OOM) — not changed, the live process was at 5.7 GB of 8. The acting loop's
@@ -695,7 +698,7 @@ logs z-info every segment and holds while it is below 1 nat.
   at every launch, `runlogs/SCALE_RESTART` + supervisor `kind=scale` relaunch
   without counting a crash. Checkpoints now carry `world_model_arch.json` —
   a brain saved before this cannot be resized until it has run once.
-  `tests/_growth_smoke.py`.
+  `tests/world_model/_growth_smoke.py`.
 - **Growth bug found on CUDA:** growing a model built on the GPU mixed GPU
   and CPU tensors and raised; the tool and the Mac tests ran on CPU only.
   Fixed (both sides moved to CPU); verified on main's GPU (max diff 1.9e-7).
@@ -712,7 +715,7 @@ logs z-info every segment and holds while it is below 1 nat.
   starts a fresh world model, so it is correctly SKIPPED then and first
   applies the launch after. A reshaped stored policy (stage D growth, sensor
   change) is refused before any copy. Verified in the real Doom loop both
-  ways. `tests/_policy_features_smoke.py`. Kickstarting (a KL pull toward the
+  ways. `tests/policy/_policy_features_smoke.py`. Kickstarting (a KL pull toward the
   old policy) remains an untested alternative.
 - **KICKSTARTING, built as the comparison arm (2026-10-17, OFF):** resume
   component `policy_kickstart` makes the stored actor a FROZEN TEACHER; the
@@ -733,7 +736,7 @@ logs z-info every segment and holds while it is below 1 nat.
   `skills_minted` gate, `learned_options` closes only when skills exist; and
   the learned-slot index is recomputed every decision (it was cached at the
   first act(), so skills bound later were never counted — also in Minecraft).
-  `tests/_skills_gate_smoke.py`.
+  `tests/policy/_skills_gate_smoke.py`.
   **CHOSEN DESIGN (user, 2026-10-18), NOT built yet — full plan with
   pre-registered decision rules in `docs/research/res-005-skill-discovery.md`. Minecraft uses
   the SAME trigger and keys in the universal brain (owner's choice); its

@@ -74,7 +74,7 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         # Noop pays exactly 0 (action-attribution gate), so the farm settled
         # on the smallest action that is not noop.
         #
-        # TWO CHANGES, both needed (tests/_lp_correlated_gate_smoke.py):
+        # TWO CHANGES, both needed (tests/curiosity/_lp_correlated_gate_smoke.py):
         #  1. VISIT COLLAPSE (lp_visit_collapse). Consecutive same-bucket
         #     transitions of one batch row (= one stream) are ONE visit: the
         #     history gets ONE entry, the visit's mean error, when the visit
@@ -212,7 +212,7 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         # A stale matrix would silently match the wrong bucket and read as
         # "LP got worse" with nothing pointing at the cause — which is why
         # both invalidation sites are named here and asserted in
-        # tests/_capacity_wave_smoke.py rather than left to review.
+        # tests/audits/_capacity_wave_smoke.py rather than left to review.
         self._proto_arr: "np.ndarray | None" = None
         self._proto_ids: "list | None" = None
         # ---- GATE TELEMETRY (2026-10-07, measurement only) ---------------
@@ -496,7 +496,7 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         ego-motion to be nonzero: no movement -> no predicted flow -> nothing
         to be wrong about -> zero contribution. Flat sky has no parallax and
         no texture for the warp to fail on. This is the property
-        tests/_perspective_smoke.py asserts directly, and it is structural
+        tests/perception/_perspective_smoke.py asserts directly, and it is structural
         rather than a guard someone has to remember to re-open.
 
         `last_pred_error` IS DELIBERATELY NOT CONTAMINATED. It is documented

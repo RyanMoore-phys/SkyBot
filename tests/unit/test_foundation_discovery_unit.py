@@ -9,7 +9,7 @@ composition, contracts.Mechanism round trip, paired verdicts (coverage
 cheat refused, one episode is inconclusive), the timeout runner, budget and
 registry parameter validation, ablation, cap/state bookkeeping. The design
 claims (rule recovery, causal labels, revival, gate) live in
-tests/_foundation_discovery_smoke.py.
+tests/foundation/_foundation_discovery_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_discovery_unit.py
 """

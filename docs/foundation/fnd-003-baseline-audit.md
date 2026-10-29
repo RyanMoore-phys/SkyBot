@@ -34,7 +34,7 @@ Anything that needs the training host is listed at the end.
   - Non-Minecraft configs that never asked for parallel keep the historical
     single-env default. About 20 crafter, minigrid and cartpole smokes use
     that path.
-  - `tests/_collection_path_smoke.py` checks every config in `configs/`.
+  - `tests/foundation/_collection_path_smoke.py` checks every config in `configs/`.
   - A cross-check at about 701 raises if `_use_parallel_envs` disagrees with
     the decision.
 

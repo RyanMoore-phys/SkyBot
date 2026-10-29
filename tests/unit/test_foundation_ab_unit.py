@@ -3,7 +3,7 @@
 Parts only: the t table, the paired bootstrap, curve lookup, prereg
 validation / hashing / serialisation, episode-level splits and metric
 validation. The design claims (tamper refusal, false-positive control,
-failure recording, reports) live in tests/_foundation_ab_smoke.py.
+failure recording, reports) live in tests/foundation/_foundation_ab_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_ab_unit.py
 """

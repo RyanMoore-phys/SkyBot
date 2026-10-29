@@ -8,7 +8,7 @@ Covers plan Stage 12, items 4–7. Code:
 - `developmental_ai/foundation/transfer/parity.py`
 - `tools/profile_loop.py`
 
-Contracts: `tests/_foundation_transfer_smoke.py` (F, G).
+Contracts: `tests/foundation/_foundation_transfer_smoke.py` (F, G).
 
 ## Status: no native port exists, and none is being started
 
@@ -17,7 +17,7 @@ loop on the training host has yet shown a stable, CPU-bound bottleneck that a
 port would remove. The only measured bottleneck so far argues *against* a
 port:
 
-- The replay-sampling profile (`tests/_replay_sampling_smoke.py`) showed about
+- The replay-sampling profile (`tests/world_model/_replay_sampling_smoke.py`) showed about
   60% of the step spent in **lock contention**, not compute.
 - That was fixed in Python, by caching scans and gathering outside the lock.
 

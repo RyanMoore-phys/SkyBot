@@ -16,7 +16,7 @@ ExperimentQuestion status and the inference-flag hook, Selection carrying
 the question status, and the InfraSink hook into infra/ledger.py and
 infra/signal_health.py. The design claims (noisy TV, idle, passive
 observation, jackpots, forgetting loops, the A/B) live in
-tests/_foundation_selection_smoke.py.
+tests/foundation/_foundation_selection_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_selection_unit.py
 """

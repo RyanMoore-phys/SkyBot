@@ -581,7 +581,7 @@ loop:
 # PPO fixes found 2026-10-18 (why the Doom policy stayed ~97 % uniform);
 # every key here is off in configs/minecraft_skybot.yaml, so the legacy brain
 # is unchanged. See developmental_ai/policy/actor_critic.py and ASS-003
-# (docs/assurance/ass-003-policy-learning.md); tests/_ppo_fixes_smoke.py.
+# (docs/assurance/ass-003-policy-learning.md); tests/policy/_ppo_fixes_smoke.py.
 policy:
   logit_bound_valid_only: true   # the 5.0 logit range counts valid actions only
   kl_check: rollout              # trust region on the whole rollout, not 32 rows
