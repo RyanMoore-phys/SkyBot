@@ -166,13 +166,54 @@ def main():
           and not any("pc_pilot5_diag" in v.get("requires", []) for v in S.values()),
           "E. the larger-clip diagnostic runs no registered arm, gates nothing and is required by nothing")
     l2, lt2, b3 = S["pc_loop_tests2"], S["pc_launcher_tests"], S["pc_boot_check3"]
-    unrequired = not any(k in v.get("requires", []) for v in S.values() for k in ("pc_loop_tests2", "pc_launcher_tests", "pc_boot_check3"))
+    # pc_boot_check3 legitimately waits for pc_launcher_tests (asserted below); nothing ELSE may require any of the three
+    unrequired = not any(k in v.get("requires", []) for sid, v in S.items() if sid != "pc_boot_check3"
+                         for k in ("pc_loop_tests2", "pc_launcher_tests", "pc_boot_check3"))
     check("_pc_loop_smoke" in l2["cmd"][-1] and "rafter" not in l2["title"].replace("no Crafter", "") and l2.get("on_fail") == "continue"
           and "_launcher_alive_smoke" in lt2["cmd"][-1] and "--strict" in b3["cmd"] and "pc_launcher_tests" in b3["requires"] and unrequired,
           "E. the rebuilt loop suite, the launcher suite and the third strict boot check exist, are required by nothing and gate nothing")
     v3 = S["gov015_verify3"]
     check(v3.get("on_fail") == "continue" and S["gov015_verify2"]["cmd"] == v3["cmd"] and not any("gov015_verify3" in v.get("requires", []) for v in S.values()),
           "E. the third GOV-015 verification repeats the second's checks under a new id and gates nothing")
+    wt, wc, wp = S["wm21_tests2"], S["wm_calibration_base"], S["wm21_pilot"]
+    check("_wm_objective_smoke" in wt["cmd"][-1] and "tests/run_all.py unit" not in wt["cmd"][-1] and "pc_snapshot" in wt["requires"] and wt.get("on_fail") == "continue",
+          "E. the WP-21 suites (objective and calibration contracts, PC, collapse, growth, config keys) run on the snapshot and do not gate on the unit tier and cannot pause the campaign")
+    check("wm_calibration.py" in wc["cmd"][-1] and "wm21_tests2" in wc["requires"] and wc.get("on_fail") == "continue"
+          and "--arms" not in wc["cmd"][-1] and "wm_pilot.py" not in wc["cmd"][-1],
+          "E. the baseline calibration measurement waits for the suites, measures only the unchanged model and gates nothing")
+    check("wm_pilot.py" in wp["cmd"][-1] and {"wm21_tests2", "wm_calibration_base"} <= set(wp["requires"]) and wp.get("on_fail") == "continue"
+          and "--measure-only" not in wp["cmd"][-1] and not any("wm21_pilot" in v.get("requires", []) for v in S.values())
+          and not any("wm_calibration_base" in v.get("requires", []) for sid, v in S.items() if sid != "wm21_pilot"),
+          "E. the WP-21 pilot waits for the suites and the baseline measurement, is a gated run, and nothing requires it (the A/B needs the owner's choice of arm)")
+    t22, p22 = S["wm22_tests2"], S["wm22_pilot"]
+    check("_wm_latent_target_smoke" in t22["cmd"][-1] and "pc_snapshot" in t22["requires"] and t22.get("on_fail") == "continue",
+          "E. the WP-22 suites run on the snapshot and cannot pause the campaign")
+    check("wm_pilot.py" in p22["cmd"][-1] and "22free_nog" in p22["cmd"][-1] and "--arms base,22aux,22lead3,22lead1,22free,22free_nog" in p22["cmd"][-1]
+          and {"pc_snapshot", "wm22_tests2"} <= set(p22["requires"]) and p22.get("on_fail") == "continue"
+          and not any("wm22_pilot" in v.get("requires", []) for v in S.values()),
+          "E. the WP-22 pilot runs base, the three modes and the guard-off falsifier, waits for its suites, and nothing requires it (the A/B needs the owner's choice)")
+    t29, p29 = S["wm29_tests2"], S["wm29_pilot"]
+    check("_wm_anchored_cycle_smoke" in t29["cmd"][-1] and "pc_snapshot" in t29["requires"] and t29.get("on_fail") == "continue",
+          "E. the WP-29 suites run on the snapshot and cannot pause the campaign")
+    check("wm_pilot.py" in p29["cmd"][-1] and "--arms base,29back,29cyc,29cyc_unfrozen,29noinv,29cyc_noinv" in p29["cmd"][-1]
+          and {"pc_snapshot", "wm29_tests2"} <= set(p29["requires"]) and p29.get("on_fail") == "continue"
+          and not any("wm29_pilot" in v.get("requires", []) for v in S.values()),
+          "E. the WP-29 pilot runs base, the reverse-model control, the loop, the unfrozen falsifier and the two inverse-head-removed diagnostics, waits for its suites, and nothing requires it")
+    t28, p28 = S["wm28_tests"], S["wm28_pilot"]
+    check("_wm_confidence_smoke" in t28["cmd"][-1] and "pc_snapshot" in t28["requires"] and t28.get("on_fail") == "continue",
+          "E. the WP-28 suites run on the snapshot and cannot pause the campaign")
+    check("wm_pilot.py" in p28["cmd"][-1] and "--arms base,conf_ens,conf_err" in p28["cmd"][-1] and {"pc_snapshot", "wm28_tests"} <= set(p28["requires"])
+          and p28.get("on_fail") == "continue" and not any("wm28_pilot" in v.get("requires", []) for v in S.values()),
+          "E. the WP-28 pilot runs base and the two confidence readouts, waits for its suites, and nothing requires it")
+    t29c, p29b = S["wm29_tests3"], S["wm29_pilot2"]
+    check("_wm_objective_smoke" in t29c["cmd"][-1] and "pc_snapshot" in t29c["requires"] and t29c.get("on_fail") == "continue",
+          "E. the third WP-29 suite run includes the objective suite (every pilot arm builds) and cannot pause the campaign")
+    check("--arms base,29noinv,29cyc_noinv" in p29b["cmd"][-1] and "29back" not in p29b["cmd"][-1] and {"pc_snapshot", "wm29_tests3"} <= set(p29b["requires"])
+          and p29b.get("on_fail") == "continue" and not any("wm29_pilot2" in v.get("requires", []) for v in S.values()),
+          "E. the WP-29 second pilot re-runs only base and the two inverse-head-removed arms, waits for its suites, and nothing requires it")
+    v4 = S["gov015_verify4"]
+    check(v4.get("on_fail") == "continue" and S["gov015_verify3"]["cmd"] == v4["cmd"] and not any("gov015_verify4" in v.get("requires", []) for v in S.values()),
+          "E. the fourth GOV-015 verification repeats the third's checks under a new id and gates nothing")
     # the diagnostic-only verdict: no registered arm -> nothing gated, no pass or fail
     only = {"rssm": fake(0.82, 0.0177, 0.0379), "d_norm": fake(0.7, 0.02, 0.03)}
     v = Q.make_verdict(only, 100)

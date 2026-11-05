@@ -274,6 +274,7 @@ CLAUDE.md and three operations guides; reciprocal document references made manda
 ## Referenced by
 
 - [ASS-018](../assurance/ass-018-campaign-progress-2026-10-23.md): Campaign progress check, 23 October 2026 (evening)
+- [ASS-024](../assurance/ass-024-descriptive-rescoring-of-completed-ab-runs.md): Descriptive re-scoring of the completed A/Bs, and why their checkpoint records are empty
 - [GOV-002](gov-002-next-objectives.md): Next Objectives — post-audit roadmap (July 2026)
 - [GOV-015](gov-015-corrective-plan-categorical-findings.md): Corrective plan for the categorical-harness findings and the host contract-tier failures
 <!-- backlinks:end -->

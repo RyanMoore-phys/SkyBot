@@ -81,6 +81,15 @@ stop() {
   touch "$M/runlogs/STOP"
   for i in $(seq 1 240); do alive || break; sleep 5; done
   sleep 8
+  # The supervisor sees STOP on its next poll. If the run directory is pruned first it can never see it and loops forever (ASS-026 RX-23).
+  for i in $(seq 1 24); do
+    live=0
+    for p in $(pgrep -f '^bash scripts/supervise_skybot[.]sh' 2>/dev/null); do
+      [ "$(readlink "/proc/$p/cwd" 2>/dev/null)" = "$M" ] && live=1
+    done
+    [ "$live" = 0 ] && break
+    sleep 5
+  done
 }
 crashed() { [ -f "$M/runlogs/CRASHLOOP" ] || [ -s "$M/runlogs/crash_history" ]; }
 
@@ -105,5 +114,8 @@ cp "$M/runlogs/run_config.yaml" "$RES/run_config.yaml" 2>/dev/null || true
 # final checkpoint are kept; replay buffers are the 5 GB item to delete after analysis)
 [ "$PHASE" = source ] && rsync -a "$M/brain_universal/" "$ROOT/snap_source_end/" 2>/dev/null
 printf '{"phase":"%s","seed":%s,"games":"%s","minutes":%s,"start_epoch":%s,"start_hms":"%s","crash":%s}\n' \
-  "$PHASE" "$SEED" "$GAMES" "$MIN" "$T0_EPOCH" "$T0_HMS" "$CR" > "$ROOT/phase_$PHASE.json"
+  "$PHASE" "$SEED" "$GAMES" "$MIN" "$T0_EPOCH" "$T0_HMS" "$CR" > "$ROOT/phase_$PHASE.json.tmp"
+mv -f "$ROOT/phase_$PHASE.json.tmp" "$ROOT/phase_$PHASE.json"
+# A host restart seconds after a phase must not leave its records empty (t1_wp12_peers changed_s5, 2026-10-28, ASS-026 RX-21).
+sync
 [ "$CR" = 0 ] && exit 0 || exit 3

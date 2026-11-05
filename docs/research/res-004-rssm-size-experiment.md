@@ -396,8 +396,14 @@ for measurement. Contract: `tests/curiosity/_no_engine_reward_smoke.py`.
 
 - [ASS-019](../assurance/ass-019-predictive-coding-core-comparison-protocol.md): Predictive-coding core versus the RSSM: comparison protocol
 - [ASS-020](../assurance/ass-020-recent-changes-static-audit.md): Recent changes: static implementation and documentation audit
+- [ASS-023](../assurance/ass-023-world-model-changes-pilot-and-ab-protocol.md): World-model objective and structure changes: pilot and A/B protocol
+- [ASS-028](../assurance/ass-028-learning-review-findings-and-queue-record.md): Learning review: verified findings, and the queue actions taken
+- [ASS-029](../assurance/ass-029-brain-portability-across-environments.md): Brain portability across environments: protocol
+- [ASS-031](../assurance/ass-031-categorical-sizing-results-and-proposed-thresholds.md): Categorical sizing pilot: results and proposed thresholds
 - [GOV-005](../governance/gov-005-claims-evidence-register.md): Claims and evidence register
 - [GOV-016](../governance/gov-016-predictive-coding-core-plan.md): Implementation plan: predictive-coding core versus the RSSM (WP-20)
 - [RES-006](res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
 - [RES-010](res-010-predictive-coding-core.md): Predictive coding as the world model's latent core
+- [RES-011](res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
+- [RES-016](res-016-forgetting-and-lifelong-memory.md): Forgetting, the FrozenLake leg, G-1 and the lifelong memory: investigation
 <!-- backlinks:end -->

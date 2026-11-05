@@ -111,4 +111,7 @@ It exists only to prove sections 1 and 3; it is never enabled for a real run and
 ## Referenced by
 
 - [ARC-009](arc-009-aiops-observation-and-budget.md): AIOps observation, reporting and API budget
+- [ARC-010](arc-010-target-learning-loop.md): Target structure of the learning loop
+- [ASS-029](../assurance/ass-029-brain-portability-across-environments.md): Brain portability across environments: protocol
+- [RES-013](../research/res-013-learning-loop-component-designs.md): Designs for the learning-loop components: equations, new parts and failure modes
 <!-- backlinks:end -->

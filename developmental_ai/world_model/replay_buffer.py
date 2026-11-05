@@ -347,7 +347,9 @@ class ReplayBuffer:
         proprio_dim: int = 0,
         sensor_layout: str = "",
         policy_cols: bool = False,
+        store_timing: bool = False,
     ):
+        self.store_timing = bool(store_timing)
         self.capacity = capacity
         self.obs_dim = obs_dim
         self.action_dim = action_dim
@@ -451,6 +453,8 @@ class ReplayBuffer:
                 (np.full(capacity, np.nan, dtype=np.float32)
                  for _ in range(3)) if self.policy_cols
                 else (None, None, None))
+        self.elapsed = ((BlockArray(self._block, (), np.float32, fill=np.nan) if self._growable
+                         else np.full(capacity,np.nan,np.float32)) if store_timing else None)
         # ---- RESTART IS NOT A DEATH (2026-09-01) -------------------------
         # The loop stores `done = terminal or crash_restart`, because for the
         # ADVANTAGE trace both sever the trajectory identically. For the
@@ -611,6 +615,7 @@ class ReplayBuffer:
         policy_logp: Optional[float] = None,
         policy_value: Optional[float] = None,
         policy_reward: Optional[float] = None,
+        elapsed: Optional[float] = None,
     ) -> None:
         """
         Add a single transition to the buffer.
@@ -625,6 +630,8 @@ class ReplayBuffer:
                 False so every existing caller (and every buffer written
                 before 2026-09-01) behaves exactly as it did.
         """
+        if self.elapsed is not None and (elapsed is None or not np.isfinite(elapsed) or elapsed<=0):
+            raise ValueError('timed replay requires a measured positive transition duration')
         # Handle scalar/discrete actions by converting to array
         if np.isscalar(action):
             action_array = np.zeros(self.action_dim, dtype=np.float32)
@@ -659,6 +666,7 @@ class ReplayBuffer:
             self.observations[self.position] = observation
             self.actions[self.position] = action_array
             self.rewards[self.position] = reward
+            if self.elapsed is not None:self.elapsed[self.position]=elapsed
             self.dones[self.position] = float(done)
             self.restarts[self.position] = bool(restart)
             if self.proprio is not None:
@@ -704,6 +712,12 @@ class ReplayBuffer:
                 self.episode_starts.append(self.position)
                 self._current_episode_start = self.position
 
+        # LIFELONG MEMORY TAP (2026-11-04, world_model.lifelong_memory, default off: the tap is None). Every row the ring
+        # receives, from every stepping body, also goes to the disk store; outside the lock, and the tap only appends.
+        _tap = getattr(self, "lifelong_tap", None)
+        if _tap is not None:
+            _tap[0].observe(_tap[1], observation, action_array, reward, done, restart=restart, proprio=proprio)
+
     def set_last_policy_reward(self, reward: float) -> None:
         """WP-2: write the reward the policy was paid for the row `add()`
         just wrote (the mixed reward is only known after the write). No-op
@@ -716,7 +730,7 @@ class ReplayBuffer:
     def _row_bytes(self) -> int:
         return bytes_per_row(self.obs_dim, self.action_dim,
                              self.proprio_dim, self._obs_uint8,
-                             getattr(self, "policy_cols", False))
+                             getattr(self, "policy_cols", False)) + (4 if self.store_timing else 0)
 
     def maybe_grow(self) -> bool:
         """Append one block to every column if the buffer is nearly full.
@@ -764,7 +778,7 @@ class ReplayBuffer:
             for _c in (self.observations, self.actions, self.rewards,
                        self.dones, self.priorities, self.restarts,
                        self.proprio, self.pol_logp, self.pol_value,
-                       self.pol_reward):
+                       self.pol_reward, self.elapsed):
                 if _c is None:      # proprio column absent (proprio_dim == 0)
                     continue
                 _c.add_block()
@@ -979,6 +993,11 @@ class ReplayBuffer:
             "weights": torch.from_numpy(weights).to(device),
             "start_indices": indices.astype(np.int64),
         }
+        if self.elapsed is not None:
+            ix=(indices[:,None]+np.arange(seq_len)[None,:])%self.capacity
+            batch['elapsed']=torch.from_numpy(np.asarray(self.elapsed[ix],np.float32)).to(device)
+            if not torch.isfinite(batch['elapsed']).all() or (batch['elapsed']<=0).any():
+                raise ValueError('sampled replay has missing transition timing')
         # ABSENT, NOT ZERO-FILLED, when there is no body column: a consumer
         # that asks for `proprio` and gets None knows the buffer never had it,
         # whereas a silent zero tensor would look like a body that reads flat.
@@ -1013,7 +1032,14 @@ class ReplayBuffer:
                 return None
             start = (int(self.position) - int(seq_len)) % self.capacity
             idx = np.array([start], dtype=np.int64)
-        return self._gather(idx, int(seq_len))
+        part = self._gather(idx, int(seq_len))
+        if self.elapsed is not None:
+            ix = (idx[:, None] + np.arange(seq_len)[None, :]) % self.capacity
+            timing = np.asarray(self.elapsed[ix], dtype=np.float32)
+            if not np.isfinite(timing).all() or (timing <= 0).any():
+                raise ValueError('invalid measured durations in newest replay window')
+            part += (timing,)
+        return part
 
     def _gather(self, indices: np.ndarray, seq_len: int):
         """Vectorized gather of contiguous sequences (no Python loops).
@@ -1277,6 +1303,7 @@ class ReplayBuffer:
         if self.pol_logp is not None:
             cols += [("pol_logp", self.pol_logp), ("pol_value", self.pol_value),
                      ("pol_reward", self.pol_reward)]
+        if self.elapsed is not None:cols.append(('elapsed',self.elapsed))
         return cols
 
     @staticmethod
@@ -1480,6 +1507,14 @@ class ReplayBuffer:
                         int(_loaded.shape[1]), self.proprio_dim, _n0)
                     _loaded = None
             cols["proprio"] = _loaded                 # None => neutral zeros
+        if self.elapsed is not None:
+            timing = os.path.join(path, 'elapsed.npy')
+            if not os.path.isfile(timing):
+                raise ValueError('timed replay cannot restore an archive without measured durations')
+            cols['elapsed'] = self._open_col(timing)
+            if (cols['elapsed'].shape != (_n0,) or not np.isfinite(cols['elapsed']).all()
+                    or (cols['elapsed'] <= 0).any()):
+                raise ValueError('invalid archived timing')
         # Rows overwritten while the save was streaming (see save()).
         start = int(min(_n0, max(0, int(meta.get("start", 0) or 0))))
         n = _n0 - start
@@ -1522,6 +1557,8 @@ class ReplayBuffer:
                 _dst[_k] = _c
                 _fp = os.path.join(path, _k + ".npy")
                 cols[_k] = self._open_col(_fp) if os.path.isfile(_fp) else None
+        if self.elapsed is not None:
+            _dst['elapsed']=self.elapsed
         with self._lock:
             for k, dst in _dst.items():
                 src = cols.get(k)
@@ -1646,8 +1683,10 @@ class MultiStreamReplayBuffer:
         proprio_dim: int = 0,
         sensor_layout: str = "",
         policy_cols: bool = False,
+        store_timing: bool = False,
     ):
         self.num_streams = num_streams
+        self.store_timing = bool(store_timing)
         self.policy_cols = bool(policy_cols)
         self.obs_dim = obs_dim
         self.action_dim = action_dim
@@ -1666,7 +1705,7 @@ class MultiStreamReplayBuffer:
             MEMORY_BUDGET.configure(float(_g.get("max_ram_frac", 0.6)),
                                     float(_g.get("hard_max_gb", 0.0)))
             _row = bytes_per_row(obs_dim, action_dim, self.proprio_dim,
-                                 obs_uint8, self.policy_cols)
+                                 obs_uint8, self.policy_cols) + (4 if self.store_timing else 0)
             _blk = max(1000, int(_g.get("block_transitions", 25000)))
             _free = MEMORY_BUDGET.limit - MEMORY_BUDGET.reserved
             _fit = int(_free // max(1, num_streams * _row))
@@ -1700,6 +1739,7 @@ class MultiStreamReplayBuffer:
                 proprio_dim=self.proprio_dim,
                 sensor_layout=sensor_layout,
                 policy_cols=self.policy_cols,
+                store_timing=self.store_timing,
             )
             for _ in range(num_streams)
         ]
@@ -1707,6 +1747,11 @@ class MultiStreamReplayBuffer:
     def maybe_grow(self) -> bool:
         """Give every stream a chance to grow. Called on the WM cadence."""
         return any(s.maybe_grow() for s in self.streams)
+
+    def attach_lifelong(self, memory) -> None:
+        """Every stream's add() also feeds `memory` (world_model/lifelong_memory.py); None detaches."""
+        for i, s in enumerate(self.streams):
+            s.lifelong_tap = None if memory is None else (memory, i)
 
     def newest_sequences(self, seq_len: int,
                          device: torch.device = torch.device("cpu")):
@@ -1725,6 +1770,8 @@ class MultiStreamReplayBuffer:
         if parts[0][4] is not None:
             batch["proprio"] = torch.from_numpy(
                 np.concatenate([p[4] for p in parts], 0)).to(device)
+        if self.store_timing:
+            batch['elapsed'] = torch.from_numpy(np.concatenate([p[5] for p in parts], 0)).to(device)
         return batch
 
     @property
@@ -1733,12 +1780,12 @@ class MultiStreamReplayBuffer:
 
     def add(self, observation, action, reward, done, stream: int = 0,
             restart: bool = False, proprio=None, policy_logp=None,
-            policy_value=None, policy_reward=None) -> None:
+            policy_value=None, policy_reward=None, elapsed=None) -> None:
         self.streams[stream].add(observation, action, reward, done,
                                  restart=restart, proprio=proprio,
                                  policy_logp=policy_logp,
                                  policy_value=policy_value,
-                                 policy_reward=policy_reward)
+                                 policy_reward=policy_reward,elapsed=elapsed)
 
     def set_last_policy_reward(self, stream: int, reward: float) -> None:
         self.streams[stream].set_last_policy_reward(reward)
@@ -1763,6 +1810,18 @@ class MultiStreamReplayBuffer:
         refused to start because it now has fewer bodies would be worse than
         one that resumes with the experience it can still account for.
         """
+        # restored rows were fed to the lifelong memory when they were first lived: no tap while loading (the splice
+        # below re-adds rows through add())
+        _taps = [getattr(s, "lifelong_tap", None) for s in self.streams]
+        for s in self.streams:
+            s.lifelong_tap = None
+        try:
+            return self._load(path)
+        finally:
+            for s, t in zip(self.streams, _taps):
+                s.lifelong_tap = t
+
+    def _load(self, path: str) -> int:
         total = 0
         for i, s in enumerate(self.streams):
             _p = os.path.join(path, f"stream_{i}")
@@ -1827,7 +1886,8 @@ class MultiStreamReplayBuffer:
                                action_dim=self.action_dim,
                                obs_uint8=tgt._obs_uint8, growth=None,
                                proprio_dim=self.proprio_dim,
-                               sensor_layout=tgt.sensor_layout)
+                               sensor_layout=tgt.sensor_layout,
+                               store_timing=self.store_timing)
             tmp.action_semantics = getattr(tgt, "action_semantics", None)
             tmp.legacy_lag_policy = getattr(tgt, "legacy_lag_policy", "keep")
             m = int(tmp.load(p))
@@ -1841,13 +1901,16 @@ class MultiStreamReplayBuffer:
                         float(tmp.rewards[j]), bool(tmp.dones[j] > 0.5),
                         restart=bool(tmp.restarts[j]) or j in (0, m - 1),
                         proprio=(None if tmp.proprio is None
-                                 else tmp.proprio[j]))
+                                 else tmp.proprio[j]),
+                        elapsed=(None if tmp.elapsed is None else float(tmp.elapsed[j])))
             del tmp
             logger.info("replay %s: appended %d of %d transitions into a live "
                         "stream (stream count shrank; restart-marked splice)",
                         p, m, n_saved)
             return m
         except Exception as exc:
+            if self.store_timing:
+                raise ValueError('timed stream redistribution failed') from exc
             logger.warning("replay %s: could not append (%r) — skipped", p, exc)
             return 0
 
@@ -1895,6 +1958,7 @@ class MultiStreamReplayBuffer:
 
         obs_l, act_l, rew_l, cont_l, w_l, pp_l = [], [], [], [], [], []
         pol_l = []
+        elapsed_l = []
         stream_ids, local_idx = [], []
         # SUMMED ACROSS STREAMS, not averaged: the question this answers is
         # "how many goal windows exist in the whole brain's experience", and
@@ -1914,6 +1978,7 @@ class MultiStreamReplayBuffer:
                 reward_fraction=reward_fraction,
                 reward_threshold=reward_threshold,
             )
+            if "elapsed" in sub:elapsed_l.append(sub["elapsed"])
             obs_l.append(sub["observations"])
             act_l.append(sub["actions"])
             rew_l.append(sub["rewards"])
@@ -1946,6 +2011,9 @@ class MultiStreamReplayBuffer:
         # its column — concatenating the rest would silently misalign rows
         # against observations. Dropping the key degrades to "no body sense
         # this batch", which the world model already handles.
+        if self.store_timing:
+            if len(elapsed_l)!=len(obs_l):raise ValueError('partial timing across replay streams')
+            batch['elapsed']=torch.cat(elapsed_l,0)
         if pp_l and len(pp_l) == len(obs_l):
             batch["proprio"] = torch.cat(pp_l, dim=0)
         if pol_l and len(pol_l) == len(obs_l):      # WP-2 policy columns

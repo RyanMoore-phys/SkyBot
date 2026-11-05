@@ -24,6 +24,10 @@ def main():
     render.add_argument("request")
     config = sub.add_parser("render-config")
     config.add_argument("config")
+    prepare = sub.add_parser("prepare-doom-config")
+    prepare.add_argument("config")
+    prepare.add_argument("--out", required=True)
+    prepare.add_argument("--assets-root", default="/assets")
     dispatch = sub.add_parser("dispatch")
     dispatch.add_argument("--state", required=True)
     dispatch.add_argument("--policy", required=True)
@@ -55,6 +59,14 @@ def main():
     args = ap.parse_args()
     if args.command == "render-job":
         print(json.dumps(render_job(json.loads(Path(args.request).read_text())), indent=2))
+    elif args.command == "prepare-doom-config":
+        import yaml
+        from .configuration import prepare_doom_config
+        prepared = prepare_doom_config(yaml.safe_load(Path(args.config).read_text()), args.assets_root)
+        # Exclusive creation prevents accidental replacement of an approved config.
+        with Path(args.out).open("x") as output:
+            yaml.safe_dump(prepared, output, sort_keys=False)
+        print("config_sha256=" + hash_file(args.out))
     elif args.command == "render-config":
         digest = hash_file(args.config)
         print(json.dumps({"apiVersion": "v1", "kind": "ConfigMap", "immutable": True,

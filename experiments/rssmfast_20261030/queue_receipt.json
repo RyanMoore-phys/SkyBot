@@ -1,0 +1,48 @@
+{
+  "snapshot": "499c709d78b149ea1c2fa9810a5ded6599832830dce3f8042c6d7f8c60e0ed4b",
+  "files": 973,
+  "driver_sha256": "a87d122d83ff264e16eb652ed6539e8ee710a6094bf8a3f10870f3864b37d2fc",
+  "driver_helper_sha256": "8164be643ef47e7e5bd22d8f205eb63d5f10f63350fd3ade1eb134324868909b",
+  "revision": 2,
+  "parent_manifest": "ecbc72484f0dba1499712f8bf853179a21aa5d3511256c786e1de1d4ca9441a7",
+  "old_code_hash": "3b0feec593409488f420b71e433ce4be020d92599a4c1e2accf8dec4c2976582",
+  "stages": 26,
+  "estimated_hours": 476.9833333333333,
+  "original_estimated_hours": 708.8,
+  "superseded_pending_stages": 119,
+  "snapshot_directory": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+  "driver_directory": "/workspace/experiments/campaign_20261022/driver_rssmfast_20261030_v2",
+  "running_before_activation": {
+    "wmfix_20261030_model_s4": {
+      "attempts": 1,
+      "pid": 795227,
+      "started": "2026-10-31T01:13:47Z",
+      "status": "running"
+    }
+  },
+  "free_GiB": 165.21,
+  "prepared_utc": "2026-10-31T01:41:11.117015+00:00",
+  "activation": "revision 2 active; 26 replacement stages persisted; original 119 superseded",
+  "concurrency": "benchmark pending; no speedup credited",
+  "verified_utc": "2026-10-31T01:42:12.534444+00:00",
+  "persisted_replacement_stages": 26,
+  "replacement_status_counts": {
+    "pending": 26
+  },
+  "running_after_activation": {
+    "wmfix_20261030_model_s4": {
+      "attempts": 1,
+      "pid": 795227,
+      "started": "2026-10-31T01:13:47Z",
+      "status": "running"
+    }
+  },
+  "supersession": {
+    "reason": "Owner-authorized ASS-025 Amendment 1",
+    "recorded": "2026-10-31T01:37:46Z",
+    "replacement": "rssmfast_20261030",
+    "retained_pending_records": 119
+  },
+  "service": "active",
+  "recorded_old_code_hash": "3b0feec593409488f420b71e433ce4be020d92599a4c1e2accf8dec4c2976582"
+}

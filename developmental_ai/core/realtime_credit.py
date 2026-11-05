@@ -49,14 +49,22 @@ from developmental_ai.environments.held_tags import majority_slot  # noqa: F401 
 
 
 
+POLICY_INPUTS = ("sample", "h", "probs", "mode")
+
+
 def lookahead_latent(rssm, state: Dict[str, Any], rows: Sequence[int],
-                     held: Sequence[int], action_dim: int):
+                     held: Sequence[int], action_dim: int, policy_input: str = "sample"):
     """Latent for every row of `state`; rows listed in `rows` advanced one
     prior step through their HELD action (`held[i]` for `rows[i]`).
 
     Returns (latent, hit) where `hit` says whether any row was advanced.
     Caller holds no_grad. Rows not listed keep the posterior latent, so a
-    synchronous stream's input is byte-identical."""
+    synchronous stream's input is byte-identical.
+
+    IMP-10 (RES-015 PF-01): `policy_input` says what stands in for z on an
+    advanced row. "sample" (today) is the prior's draw; "mode" its argmax;
+    "probs" its probabilities; "h" zeros, leaving only the deterministic
+    state. Every form keeps the width, so the policy network is unchanged."""
     import torch
     lat = rssm.get_latent(state)
     if not rows:
@@ -69,10 +77,36 @@ def lookahead_latent(rssm, state: Dict[str, Any], rows: Sequence[int],
     for i, s in enumerate(held):
         s = int(s)
         a[i, s if 0 <= s < int(action_dim) else 0] = 1.0
-    nxt = rssm.imagine_step(sub, a)
+    if policy_input not in POLICY_INPUTS:
+        raise ValueError(f"policy.input must be one of {POLICY_INPUTS}, got {policy_input!r}")
+    if policy_input == "mode":
+        with rssm.sampling("mode"):
+            nxt = rssm.imagine_step(sub, a)
+    else:
+        nxt = rssm.imagine_step(sub, a)
+        if policy_input == "h":
+            nxt = dict(nxt, z=torch.zeros_like(nxt["z"]))
+        elif policy_input == "probs":
+            pl = rssm.prior_net(nxt["h"]).view(len(rows), rssm.stochastic_size, rssm.stochastic_classes)
+            nxt = dict(nxt, z=torch.softmax(pl, -1).reshape(len(rows), -1).to(nxt["z"].dtype))
     lat = lat.clone()
     lat[idx] = rssm.get_latent(nxt).to(lat.dtype)
     return lat, True
+
+
+def acting_input_stats(rssm, latent) -> Dict[str, float]:
+    """IMP-04 (RES-015 PF-01): what the acting input holds, for the log. Prior entropy in nats at `h`, how often z's chosen class is the prior's most
+    likely, and whether the sampler is drawing. `latent` is what the policy just received. Caller holds no_grad; draws no random numbers."""
+    import torch
+    n, S, C = int(latent.shape[0]), rssm.stochastic_size, rssm.stochastic_classes
+    H = int(latent.shape[-1]) - S * C
+    lp = torch.log_softmax(rssm.prior_net(latent[:, :H]).float().view(n, S, C), -1)
+    z = latent[:, H:].float().view(n, S, C)
+    match = (z.argmax(-1) == lp.argmax(-1)).float().mean()
+    force = rssm.categorical.force_sampling
+    return {"prior_entropy_nats": float(-(lp.exp() * lp).sum((-1, -2)).mean()), "capacity_nats": float(S * torch.log(torch.tensor(float(C)))),
+            "z_is_prior_argmax": float(match), "sampler_draws": float(rssm.categorical.training if force is None else force),
+            "z_mass_on_chosen": float(z.max(-1).values.mean())}
 
 
 class CreditDelay:

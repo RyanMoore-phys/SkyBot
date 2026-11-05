@@ -2,9 +2,9 @@ name: cluster-infrastructure
 
 on:
   pull_request:
-    paths: ['developmental_ai/cluster/**', 'deploy/kubernetes/**', 'docker/cluster/**', 'docker/trainer/**', 'docker/minecraft/**', 'tests/infra/_cluster_infrastructure_smoke.py', '.github/workflows/cluster.yml']
+    paths: ['developmental_ai/cluster/**', 'deploy/kubernetes/**', 'docker/cluster/**', 'docker/trainer/**', 'docker/minecraft/**', 'tests/infra/_cluster_*_smoke.py', '.github/workflows/cluster.yml']
   push:
-    paths: ['developmental_ai/cluster/**', 'deploy/kubernetes/**', 'docker/cluster/**', 'docker/trainer/**', 'docker/minecraft/**', 'tests/infra/_cluster_infrastructure_smoke.py', '.github/workflows/cluster.yml']
+    paths: ['developmental_ai/cluster/**', 'deploy/kubernetes/**', 'docker/cluster/**', 'docker/trainer/**', 'docker/minecraft/**', 'tests/infra/_cluster_*_smoke.py', '.github/workflows/cluster.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -29,6 +29,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: python tests/infra/_cluster_infrastructure_smoke.py
+      - run: python tests/infra/_cluster_audit_smoke.py
+      - run: python tests/infra/_cluster_fixes_smoke.py
       - run: python tools/check_docs.py
 
   publish:

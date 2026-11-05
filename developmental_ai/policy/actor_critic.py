@@ -547,6 +547,16 @@ class StandaloneActorCritic:
         max_rows_per_update: int = 0,
         rollout_uint8: bool = False,
         logit_bound_valid_only: bool = False,
+        # WP-30 (RES-012 INS-07, ASS-027 M-07): measure split-half preference agreement once per update; measurement only.
+        split_half: bool = False,
+        # WP-33 (ADR-011 clause 3): act uniformly over the valid actions. Only in a diagnostic arm; core/diagnostic.py guards it.
+        diagnostic_random: bool = False,
+        # IMP-07, IMP-08 (RES-015): a fixed, state-blind action mix instead of uniform: {slot: weight}, others 1.0, 0.0 removes a slot. Needs diagnostic_random.
+        diagnostic_action_weights: Optional[Dict[Any, float]] = None,
+        # IMP-03: PPO trains on real rows with advantages shuffled within each stream, its policy acting as usual: what does an update do with no signal?
+        diagnostic_shuffle_advantages: bool = False,
+        # IMP-09: for this many updates act uniformly and discard the rollout, so the world model trains first and the policy starts untouched.
+        diagnostic_warmup_updates: int = 0,
         kl_check: str = "minibatch",
         kl_check_every: int = 32,
     ):
@@ -635,6 +645,13 @@ class StandaloneActorCritic:
         # training agree (it used to skip the bound while train_step applied
         # it). Off = old behaviour exactly.
         self.logit_bound_valid_only = bool(logit_bound_valid_only)
+        self.split_half = bool(split_half)
+        self.diagnostic_random = bool(diagnostic_random)
+        self.diagnostic_action_weights = {int(k): float(v) for k, v in (diagnostic_action_weights or {}).items()}
+        self.diagnostic_shuffle_advantages = bool(diagnostic_shuffle_advantages)
+        self._diag_shuffle_rng = np.random.default_rng(20261102)     # its own stream, so nothing else's draws move
+        self.diagnostic_warmup_left = int(diagnostic_warmup_updates)
+        self.last_split_half: Dict[str, float] = {}
         # ---- WHERE THE TRUST REGION IS MEASURED (2026-10-18) -------------
         # "minibatch" (old): k3 KL of the 32 rows just stepped on, tested
         # after every minibatch; the FIRST noisy 32-row estimate above
@@ -840,6 +857,8 @@ class StandaloneActorCritic:
         # onto another body's present, which is a worse error than the
         # missing data it would be fixing.
         self.rollout_stream = []
+        # RES-015 IMP-41/42: truncated importance weight min(1, pi(a)/mu(a)) of a row acted under the explore drive; 1.0 otherwise.
+        self.rollout_is_w = []
         # ---- arch='rssm': the FEATURES the decision was made on -----------
         # For flat/conv/wm the update recomputes features from the stored
         # observation. For rssm it cannot — h is recurrent — so the latent
@@ -1094,6 +1113,7 @@ class StandaloneActorCritic:
         proprio: Optional[np.ndarray] = None,
         feats: Optional[torch.Tensor] = None,
         verify_feats: bool = False,
+        explore: Optional[Tuple[float, Optional[int]]] = None,
     ) -> Tuple[int, Dict[str, float]]:
         """
         Select an action given an observation (and optional KG knowledge vector).
@@ -1159,7 +1179,21 @@ class StandaloneActorCritic:
                 _feat = self._encode(obs_tensor)
             aug = self._augment(_feat, knowledge_tensor,
                                 self._prep_proprio(proprio))
-            if action_mask is not None and not self.continuous:
+            _eps = float(explore[0]) if explore is not None else 0.0
+            if (_eps > 0.0 and not deterministic and not self.continuous
+                    and not (self.diagnostic_random or self.diagnostic_warmup_left > 0)):
+                return self._select_exploring(aug, action_mask, _eps, explore[1])
+            if (self.diagnostic_random or self.diagnostic_warmup_left > 0) and not self.continuous:
+                logits = torch.zeros(1, self.actor.action_head.out_features, device=aug.device)
+                for _slot, _w in (self.diagnostic_action_weights.items() if self.diagnostic_random else ()):
+                    logits[0, _slot] = float(np.log(_w)) if _w > 0 else -1e9
+                if action_mask is not None:
+                    mask_t = torch.as_tensor(np.asarray(action_mask, dtype=bool), device=aug.device).reshape(1, -1)
+                    logits = logits.masked_fill(~mask_t, -1e9)
+                dist = torch.distributions.Categorical(logits=logits)
+                action = dist.sample()
+                log_prob = dist.log_prob(action)
+            elif action_mask is not None and not self.continuous:
                 # masked meta-head (options): sample from the renormalized
                 # distribution over VALID actions only
                 feats = self.actor.shared(aug)
@@ -1214,6 +1248,35 @@ class StandaloneActorCritic:
             "value": float(_scalars[2]),
         }
 
+    @torch.no_grad()
+    def _select_exploring(self, aug: torch.Tensor, action_mask, eps: float, held: Optional[int]) -> Tuple[int, Dict[str, float]]:
+        """RES-015 IMP-41/42: act from mu = (1 - eps) pi + eps [a == held] (core/explore_drive.py). pi is the distribution the update
+        recomputes, built exactly as the branches of `select_action` build it. The row carries pi's own log-probability, so the PPO
+        ratio and its trust region are what they always were, and is_weight = min(1, pi(a) / mu(a)) corrects for the mixture."""
+        raw = self.actor.action_head(self.actor.shared(aug))
+        mask_t = None
+        if action_mask is not None:
+            mask_t = torch.as_tensor(np.asarray(action_mask, dtype=bool), device=raw.device).reshape(1, -1)
+            logits = self._bound_logits(raw, mask_t).masked_fill(~mask_t, -1e9)
+        elif self.logit_bound_valid_only:
+            logits = self._bound_logits(raw)
+        else:
+            logits = raw
+        dist = torch.distributions.Categorical(logits=logits)
+        pi = dist.probs[0]
+        h = int(held) % int(pi.shape[0]) if held is not None else 0
+        if mask_t is not None and not bool(mask_t[0, h]):
+            valid = torch.nonzero(mask_t[0]).reshape(-1)
+            h = int(valid[h % int(valid.numel())])
+        mu = (1.0 - eps) * pi
+        mu[h] = mu[h] + eps
+        action = torch.multinomial(mu, 1)
+        log_prob = dist.log_prob(action)
+        value = self._value_of(aug)
+        a, lp, v, p_a, m_a = torch.stack((action.reshape(-1)[0].to(value.dtype), log_prob.reshape(-1)[0].to(value.dtype),
+                                          value.reshape(-1)[0], pi[action[0]].to(value.dtype), mu[action[0]].to(value.dtype))).tolist()
+        return int(a), {"log_prob": float(lp), "value": float(v), "is_weight": min(1.0, float(p_a) / max(float(m_a), 1e-12)), "explore_eps": float(eps)}
+
     def compute_last_value(self, obs: np.ndarray,
                            knowledge: Optional[np.ndarray] = None,
                            proprio: Optional[np.ndarray] = None,
@@ -1249,6 +1312,7 @@ class StandaloneActorCritic:
         proprio: Optional[np.ndarray] = None,
         stream: int = 0,
         feats: Optional[np.ndarray] = None,
+        is_weight: Optional[float] = None,
     ) -> None:
         """Store a transition (tau = env steps this decision spanned).
 
@@ -1266,6 +1330,7 @@ class StandaloneActorCritic:
             self.rollout_feats.append(
                 np.asarray(feats, dtype=np.float32).reshape(-1))
         self.rollout_stream.append(int(stream))
+        self.rollout_is_w.append(1.0 if is_weight is None else float(is_weight))
         self.rollout_taus.append(int(tau))
         self.rollout_masks.append(
             None if action_mask is None
@@ -1321,7 +1386,7 @@ class StandaloneActorCritic:
                    self.rollout_log_probs, self.rollout_values,
                    self.rollout_knowledge, self.rollout_proprio,
                    self.rollout_taus, self.rollout_masks,
-                   self.rollout_stream, self.rollout_feats):
+                   self.rollout_stream, self.rollout_feats, self.rollout_is_w):
             _c.clear()
 
     def should_update(self, env_step_target: int) -> bool:
@@ -1548,6 +1613,11 @@ class StandaloneActorCritic:
         """
         if len(self.rollout_obs) < 2:
             return {"policy_loss": 0.0, "value_loss": 0.0}
+        if self.diagnostic_warmup_left > 0:          # IMP-09: no update at all, and these rows were never the policy's own
+            self.diagnostic_warmup_left -= 1
+            _n = len(self.rollout_obs)
+            self._clear_rollout()
+            return {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "n_updates": 0, "rows": _n, "warmup_skip": True}
 
         # ---- EPOCHS SCALE WITH SAMPLE COUNT (2026-07-25 collapse fix) ------
         # The update TRIGGER counts env steps (rollout_env_steps, sum of taus)
@@ -1767,6 +1837,23 @@ class StandaloneActorCritic:
                 (advantages.abs() > _ADV_LIMIT).float().mean().item())
             advantages = advantages.clamp(-_ADV_LIMIT, _ADV_LIMIT)
 
+        if self.diagnostic_shuffle_advantages and streams_np is not None:     # IMP-03
+            _adv = advantages.detach().cpu().numpy().copy()
+            for _s in np.unique(streams_np):
+                _ix = np.flatnonzero(streams_np == _s)
+                _adv[_ix] = _adv[self._diag_shuffle_rng.permutation(_ix)]
+            advantages = torch.as_tensor(_adv, device=advantages.device, dtype=advantages.dtype)
+
+        if self.split_half and not self.continuous and streams_np is not None:
+            try:
+                self.last_split_half = self._split_half_stats(feats_t, obs, knowledge, proprio_t, masks_t, actions, advantages, streams_np,
+                                                              old_values_np, returns_np)
+                self.last_split_half.update(self._critic_heldout_stats(rewards, dones, taus_np, streams_np, old_values_np))
+                if self.last_split_half:
+                    logger.info("policy/split_half: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(self.last_split_half.items())))
+            except Exception as _e:                  # measurement only: never into the update
+                logger.warning("split-half telemetry failed: %s", _e)
+
         # PPO update epochs
         total_policy_loss = 0.0
         total_value_loss = 0.0
@@ -1816,6 +1903,12 @@ class StandaloneActorCritic:
             lr = nl - old_log_probs
             return float(((lr.exp() - 1.0) - lr).mean().item())
 
+        # RES-015 IMP-41/42: rows acted under the explore drive carry min(1, pi/mu); every other row 1.0, and with no such row the
+        # loss below is the unweighted one, unchanged. A ragged column (a caller that cleared the others and not this) is not used.
+        _isw_all = None
+        if len(self.rollout_is_w) == len(self.rollout_obs) and any(w != 1.0 for w in self.rollout_is_w):
+            _isw_all = torch.tensor(self.rollout_is_w, dtype=torch.float32, device=self.device)
+        self.last_explore_rows = {"rows_weighted": float(sum(w != 1.0 for w in self.rollout_is_w)), "is_w_mean": float(np.mean(self.rollout_is_w)) if self.rollout_is_w else 1.0}
         _collect = bool(COLLECT_STATS)
         _st_rows = []   # final-epoch per-minibatch stat tensors (on device)
         _st_vals = []   # final-epoch (pred, target) pairs, value space
@@ -1903,7 +1996,10 @@ class StandaloneActorCritic:
                 surr1 = ratio * _adv
                 surr2 = torch.clamp(ratio, 1 - self.clip_range,
                                     1 + self.clip_range) * _adv
-                policy_loss = -torch.min(surr1, surr2).mean()
+                if _isw_all is None:
+                    policy_loss = -torch.min(surr1, surr2).mean()
+                else:
+                    policy_loss = -(torch.min(surr1, surr2) * (_isw_all if _ix is None else _isw_all[_ix])).mean()
 
                 # ---- VALUE LOSS IN SYMLOG SPACE (2026-09-01) -------------
                 # The head is compared against symlog(return), not the raw
@@ -2149,6 +2245,147 @@ class StandaloneActorCritic:
         }
 
     # ---- rollout-wide policy reads (no grad, no RNG) ----------------------
+    def _split_half_stats(self, feats_t, obs, knowledge, proprio_t, masks_t, actions, advantages, streams_np, values_np, returns_np,
+                          lr: float = 0.01, cap: int = 2048) -> Dict[str, float]:
+        """WP-30, ASS-027 M-07, M-08. Can two independent halves of a rollout agree on what to prefer? Streams are split by stream index mod 3:
+        two folds each drive ONE detached policy-gradient step on a COPY of the actor, the third fold's states measure the change. Neither copy
+        is kept, and no RNG is drawn, so the live update is untouched. Also the critic's explained variance BEFORE this update's fit: the
+        logged EV is read on rows being fitted, and ASS-003 found that no reassurance about action differences."""
+        import copy
+        fold = torch.as_tensor(np.asarray(streams_np) % 3, device=advantages.device)
+        rows = {k: torch.nonzero(fold == k).reshape(-1) for k in range(3)}
+        if min(len(v) for v in rows.values()) < 8:
+            return {}
+
+        def inputs(ix):
+            ix = ix[:: max(1, len(ix) // cap)][:cap]
+            with torch.no_grad():
+                f = feats_t[ix] if feats_t is not None else self._encode(obs[ix])
+                a = self._augment(f, None if knowledge is None else knowledge[ix], None if proprio_t is None else proprio_t[ix])
+            return ix, a.detach(), (None if masks_t is None else masks_t[ix])
+
+        def logits_of(actor, aug, m):
+            lg = self._bound_logits(actor.action_head(actor.shared(aug)), m)
+            return lg if m is None else lg.masked_fill(~m, -1e9)
+        _, probe, pm = inputs(rows[2])
+        with torch.no_grad():
+            base = logits_of(self.actor, probe, pm)
+        deltas = []
+        for k in (0, 1):
+            ix, aug, m = inputs(rows[k])
+            actor = copy.deepcopy(self.actor)
+            logp = torch.log_softmax(logits_of(actor, aug, m), dim=-1).gather(-1, actions[ix].reshape(-1, 1)).reshape(-1)
+            loss = -(logp * advantages[ix].detach()).mean()
+            grads = torch.autograd.grad(loss, list(actor.parameters()), allow_unused=True)
+            with torch.no_grad():
+                for p, g in zip(actor.parameters(), grads):
+                    if g is not None:
+                        p.add_(g, alpha=-lr)
+                d = logits_of(actor, probe, pm) - base
+                valid = torch.ones_like(d, dtype=torch.bool) if pm is None else pm
+                d = (d - (d * valid).sum(-1, keepdim=True) / valid.sum(-1, keepdim=True).clamp_min(1)) * valid
+                deltas.append(d)
+
+        def corr(a, b):
+            a, b = a - a.mean(), b - b.mean()
+            den = float(a.norm() * b.norm())
+            return float((a * b).sum()) / den if den > 1e-12 else 0.0
+        valid = torch.ones_like(deltas[0], dtype=torch.bool) if pm is None else pm
+        var_ret = float(np.var(returns_np))
+        out = {"split_half_r": corr(deltas[0][valid], deltas[1][valid]),
+               "split_half_mean_pref_r": corr(deltas[0].mean(0), deltas[1].mean(0)),
+               "ev_before_fit": (1.0 - float(np.var(returns_np - values_np)) / var_ret) if var_ret > 1e-12 else 0.0}
+        out.update(self._split_half_repaired(inputs, logits_of, advantages, actions, streams_np, corr, lr))
+        return out
+
+    def _split_half_repaired(self, inputs, logits_of, advantages, actions, streams_np, corr, lr: float, repeats: int = 6) -> Dict[str, float]:
+        """IMP-01 (RES-015 PF-07). Each fold's advantages are centred on that fold's own mean, so a fold on a good stretch does not push toward its action histogram. The
+        logit change is split into a per-action mean (`mean_r`: "prefer this button everywhere") and what is left per state (`state_r`: "prefer this button HERE"), and
+        they are reported apart. Six stream partitions, from a local generator so no RNG moves, give the median and the range. `null_state_r` repeats it with advantages
+        shuffled inside each fold, which is the value this measure reads when there is nothing to agree on."""
+        import copy
+        rng = np.random.default_rng(int(len(streams_np)))
+        uniq = np.unique(streams_np)
+        if len(uniq) < 3:
+            return {}
+
+        def one(folds, shuffle):
+            ix2, probe, pm = inputs(torch.nonzero(folds == 2).reshape(-1))
+            with torch.no_grad():
+                base = logits_of(self.actor, probe, pm)
+            ds = []
+            for k in (0, 1):
+                ix, aug, m = inputs(torch.nonzero(folds == k).reshape(-1))
+                adv = advantages[ix].detach()
+                adv = adv - adv.mean()
+                if shuffle:
+                    adv = adv[torch.as_tensor(rng.permutation(len(adv)), device=adv.device)]
+                actor = copy.deepcopy(self.actor)
+                logp = torch.log_softmax(logits_of(actor, aug, m), dim=-1).gather(-1, actions[ix].reshape(-1, 1)).reshape(-1)
+                grads = torch.autograd.grad(-(logp * adv).mean(), list(actor.parameters()), allow_unused=True)
+                with torch.no_grad():
+                    for p, g in zip(actor.parameters(), grads):
+                        if g is not None:
+                            p.add_(g, alpha=-lr)
+                    d = logits_of(actor, probe, pm) - base
+                    valid = torch.ones_like(d, dtype=torch.bool) if pm is None else pm
+                    ds.append((d - (d * valid).sum(-1, keepdim=True) / valid.sum(-1, keepdim=True).clamp_min(1)) * valid)
+            valid = torch.ones_like(ds[0], dtype=torch.bool) if pm is None else pm
+            means = [d.mean(0, keepdim=True) for d in ds]
+            return corr(means[0].reshape(-1), means[1].reshape(-1)), corr((ds[0] - means[0])[valid], (ds[1] - means[1])[valid])
+
+        mean_r, state_r, null_r = [], [], []
+        for _ in range(repeats):
+            perm = rng.permutation(uniq)
+            fold_of = {int(s): i % 3 for i, s in enumerate(perm)}
+            folds = torch.as_tensor([fold_of[int(s)] for s in streams_np], device=advantages.device)
+            if min(int((folds == k).sum()) for k in range(3)) < 8:
+                continue
+            m, s = one(folds, False)
+            mean_r.append(m)
+            state_r.append(s)
+            null_r.append(one(folds, True)[1])
+        if not state_r:
+            return {}
+        return {"sh_mean_r": float(np.median(mean_r)), "sh_state_r": float(np.median(state_r)), "sh_state_r_lo": float(np.min(state_r)), "sh_state_r_hi": float(np.max(state_r)),
+                "sh_null_state_r": float(np.median(null_r))}
+
+    def _critic_heldout_stats(self, rewards, dones, taus, streams_np, values_np, horizon_mult: float = 3.0) -> Dict[str, float]:
+        """IMP-02 (RES-015 PF-08). Can the critic predict what actually came next? Values are from act time, so these rows are in no earlier fit. The target is the discounted sum of
+        REWARD only, with no value in it, so it cannot agree with the critic by construction. A row counts only if its episode ended inside the rollout or at least 3 / (1 - gamma)
+        decisions follow, where the sum is within 5 % of complete. `critic_mc_within_r` removes each stream's mean, because a stream on an easier map can raise r by itself."""
+        gamma = float(self.gamma)
+        H = int(round(horizon_mult / max(1e-6, 1.0 - gamma)))
+        vs, gs, ws = [], [], []
+        for s in np.unique(streams_np):
+            ix = np.flatnonzero(streams_np == s)
+            r, d, v = np.asarray(rewards)[ix], np.asarray(dones)[ix], np.asarray(values_np)[ix]
+            t = np.ones_like(r) if taus is None else np.asarray(taus)[ix]
+            n = len(ix)
+            G = np.zeros(n)
+            g, to_done = 0.0, None
+            keep = np.zeros(n, dtype=bool)
+            for i in range(n - 1, -1, -1):
+                if d[i]:
+                    g, to_done = 0.0, 0
+                g = float(r[i]) + gamma ** float(t[i]) * g
+                G[i] = g
+                keep[i] = to_done is not None or (n - 1 - i) >= H
+            if keep.sum() >= 8:
+                vs.append(v[keep])
+                gs.append(G[keep])
+                ws.append(gs[-1] - gs[-1].mean())
+                ws[-1] = np.stack([vs[-1] - vs[-1].mean(), ws[-1]])
+        if not vs:
+            return {}
+        V, G = np.concatenate(vs), np.concatenate(gs)
+        W = np.concatenate(ws, axis=1)
+
+        def r_of(a, b):
+            return float(np.corrcoef(a, b)[0, 1]) if np.std(a) > 1e-9 and np.std(b) > 1e-9 else 0.0
+        var = float(np.var(G))
+        return {"critic_mc_r": r_of(V, G), "critic_mc_within_r": r_of(W[0], W[1]), "critic_mc_ev": (1.0 - float(np.var(G - V)) / var) if var > 1e-12 else 0.0, "critic_mc_rows": float(len(G))}
+
     def _rollout_logp(self, obs, feats_t, knowledge, proprio_t, masks_t,
                       chunk: int = 2048) -> torch.Tensor:
         """log pi(.|s) for every rollout row, exactly as train_step builds it

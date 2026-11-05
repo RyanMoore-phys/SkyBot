@@ -118,6 +118,10 @@ can be a mount of node2's disk. Then list the files in the game's YAML:
 `bash scripts/depot_sync.sh status` (on the runner) prints both sides' sizes.
 The depot only grows; prune it by hand.
 
+## Stopping and starting the test campaign (2026-10-31)
+
+`bash /workspace/experiments/campaign_20261022/campaign_ctl.sh status|stop|start|stop-after`, on `main`. `stop` frees the GPU, usually within 5 minutes; the interrupted seed repeats on `start` and nothing else is lost. A stop survives a reboot. Details, limits and what has not been verified live: [ASS-013](../assurance/ass-013-unattended-test-campaign.md) section 14. `touch runlogs/STOP` below is for a trainer outside the campaign.
+
 ## Stopping takes about 13 minutes
 
 A healthy graceful stop is ~5 minutes to finish the current segment plus ~8.5

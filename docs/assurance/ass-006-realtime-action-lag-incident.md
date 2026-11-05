@@ -139,4 +139,5 @@ state-dependence measure, are fixed in
 - [GOV-008](../governance/gov-008-human-like-learning-motivation.md): Human-like learning program: motivation, scope and change record
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
 - [RES-006](../research/res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
+- [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
 <!-- backlinks:end -->

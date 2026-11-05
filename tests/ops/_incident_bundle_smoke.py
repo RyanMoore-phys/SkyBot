@@ -60,7 +60,7 @@ import time
 NAME = "incident-bundle"
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCRIPTS = ("supervise_skybot.sh", "launch_skybot.sh", "incident_bundle.sh",
-           "host_hardening.sh")
+           "provisioning/host_hardening.sh")      # moved into scripts/provisioning/ by the 2026-10-28 layout; found by the local pre-flight 2026-10-29
 
 FAKE = r"""#!/bin/bash
 # fake agent: pop one mode from the queue

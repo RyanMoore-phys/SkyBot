@@ -1,0 +1,22 @@
+{
+ "activated_utc": "2026-11-02T08:04:41Z",
+ "reason": "ASS-013 section 18: the fire grade's aim bin read the screen's left edge (RGB24 width taken from the colour axis)",
+ "owner_instruction": "If you need to do a new code snapshot and restart the running queue then please do so.",
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_pol_20261102b",
+ "driver_campaign_sha256_prefix": "d46048e7797ea3b0",
+ "driver_program_sha256_prefix": "368bb9fb0558373a",
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/pol_20261102_code_v2",
+ "manifest": "19c0011d31cfef8f217fb8561a1a32b9cb607611fae5a66e2edc6a9a92dc38e9",
+ "files": 994,
+ "parent": "pol_20261102_code",
+ "files_changed_from_parent": ["developmental_ai/environments/vizdoom_env.py", "tests/environments/_vizdoom_counters_smoke.py", "tools/policy_bench_program.py", "tests/campaign/_policy_bench_program_smoke.py"],
+ "stages_on_revision_2": ["pol_20261102_tests_v2", "pol_20261102_input", "pol_20261102_bench_paid", "pol_20261102_bench_floor", "pol_20261102_understand_first", "pol_20261102_understand_control"],
+ "stages_unchanged_on_revision_1": ["pol_20261102_kills", "pol_20261102_mixes", "pol_20261102_null", "pol_20261102_report"],
+ "stage_added": "pol_20261102_tests_v2",
+ "preflight_on_main": {"_vizdoom_counters_smoke": "rc 0, 1 s", "_vizdoom_smoke": "rc 0, 5 s", "_policy_bench_program_smoke": "rc 0, 2 s", "tree": "/workspace/experiments/pol_preflight_tree_v2"},
+ "running_after_activation": {"pol_20261102_kills": {"attempts": 1, "pid": 1396443}},
+ "runnable_or_queued_hours": 73.3,
+ "previous_override_copy": "pol_20261102_previous_driver.conf",
+ "left_on_host": ["campaign_20261022/pol_v2_files.tgz", "/workspace/experiments/pol_v2_cmp", "/workspace/experiments/pol_preflight_tree_v2"],
+ "note": "SNAPSHOT_HASH holds the first-pass manifest (d0b5ebb08bfe), written before that file was itself listed. EXPERIMENT_MANIFEST.json is the reference."
+}

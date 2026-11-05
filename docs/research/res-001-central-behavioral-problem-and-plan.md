@@ -204,4 +204,5 @@ spontaneously select a human-chosen task such as tree chopping.
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
 - [RES-003](res-003-plurality-roadmap.md): The plurality roadmap — what shipped, Phases 1–7
 - [RES-006](res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
+- [RES-012](res-012-combined-learning-hypotheses-catalogue.md): Combined catalogue of what to test, explore and fix in SkyBot's learning
 <!-- backlinks:end -->

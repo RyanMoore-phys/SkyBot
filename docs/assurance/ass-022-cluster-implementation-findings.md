@@ -73,8 +73,8 @@ Direct application-route tests do not exercise an actual HTTPS listener, certifi
 | CL-13 | P1 / open | CI is opt-in and has not run. Configure the protected environment, trusted repository/runner, exact request and digest allowlists; pin third-party actions for release. | Hosted check and authorized canary submission, no secrets in logs |
 | CL-14 | P1 / fixed 2026-10-28 | Audit: `observe()` caught only `ValueError` and `OSError` around the budget reservation, so a missing, damaged or locked ledger raised `sqlite3.OperationalError` out of the gateway (HTTP 503, no cooldown stamp, retried at once). No paid call could happen (it failed closed) but the report was lost and the failure was noisy. `sqlite3.Error` is now treated as a budget denial and the local report is returned. | `tests/infra/_cluster_audit_smoke.py` (missing, damaged and locked ledger; provider never called) |
 | CL-15 | P0 / fixed 2026-10-28 | Audit: the Kueue `ClusterQueue` covered `cpu`, `memory` and `nvidia.com/gpu`, but every rendered Job also requests `ephemeral-storage`. A queue admits only workloads whose requested resources it covers, so on the documented behavior of Kueue the first Job would have stayed suspended with no error in our code. `ephemeral-storage` (nominal quota 8Gi, the namespace request quota) is now covered. **Not confirmed on a cluster**; the cross-file check is. | the same suite: needed resources are a subset of covered resources, one Job fits the queue and namespace quotas |
-| CL-16 | P0 / open | Audit: the Doom adapter reads `rom` (default `roms/doom/freedoom2.wad`) relative to the working directory. The worker runs `run.py` with `cwd=/work/<run>/<segment>` and mounts the assets claim at `/assets`; nothing connects them, and a symlink would be refused by the artifact inventory. A fresh finite Doom Job would fail at start. **Change:** the precomposed run config must name the WAD by absolute path (`/assets/doom/freedoom2.wad`), and the worker should refuse before launching if the configured file is missing; add that preflight with a fake-config test once the composed config's `rom` key is confirmed on a real composed file. | A Doom canary Job that reaches its first step |
-| CL-17 | P2 / open, design | Audit: the 30-minute gateway cooldown also suppresses the free local report, so a run that fails 10 minutes after a report is not reported by `/observe` until the window ends (ARC-009 section 3 says an event-triggered summary and deterministic alerts do not wait). **Change:** apply the cooldown to paid calls only, and let a state change to `failed` produce a local report immediately. Deterministic Grafana alerts are unaffected. | Test: failure inside the window yields a local report and no paid call |
+| CL-16 | P0 / code fixed locally 2026-10-29; live acceptance open | Explicit config preparation maps composed ROM paths into `/assets` before hashing/approval; worker checks every configured WAD before creating a workspace or launching. Missing/empty assets reject without blocking a corrected retry. Section 9 records passing reproductions and CLI checks. | Real Doom canary reaching its first step remains required; file availability does not prove WAD validity or renderer health |
+| CL-17 | P2 / fixed locally 2026-10-29 | Paid-call cooldown is separate from free reporting. Changed evidence produces a local report during cooldown; explicit failure warns even without heartbeat metrics. Paid attempt time survives free reports and restart; unchanged evidence remains deduplicated. Section 9 records fake-provider and reproduction checks. | Local regression passed; no paid API call or live telemetry integration claimed |
 | CL-18 | P1 / open (part of CL-08) | Audit: `Queue.claim()` returns the active row with its **unchanged** generation, so a coordinator restart reattaches correctly but nothing raises the generation when a replacement writer takes over; a stale pod that carries the same generation could still have its completion accepted. The unique `active` index prevents two claimed runs, not a stale writer. **Change:** bump the generation when the previous writer is fenced (operator or lease expiry) and have the worker verify it before commit. | Transition test with a stale generation after takeover |
 | CL-19 | P2 / fixed 2026-10-28 | Audit: `prepare_world` refused to clone when `worlds/<run>` already existed, so a retry after a crash that followed the commit failed for good (a guard that becomes a latch, CLAUDE.md 4.1). It now accepts an existing clone only if it verifies and its manifest names this baseline and run; another baseline or a damaged clone is still an error. | audit suite: retry accepted, different baseline refused, tampered clone refused |
 | CL-20 | P3 / fixed 2026-10-28 | Audit: `--state` is a directory for the service but the queue database file for `dispatch` and `resolve-failure`; a directory gave an opaque SQLite error. Both are accepted now. | audit suite |
@@ -109,3 +109,73 @@ The implementation was read in full (the `cluster` package, the Kustomize bundle
 **Open, with the change required:** CL-16 (the Doom WAD path; a fresh finite Doom Job would not start), CL-17 (cooldown on the free local report), CL-18 (generation bump on takeover, part of CL-08), and the existing CL-01 to CL-13. The ones that most change what "implemented" means are CL-16, CL-03 (a file hash is not a restorable learner state) and CL-07 (the old campaign dispatcher must not run beside the new coordinator).
 
 **Honest limits of this audit.** It is a read of the code and a set of local checks. Kueue's refusal of an uncovered resource (CL-15) is taken from its documented behavior and was not observed. No image was built, no manifest was applied, no TLS handshake, network policy, GPU or provider call was exercised, and the model identifier and prices cited in ARC-009 are as reported by the earlier session and were not verified by this audit.
+
+## 8. Queue check and local reproduction, 2026-10-29
+
+**Authority:** owner asked to run the tests locally if the tasks were not already queued on `main` or recorded as fixed, and to record reproducible findings in the appropriate documents. This entry adds evidence; it does not implement fixes or replace the 2026-10-28 audit.
+
+### 8.1 Queue and fix-status check
+
+Read the live campaign status on `main` and the staged test definitions without starting, stopping or modifying any host workload. The status snapshot was updated at `2026-10-29T07:08:01Z`. It contained no cluster-specific stage. The frozen `code` tree contained no cluster suite or cluster registration in its `tests/run_all.py`. The `gov015_code` source used by the pending `gov015_verify3` stage and the `gov015_test_new` tree likewise contained neither cluster suite nor a cluster registration. `test_extras` contained no cluster suite. Thus the local contract-tier registration does not mean these tests are present in the host's staged campaign.
+
+CL-16, CL-17 and CL-18 remain open in this register, as do CL-03 and the outstanding build/delivery work in CL-02/CL-13. CL-14, CL-15, CL-19 and CL-20 remain recorded fixes; their regression checks were included in the existing suites, not treated as new implementation tasks. No campaign stages were added or changed.
+
+### 8.2 Commands and results
+
+| Command | Result | Scope |
+|---|---|---|
+| `python3 tests/infra/_cluster_infrastructure_smoke.py` | **PASS: 16 tests, 1.126 seconds** | Existing local infrastructure contracts |
+| `python3 tests/infra/_cluster_audit_smoke.py` | **PASS: 9 tests, 10.339 seconds** | Cross-file consistency and recorded audit regressions; includes a deliberate locked-ledger wait |
+| `venv/bin/python tools/probes/cluster_open_findings.py` | **FAIL: 2 assertions, 0.547 seconds** | Reproduces CL-16 and CL-17 against desired fixed behavior |
+| `python3 tools/check_docs.py` | **PASS: 93 controlled documents, 95 Markdown files** | Documentation integrity at the time of this check |
+
+The new [focused reproduction probe](../../tools/probes/cluster_open_findings.py) uses temporary files, the real configuration composer and application/worker functions. It intercepts subprocess launch and configures no model provider. No learner, game, container, cluster workload or paid API call runs. It is deliberately not added to the passing contract tier or CI: its assertions describe the intended fixed behavior and currently fail. Reuse those assertions when implementing the fixes; do not invert them to make known defects pass.
+
+### 8.3 Findings reproduced
+
+**CL-16 — confirmed locally, still open.** Composing the actual checked-in Doom configuration produces two streams with `parallel_envs.streams[*].game_cfg.rom` set to `roms/doom/freedoom2.wad`. This confirms the concrete composed key that the earlier audit left to verify. For the missing-asset preflight check, the fixture replaces those values with an absolute path to a nonexistent WAD in temporary storage and explicitly selects a fresh finite run. The worker still reaches `subprocess.Popen`; the probe intercepts that call and fails the assertion that launch should not occur. No child process is created. The fix needs both container-appropriate asset paths and validation before launching. This is not evidence of a successful or failed live Doom boot.
+
+**CL-17 — confirmed locally, still open.** A running observation at a controlled timestamp returns a local report. A subsequent `failed` observation ten minutes later returns `{"skipped": true, "reason": "cooldown_or_unchanged"}`. The assertion requiring an immediate local failure report fails. No provider is configured and the provider-call mock records zero calls. The cooldown must distinguish paid-call admission from free local reporting.
+
+**CL-18 / CL-03 — no new closure evidence.** The existing suite tests stale generation rejection and byte-level artifact integrity, but does not establish writer takeover/fencing or complete learner restoration. Reattaching with an unchanged generation is not itself a takeover test. No new production failure reproduction or save/restore experiment was attempted for these items; they remain open.
+
+**CL-02 / CL-13 — build/delivery not exercised.** Docker is still absent from the local command path. No image build, hosted CI workflow or deployment was triggered. Their closure evidence remains outstanding.
+
+### 8.4 Next action
+
+Implement CL-16 and CL-17 as separate scoped changes, make their reproduction assertions pass, rerun both existing suites, and append the resulting evidence here. Keep CL-18 and full learner continuity as distinct work; do not close them based on these passing smoke suites. This session changed only the reproduction probe and documentation, with no production code fix or host queue modification.
+
+## 9. Reproduced finding fixes and local verification, 2026-10-29
+
+**Authority and scope:** the owner requested fixes for the reproduced findings and their recording. CL-16 and CL-17 are corrected in repository code. Sections 7 and 8 retain the earlier audit and failing reproduction evidence; the current register above and this section supersede their open status for these two code defects. No host queue, live trainer, cluster resources or provider credentials were changed.
+
+### 9.1 Changes
+
+**CL-16:** `developmental_ai/cluster/configuration.py` validates the composed ViZDoom stream structure and prepares a copy with absolute container asset paths. `prepare-doom-config` maps `roms/doom/freedoom2.wad` to `/assets/doom/freedoom2.wad`, rejects traversal and absolute paths outside the selected mount, refuses to overwrite its output and prints the prepared file's SHA256. Preparation occurs before immutable ConfigMap rendering and execution-policy approval. The worker preserves those approved bytes and checks every ROM is an absolute, readable, nonempty regular file before creating the run workspace or starting the trainer. Learning options are not changed. The owner must still supply a fresh finite config, legal assets and a validated runtime.
+
+**CL-17:** gateway deduplication still skips identical envelopes, but the 30-minute paid-attempt clock no longer suppresses reports for changed evidence. A failure during that interval returns a deterministic local warning without calling the configured provider. The paid timestamp/digest survive intervening free reports and restart; the attempt is recorded before provider invocation. Old-format stamps conservatively preserve their prior cooldown. Failed state warns even if heartbeat data is absent. Budget admission, restart reconciliation and observer authority remain enforced.
+
+The five dependency-free regressions are registered in the contract runner. Cluster CI now includes both the existing audit suite and the new fixes suite, and its path filter covers all cluster smoke suites. The composed-config/CLI probe additionally requires PyYAML in the repository venv; it is an explicit local check. Hosted CI was not invoked.
+
+### 9.2 Local evidence
+
+| Command | Result | Scope |
+|---|---|---|
+| `venv/bin/python tests/infra/_cluster_infrastructure_smoke.py` | 16 passed, 1.155 s | Existing infrastructure behavior |
+| `venv/bin/python tests/infra/_cluster_audit_smoke.py` | 9 passed, 10.392 s | Cross-file consistency, ledger denial and earlier fixes |
+| `venv/bin/python tests/infra/_cluster_fixes_smoke.py` | 5 passed, 0.017 s | Path mapping/rejection, asset availability, failure without heartbeat, paid cooldown across local reports/restart using a fake provider |
+| `venv/bin/python tools/probes/cluster_open_findings.py` | 3 passed, 0.484 s | Both formerly failing reproductions; missing asset leaves no workspace; supplying it permits an intercepted launch; CLI digest and immutable ConfigMap agree; output overwrite rejected |
+
+All 33 checks passed locally. The launch interception starts no learner or game; the WAD fixture is deliberately not a playable asset. Fake-provider responses incur no API spend. These results close the reproduced code defects, not the live infrastructure acceptance gates.
+
+Documentation verification also passed: `python3 tools/doc_backlinks.py` required no generated changes; `python3 tools/check_docs.py` validated 93 controlled documents and 95 Markdown files. `git diff --check` reported no whitespace errors.
+
+### 9.3 Remaining work and owner sequence
+
+Repository work remains: CL-18/CL-08 writer fencing and takeover, CL-03 complete checkpoint restoration, CL-07 campaign admission/migration, and the other open register items. Do not enable real continuous runs or automatic takeover on the strength of these smoke checks.
+
+The owner can now follow OPS-011 for node inventory and manual Kubernetes installation, then the handoff in `deploy/kubernetes/README.md`: review/pin and build images on a Linux builder; configure retained storage, GPU integration, Kueue, identities, TLS and site network policy; render/review resources and perform live admission/network/storage checks. Keep application replicas at zero and paid access off until those prerequisites and the exclusive admission handoff are complete. Start acceptance with the infrastructure canary. For a later fresh finite Doom canary, prepare the composed config before hashing, place WADs under the assets mount and record its first-step evidence here. CL-16 live acceptance stays open until that canary succeeds. OPS-010 and ASS-021 govern backup/recovery and subsequent runtime/security acceptance.
+
+## 10. Observed on `main`, 2026-10-31 (read only, nothing changed)
+
+`kubelet.service` is enabled and fails every 10 seconds, about 350 restarts an hour, because `/var/lib/kubelet/config.yaml` does not exist: the package is installed and the node has not been initialised. It runs on the same host as the real-time campaign and adds to the journal. This is the owner's installation ([OPS-011](../operations/ops-011-owner-led-kubernetes-installation.md)), so it was left alone. Until the node is initialised: `sudo systemctl disable --now kubelet`. Also seen: `wg-quick@wg0` in the failed state since 19:45 UTC on 2026-10-31, and about 500 failed SSH logins an hour from another LAN machine using the host login, which is worth checking on that machine.

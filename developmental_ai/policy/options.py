@@ -1060,6 +1060,9 @@ class OptionExecutor:
         # every slot / not a universal run). Installed by the loop once the
         # fleet exists; see _and_stream.
         self.stream_masks: Optional[List[Optional[np.ndarray]]] = None
+        # RES-015 IMP-41/42: the loop's explore drive, `stream -> (eps, held)`, asked once per decision. None (the default) = no kwarg
+        # is passed and every record is as before.
+        self.explore_provider = None
         self.max_option_steps = int(cfg.get("max_option_steps", 25))
         self.terminate_on_spike = bool(cfg.get("terminate_on_spike", True))
         self.spike_threshold = float(cfg.get("spike_threshold", 0.9))
@@ -1289,7 +1292,7 @@ class OptionExecutor:
                             getattr(self.bank, "K", 0) or 0)), e_i)
                     a, _info = policy.select_action(
                         obs_list[e_i], feats=_feats(e_i),
-                        verify_feats=verify_feats, **_pk)
+                        verify_feats=verify_feats, **_pk, **self._explore_kw(e_i))
                     # RECORD IT (2026-09-01): this decision was made by the
                     # shared policy under a known mask, so it is on-policy
                     # experience and belongs in the rollout. See
@@ -1302,7 +1305,7 @@ class OptionExecutor:
                                  if "action_mask" in _pk else None),
                         "proprio": (None if _pro(e_i) is None
                                     else np.asarray(_pro(e_i)).copy()),
-                        "feats": _feats_np(e_i)}
+                        "feats": _feats_np(e_i), **self._isw(_info)}
                     actions.append(int(a) if int(a) < P else 0)
                     continue
                 kv = primary_kv if e_i == 0 else None
@@ -1362,7 +1365,7 @@ class OptionExecutor:
                 _pk = {"proprio": _pro(e_i)} if _pro(e_i) is not None else {}
                 a, info = policy.select_action(
                     obs_list[e_i], knowledge=kv, action_mask=mask,
-                    feats=_feats(e_i), verify_feats=verify_feats, **_pk)
+                    feats=_feats(e_i), verify_feats=verify_feats, **_pk, **self._explore_kw(e_i))
                 if int(a) >= P:
                     self.option_picks += 1
                 if a < P:
@@ -1375,7 +1378,7 @@ class OptionExecutor:
                         # Captured HERE, at the decision, because the update
                         # cannot recompute it and by close time the belief
                         # has moved on. None for every other arch.
-                        "feats": _feats_np(e_i)}
+                        "feats": _feats_np(e_i), **self._isw(info)}
                     if e_i == 0:
                         # primitive decision: recorded by the caller's store
                         # block exactly as before (tau=1)
@@ -1405,7 +1408,7 @@ class OptionExecutor:
                            else np.asarray(primary_kv).copy()),
                     "proprio": (None if _pro(e_i) is None
                                 else np.asarray(_pro(e_i)).copy()),
-                    "mask": mask.copy()}
+                    "mask": mask.copy(), **self._isw(info)}
                 if e_i == 0:
                     self._primary_primitive = None
                 else:
@@ -1809,10 +1812,19 @@ class OptionExecutor:
                         "mask": _d["mask"], "tau": rt.steps_done,
                         "outcome": outcome, "skill_id": rt.skill_id,
                         "proprio": _d.get("proprio"),
-                        "wm_err_mean": None,
+                        "wm_err_mean": None, "is_weight": _d.get("is_weight"),
                     }
                 self._close(e_i, rt, timestep, outcome)
         return closed_by_stream
+
+    def _explore_kw(self, e_i: int) -> Dict:
+        """RES-015 IMP-41/42: the drive's (eps, held) for this decision, or nothing when there is no drive (call is then as before)."""
+        return {} if self.explore_provider is None else {"explore": self.explore_provider(int(e_i))}
+
+    @staticmethod
+    def _isw(info: Dict) -> Dict:
+        """The row's importance weight, carried only when the decision was taken under the explore drive."""
+        return {"is_weight": info["is_weight"]} if "is_weight" in info else {}
 
     def observe_primary(self, reward_raw: float, done: bool,
                         mixed_reward: float, timestep: int,
@@ -1847,6 +1859,7 @@ class OptionExecutor:
             "tau": rt.steps_done, "outcome": outcome,
             "skill_id": rt.skill_id, "proprio": dec.get("proprio"),
             "wm_err_mean": (rt.err_sum / rt.err_n) if rt.err_n else None,
+            "is_weight": dec.get("is_weight"),
         }
         self._close(0, rt, timestep, outcome)
         return closed

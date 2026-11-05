@@ -1,0 +1,77 @@
+{
+ "a": "cliffwalking",
+ "b": "cliffwalking",
+ "seed": 1,
+ "leg_a": {
+  "game": "cliffwalking",
+  "size": "tiny",
+  "segs": 2,
+  "curve": [],
+  "finite": true,
+  "seconds": 44.6,
+  "steps": 800,
+  "lifetime": 800
+ },
+ "P3_falsifier": {
+  "perturbed": "world_model.pt.sensor_encoders.0.conv.0.weight[0] += 1e-6",
+  "caught": 1,
+  "pass": true
+ },
+ "P3_bit_exact": {
+  "entries": 1089,
+  "files": [
+   "curiosity.pt",
+   "curiosity_visits.pkl",
+   "dream_actor.pt",
+   "exploration_cells.pkl",
+   "familiarity.pt",
+   "glue_layer.pt",
+   "policy.pt",
+   "policy_optim.pt",
+   "progress_probes.pkl",
+   "replay_buffer/stream_0/actions.npy",
+   "replay_buffer/stream_0/dones.npy",
+   "replay_buffer/stream_0/observations.npy",
+   "replay_buffer/stream_0/priorities.npy",
+   "replay_buffer/stream_0/proprio.npy",
+   "replay_buffer/stream_0/restarts.npy",
+   "replay_buffer/stream_0/rewards.npy",
+   "replay_buffer/stream_1/actions.npy",
+   "replay_buffer/stream_1/dones.npy",
+   "replay_buffer/stream_1/observations.npy",
+   "replay_buffer/stream_1/priorities.npy",
+   "replay_buffer/stream_1/proprio.npy",
+   "replay_buffer/stream_1/restarts.npy",
+   "replay_buffer/stream_1/rewards.npy",
+   "world_model.pt"
+  ],
+  "n_differing": 0,
+  "excused_clocks": [
+   "progress_probes.pkl.state._step"
+  ],
+  "by_file_all": {},
+  "differing": [],
+  "pass": true
+ },
+ "resume_log": [],
+ "leg_b": {
+  "game": "cliffwalking",
+  "size": "tiny",
+  "segs": 1,
+  "curve": [],
+  "finite": true,
+  "seconds": 20.4,
+  "steps": 400,
+  "lifetime": 1200
+ },
+ "pass": true,
+ "cmd": "shift",
+ "seconds": 67.2,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": true,
+ "train_iters": 16
+}

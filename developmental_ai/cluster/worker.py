@@ -11,6 +11,7 @@ import time
 
 from .artifacts import commit_generation, hash_file, verify_generation
 from .contracts import canonical, validate_run
+from .configuration import preflight_doom_assets
 
 
 def execute(request, segment, generation, work, archive, config, termination):
@@ -29,20 +30,22 @@ def execute(request, segment, generation, work, archive, config, termination):
     else:
         if hash_file(config) != request["config_sha256"]:
             raise ValueError("config digest mismatch")
+        if request["environment"] == "doom":
+            import yaml
+            cfg = yaml.safe_load(Path(config).read_text())
+            preflight_doom_assets(cfg)
+            if cfg.get("lifelong", {}).get("forever"):
+                raise ValueError("finite container cannot use forever config")
+            if cfg.get("loop", {}).get("resume_components"):
+                raise ValueError("first release accepts explicitly fresh configs only")
         root = Path(work) / request["run_id"] / str(segment)
         root.mkdir(parents=True, exist_ok=False)
         if request["environment"] == "canary":
             (root / "canary.json").write_text(canonical({"segment": segment, "seed": request["seed"]}))
             time.sleep(min(request["segment_seconds"], 30))
         else:
-            # Config is precomposed and reviewed by the operator; paths are relative
-            # to this isolated run directory. No user-supplied executable/arguments.
-            import yaml
-            cfg = yaml.safe_load(Path(config).read_text())
-            if cfg.get("lifelong", {}).get("forever"):
-                raise ValueError("finite container cannot use forever config")
-            if cfg.get("loop", {}).get("resume_components"):
-                raise ValueError("first release accepts explicitly fresh configs only")
+            # Reviewed config is unchanged: ROM paths point at the asset mount;
+            # learner state paths remain relative to this isolated workspace.
             command = [sys.executable, "/app/scripts/run.py", "--config", str(config),
                        "--timesteps", str(request["steps"]), "--seed", str(request["seed"]),
                        "--out", str(root / "results")]

@@ -1,0 +1,12 @@
+apiVersion: 1
+
+# The test campaign on `main`: the PERMANENT history database (dashboard "SkyBot Tests"; ASS-013 section 20).
+# Every 5 minutes scripts/campaign_board_push.sh on `main` sends a snapshot (tools/campaign_board.py) and merges it in
+# (tools/campaign_history_merge.py): runs are added or updated, never deleted.
+datasources:
+  - name: Campaign
+    type: frser-sqlite-datasource
+    uid: campaign-board
+    isDefault: false
+    jsonData:
+      path: /data/campaign_history.db

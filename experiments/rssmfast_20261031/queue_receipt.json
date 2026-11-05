@@ -1,0 +1,41 @@
+{
+ "snapshot": "05dad1a6d09234a9a4b2ec62c88c0b54219aed18a3d5175375198e4bc13ef86f",
+ "files": 975,
+ "revision": 3,
+ "parent_manifest": "499c709d78b149ea1c2fa9810a5ded6599832830dce3f8042c6d7f8c60e0ed4b",
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/rssmfast_20261031_code",
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_rssmfast_20261031",
+ "driver_sha256": "c9301b5e56eae1a67116c9d511815d22fae5265eec0c6706eae1a17bff412f42",
+ "driver_helper_sha256": "f750c0608447c156facdd746b9b403a80c4d987a9cf0dd717e0d126386b8bd50",
+ "control_script_sha256": "b85305636f9c049c373f0fe57c0aa6ffc4dda768464c50898c2d3f7c8e16a1db",
+ "persisted_replacement_stages": 27,
+ "replacement_status_counts": {
+  "pending": 27
+ },
+ "estimated_hours": 478.08,
+ "superseded": {
+  "rssmexp_20261030": {
+   "reason": "Owner-authorized ASS-025 Amendment 1",
+   "recorded": "2026-10-31T01:37:46Z",
+   "replacement": "rssmfast_20261030",
+   "retained_pending_records": 119
+  },
+  "rssmfast_20261030": {
+   "reason": "snapshot-drift false alarm stopped it before any comparison (ASS-026 RX-20)",
+   "recorded": "2026-10-31T21:49:06Z",
+   "replacement": "rssmfast_20261031",
+   "retained_records": 26
+  }
+ },
+ "running_after_activation": {
+  "t2_rw7_motivation": {
+   "attempts": 1,
+   "pid": 962731,
+   "started": "2026-10-31T16:59:25Z",
+   "status": "running"
+  }
+ },
+ "free_GiB": 158.2,
+ "verified_utc": "2026-10-31T21:51:12Z",
+ "live_stop_rehearsal": "not performed: refused by the permission check, because it would interrupt a running workload"
+}

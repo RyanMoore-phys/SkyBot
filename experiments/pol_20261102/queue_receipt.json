@@ -1,0 +1,19 @@
+{
+ "activated_utc": "2026-11-02T06:13:08Z",
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_pol_20261102",
+ "driver_campaign_sha256_prefix": "d46048e7797ea3b0",
+ "driver_program_sha256_prefix": "9c3fab841b1fa960",
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/pol_20261102_code",
+ "manifest": "642858795edfbd7ca8a901c200d505a037ba35ead85dde545c0c6091aa5fbdfe",
+ "files": 994,
+ "parent": "lrn_20261101_code_v2",
+ "parent_manifest": "6a2a1f77fa166ebabca52b03fb1953c1572910da2942c93efc469cf3fc668789",
+ "overlays": "/workspace/experiments/campaign_20261022/pol_20261102_overlays",
+ "overlay_count": 24,
+ "previous_override_copy": "lrn_20261101c_previous_driver.conf",
+ "stages_added": 15,
+ "runnable_or_queued_hours": 78.2,
+ "running_after_activation": {"rssmfast_20261031_w2_screen": {"attempts": 1, "pid": 1362707}},
+ "left_on_host": ["campaign_20261022/pol_files.tgz", "/workspace/experiments/pol_preflight_tree", "/workspace/experiments/pol_read", "/tmp/pol_suite.log"],
+ "note": "SNAPSHOT_HASH in the snapshot holds the manifest of the first pass (c9756d55b050), written before that file was itself listed. EXPERIMENT_MANIFEST.json is the reference."
+}

@@ -128,7 +128,7 @@ configuration or default was changed.
 **Verification rule from the owner (2026-10-23): no test is run on the development machine; tests are queued on
 `main` through the campaign.** The categorical tier was run on the Mac twice while the changes were being made, before
 that instruction (it gave the first-pass numbers in the last table row of section 9.3); nothing was run locally after it.
-Every other result below is therefore **unverified until the queued stages finish**; section 9.4 says where to read them.
+Every other result below is therefore **unverified until the queued stages finish**; section 9.4 says where to read them. *(Amended by the owner on 2026-10-29: local pre-flight runs of fast suites are now allowed and recorded in [ASS-013](../assurance/ass-013-unattended-test-campaign.md) section 9; the evidence for a decision still comes from `main`.)*
 
 ### 9.1 What changed, and the issue each change solves
 
@@ -374,9 +374,36 @@ Found by reading the code and the main trees; **none of the fixes is verified ye
 
 **Queue.** `gov015_verify3` (same checks as the earlier verifications, new id).
 
+### 9.17 Result of `gov015_verify3` (2026-10-29)
+
+`gov015_verify3` ran on `main` after `t2_rw1_modulation` and ended `failed`. Record: `stages/gov015_verify3/stage.log`.
+
+- **`_context_hold`** (the WP-8 context-change fix): ALL PASS on the corrected code, and **failed on the old code as required** (the failure-before evidence stands).
+- **Categorical boundaries: 64 passed, 6 blocked, 1 failed** (9.15 had 64 / 6 / 1 with a different failure). The one red is CT-03 BND-04 and it is now a **harness** finding, not a code finding: the check ended "deliberate break `inf_instead_of_nan` went undetected (the test cannot fail)". The scenario's deliberate break substitutes `inf` for `NaN`; the controllers reject both, all eight assertions of the scenario (including the entropy-target assertion added in 9.16) pass under the break, and the harness therefore reports that the scenario cannot be made to fail by that break. So the defect the scenario guards against (WP-8 / WP-13 / RW-6 booking a non-finite loss as progress) is **not present for NaN or for inf**, and the remaining red is a badly chosen falsifier. Proposed follow-up, not made: define the break so that it disables the guard (for example patch the competence update to skip its finiteness filter) and confirm the scenario goes red then.
+- **Categorical suites cat01 to cat07: all pass** (8, 20, 8, 28, 29, 27 and 25 checks).
+- **Unit tier: ALL SUITES PASS.**
+- **Contract tier: failed**, on `_wm_anchored_cycle_smoke` (a new WP-29 suite, listed in `tests/run_all.py` by the 2026-10-29 staging; a defect of that test, corrected in GOV-019 11f). The contract tier is therefore not a clean reading of the GOV-015 code this time; the other contract suites it reports are unchanged from 9.15. A new suite added to the contract list can turn this stage red for its own reasons: the same applies to every future registration in `run_all.py`.
+
+### 9.18 BND-04 CT-03: the deliberate break redefined (2026-10-30)
+
+**Finding (9.17).** The only red of `gov015_verify3` was the harness' own check that BND-04 CT-03 "can fail": its deliberate break fed `inf` where the good run fed `NaN`, which is not a defect (the competence controller's finiteness guard, `competence.py` `update`, rejects both), so the scenario stayed green under the break.
+
+**Change** (`tests/categorical/_categorical_boundaries_smoke.py`, the scenario's `brk` and body; no code under test changed). The break is now named `competence_finiteness_guard_removed` and is a real defect: under it, only the name `math` *inside* `developmental_ai/core/competence.py` is replaced by a copy of the module whose `isfinite` is always true (the guard is gone), and the same `NaN` is fed in both runs. The test's own `math.isfinite` checks are untouched. This follows the precedent of BND-06 (9.6), whose break feeds a finite outlier because its guard moved upstream.
+
+**Verified locally as a pre-flight (ASS-013 section 9; not evidence for any decision).** (1) The failure of 9.17 reproduced locally exactly (64 passed, 6 blocked, 1 failed). (2) With the new break the good run passes (8 checks exercised) and the broken run fails **for the right reason**, read directly from the scenario: "competence's loss average became nan; competence counted the invalid measurement (n 10 -> 12)", so the harness' "break detected" is not an exception hidden by the shim. (3) The whole boundaries suite: ALL PASS, 65 checks, 6 blocked as declared, in 30 seconds.
+
+**Scheduled on `main`** as `gov015_verify4` (the same checks as `gov015_verify3`, a new id so the earlier results stay on record), staged 2026-10-30 19:08 UTC (snapshot `fe9e75344a66`). What a green `gov015_verify4` would mean: BND-04 CT-03 holds and can fail, so the categorical boundaries tier has no red left that is not a declared "blocked" item; the contract tier should also be clean now that the WP-29 suite is corrected, apart from the known cause named in 9.17.
+
+### 9.19 Fourth verification passed; the categorical chain moves to the corrected code (2026-10-31)
+
+`gov015_verify4` (finished 2026-10-30 19:59 UTC) passed: categories 2 to 7 all pass (20, 8, 28, 29, 27, 25 scenarios, none blocked or failed), the unit and contract tiers pass, and the context-hold suite fails on the old code as required. It overlapped a staging step on `main` and shows no sign of harm. With this the deliberate-break redefinition of section 9.18 is confirmed on the host.
+
+`cat_harness` failed on 2026-10-23 on the frozen old code and was never re-run, so every categorical pilot stayed blocked although the corrections pass. New stage `cat_harness2` runs the same tier on the corrected tree, and `cat_sizing`, the pilots and `cat_combined` now use `gov015_code`. **The human threshold gate `cat_thresholds_frozen` is unchanged**, so this releases about an hour of work (harness and sizing) and no pilot. The old record stays. `t2_rw6_strategy` stays blocked: it runs on the frozen code, which still holds F-24.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
 - [ASS-019](../assurance/ass-019-predictive-coding-core-comparison-protocol.md): Predictive-coding core versus the RSSM: comparison protocol
 - [GOV-016](gov-016-predictive-coding-core-plan.md): Implementation plan: predictive-coding core versus the RSSM (WP-20)
+- [GOV-020](gov-020-rssm-experiment-program.md): RSSM experiment program: all recommendations from the two reviews
 <!-- backlinks:end -->

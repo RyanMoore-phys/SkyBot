@@ -1,0 +1,235 @@
+{
+ "order": [
+  "cartpole",
+  "acrobot",
+  "mountaincar",
+  "frozenlake",
+  "cliffwalking",
+  "taxi"
+ ],
+ "seed": 2,
+ "legs": [
+  {
+   "game": "cartpole",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.8922747373580933,
+    0.005604477133601904
+   ],
+   "finite": true,
+   "seconds": 96.4,
+   "steps": 526,
+   "lifetime": 526,
+   "learning": true
+  },
+  {
+   "game": "acrobot",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.024084685370326042,
+    0.0155322952196002
+   ],
+   "finite": true,
+   "seconds": 43.9,
+   "steps": 1000,
+   "lifetime": 1526,
+   "learning": true
+  },
+  {
+   "game": "mountaincar",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.01481935940682888,
+    0.008884131908416748
+   ],
+   "finite": true,
+   "seconds": 48.6,
+   "steps": 1000,
+   "lifetime": 2526,
+   "learning": true
+  },
+  {
+   "grow": {
+    "from": "tiny",
+    "to": "small",
+    "result": "grown (exact)",
+    "verify_max_abs": {
+     "reconstruction": 9.5367431640625e-07,
+     "reward": 0.0,
+     "continue": 1.9073486328125e-06,
+     "imagined": 9.5367431640625e-07
+    },
+    "resume_in_next_game": {
+     "entries": 1344,
+     "files": [
+      "curiosity.pt",
+      "curiosity_visits.pkl",
+      "dream_actor.pt",
+      "exploration_cells.pkl",
+      "familiarity.pt",
+      "glue_layer.pt",
+      "policy.pt",
+      "policy_optim.pt",
+      "progress_probes.pkl",
+      "replay_buffer/stream_0/actions.npy",
+      "replay_buffer/stream_0/dones.npy",
+      "replay_buffer/stream_0/observations.npy",
+      "replay_buffer/stream_0/priorities.npy",
+      "replay_buffer/stream_0/proprio.npy",
+      "replay_buffer/stream_0/restarts.npy",
+      "replay_buffer/stream_0/rewards.npy",
+      "replay_buffer/stream_1/actions.npy",
+      "replay_buffer/stream_1/dones.npy",
+      "replay_buffer/stream_1/observations.npy",
+      "replay_buffer/stream_1/priorities.npy",
+      "replay_buffer/stream_1/proprio.npy",
+      "replay_buffer/stream_1/restarts.npy",
+      "replay_buffer/stream_1/rewards.npy",
+      "world_model.pt"
+     ],
+     "n_differing": 6,
+     "excused_clocks": [
+      "progress_probes.pkl.state._last_eval_step",
+      "progress_probes.pkl.state._last_success_step",
+      "progress_probes.pkl.state._last_version",
+      "progress_probes.pkl.state._step",
+      "progress_probes.pkl.state.last_event",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.event_id",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.forgetting",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.improvement",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.model_version",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.objective",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.previous_versions[0]",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.probe_ids[0]",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.probe_ids[1]",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.probe_ids[2]",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.shadow",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.standard_error",
+      "progress_probes.pkl.state.last_event<ProgressEvent>.step"
+     ],
+     "by_file_all": {
+      "policy_optim.pt": 6
+     },
+     "differing": [
+      [
+       "entry",
+       "policy_optim.pt",
+       ".state.0.exp_avg",
+       "((512, 1083), 'torch.float32', 'd747a836c0340a726b72')",
+       "((512, 1659), 'torch.float32', '1db55987e41a6b44ee6d')"
+      ],
+      [
+       "entry",
+       "policy_optim.pt",
+       ".state.0.exp_avg_sq",
+       "((512, 1083), 'torch.float32', '6b7d83a2632764436e3f')",
+       "((512, 1659), 'torch.float32', '4fc6b8769dabff7a5b1f')"
+      ],
+      [
+       "entry",
+       "policy_optim.pt",
+       ".state.12.exp_avg",
+       "((98, 610), 'torch.float32', 'b1e42fb6eec4c37e698a')",
+       "((98, 1186), 'torch.float32', '7a41a227d49ae60c9934')"
+      ],
+      [
+       "entry",
+       "policy_optim.pt",
+       ".state.12.exp_avg_sq",
+       "((98, 610), 'torch.float32', 'b1e42fb6eec4c37e698a')",
+       "((98, 1186), 'torch.float32', 'a4ee9a1552d7343f97a6')"
+      ],
+      [
+       "entry",
+       "policy_optim.pt",
+       ".state.6.exp_avg",
+       "((512, 1083), 'torch.float32', 'aa57f9c91cee9111904c')",
+       "((512, 1659), 'torch.float32', 'cb4439ce00b0b9e1718b')"
+      ],
+      [
+       "entry",
+       "policy_optim.pt",
+       ".state.6.exp_avg_sq",
+       "((512, 1083), 'torch.float32', '822f9fe52c1600b9305c')",
+       "((512, 1659), 'torch.float32', '69585df9b0249867e330')"
+      ]
+     ],
+     "pass": false
+    }
+   }
+  },
+  {
+   "game": "frozenlake",
+   "size": "small",
+   "segs": 2,
+   "curve": [
+    0.06242998689413071,
+    0.019462505355477333
+   ],
+   "finite": true,
+   "seconds": 194.2,
+   "steps": 514,
+   "lifetime": 3040,
+   "learning": true
+  },
+  {
+   "game": "cliffwalking",
+   "size": "small",
+   "segs": 2,
+   "curve": [
+    0.32040518522262573,
+    0.01537543348968029
+   ],
+   "finite": true,
+   "seconds": 64.8,
+   "steps": 800,
+   "lifetime": 3840,
+   "learning": true
+  },
+  {
+   "game": "taxi",
+   "size": "small",
+   "segs": 2,
+   "curve": [
+    0.061875633895397186,
+    0.01400155108422041
+   ],
+   "finite": true,
+   "seconds": 57.7,
+   "steps": 800,
+   "lifetime": 4640,
+   "learning": true
+  }
+ ],
+ "return": {
+  "game": "cartpole",
+  "left_at": 0.005604477133601904,
+  "on_return": 0.01651589572429657,
+  "forgetting_ratio": 2.946911073162338
+ },
+ "P4": {
+  "all_finite": true,
+  "learning_legs": 6,
+  "legs": 6,
+  "pass": true
+ },
+ "P5": {
+  "max_abs": 1.9073486328125e-06,
+  "grown": "grown (exact)",
+  "resume_in_next_game": false,
+  "pass": false
+ },
+ "pass": false,
+ "cmd": "tour",
+ "seconds": 519.4,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": true,
+ "train_iters": 16
+}

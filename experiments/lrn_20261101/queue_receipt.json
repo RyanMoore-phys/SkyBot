@@ -1,0 +1,19 @@
+{
+ "activated_utc": "2026-11-01T07:39:26Z",
+ "blocked_hours": 577.0,
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_lrn_20261101b",
+ "driver_sha256_prefix": "bc3f2f79453e0186",
+ "files": 988,
+ "held_stages": "rssmfast_20261031_(w1..w4_confirm, candidates, instrument, instrument_check, aa, aa_check, w1..w4_boot, w1..w4_behavior)",
+ "manifest": "c936a5637abee4054ecad65305b9fd4b645bfb6f34a2f1f0033ba7743d02f287",
+ "parent": "rssmfast_20261031_code",
+ "previous_override_copy": "lrn_20261101_previous_driver.conf",
+ "runnable_or_queued_hours": 49.5,
+ "running_after_activation": {
+  "t2_rw7_motivation": {
+   "pid": 1108501
+  }
+ },
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/lrn_20261101_code",
+ "stages_pending_at_activation": 10
+}

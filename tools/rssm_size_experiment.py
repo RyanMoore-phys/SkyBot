@@ -104,7 +104,7 @@ def wm_cfg() -> Dict:
     return cfg["world_model"]
 
 
-def build(size: str, image_size: int, device, core: str = "rssm", pc: dict = None):
+def build(size: str, image_size: int, device, core: str = "rssm", pc: dict = None, wm: dict = None, seed: int = 0):
     """The same constructor call the loop makes (developmental_loop.py ~612)."""
     import torch
     from developmental_ai.world_model.rssm import WorldModel
@@ -124,8 +124,8 @@ def build(size: str, image_size: int, device, core: str = "rssm", pc: dict = Non
         core, pcx["pc_learning"] = "pc", "backprop"
     elif core == "pc":
         pcx.setdefault("pc_learning", "hebbian")
-    torch.manual_seed(0)
-    m = WorldModel(
+    torch.manual_seed(seed)
+    _kw = dict(
         obs_dim=3 * image_size * image_size, action_dim=ACTION_DIM,
         stochastic_size=st, stochastic_classes=cl, deterministic_size=det,
         hidden_dim=enc, learning_rate=float(w.get("learning_rate", 3e-4)),
@@ -159,7 +159,11 @@ def build(size: str, image_size: int, device, core: str = "rssm", pc: dict = Non
         inverse_input=str(w.get("inverse_input", "latent")),
         fused_adam=bool(w.get("fused_adam", False)),
         core=core, **pcx,                       # WP-20 (GOV-016): "rssm" (default) or "pc" (hebbian / backprop)
-    ).to(device)
+    )
+    # WP-21+ (GOV-019): the arm's world_model options OVERRIDE the composed settings above (an overlay key may name an argument given explicitly
+    # here, e.g. inverse_dynamics for the 29noinv arms: passing it as a second keyword raised "multiple values", wm29_pilot 2026-10-30)
+    _kw.update(dict(wm or {}))
+    m = WorldModel(**_kw).to(device)
     m.action_shift = bool(w.get("causal_align", True))
     return m, int(w.get("batch_size", 8)), int(w.get("sequence_length", 32))
 

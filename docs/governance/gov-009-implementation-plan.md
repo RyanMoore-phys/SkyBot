@@ -1090,5 +1090,8 @@ Source: the owner, 2026-10-22, on [ASS-015](../assurance/ass-015-ab00-interim-an
 - [ASS-011](../assurance/ass-011-main-evaluation-readiness.md): Main evaluation readiness and run record
 - [GOV-012](gov-012-execution-record-gov-010.md): Execution record: relational implementation plan (GOV-010)
 - [GOV-016](gov-016-predictive-coding-core-plan.md): Implementation plan: predictive-coding core versus the RSSM (WP-20)
+- [GOV-019](gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
 - [RES-009](../research/res-009-hard-and-deferred-relationships.md): Hard and deferred relationships: lines that cannot yet be built reliably
+- [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
+- [RES-012](../research/res-012-combined-learning-hypotheses-catalogue.md): Combined catalogue of what to test, explore and fix in SkyBot's learning
 <!-- backlinks:end -->

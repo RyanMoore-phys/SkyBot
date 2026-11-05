@@ -1,0 +1,81 @@
+{
+ "P1": {
+  "pairs": 15,
+  "keys_compared": 849,
+  "differing": [],
+  "n_differing": 0,
+  "pass": true
+ },
+ "P2": {
+  "tiny": {
+   "entries": 207,
+   "files": [
+    "curiosity.pt",
+    "curiosity_visits.pkl",
+    "dream_actor.pt",
+    "exploration_cells.pkl",
+    "familiarity.pt",
+    "glue_layer.pt",
+    "policy.pt",
+    "policy_optim.pt",
+    "progress_probes.pkl",
+    "replay_buffer/stream_0/actions.npy",
+    "replay_buffer/stream_0/dones.npy",
+    "replay_buffer/stream_0/observations.npy",
+    "replay_buffer/stream_0/priorities.npy",
+    "replay_buffer/stream_0/proprio.npy",
+    "replay_buffer/stream_0/restarts.npy",
+    "replay_buffer/stream_0/rewards.npy",
+    "replay_buffer/stream_1/actions.npy",
+    "replay_buffer/stream_1/dones.npy",
+    "replay_buffer/stream_1/observations.npy",
+    "replay_buffer/stream_1/priorities.npy",
+    "replay_buffer/stream_1/proprio.npy",
+    "replay_buffer/stream_1/restarts.npy",
+    "replay_buffer/stream_1/rewards.npy",
+    "world_model.pt"
+   ],
+   "differing": {},
+   "pass": true
+  },
+  "small": {
+   "entries": 207,
+   "files": [
+    "curiosity.pt",
+    "curiosity_visits.pkl",
+    "dream_actor.pt",
+    "exploration_cells.pkl",
+    "familiarity.pt",
+    "glue_layer.pt",
+    "policy.pt",
+    "policy_optim.pt",
+    "progress_probes.pkl",
+    "replay_buffer/stream_0/actions.npy",
+    "replay_buffer/stream_0/dones.npy",
+    "replay_buffer/stream_0/observations.npy",
+    "replay_buffer/stream_0/priorities.npy",
+    "replay_buffer/stream_0/proprio.npy",
+    "replay_buffer/stream_0/restarts.npy",
+    "replay_buffer/stream_0/rewards.npy",
+    "replay_buffer/stream_1/actions.npy",
+    "replay_buffer/stream_1/dones.npy",
+    "replay_buffer/stream_1/observations.npy",
+    "replay_buffer/stream_1/priorities.npy",
+    "replay_buffer/stream_1/proprio.npy",
+    "replay_buffer/stream_1/restarts.npy",
+    "replay_buffer/stream_1/rewards.npy",
+    "world_model.pt"
+   ],
+   "differing": {},
+   "pass": true
+  }
+ },
+ "pass": true,
+ "cmd": "shapes",
+ "seconds": 150.6,
+ "image": 64,
+ "seg": 256,
+ "segs": 6,
+ "streams": 2,
+ "device": "cpu"
+}

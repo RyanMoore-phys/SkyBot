@@ -36,8 +36,9 @@ def envelope(value):
 def local_report(value):
     value = envelope(value)
     stale = value["metrics"].get("heartbeat_age_seconds")
-    status = "unknown" if stale is None else "warning" if stale > 120 or value["state"] == "failed" else "ok"
-    return {"status": status, "finding": "heartbeat stale" if stale is not None and stale > 120
+    failed = value["state"] == "failed"
+    status = "warning" if failed else "unknown" if stale is None else "warning" if stale > 120 else "ok"
+    return {"status": status, "finding": "run failed" if failed else "heartbeat stale" if stale is not None and stale > 120
             else "bounded operational metrics recorded", "uncertainty": "learning progress not assessed",
             "evidence_sha256": fingerprint(value), "source": "local"}
 

@@ -39,10 +39,13 @@ the detailed rationale.
 
 - [ARC-005](../architecture/arc-005-game-onboarding-standard.md): Game onboarding standard
 - [ARC-006](../architecture/arc-006-relation-registry.md): Relation registry
+- [ARC-010](../architecture/arc-010-target-learning-loop.md): Target structure of the learning loop
+- [ASS-029](../assurance/ass-029-brain-portability-across-environments.md): Brain portability across environments: protocol
 - [ADR-006](adr-006-streams-may-observe-one-another.md): Parallel streams may observe one another
 - [GOV-008](../governance/gov-008-human-like-learning-motivation.md): Human-like learning program: motivation, scope and change record
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
 - [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
+- [GOV-021](../governance/gov-021-learning-loop-repair-plan.md): Implementation plan: repairing SkyBot's learning loop (WP-30 to WP-61)
 - [RES-006](../research/res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
 - [RES-007](../research/res-007-hard-and-deferred-differences.md): Hard and deferred differences: what cannot yet be built reliably
 - [RES-009](../research/res-009-hard-and-deferred-relationships.md): Hard and deferred relationships: lines that cannot yet be built reliably

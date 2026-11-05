@@ -14,6 +14,7 @@ tools/eval_analyze.py; the arms come from tools/campaign_arms.py.
     python tools/campaign.py --root R resume [STAGE|all]   # clear a pause / failed stage
     python tools/campaign.py --root R gate NAME   # open a human gate (see below)
     touch R/CAMPAIGN_STOP                         # stop AFTER the current stage (never mid-run)
+    python tools/campaign.py --root R halt        # stop NOW, driver already stopped (scripts/campaign_ctl.sh stop)
 
 Design rules (each one answers a recorded failure; CLAUDE.md 4.1 guard-becomes-latch):
   * SERIAL and EXCLUSIVE. A stage starts only when no other trainer is alive on the host
@@ -42,6 +43,7 @@ NOT RUN on the host at build time; tests/campaign/_campaign_smoke.py exercises i
 """
 from __future__ import annotations
 
+import re
 import argparse
 import datetime
 import fcntl
@@ -49,12 +51,13 @@ import hashlib
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -206,6 +209,11 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     # checks again under a new id so the earlier results stay on record.
     add(id="gov015_verify3", title="GOV-015 9.16 verification (third): the same checks on the corrected BND-04 CT-03 (entropy-target scale asserted)",
         kind="cmd", cmd=["bash", "-c", ver_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.5)
+    # GOV-015 9.18 (2026-10-30): gov015_verify3 failed on ONE check, and it was the harness, not the code: the deliberate break of BND-04 CT-03 fed inf
+    # instead of NaN (no defect at all), so the scenario stayed green under it and the harness said the test could not fail. The break is now a real defect
+    # (the competence controller's finiteness guard removed). The same checks again under a new id so the earlier results stay on record.
+    add(id="gov015_verify4", title="GOV-015 9.18 verification (fourth): the same checks with the BND-04 CT-03 deliberate break redefined as the guard removed",
+        kind="cmd", cmd=["bash", "-c", ver_sh], cwd=c.root, env={}, requires=["ab00"], on_fail="continue", est_hours=0.5)
     # GOV-015 9.13: the BND-04 probe printed nothing on its first run (the scenario module takes over stdout); the tool now writes to the real
     # stdout. The contract tier is listed in full so every red suite is named. Reports only.
     diag4_sh = gov_cmd(gnew, new_body) + (f"{shlex.quote(py)} tools/gov015_bnd04_diag.py 2>&1 | grep -vE 'Warning|PyKEEN'; "
@@ -331,6 +339,104 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
         cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(n5)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
              f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(n5)}/data.npz; cd {shlex.quote(pcc)}; "
              f"{shlex.quote(py)} tools/pc_pilot2.py --data {shlex.quote(n5)}/data.npz --out {shlex.quote(n5)} --device cuda --steps 3000 --arms rssm,d_norm_c20,d_norm_c50"])
+    # GOV-019 / ASS-023 (2026-10-29): WP-21, the KL objective repair, behind five default-off switches, and the calibration measurements (stage 0).
+    # The suites run first (a defect costs minutes); the baseline measurement runs next on the UNCHANGED model and gates nothing; the pilot then
+    # trains base + five single-option arms on the SAME data and batches. The pilot's exit code (0 = an arm passed, 1 = none) licenses or not the
+    # five-seed A/B, which is NOT queued here (it needs the owner's choice of arm). Nothing requires these stages except each other.
+    wm_req = ("tests/world_model/_wm_objective_smoke.py tests/world_model/_predictive_coding_smoke.py tests/world_model/_posterior_collapse_smoke.py "
+              "tests/world_model/_growth_smoke.py tests/world_model/_pc_pilot2_smoke.py tests/infra/_config_keys_smoke.py")
+    add(id="wm21_tests", title="WP-21 suites: the objective-repair and calibration contracts, plus the PC, collapse, growth, registration and config-key suites on the snapshot",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.15)
+    # 2026-10-29: wm21_tests FAILED on `main` (GOV-019 11f): two defects of the TESTS (a one-hot asserted bit-exact; a registration check that forbade a legitimate
+    # dependency), not of the model. New id, so the failed record stays; the stages below wait for this one.
+    add(id="wm21_tests2", title="WP-21 suites, second run after the two test corrections (GOV-019 11f): objective-repair and calibration contracts, PC, collapse, growth, registration and config-key suites",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.15)
+    wb = os.path.join(c.stages, "wm_calibration_base")
+    add(id="wm_calibration_base", title="WP-21 stage 0 (ASS-023 2.3): calibration and sampling-mode measurements of the UNCHANGED baseline (measurement only; nothing gated)",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "wm21_tests2"], est_hours=0.35, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(wb)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(wb)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/wm_calibration.py --data {shlex.quote(wb)}/data.npz --out {shlex.quote(wb)} --device cuda --steps 3000"])
+    w21 = os.path.join(c.stages, "wm21_pilot")
+    add(id="wm21_pilot", title="WP-21 PILOT (ASS-023 stage 1): base vs 21a, 21b1, 21b32, 21c, 21d on fixed Doom data (tiny, 3000 steps); exit 1 = no arm passed; calibration reported and flagged",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "wm21_tests2", "wm_calibration_base"], est_hours=1.9, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(w21)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(w21)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/wm_pilot.py --data {shlex.quote(w21)}/data.npz --out {shlex.quote(w21)} --device cuda --steps 3000"])
+    # GOV-019 section 4 / ASS-023 (2026-10-29): WP-22, the JEPA-style latent-prediction target (modes aux, lead, free). Independent of WP-21 (it is
+    # compared with `base`), queued after it. Suites first; the pilot trains base + five arms on the SAME data and batches (22free_nog is the
+    # falsifier and is never gated). A pass licenses the five-seed A/B for that mode only; no A/B is queued here.
+    wm22_req = ("tests/world_model/_wm_latent_target_smoke.py tests/world_model/_wm_objective_smoke.py tests/world_model/_predictive_coding_smoke.py "
+                "tests/world_model/_posterior_collapse_smoke.py tests/world_model/_growth_smoke.py tests/world_model/_pc_pilot2_smoke.py tests/infra/_config_keys_smoke.py")
+    add(id="wm22_tests", title="WP-22 suites: the latent-target and objective contracts, plus the PC, collapse, growth, registration and config-key suites on the snapshot",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm22_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.2)
+    add(id="wm22_tests2", title="WP-22 suites, second run after the two test corrections (GOV-019 11f): the latent-target and objective contracts, PC, collapse, growth, registration and config-key suites",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm22_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.2)
+    w22 = os.path.join(c.stages, "wm22_pilot")
+    add(id="wm22_pilot", title="WP-22 PILOT (ASS-023 stage 1): base vs 22aux, 22lead3, 22lead1, 22free and the guard-off falsifier 22free_nog on fixed Doom data (tiny, 3000 steps); exit 1 = no gated arm passed",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "wm22_tests2"], est_hours=2.4, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(w22)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(w22)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/wm_pilot.py --data {shlex.quote(w22)}/data.npz --out {shlex.quote(w22)} --device cuda --steps 3000 "
+             f"--arms base,22aux,22lead3,22lead1,22free,22free_nog"])
+    # GOV-019 section 6 / ASS-023 (2026-10-29): WP-29, anchored forward-backward consistency (a reverse model trained from the REAL end state, and a loop
+    # that rolls the prior forward from the real start and walks the FROZEN reverse model back to it). Independent of WP-21 and WP-22 (it is compared with
+    # `base`), queued after them. Suites first; the pilot trains base + five arms on the SAME data and batches: 29back (the reverse model alone), 29cyc,
+    # 29cyc_unfrozen (the falsifier), and 29noinv / 29cyc_noinv (the inverse head removed, to answer whether it gets in the way). Diagnostics and the falsifier
+    # are never gated. A pass licenses the five-seed A/B for that mode only; no A/B is queued here.
+    wm29_req = ("tests/world_model/_wm_anchored_cycle_smoke.py tests/world_model/_wm_latent_target_smoke.py tests/world_model/_wm_objective_smoke.py "
+                "tests/world_model/_predictive_coding_smoke.py tests/world_model/_posterior_collapse_smoke.py tests/world_model/_growth_smoke.py "
+                "tests/world_model/_pc_pilot2_smoke.py tests/infra/_config_keys_smoke.py")
+    add(id="wm29_tests", title="WP-29 suites: the anchored-cycle contract, plus the WP-21/22 contracts and the PC, collapse, growth, registration and config-key suites on the snapshot",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm29_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.25)
+    add(id="wm29_tests2", title="WP-29 suites, second run after the three test corrections (GOV-019 11f): the anchored-cycle contract, WP-21/22 contracts, PC, collapse, growth, registration and config-key suites",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm29_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.25)
+    w29 = os.path.join(c.stages, "wm29_pilot")
+    add(id="wm29_pilot", title="WP-29 PILOT (ASS-023 stage 1): base vs 29back, 29cyc, the unfrozen falsifier 29cyc_unfrozen and the inverse-head-removed diagnostics 29noinv, 29cyc_noinv on fixed Doom data (tiny, 3000 steps)",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "wm29_tests2"], est_hours=2.4, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(w29)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(w29)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/wm_pilot.py --data {shlex.quote(w29)}/data.npz --out {shlex.quote(w29)} --device cuda --steps 3000 "
+             f"--arms base,29back,29cyc,29cyc_unfrozen,29noinv,29cyc_noinv"])
+    # 2026-10-30: wm29_pilot ran its first four arms and CRASHED at the fifth (29noinv): rssm_size_experiment.build passed inverse_dynamics twice (GOV-019 11h).
+    # Fixed (an arm's overlay now overrides the composed setting) and every arm must build (a check in _wm_objective_smoke). New ids; the first pilot's four arms
+    # stay on record. Re-runs base (the comparator) with the two arms that did not run.
+    add(id="wm29_tests3", title="WP-29 suites, third run after the pilot-build fix (GOV-019 11h): the anchored-cycle contract, WP-21/22 contracts (every pilot arm builds), PC, collapse, growth, registration and config-key suites",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm29_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.3)
+    w29b = os.path.join(c.stages, "wm29_pilot2")
+    add(id="wm29_pilot2", title="WP-29 PILOT, second part (GOV-019 11h): base vs 29noinv and 29cyc_noinv (the inverse head removed, alone and with the loop) on the same data; diagnostics, never gated",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "wm29_tests3"], est_hours=1.3, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(w29b)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(w29b)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/wm_pilot.py --data {shlex.quote(w29b)}/data.npz --out {shlex.quote(w29b)} --device cuda --steps 3000 "
+             f"--arms base,29noinv,29cyc_noinv"])
+    # GOV-019 section 6 / ASS-023 (2026-10-29): WP-28, confidence scores about the world model's own predictions, OUTPUTS ONLY (stop-gradient everywhere; nothing reads
+    # them; the policy gate, safety trigger and imagined-reward penalty were declined by the owner). Defined here; NOT yet staged on `main` (the owner asked only for the
+    # build). Judged by the measure C7, never gated, no stage 2. The pilot trains base + the two readouts on the SAME data and batches; every non-confidence metric of a
+    # confidence arm must equal base's (a first check on the instrument).
+    wm28_req = ("tests/world_model/_wm_confidence_smoke.py tests/world_model/_wm_anchored_cycle_smoke.py tests/world_model/_wm_latent_target_smoke.py "
+                "tests/world_model/_wm_objective_smoke.py tests/world_model/_predictive_coding_smoke.py tests/world_model/_posterior_collapse_smoke.py "
+                "tests/world_model/_growth_smoke.py tests/world_model/_pc_pilot2_smoke.py tests/infra/_config_keys_smoke.py")
+    add(id="wm28_tests", title="WP-28 suites: the confidence contract (outputs only), plus the WP-21/22/29 contracts and the PC, collapse, growth, registration and config-key suites on the snapshot",
+        kind="cmd", cmd=["bash", "-c", pc_sh(wm28_req, False)], cwd=c.root, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.3)
+    w28 = os.path.join(c.stages, "wm28_pilot")
+    add(id="wm28_pilot", title="WP-28 PILOT (ASS-023 stage 1): base vs conf_ens and conf_err on fixed Doom data (tiny, 3000 steps); the confidence scores are judged by C7 and never gated",
+        kind="cmd", on_fail="continue", requires=["pc_snapshot", "wm28_tests"], est_hours=1.4, cwd=pcc, env={"PYTHONPATH": pcc},
+        cmd=["bash", "-c", f"set -e; mkdir -p {shlex.quote(w28)}; src={shlex.quote(os.path.join(c.stages, 'pc_pilot', 'data.npz'))}; "
+             f"[ -f \"$src\" ] || {{ echo 'the first pilot data is missing'; exit 3; }}; cp -n \"$src\" {shlex.quote(w28)}/data.npz; cd {shlex.quote(pcc)}; "
+             f"{shlex.quote(py)} tools/wm_pilot.py --data {shlex.quote(w28)}/data.npz --out {shlex.quote(w28)} --device cuda --steps 3000 "
+             f"--arms base,conf_ens,conf_err"])
+    # ASS-024 (2026-10-30): the descriptive re-scoring of the finished A/Bs from the logs the runs keep (kills, items, deaths, exits, a few mechanism measures), paired
+    # by seed and judged against the A/A noise of identical arms. Reports only: no claim, no gate, nothing requires it. Run now over what is finished, and again after
+    # the last T2 so the later stages are included. Read-only on the stage directories.
+    desc_dir = os.path.join(c.analysis, "descriptive")
+    desc_cmd = ["bash", "-c", f"set -e; mkdir -p {shlex.quote(desc_dir)}; cd {shlex.quote(pcc)}; "
+                f"python3 tools/descriptive_counts.py report --campaign {shlex.quote(c.stages)} --aa {shlex.quote(os.path.join(c.ab00_root, 'runs'))} "
+                f"--out {shlex.quote(desc_dir)}/report.md --json {shlex.quote(desc_dir)}/report.json"]
+    add(id="an_descriptive", title="ASS-024: descriptive counts of every finished T1/T2 (kills, items, deaths, exits, mechanism), paired by seed against the A/A noise (reports only)",
+        kind="cmd", cmd=desc_cmd, cwd=pcc, env={}, requires=["pc_snapshot"], on_fail="continue", est_hours=0.05)
+    add(id="an_descriptive_final", title="ASS-024: the same report again after the last T2 analysis (includes rw4, rw5, rw7)",
+        kind="cmd", cmd=desc_cmd, cwd=pcc, env={}, requires=["pc_snapshot", "an_t2_rw7_motivation"], on_fail="continue", est_hours=0.05)
     ev("t1_wp20_pc_core", "T1 WP-20 wp20_pc_core: RSSM vs predictive coding, both on the snapshot (5 seeds each)",
        [("baseline", "-"), ("changed", os.path.join(c.overlays, "wp20_pc_core.yaml"))], [1, 2, 3, 4, 5],
        ["pc_pilot", "pc_boot_check"], 10.0, code_root=pcc)
@@ -378,10 +484,19 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
         on_fail="continue", requires=["tests_unit"], est_hours=0.5,
         needs_glob=(("tests/_categorical_*_smoke.py", "tests/categorical/_categorical_*_smoke.py"),
                     "CS-1/CS-2 harness not built (no tests/_categorical_*_smoke.py or tests/categorical/_categorical_*_smoke.py; GOV-013 4)"))
+    # 2026-10-31: `cat_harness` failed on 2026-10-23 on the frozen OLD code and was never re-run, so the whole chain stayed blocked
+    # although GOV-015's corrections pass (gov015_verify4). The harness and everything after it now run on the corrected tree. The
+    # human threshold gate is unchanged, so this releases about an hour of work and no pilot.
+    harness2 = gov_cmd(gnew, new_body) + (f"export CATEGORICAL_OUT={shlex.quote(os.path.join(c.stages, 'cat_harness2', 'records'))}; "
+                                          f"{shlex.quote(py)} tests/run_all.py categorical; exit $?")
+    add(id="cat_harness2", title="Categorical deterministic contracts CT-01..08 and boundaries BND-01..07, on the corrected code (GOV-015)",
+        kind="cmd", cmd=["bash", "-c", harness2], cwd=c.root, env={}, on_fail="continue", requires=["tests_unit"], est_hours=0.5,
+        needs_glob=(("tests/_categorical_*_smoke.py", "tests/categorical/_categorical_*_smoke.py"),
+                    "CS-1/CS-2 harness not built (no tests/_categorical_*_smoke.py or tests/categorical/_categorical_*_smoke.py; GOV-013 4)"))
     add(id="cat_sizing", title="Independent sizing pilot (baseline, 20 min, seed 99, resources sampled)",
-        kind="cmd", cmd=["bash", os.path.join(code, "tools/eval_run.sh"), "source", "sizing_s99", "99", "-",
-                         "doom", "20"], cwd=code, requires=["cat_harness"], est_hours=0.4, sample=True,
-        env={"EVAL_EXP": os.path.join(c.stages, "cat_sizing"), "EVAL_CODE": code, "EVAL_VENV": c.venv})
+        kind="cmd", cmd=["bash", os.path.join(gov, "tools/eval_run.sh"), "source", "sizing_s99", "99", "-",
+                         "doom", "20"], cwd=gov, requires=["cat_harness2"], est_hours=0.4, sample=True,
+        env={"EVAL_EXP": os.path.join(c.stages, "cat_sizing"), "EVAL_CODE": gov, "EVAL_VENV": c.venv})
     add(id="cat_thresholds_frozen", title="HUMAN GATE: freeze ASS-012 resource/latency thresholds from the sizing pilot",
         kind="gate", gate="cat_thresholds_frozen", requires=["cat_sizing"])
     for cat in arms_mod.CATEGORIES:
@@ -390,13 +505,13 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
             ov = "-" if variant == "baseline" else os.path.join(c.overlays, f"{cat}.yaml")
             add(id=sid, title=f"Categorical operational pilot {cat} {variant} (20 min, seed 100)",
                 kind="cmd", sample=True, requires=["cat_thresholds_frozen"], est_hours=0.35,
-                cmd=["bash", os.path.join(code, "tools/eval_run.sh"), "source", f"{cat}_{variant}_s100",
-                     "100", ov, "doom", "20"], cwd=code,
-                env={"EVAL_EXP": os.path.join(c.stages, sid), "EVAL_CODE": code, "EVAL_VENV": c.venv})
+                cmd=["bash", os.path.join(gov, "tools/eval_run.sh"), "source", f"{cat}_{variant}_s100",
+                     "100", ov, "doom", "20"], cwd=gov,
+                env={"EVAL_EXP": os.path.join(c.stages, sid), "EVAL_CODE": gov, "EVAL_VENV": c.venv})
     comb = os.path.join(c.overlays, "combined.yaml")
     ev("cat_combined", "Categorical combined operational run (seeds 101-103, 40/20)",
        [("combined", comb)], [101, 102, 103],
-       [x["id"] for x in S if x["id"].startswith("pilot_")], 3.0)
+       [x["id"] for x in S if x["id"].startswith("pilot_")], 3.0, code_root=gov)
     # 5. shared baseline + every T1 (block) A/B
     ev("ab_baseline", "Shared baseline for T1/T2 (5 seeds)", [("baseline", "-")], [1, 2, 3, 4, 5],
        ["ab00"], 5.0)
@@ -433,7 +548,41 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
         if i == "t1_wp6_diversity":                       # also gated by the live coverage check (GOV-014 item C)
             st["requires"] = st["requires"] + ["wp6_coverage_check"]
             st["boot_arms"] = st["boot_arms"] + ["wp6_coverage"]
+    # New corrective work uses its own immutable code tree. Insert before the
+    # old world-model work; next_stage still reattaches a running stage first.
+    from wm_followup import stages as followup_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == "wm21_tests")
+    S[position:position] = followup_stages(c)
+    # 2026-10-31: the short checks that prove the program can run go first; its long waves go after everything already queued.
+    from rssm_efficient_program import stages as rssm_experiment_stages
+    program = rssm_experiment_stages(c)
+    position = next(i for i, stage in enumerate(S) if stage["id"] == "wm21_tests")
+    S[position:position] = [stage for stage in program if stage.get("early")]
+    S.extend(stage for stage in program if not stage.get("early"))
+    # GOV-021 section 11 (owner, 2026-11-01): the ladder's short checks and diagnostics run before the screens; its reading of their checkpoints after.
+    from learning_ladder_program import stages as ladder_stages
+    ladder = ladder_stages(c)
+    position = next(i for i, stage in enumerate(S) if stage["id"] == "rssmfast_20261031_w1_screen")
+    S[position:position] = [stage for stage in ladder if not stage.get("after_screens")]
+    S.extend(stage for stage in ladder if stage.get("after_screens"))
+    # RES-015 (owner, 2026-11-02): the policy questions decide what to build next, so they run before the remaining world-model screens.
+    from policy_bench_program import BEFORE_STAGE, stages as policy_bench_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == BEFORE_STAGE)
+    S[position:position] = policy_bench_stages(c)
+    # ASS-029/030, GOV-022 (owner, 2026-11-04): brain portability on main and the lifelong memory; a few CPU hours, right after
+    # the stage that was running when they were queued.
+    from portability_program import AFTER_STAGE as PORT_AFTER, stages as portability_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == PORT_AFTER) + 1
+    S[position:position] = portability_stages(c)
+    # ADR-010, ASS-028 3.4 (owner, 2026-11-01): `start` must be safe. The screens run; what follows them does not, until a new record
+    # releases it: confirmations score a baseline WP-35 may replace, and everything else needs a first_exit that has never fired.
+    for stage in S:
+        if HELD_STAGES.match(stage["id"]):
+            stage["blocked"] = "held by ADR-010 and ASS-028 section 3.4; released only by a superseding record"
     return S
+
+
+HELD_STAGES = re.compile(r"^rssmfast_20261031_(w\d_confirm|candidates|instrument|instrument_check|aa|aa_check|w\d_boot|w\d_behavior)$")
 
 
 class Cfg:
@@ -515,6 +664,28 @@ class Campaign:
             d = {"created": now(), "code_hash": None, "paused": None, "stages": {}}
         for s in self.stages:
             d["stages"].setdefault(s["id"], {"status": "pending", "attempts": 0})
+        current = next((s["id"].split("_contracts")[0] for s in self.stages
+                        if s["id"].startswith("rssmfast_") and s["id"].endswith("_contracts")), None)
+        if current:
+            superseded = {k: v for k, v in d["stages"].items() if k.startswith("rssmexp_20261030_")}
+            if superseded:
+                if any(v["status"] != "pending" for v in superseded.values()):
+                    raise SystemExit("RSSM schedule replacement requires the original program to be entirely unstarted")
+                d.setdefault("superseded_programs", {}).setdefault("rssmexp_20261030", {
+                    "replacement": current, "reason": "Owner-authorized ASS-025 Amendment 1",
+                    "recorded": now(), "retained_pending_records": len(superseded)})
+            # Revision 2 stopped on a false alarm before any comparison (ASS-026 RX-20). Its records stay; only a program whose
+            # comparisons never started may be replaced, so no result can have chosen the replacement.
+            if current != "rssmfast_20261030":
+                earlier = {k: v for k, v in d["stages"].items() if k.startswith("rssmfast_20261030_")}
+                started = [k for k, v in earlier.items() if v["status"] != "pending"
+                           and not k.endswith(("_contracts", "_data", "_data_check", "_concurrency", "_candidates", "_report"))]
+                if started:
+                    raise SystemExit(f"RSSM schedule replacement refused: comparisons already started ({started[:3]})")
+                if earlier:
+                    d.setdefault("superseded_programs", {}).setdefault("rssmfast_20261030", {
+                        "replacement": current, "reason": "snapshot-drift false alarm stopped it before any comparison (ASS-026 RX-20)",
+                        "recorded": now(), "retained_records": len(earlier)})
         return d
 
     def save(self) -> None:
@@ -662,11 +833,13 @@ class Campaign:
                 continue
             if only is not None and name not in only:
                 continue
+            os.sync()       # what the run just copied into results/ must be on disk before anything is deleted (ASS-026 RX-21)
             for sub in ("devai", os.path.join("snap_source_end", "logs")):
                 p = os.path.join(rd, sub)
                 if os.path.islink(p):
                     os.unlink(p)
                 elif os.path.isdir(p):
+                    self._stop_supervisors_under(p)
                     freed += sum(f.stat(follow_symlinks=False).st_size for f in Path(p).rglob("*") if f.is_file())
                     shutil.rmtree(p, ignore_errors=True)
             self.compress_logs(os.path.join(rd, "results"))
@@ -693,12 +866,208 @@ class Campaign:
                 if n != f.stat().st_size:
                     gz.unlink()
                     continue
+                # 2026-10-28 03:00:10: this removed the originals 2 s before a power cut, with the .gz still only in the page cache;
+                # t1_wp12_peers changed_s5 lost both logs (zero bytes). Reading it back proves nothing about the disk: sync first.
+                Campaign._fsync_path(str(gz))
+                Campaign._fsync_path(str(gz.parent))
                 saved += f.stat().st_size - gz.stat().st_size
                 f.unlink()
             except OSError:
                 if gz.exists():
                     gz.unlink()
         return saved
+
+    @staticmethod
+    def _fsync_path(path: str) -> None:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    # ---- run supervisors (Linux /proc; none are found elsewhere)
+    @staticmethod
+    def _cwd_of(pid: int) -> Optional[str]:
+        try:
+            return os.readlink(f"/proc/{pid}/cwd")
+        except OSError:
+            return None
+
+    def _pids_matching(self, pattern: str) -> List[Tuple[int, str]]:
+        r = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
+        out: List[Tuple[int, str]] = []
+        for p in r.stdout.split():
+            cwd = self._cwd_of(int(p)) if p.isdigit() and int(p) != os.getpid() else None
+            if cwd:
+                out.append((int(p), cwd))
+        return out
+
+    def _supervisors(self) -> List[Tuple[int, str]]:
+        return self._pids_matching("^bash scripts/supervise_skybot[.]sh")
+
+    def _trainers(self) -> List[Tuple[int, str]]:
+        return self._pids_matching(TRAINER_PAT)
+
+    @staticmethod
+    def _under(cwd: str, base: str) -> bool:
+        return cwd.split(" (deleted)")[0].startswith(base.rstrip(os.sep) + os.sep)
+
+    def _stop_supervisors_under(self, path: str) -> None:
+        """A supervisor notices its STOP file on a poll. If the run directory is deleted first it can never see it and loops
+        forever in a deleted directory (found 2026-10-31: two of them, alive since 28 and 29 Oct)."""
+        for pid, cwd in self._supervisors():
+            if cwd == path or self._under(cwd, path):
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+
+    def reap_stale_supervisors(self) -> int:
+        n = 0
+        for pid, cwd in self._supervisors():
+            if cwd.endswith(" (deleted)") and self._under(cwd, self.c.root):
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                    n += 1
+                    self.log(f"REAPED supervisor {pid}: its run directory no longer exists ({cwd})")
+                except OSError:
+                    pass
+        return n
+
+    # ---- deliberate stop and start (owner, 2026-10-31; scripts/campaign_ctl.sh, ASS-013 section 14)
+    def halt_path(self) -> str:
+        return os.path.join(self.c.root, "CAMPAIGN_HALT.json")
+
+    def stop_path(self) -> str:
+        return os.path.join(self.c.root, "CAMPAIGN_STOP")
+
+    @staticmethod
+    def _group_alive(pid: int) -> bool:
+        try:
+            os.killpg(pid, 0)
+            return True
+        except OSError:
+            return False
+
+    def halt(self, wait_s: float = 900.0, poll: float = 5.0) -> int:
+        """Stop the current stage now and free the GPU. The driver must already be stopped. An owner's stop is an interruption,
+        not a crash: it costs the interrupted seed or worker its progress, never its retry, and it decides nothing."""
+        lockf = open(os.path.join(self.c.root, "campaign.lock"), "w")
+        try:
+            fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("the campaign driver is still running; stop it first (scripts/campaign_ctl.sh stop does both)")
+            return 2
+        Path(self.stop_path()).touch()
+        running = [sid for sid, v in self.state["stages"].items() if v["status"] == "running"]
+        rec = json.load(open(self.halt_path())) if self.valid_json(self.halt_path()) else {"at": time.time(), "stages": []}
+        rec["stages"] = sorted(set(rec["stages"]) | set(running))
+        self.atomic_write(self.halt_path(), json.dumps(rec, indent=1))
+        groups = [self.st(sid).get("pid") for sid in running if self.st(sid).get("pid")]
+        for pgid in groups:
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+                self.log(f"HALT  stopped the stage process group {pgid}")
+            except OSError:
+                pass
+        supervisors = [(pid, cwd) for pid, cwd in self._supervisors() if self._under(cwd, self.c.root)]
+        for _, cwd in supervisors:
+            if not cwd.endswith(" (deleted)"):
+                os.makedirs(os.path.join(cwd, "runlogs"), exist_ok=True)
+                Path(cwd, "runlogs", "STOP").touch()
+        self.reap_stale_supervisors()
+
+        def busy() -> bool:
+            return (any(self._group_alive(g) for g in groups)
+                    or any(self._under(cwd, self.c.root) for _, cwd in self._supervisors() + self._trainers()))
+        t_end = time.time() + wait_s
+        while busy() and time.time() < t_end:
+            time.sleep(poll)
+        if busy():
+            # The trainer normally saves and exits in about 200 s. Past the limit its seed is being repeated anyway.
+            for g in groups:
+                try:
+                    os.killpg(g, signal.SIGKILL)
+                except OSError:
+                    pass
+            for pid, cwd in self._trainers() + self._supervisors():
+                if self._under(cwd, self.c.root):
+                    self.log(f"HALT  process {pid} did not stop in {wait_s:.0f} s; sending SIGTERM")
+                    try:
+                        os.kill(pid, signal.SIGTERM)
+                    except OSError:
+                        pass
+            t_end = time.time() + 60.0
+            while busy() and time.time() < t_end:
+                time.sleep(min(poll, 5.0))
+        still = busy()
+        self._repair_halted(rec)
+        self.log(f"HALT  owner stop complete; stages interrupted: {rec['stages'] or 'none'}"
+                 + ("; SOME PROCESSES ARE STILL ALIVE, see `campaign_ctl.sh status`" if still else ""))
+        self.write_status()
+        return 1 if still else 0
+
+    def _repair_stage(self, s: Dict[str, Any], note: Dict[str, Any]) -> List[str]:
+        """Make one interrupted stage safe to re-enter. A run in progress restarts from the beginning of its seed with its attempt
+        count unchanged (ASS-013 7). A worker that did not finish loses its receipt, so it starts again instead of reading as an
+        interrupted, failed comparison; the program's refusal to retry a FAILED or crashed worker is untouched."""
+        hits: List[str] = []
+        base = s["root"] if s["kind"] == "eval" and s.get("root") else self.stage_dir(s["id"])
+        for sp in sorted(Path(base).rglob("eval_state.json")):
+            if not self.valid_json(str(sp)):
+                continue
+            d = json.load(open(sp))
+            changed = False
+            for rid, r in d.get("runs", {}).items():
+                ip = r.get("in_progress")
+                if ip:
+                    r["in_progress"] = None
+                    r["phase_done"] = []
+                    r.setdefault("interruptions", []).append({"phase": ip.get("phase"), "started": ip.get("t"), **note})
+                    changed = True
+                    hits.append(rid)
+            if changed:
+                self.atomic_write(str(sp), json.dumps(d, indent=1, sort_keys=True))
+        for proc in sorted(Path(base).rglob("process.json")):
+            if (proc.parent / "complete.json").exists():
+                continue
+            try:
+                worker = int(json.load(open(proc)).get("pid", 0))
+            except (OSError, ValueError):
+                worker = 0
+            if worker and self.pid_alive(worker):
+                continue
+            proc.rename(proc.with_name(f"process.interrupted.{int(time.time())}.json"))
+            with open(proc.parent / "interruptions.jsonl", "a") as f:
+                f.write(json.dumps(note) + "\n")
+            hits.append(str(proc.parent.relative_to(base)))
+        return hits
+
+    def _repair_halted(self, rec: Dict[str, Any]) -> None:
+        for sid in rec["stages"]:
+            s = self.by_id.get(sid)
+            if s is None or self.st(sid)["status"] != "running":
+                continue
+            hits = self._repair_stage(s, {"kind": "owner_stop", "at": rec["at"]})
+            st = self.st(sid)
+            st.update(status="pending", pid=None, attempts=max(0, st.get("attempts", 0) - 1))
+            self.log(f"HALT  {sid} returned to the queue; restarted from the beginning: {hits or 'the stage itself'}")
+        self.save()
+
+    def _resume_after_halt(self) -> None:
+        """Time stopped by the owner does not count against a stage's own resource budget."""
+        rec = json.load(open(self.halt_path()))
+        self._repair_halted(rec)
+        paused = max(0.0, time.time() - float(rec["at"]))
+        for sid in rec["stages"]:
+            if sid not in self.by_id:
+                continue
+            for b in sorted(Path(self.stage_dir(sid)).rglob("budget.json")):
+                d = json.load(open(b))
+                d["started"] = float(d["started"]) + paused
+                self.atomic_write(str(b), json.dumps(d))
+        os.remove(self.halt_path())
+        self.log(f"START after an owner stop of {paused / 3600:.2f} h; stages re-entered: {rec['stages'] or 'none'}")
 
     # ---- power loss and reboot
     @staticmethod
@@ -771,6 +1140,7 @@ class Campaign:
     def sweep(self) -> int:
         """Prune every finished run in every stage root (AB-00 included)."""
         freed = 0
+        self.reap_stale_supervisors()
         self.backup_eval_states()
         for s in self.stages:
             root = s.get("root")
@@ -830,6 +1200,9 @@ class Campaign:
         self.set(sid, status=status, ended=now(), rc=rc, pid=None)
         self.log(f"END   {sid}: {status} (rc={rc})")
         if status == "failed":
+            lost = self._dependents(sid)
+            if lost:
+                self.log(f"BLOCKS {sid} failed and blocks {len(lost)} stages ({sum(self.by_id[x]['est_hours'] for x in lost):.1f} h): {self._last_log_line(sid)}")
             if self.st(sid)["attempts"] < 2 and s["kind"] == "eval":
                 self.log(f"RETRY {sid} once (same state, same seeds: the runner resumes)")
                 self.set(sid, status="pending")
@@ -945,8 +1318,29 @@ class Campaign:
         with open(os.path.join(out, "analyze.log"), "a") as f:
             f.write(f"$ {' '.join(cmp_cmd)}\n{p.stdout}{p.stderr}\n")
         ok = p.returncode == 0 and rc_all == 0
-        self.set(sid, status="done" if ok else "failed", ended=now(), rc=p.returncode)
-        self.log(f"ANALYZE {sid}: {'record written' if ok else 'incomplete (see analyze.log)'}")
+        # ASS-024 (2026-10-30): every T1 and T2 record came back with NO scored seed ("no scorable checkpoint") while the stage read `done`, and nobody opened the
+        # records for a week. A record with no scored seed is now flagged EMPTY in the log and in CAMPAIGN_STATUS.md. The stage stays `done` (the runs are intact
+        # and the descriptive counts are in their logs: tools/descriptive_counts.py); it is only no longer silent.
+        empty = False
+        record_error = None
+        try:
+            with open(os.path.join(out, "record.json")) as record_file:
+                rec = json.load(record_file)
+            if not isinstance(rec, dict) or not isinstance(rec.get("seeds"), list) or not isinstance(rec.get("per_seed"), list):
+                raise ValueError("analysis record requires seeds and per_seed lists")
+            scored = rec["per_seed"]
+            if (any(not isinstance(row, dict) or "seed" not in row for row in scored)
+                    or [row["seed"] for row in scored] != rec["seeds"]):
+                raise ValueError("analysis record seed details disagree with scored seeds")
+            empty = not scored
+        except (OSError, ValueError) as error:
+            record_error = str(error)
+            ok = False
+        self.set(sid, status="done" if ok else "failed", ended=now(), rc=0 if ok else (p.returncode or 1),
+                 empty=bool(ok and empty), record_error=record_error)
+        self.log(f"ANALYZE {sid}: {'record written' if ok else 'incomplete (see analyze.log)'}"
+                 + (f" - invalid result record: {record_error}" if record_error else "")
+                 + (" - EMPTY: no seed scored, so no claim is possible from this record (ASS-024); read tools/descriptive_counts.py's report" if ok and empty else ""))
 
     # ---- loop
     def sleep(self, seconds: float) -> bool:
@@ -977,9 +1371,17 @@ class Campaign:
             self.log("another campaign driver holds the lock; exiting")
             return 0
         self.log(f"RUN   campaign root {self.c.root} (code {self.state['code_hash'][:12]})")
+        if self.valid_json(self.halt_path()) and not os.path.exists(self.stop_path()):
+            self._resume_after_halt()
+        boot = self.host_boot_time()
         for sid, v in self.state["stages"].items():     # a stage left 'running' by a reboot re-enters
             if v["status"] == "running" and not self.pid_alive(v.get("pid"), sid):
                 self.log(f"RECOVER {sid}: was running, process gone; it re-enters (the runner resumes its state)")
+                # This host has restarted abruptly every 2 to 3 days (ASS-026 RX-22). Without this, a cut during a model wave would
+                # read as an interrupted worker and mark the feature incomplete for good.
+                s = self.by_id.get(sid)
+                if s is not None and s["kind"] == "cmd" and boot and self._epoch(v.get("started")) < boot:
+                    self._repair_stage(s, {"kind": "host_restart", "at": boot})
                 v["status"] = "pending"
         self.save()
         self.repair_after_reboot()
@@ -1009,18 +1411,77 @@ class Campaign:
             return 0
 
     # ---- report
+    @staticmethod
+    def _epoch(stamp: Optional[str]) -> float:
+        try:
+            return datetime.datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+        except ValueError:
+            return float("inf")
+
+    def _dependents(self, sid: str) -> List[str]:
+        """Stages that cannot run because `sid` failed, directly or through another stage."""
+        lost: List[str] = []
+        seen = {sid}
+        grew = True
+        while grew:
+            grew = False
+            for s in self.stages:
+                if s["id"] not in seen and self.st(s["id"])["status"] not in TERMINAL and seen & set(s["requires"]):
+                    seen.add(s["id"])
+                    lost.append(s["id"])
+                    grew = True
+        return lost
+
+    def _last_log_line(self, sid: str) -> str:
+        try:
+            with open(os.path.join(self.c.stages, sid, "stage.log"), "rb") as f:
+                f.seek(0, 2)
+                f.seek(max(0, f.tell() - 4096))
+                lines = [ln.strip() for ln in f.read().decode(errors="replace").splitlines() if ln.strip()]
+            return lines[-1][:200] if lines else "(empty log)"
+        except OSError:
+            return "(no log)"
+
+    def blocking_failures(self) -> List[str]:
+        """Every failed stage that still holds other work back, with its cause. On 2026-10-31 a false alarm stopped a 477-hour
+        program and the only trace was a table row among 170; the estimate above it still counted those hours as remaining."""
+        out: List[str] = []
+        for s in self.stages:
+            st = self.st(s["id"])
+            lost = self._dependents(s["id"]) if st["status"] == "failed" else []
+            if lost:
+                kind = {3: "gate decision or stop", 4: "INFRASTRUCTURE FAULT, not a result"}.get(st.get("rc"), "failed")
+                out.append(f"| {s['id']} | {kind} (rc={st.get('rc')}) | {len(lost)} | {sum(self.by_id[x]['est_hours'] for x in lost):.1f} | {self._last_log_line(s['id'])} |")
+        return out
+
     def write_status(self) -> None:
         rows = []
-        tot = 0.0
+        active = blocked = 0.0
+        classes = []
         for s in self.stages:
             cl = self.classify(s)
-            tot += s["est_hours"] if cl not in OK + ("failed", "skipped") else 0.0
+            classes.append(cl)
+            if cl == "blocked":
+                blocked += s["est_hours"]
+            elif cl not in OK + ("failed", "skipped"):
+                active += s["est_hours"]
             why = self.block_reason(s) if cl == "blocked" else (
                 f"gate `{s['gate']}`" if cl == "waiting-human" else "")
             rows.append(f"| {s['id']} | {cl} | {s['est_hours']:g} | {s['title']}{' - ' + why if why else ''} |")
-        txt = (f"# Campaign status\n\nUpdated {now()}. Remaining estimate {tot:.1f} host-hours "
-               f"(includes blocked stages: that is the work they carry once unblocked).\n\n"
-               "| stage | state | est. h | what |\n|---|---|---|---|\n" + "\n".join(rows) + "\n")
+        txt = f"# Campaign status\n\nUpdated {now()}. Runnable or queued: {active:.1f} host-hours. Blocked: {blocked:.1f} host-hours (will not run until the cause is fixed).\n\n"
+        if os.path.exists(self.stop_path()):
+            txt += "**STOPPED by the owner.** Nothing new starts until `campaign_ctl.sh start`.\n\n"
+        if not any(cl in ("runnable", "queued", "waiting-human") for cl in classes):
+            txt += "**NOTHING LEFT TO RUN.** The queue has ended; the blocked stages below need a decision or a fix.\n\n"
+        failures = self.blocking_failures()
+        if failures:
+            txt += ("**FAILED STAGES HOLDING WORK BACK**\n\n| stage | meaning | stages blocked | hours blocked | last log line |\n"
+                    "|---|---|---|---|---|\n" + "\n".join(failures) + "\n\n")
+        txt += "| stage | state | est. h | what |\n|---|---|---|---|\n" + "\n".join(rows) + "\n"
+        empties = [s["id"] for s in self.stages if self.st(s["id"]).get("empty")]
+        if empties:
+            txt += (f"\n**EMPTY ANALYSES ({len(empties)}):** {', '.join(empties)} - these records scored no seed, so they support no claim "
+                    "(ASS-024); the runs' descriptive counts are in `analysis/descriptive/`.\n")
         if self.state.get("paused"):
             txt += f"\n**PAUSED** on `{self.state['paused']['stage']}` ({self.state['paused']['reason']}). " \
                    f"Clear with `campaign.py resume {self.state['paused']['stage']}`.\n"
@@ -1051,7 +1512,7 @@ def main(argv=None) -> int:
     ap.add_argument("--min-free-gb", type=float, default=30.0, help="pause before a stage if less is free (after pruning)")
     ap.add_argument("--sweep-every", type=float, default=600.0, help="seconds between prune/compress sweeps while waiting")
     ap.add_argument("--accept-code-change", action="store_true")
-    ap.add_argument("cmd", nargs="?", default="plan", choices=["plan", "run", "status", "resume", "gate"])
+    ap.add_argument("cmd", nargs="?", default="plan", choices=["plan", "run", "status", "resume", "gate", "halt"])
     ap.add_argument("arg", nargs="?", default="all")
     a = ap.parse_args(argv)
     cfg = Cfg(a)
@@ -1066,6 +1527,8 @@ def main(argv=None) -> int:
     if a.cmd == "resume":
         camp.resume(a.arg)
         return 0
+    if a.cmd == "halt":
+        return camp.halt()
     return camp.run()
 
 

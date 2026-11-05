@@ -54,6 +54,12 @@ CFG = os.path.join("configs", "minecraft_skybot.yaml")
 # Keys the loop reads that are DELIBERATELY absent from the live config.
 # Each needs a reason. Anything not here and not in the YAML is a typo.
 OPTIONAL = {
+    "explore": "universal-brain block (core/explore_drive.py, RES-015 IMP-41/42); absent = off, no drive, "
+               "no kwarg, every PPO row weight 1",
+    "life_value": "universal-brain block (core/life_value.py, RES-015 IMP-44/45); absent = off, no head, "
+                  "no pain, no fear",
+    "diagnostic": "universal-brain block (core/diagnostic.py, ADR-011); absent = an ordinary run, "
+                  "which is what every kept brain must be",
     "realtime_credit": "universal-brain block (core/realtime_credit.py); absent = "
                        "off, which keeps the legacy brain and synchronous "
                        "games byte-identical",

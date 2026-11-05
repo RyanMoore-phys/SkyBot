@@ -95,7 +95,9 @@ services:
       # The SQLite datasource is a community plugin; without this Grafana
       # starts fine and every panel is empty, which reads like "no data" when
       # it is actually "no datasource".
-      GF_INSTALL_PLUGINS: frser-sqlite-datasource
+      # marcusolsson-calendar-panel (Business Calendar) draws the SkyBot Tests calendar. PINNED to 3.9.1: 4.2.4 needs
+      # Grafana >= 12.3 and this image is 11.1.0 (2026-11-04).
+      GF_INSTALL_PLUGINS: frser-sqlite-datasource,marcusolsson-calendar-panel 3.9.1,volkovlabs-form-panel 5.1.0
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-skybot}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:

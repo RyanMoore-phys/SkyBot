@@ -267,7 +267,7 @@ def distill_stub(masked, min_w, eff=1.0):
     class _WM:
         rssm = _RSSM()
 
-        def observe_sequence(self, o, a, p=None):
+        def observe_sequence(self, o, a, p=None, elapsed=None):
             b, l = o.shape[:2]
             return ({"h": torch.randn(b, l, 8, generator=g),
                      "z": torch.randn(b, l, 4, generator=g)}, {})

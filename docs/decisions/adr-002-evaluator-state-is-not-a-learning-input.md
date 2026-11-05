@@ -43,14 +43,20 @@ decision context.
 - [ASS-006](../assurance/ass-006-realtime-action-lag-incident.md): Real-time action-lag incident (2026-10-18)
 - [ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md): Adaptability evaluation protocol (the program's main metric)
 - [ASS-012](../assurance/ass-012-categorical-system-testing-protocol.md): Categorical system testing protocol
+- [ASS-027](../assurance/ass-027-learning-ladder-protocol.md): Learning ladder: measures, gates, predictions and proposed instrument
+- [ASS-029](../assurance/ass-029-brain-portability-across-environments.md): Brain portability across environments: protocol
 - [ADR-006](adr-006-streams-may-observe-one-another.md): Parallel streams may observe one another
 - [ADR-008](adr-008-cluster-orchestration-and-observer-boundary.md): Cluster orchestration and read-only AIOps boundary
+- [ADR-011](adr-011-innate-capacities-and-diagnostic-reward.md): What built-in capacity is allowed under "learned, not declared", and the diagnostic reward exception
 - [GOV-008](../governance/gov-008-human-like-learning-motivation.md): Human-like learning program: motivation, scope and change record
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program
 - [GOV-010](../governance/gov-010-relational-implementation-plan.md): Relational implementation plan: connecting the learning blocks as the map does
 - [GOV-014](../governance/gov-014-corrective-plan-after-ab00.md): Corrective plan after the AB-00 interim analysis: source diversity, intrinsic-signal repairs and a fresh control
 - [GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md): Corrective plan for the categorical-harness findings and the host contract-tier failures
 - [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
+- [GOV-019](../governance/gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
+- [GOV-021](../governance/gov-021-learning-loop-repair-plan.md): Implementation plan: repairing SkyBot's learning loop (WP-30 to WP-61)
 - [RES-006](../research/res-006-human-like-learning-gap-analysis.md): Human-like learning gap analysis: SkyBot against the AI-counterpart learning map
 - [RES-009](../research/res-009-hard-and-deferred-relationships.md): Hard and deferred relationships: lines that cannot yet be built reliably
+- [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
 <!-- backlinks:end -->

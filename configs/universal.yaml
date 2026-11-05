@@ -91,6 +91,13 @@ curiosity:
     cluster_distance: 0.0
     cap_share: 0.0
     cap_floor: 0.002
+    # RES-015 IMP-39 (owner, 2026-11-02), BUILT UNTESTED: `persistent` keeps the views across deaths, resets and rewinds (oldest out
+    # at `capacity`), so a later life is paid for going further than the last. `life` = clear at every life boundary, as always.
+    memory: life
+  # RES-015 IMP-40 (owner, 2026-11-02), BUILT UNTESTED, OFF: NGU's lifelong multiplier on the episodic bonus, from the agent's own view
+  # (curiosity/lifelong_novelty.py). Slowly turns a place known over many lives DOWN (m_min < 1) and the never-seen up.
+  lifelong:
+    enabled: false
   # Information gain: pays for the part of the world model's surprise that the
   # agent's own action explains (curiosity/action_surprise.py). 0 = off.
   # agency = KL(post||action-averaged prior) - KL(post||prior(a)), in nats.
@@ -424,6 +431,20 @@ adaptive_optim:
     lr_boost: 1.5
     entropy_boost: 1.3
 
+# WP-33 (GOV-021, ADR-011 clause 3): a diagnostic arm, whose brain is discarded. enabled needs a label; random_policy plays uniformly over valid actions;
+# evaluator reward goes under `_games: {doom: {game: {diagnostic_reward: ...}}}` in that arm's overlay. core/diagnostic.py refuses any of it outside
+# such an arm, on the live root, or resuming into a kept brain. BUILT, UNTESTED.
+diagnostic:
+  enabled: false
+  random_policy: false
+
+# RES-015 IMP-41/42 (owner, 2026-11-02), BUILT UNTESTED, OFF: the explore drive (core/explore_drive.py). `boredom`: when this stream's
+# novelty pay stays far below its own baseline, act closer to random the longer it lasts; `surprise`: an imagination probe far above
+# the stream's own history starts a short near-random burst. The reward is never raised. trigger `shifted` is the matched control.
+# Same in every game: it reads only the agent's own novelty pay and imagination bonus. Quote "off": unquoted, YAML reads False.
+explore:
+  mode: "off"
+
 peer_observation:
   enabled: false
   window: 8
@@ -505,8 +526,47 @@ consolidation:
     old_after: 0.5          # "old" = age above this fraction of the span
 
 world_model:
+  # GOV-020 / ASS-025: exactly one isolated RSSM experiment; no default change.
+  experimental: null
   recon_reduction: sum
   inverse_input: embed
+  # LIFELONG MEMORY (owner, 2026-11-04; GOV-022, ASS-030, RES-016; world_model/lifelong_memory.py). DEFAULT OFF: no thread,
+  # no file, every batch from the RAM ring as before. The ring keeps ~45 min per stream on `main`; this keeps the whole life.
+  # Five parts, each its own switch: (1) a lossless compressed store on disk, (2) tiers + a share of every batch from it,
+  # (3) reservoir retention, (4) informative retention, (5) a latent archive of what the store evicts.
+  lifelong_memory:
+    enabled: false
+    dir: brain_universal/lifelong_memory   # brain state: never wiped, mirrored with the brain
+    max_gb: 50.0             # disk budget of the pixel store (main has ~137 GB free; 20 GB is always left free)
+    min_free_gb: 20.0        # below this free space nothing is written (re-checked at every chunk)
+    chunk_len: 64            # consecutive rows of one stream per stored chunk (a restart ends a chunk)
+    min_len: 33              # shorter chunks are not stored (a training window is 32)
+    level: 3                 # zlib level; frames are delta-coded along time first (lossless)
+    retention: reservoir     # fifo (the control) | reservoir (every moment equally likely) | spaced (dense recent, sparse old)
+    spaced_unit: 8           # spaced: band b holds ages [unit*(2^b - 1), unit*(2^(b+1) - 1)) chunks
+    long_fraction: 0.25      # share of each world-model batch drawn from the store (the rest from the ring)
+    min_chunks: 16           # no mixing until the store holds this many chunks
+    cache_chunks: 32         # decoded chunks kept in RAM for sampling
+    writer_queue: 64         # chunks waiting to be written; when full a chunk is dropped and counted (the ring has it)
+    seed: 0
+    informative:
+      enabled: false         # part 4: of `candidates` victims proposed by the retention, the least informative goes
+      candidates: 4
+      dedup_sample: 256      # residents compared for uniqueness
+      repeat_radius: 0.05    # once full, a chunk this close to a resident (x the median nearest distance) is not written
+    latent_archive:
+      enabled: false         # part 5: evicted chunks are encoded into posterior codes and rehearsed (dynamics only)
+      max_gb: 2.0
+      retention: reservoir
+      every: 4               # one rehearsal step per this many world-model steps
+      batch: 8
+      weight: 1.0
+      pending_max: 256       # evicted chunks waiting for encoding; beyond it the oldest is dropped and counted
+      consolidate_per_block: 8
+      probes: 8              # pinned pixel chunks re-encoded to measure how far the codes have drifted
+      probe_every_blocks: 4
+      probe_history: 16
+      agreement_floor: 0.5   # an archived entry whose codes agree less than this with today's is retired
   # WP-20 (GOV-016): the latent core. rssm = the amortised posterior (today's model). pc = predictive coding:
   # the posterior is refined for pc_iters energy-descent steps (docs/research/res-010-predictive-coding-core.md).
   # Both are kept until the WP-20 comparison (T1 wp20_pc_core) decides. Growth refuses core: pc.
@@ -522,6 +582,60 @@ world_model:
   pc_hebbian_iters: 6
   # GOV-016 11f: divide the generative head's target (the encoder's own embedding) by its running RMS. Off = as before.
   pc_target_norm: false
+  # WP-21 (GOV-019, ADR-009, RES-011 M-1 to M-4): KL objective repair. EVERY value below is today's model; each is its own
+  # switch and its own pilot arm. kl_dyn_floor none = no free-nats floor on the term that trains the PRIOR; kl_rep_floor
+  # frame = ONE floor (kl_rep_free_nats, nats per frame) on the posterior term instead of 0.1 per categorical; unimix > 0
+  # mixes that fraction of uniform into every categorical (not with core: pc); z_sampler st_probs = a categorical draw
+  # with the probabilities' gradient instead of gumbel_softmax. Not recorded as promoted: nothing here has been run.
+  kl_dyn_floor: perfeature
+  kl_rep_floor: perfeature
+  kl_rep_free_nats: 0.1
+  unimix: 0.0
+  z_sampler: gumbel
+  # WP-22 (GOV-019 section 4, ADR-009, RES-011 4.1): a JEPA-style latent-prediction target inside the RSSM. mode off = the model before WP-22
+  # (no module, no keys). aux = beside the pixel loss; lead = pixel loss at pixel_weight; free = no pixel term in the training signal (the
+  # decoder becomes a detached, still-trained probe). anticollapse false is the pilot's falsifier arm. Not combined with core: pc. Growth
+  # refuses it. BUILT, UNTESTED.
+  latent_target:
+    mode: "off"          # quoted: an unquoted off is the boolean False in YAML 1.1 (the parser accepts both)
+    horizons: [1, 4, 16]
+    ema: 0.996
+    weight: 1.0
+    var_weight: 1.0
+    cov_weight: 0.05
+    var_floor: 0.5
+    pixel_weight: 1.0
+    anticollapse: true
+    predictor_hidden: 256
+  # WP-29 (GOV-019 section 6, ADR-009, RES-011 4.7): anchored forward-backward consistency. back = a reverse model trained from the REAL end state
+  # (affects nothing else); cycle = back + a loop that rolls the prior forward k steps from the real start state, then walks the (frozen) reverse model
+  # back to the real start. freeze_backward false is the pilot's falsifier arm. Not combined with core: pc. Growth refuses it. BUILT, UNTESTED.
+  anchored_cycle:
+    mode: "off"          # quoted: an unquoted off is the boolean False in YAML 1.1 (the parser accepts both)
+    horizons: [4]
+    back_weight: 1.0
+    cycle_weight: 1.0
+    hidden: 256
+    freeze_backward: true
+  # WP-28 (GOV-019 section 6, ADR-009 clause 9, RES-011 7a): confidence scores about the world model's own predictions, OUTPUTS ONLY. ens = K extra prior heads
+  # whose disagreement is the score; err = a head that predicts the prior's own one-step error; both = the two. Stop-gradient everywhere: nothing it computes
+  # reaches the model, and nothing (policy, curiosity, reward, dreams, replay) reads it. Using a score for anything needs a superseding record. Growth refuses
+  # it. BUILT, UNTESTED.
+  confidence:
+    mode: "off"          # quoted: an unquoted off is the boolean False in YAML 1.1 (the parser accepts both)
+    heads: 4
+    bootstrap: 0.5
+    hidden: 128
+    weight: 1.0
+    err_floor: 0.001
+  # WP-35 (GOV-021, RES-013 section 1): the price of a nat in the KL. mode off = today's loss. fixed = dyn_scale and rep_scale per nat of a per-frame sum,
+  # with free_nats per frame on both terms; target = a bounded controller on rep_scale toward target_nats. Growth refuses it. BUILT, UNTESTED.
+  rate:
+    mode: "off"          # quoted: an unquoted off is the boolean False in YAML 1.1 (the parser accepts both)
+  # WP-36 (GOV-021, RES-013 section 2): how dream, prospection and imagination-curiosity rollouts draw z. default = today's eval-mode argmax;
+  # stochastic = a sample, which is what stochastic imagination requires. BUILT, UNTESTED.
+  imagination:
+    sampling: default
   # REPLAY CEILING, NOW TRUE (2026-10-18). The budget used to ignore each
   # stream's first block and the proprio column, so the base "2 GB" let
   # tiny x 8 hold 5.6 GB -- the replay every Stage C arm trained with. Now
@@ -592,9 +706,18 @@ policy:
   # with its own state — 7 of 8 rows at tiny x 8 are scout rows
   # (_scout_mixed_reward; ASS-003 docs/assurance/ass-003-policy-learning.md)
   scouts_same_reward: true
+  # WP-30 (ASS-027 M-07, M-08): split-half preference agreement and pre-fit explained variance, once per update. Measurement only. BUILT, UNTESTED.
+  telemetry:
+    split_half: false
 dream_training:
   distill_min_weight: 0.05       # Adam cancels eff_w; below this, no step
   distill_masked: true           # distil over executable primitives only
+  # WP-36 (GOV-021, RES-012 FIX-01): fixed = the 6-nat gate, today; quantile = the stream's own recent KL (opens by construction).
+  # distill_measure_only: compute and report the distillation loss, take no step. BUILT, UNTESTED.
+  trust_mode: fixed
+  trust_quantile: 0.5
+  trust_window: 4096
+  distill_measure_only: false
 skill_bank:
   storage_dir: ./brain_universal/skill_bank
 infra:
@@ -605,6 +728,12 @@ infra:
   # the engine's position cell (info.world.cell) — no engine read in the
   # universal brain's reward (CLAUDE.md §10). Legacy default: engine.
   farm_key: view
+  # WP-31 (GOV-021): host sampling every segment and cProfile on the named segments, into the run log. Measurement only. BUILT, UNTESTED.
+  profile_detail:
+    enabled: false
+    segments: [4, 12]
+    sample_s: 2.0
+    top: 40
   # WORLD-MODEL SIZE x STREAM COUNT (infra/autoscaler.py, 2026-10-17).
   # RECOMMENDS ONLY — one `infra/autoscale:` line per segment and
   # brain_universal/infra/autoscale.json; nothing grows or shrinks the model

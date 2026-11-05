@@ -1,0 +1,49 @@
+{
+ "held": "frozenlake",
+ "seed": 1,
+ "toured": {
+  "game": "frozenlake",
+  "size": "tiny",
+  "segs": 2,
+  "curve": [
+   0.06677409261465073,
+   0.06515799462795258
+  ],
+  "finite": true,
+  "seconds": 180.9,
+  "steps": 512,
+  "lifetime": 4630,
+  "auc": 0.06596604362130165
+ },
+ "fresh": {
+  "game": "frozenlake",
+  "size": "tiny",
+  "segs": 2,
+  "curve": [
+   0.7823356986045837,
+   0.0011032563634216785
+  ],
+  "finite": true,
+  "seconds": 62.7,
+  "steps": 528,
+  "lifetime": 528,
+  "auc": 0.3917194774840027
+ },
+ "P6": {
+  "auc_toured": 0.06596604362130165,
+  "auc_fresh": 0.3917194774840027,
+  "first_toured": 0.06677409261465073,
+  "first_fresh": 0.7823356986045837,
+  "toured_better": true
+ },
+ "pass": true,
+ "cmd": "transfer",
+ "seconds": 604.0,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": true,
+ "train_iters": 16
+}

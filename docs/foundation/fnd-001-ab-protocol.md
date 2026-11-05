@@ -141,6 +141,9 @@ has to come from isolated instances.
 ## Referenced by
 
 - [ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md): Adaptability evaluation protocol (the program's main metric)
+- [ASS-023](../assurance/ass-023-world-model-changes-pilot-and-ab-protocol.md): World-model objective and structure changes: pilot and A/B protocol
+- [ASS-024](../assurance/ass-024-descriptive-rescoring-of-completed-ab-runs.md): Descriptive re-scoring of the completed A/Bs, and why their checkpoint records are empty
+- [ASS-027](../assurance/ass-027-learning-ladder-protocol.md): Learning ladder: measures, gates, predictions and proposed instrument
 - [FND-002](fnd-002-assumptions.md): Assumption register (Stage 1)
 - [FND-003](fnd-003-baseline-audit.md): Baseline audit (Stage 1, item 1) — 2026-10-03
 - [FND-004](fnd-004-experience-reconciliation.md): Experience stores: reconciliation (Stage 5, item 1)

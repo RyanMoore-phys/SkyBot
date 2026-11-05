@@ -428,6 +428,7 @@ Operating it: `docs/operations/ops-005-operations.md`, "Game depot". Contracts:
 
 - [ARC-002](arc-002-flow-maps.md): Developmental AI — current flow maps (the real organism)
 - [ARC-005](arc-005-game-onboarding-standard.md): Game onboarding standard
+- [ASS-029](../assurance/ass-029-brain-portability-across-environments.md): Brain portability across environments: protocol
 - [ADR-001](../decisions/adr-001-shared-universal-brain.md): One shared brain for universal games
 - [GOV-005](../governance/gov-005-claims-evidence-register.md): Claims and evidence register
 - [ADR-003](../legacy/decisions/adr-003-preserve-legacy-brain-isolation.md): Preserve legacy brain isolation

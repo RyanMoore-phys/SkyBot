@@ -1,0 +1,24 @@
+# Acrobot-v1 from its rendered picture only, for the brain-portability tests (ASS-029). Not offered for real runs:
+# it lives outside configs/games/, and the harness composes it with --games-dir configs/games/gym.
+game:
+  name: acrobot
+  env_name: Gym-Acrobot-v1
+  backend: plugin
+  adapter: developmental_ai.environments.gym_pixels:GymPixelsAdapter
+  gym_id: Acrobot-v1
+  max_episode_steps: 500
+  timing: synchronous
+  streams: 2
+  audio:
+    enabled: false
+    sample_rate: 22050
+  controller:
+  - {}
+  - A0: 1
+  - A1: 1
+  - A2: 1
+  install:
+    pip:
+    - gymnasium[classic-control,toy-text]
+    note: small gym game, played from pixels (ASS-029)
+primary: {}

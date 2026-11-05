@@ -20,6 +20,7 @@ Reference: Hafner et al., "Mastering Diverse Domains through World Models" (2023
   - Key insight: symlog predictions + fixed hyperparameters across all domains
 """
 
+import contextlib
 import math
 
 import torch
@@ -113,6 +114,8 @@ def twohot_decode(logits: torch.Tensor, bins: torch.Tensor) -> torch.Tensor:
 # but use continuous probabilities for backpropagation.
 
 class StraightThroughCategorical(nn.Module):
+    force_sampling = None      # WP-36: None | True | False; see RSSM.sampling()
+
     """
     Samples from a categorical distribution but passes gradients through
     as if we used the soft probabilities. This lets the model be discrete
@@ -124,6 +127,20 @@ class StraightThroughCategorical(nn.Module):
         super().__init__()
         self.num_categoricals = num_categoricals
         self.num_classes = num_classes
+        # WP-21 (GOV-019 section 3, RES-011 M-3/M-4). Both default to today's behaviour; with the defaults forward() runs the
+        # original lines below untouched (tests/world_model/_wm_objective_smoke.py asserts the off-state is bit-identical).
+        #   mode   "gumbel"   : gumbel_softmax(hard=True) (today)
+        #          "st_probs" : a categorical draw whose gradient is that of the probabilities, z = onehot + p - sg[p]
+        #   unimix 0.0 (off)  : mix this fraction of uniform into every categorical, p~ = (1-e) p + e / K
+        self.mode = "gumbel"
+        self.unimix = 0.0
+
+    def mixed_probs(self, logits: torch.Tensor) -> torch.Tensor:
+        """softmax(logits) with `unimix` of uniform mixed in (identity when unimix is 0). Shape of `logits`: (..., K)."""
+        p = F.softmax(logits.float(), dim=-1)
+        if self.unimix > 0.0:
+            p = (1.0 - self.unimix) * p + self.unimix / p.shape[-1]
+        return p
 
     def forward(self, logits: torch.Tensor) -> torch.Tensor:
         """
@@ -135,8 +152,31 @@ class StraightThroughCategorical(nn.Module):
         """
         batch_size = logits.shape[0]
         logits = logits.view(batch_size, self.num_categoricals, self.num_classes)
+        # WP-36 (GOV-021, RES-012 FIX-02): None = the module's train/eval mode decides, as before. RSSM.sampling() sets it explicitly,
+        # because every dream consumer calls world_model.eval() first and eval means argmax: imagination never sampled.
+        _sample = self.training if self.force_sampling is None else self.force_sampling
+        if getattr(self,"_coupled",False):
+            probs=self.mixed_probs(logits)
+            u=torch.rand((1,self.num_categoricals,self.num_classes),device=logits.device).clamp_(1e-6,1-1e-6)
+            noisy=torch.log(probs)-torch.log(-torch.log(u))
+            hard=F.one_hot(noisy.argmax(-1),self.num_classes).to(probs.dtype)
+            soft=probs if self.mode=="st_probs" else F.softmax(noisy,-1)
+            return (hard+soft-soft.detach()).reshape(batch_size,-1).to(logits.dtype)
 
-        if self.training:
+        if self.mode != "gumbel" or self.unimix > 0.0:
+            probs = self.mixed_probs(logits)
+            if _sample and self.mode == "st_probs":
+                idx = torch.multinomial(probs.reshape(-1, self.num_classes), 1).view(batch_size, self.num_categoricals)
+                hard = F.one_hot(idx, self.num_classes).to(probs.dtype)
+                result = hard + probs - probs.detach()
+            elif _sample:
+                result = F.gumbel_softmax(torch.log(probs), tau=1.0, hard=True, dim=-1)
+            else:
+                hard = F.one_hot(torch.argmax(probs, dim=-1), self.num_classes).to(probs.dtype)
+                result = hard + probs - probs.detach()
+            return result.to(logits.dtype).view(batch_size, -1)
+
+        if _sample:
             # Gumbel-softmax with hard=True ALREADY applies the straight-through
             # estimator internally (returns y_hard - y_soft.detach() + y_soft).
             # Do not add a second ST on top — that sums two Jacobians into the
@@ -283,13 +323,18 @@ class RSSM(nn.Module):
 
         # --- Categorical sampler for stochastic state ---
         self.categorical = StraightThroughCategorical(stochastic_size, stochastic_classes)
+        self.experiment = None
 
     def initial_state(self, batch_size: int, device: torch.device) -> Dict[str, torch.Tensor]:
         """Create a blank initial state (all zeros) for the start of an episode."""
-        return {
+        state = {
             "h": torch.zeros(batch_size, self.deterministic_size, device=device),
             "z": torch.zeros(batch_size, self.stoch_dim, device=device),
         }
+        if self.experiment is not None and self.experiment.name=="elapsed_time":
+            import time
+            state['_observed_at']=torch.full((batch_size,),time.monotonic(),device=device,dtype=torch.float64)
+        return state
 
     def observe_step(
         self,
@@ -308,6 +353,13 @@ class RSSM(nn.Module):
             model_info: Contains prior/posterior logits for computing KL loss
         """
         # Step 1: Update deterministic state using GRU
+        _observed_at=None
+        if self.experiment is not None and self.experiment.name=="elapsed_time" and self.experiment.elapsed is None:
+            import time
+            _observed_at=time.monotonic()
+            if '_observed_at' not in prev_state:
+                raise ValueError('real-time observation requires its preceding observation timestamp')
+            self.experiment.elapsed=(_observed_at-prev_state['_observed_at']).to(device=action.device,dtype=action.dtype)
         # With FiLM: action multiplicatively modulates z, then z feeds the GRU.
         # Without FiLM: original concatenation [z, action] feeds the GRU.
         if self.film is not None:
@@ -315,16 +367,35 @@ class RSSM(nn.Module):
         else:
             gru_input = self.gru_input_proj(torch.cat([prev_state["z"], action], dim=-1))
         h = self.gru_norm(self.gru(gru_input, prev_state["h"]))
+        if self.experiment is not None:
+            h = self.experiment.transition(self, prev_state, action, h)
 
         # Step 2: Compute PRIOR — what the model expected (before seeing observation)
         prior_logits = self.prior_net(h)
-        prior_z = self.categorical(prior_logits)
+        if self.experiment is not None and self.experiment.name=="dependent_prior":
+            prior_z,_=self.prior_net.sample(h,self.categorical)
+        else:
+            prior_z = (None if self.experiment is not None and self.experiment.name == "skip_prior_sample"
+                       else self.categorical(prior_logits))
 
         # Step 3: Compute POSTERIOR — what actually happened (using real observation)
-        posterior_logits = self.posterior_net(torch.cat([h, observation], dim=-1))
+        posterior_logits = (self.experiment.posterior(self, h, observation, prior_logits)
+                            if self.experiment is not None else self.posterior_net(torch.cat([h, observation], dim=-1)))
         posterior_z = self.categorical(posterior_logits)
+        if self.experiment is not None and self.experiment.name == "dependent_prior":
+            prior_logits = self.prior_net.conditional_logits(h, posterior_z)
+        if self.experiment is not None and self.experiment.name == "plasticity" and self.training:
+            with torch.no_grad():
+                hidden = self.prior_net[2](self.prior_net[1](self.prior_net[0](h)))
+                self.experiment.utilization.lerp_(hidden.detach().abs().mean(0), .01)
+                self.experiment.probe_h=h.detach()[:64]
 
         posterior_state = {"h": h, "z": posterior_z}
+        if _observed_at is not None:
+            posterior_state['_observed_at']=torch.full((len(action),),_observed_at,device=action.device,dtype=torch.float64)
+            posterior_state['elapsed']=self.experiment.elapsed
+            with torch.no_grad():self.experiment.forecast_duration.copy_(self.experiment.elapsed.mean())
+            self.experiment.elapsed=None
         model_info = {
             "prior_logits": prior_logits,
             "posterior_logits": posterior_logits,
@@ -394,12 +465,34 @@ class RSSM(nn.Module):
             gru_input = self.gru_input_proj(base_input)
 
         h = self.gru_norm(self.gru(gru_input, prev_state["h"]))
+        if self.experiment is not None:
+            h = self.experiment.transition(self, prev_state, action, h)
 
         # Only the prior is available (no observation to form posterior)
-        prior_logits = self.prior_net(h)
-        prior_z = self.categorical(prior_logits)
+        if self.experiment is not None and self.experiment.name == "dependent_prior":
+            prior_z, prior_logits = self.prior_net.sample(h, self.categorical)
+        else:
+            prior_logits = self.prior_net(h)
+            prior_z = self.categorical(prior_logits)
 
-        return {"h": h, "z": prior_z}
+        result={"h": h, "z": prior_z}
+        if self.experiment is not None and self.experiment.name=="elapsed_time" and 'elapsed' in prev_state:
+            result['elapsed']=prev_state['elapsed']  # explicitly planned equal-duration continuation
+        return result
+
+    @contextlib.contextmanager
+    def sampling(self, mode: Optional[str] = None):
+        """WP-36 (GOV-021, RES-013 section 2). Scoped choice of how z is drawn, whatever the module's train/eval mode:
+        "stochastic" draws a sample, "mode" takes the argmax, None or "default" leaves today's rule (sample only in training). Restores on exit,
+        also after an exception. Eval mode changes nothing else here: the RSSM holds LayerNorm, never batch norm."""
+        if mode not in (None, "default", "stochastic", "mode"):
+            raise ValueError(f"sampling mode must be default|stochastic|mode, got {mode!r}")
+        old = self.categorical.force_sampling
+        self.categorical.force_sampling = {"stochastic": True, "mode": False}.get(mode)
+        try:
+            yield self
+        finally:
+            self.categorical.force_sampling = old
 
     def get_latent(self, state: Dict[str, torch.Tensor]) -> torch.Tensor:
         """Concatenate h and z into a single latent vector for downstream use."""
@@ -410,6 +503,60 @@ class RSSM(nn.Module):
         """Total dimension of the latent state (h + z)."""
         return self.deterministic_size + self.stoch_dim
 
+    # WP-21 (GOV-019 section 3): the KL objective's options. The class defaults are today's objective; WorldModel calls
+    # configure_objective() with the config. perfeature = the original clamp of 0.1 nats on each categorical.
+    kl_dyn_floor = "perfeature"        # "perfeature" (today) | "none"  (RES-011 M-1)
+    kl_rep_floor = "perfeature"        # "perfeature" (today) | "frame" (RES-011 M-2)
+    kl_rep_free_nats = 0.1             # the floor: per categorical (perfeature) or per frame, summed over categoricals (frame)
+
+    def configure_objective(self, kl_dyn_floor: str = "perfeature", kl_rep_floor: str = "perfeature",
+                            kl_rep_free_nats: float = 0.1, unimix: float = 0.0, z_sampler: str = "gumbel") -> None:
+        if kl_dyn_floor not in ("perfeature", "none"):
+            raise ValueError(f"kl_dyn_floor must be perfeature|none, got {kl_dyn_floor!r}")
+        if kl_rep_floor not in ("perfeature", "frame"):
+            raise ValueError(f"kl_rep_floor must be perfeature|frame, got {kl_rep_floor!r}")
+        if z_sampler not in ("gumbel", "st_probs"):
+            raise ValueError(f"z_sampler must be gumbel|st_probs, got {z_sampler!r}")
+        if not (0.0 <= float(unimix) < 1.0):
+            raise ValueError(f"unimix must be in [0, 1), got {unimix!r}")
+        if float(kl_rep_free_nats) < 0.0:
+            raise ValueError("kl_rep_free_nats must be >= 0")
+        self.kl_dyn_floor, self.kl_rep_floor = kl_dyn_floor, kl_rep_floor
+        self.kl_rep_free_nats = float(kl_rep_free_nats)
+        self.categorical.mode, self.categorical.unimix = z_sampler, float(unimix)
+
+    @property
+    def unimix(self) -> float:
+        return float(self.categorical.unimix)
+
+    def _legacy_objective(self) -> bool:
+        return (self.kl_dyn_floor == "perfeature" and self.kl_rep_floor == "perfeature"
+                and self.categorical.unimix <= 0.0 and self.kl_rep_free_nats == 0.1)
+
+    def _compute_kl_loss_options(self, prior_logits: torch.Tensor, posterior_logits: torch.Tensor) -> torch.Tensor:
+        """The WP-21 form (GOV-019 section 3). The weights 1.0 : 0.1 are unchanged and the result is the MEAN over the
+        categoricals (the sum over them divided by their number), so the overall kl_scale keeps its meaning and the
+        arms differ in the named option only. Dynamics term: no floor ("none") or the per-categorical clamp of 0.1.
+        Representation term: per-categorical clamp of `kl_rep_free_nats`, or ONE clamp of `kl_rep_free_nats` nats on
+        the per-frame sum ("frame")."""
+        b = prior_logits.shape[0]
+        S, C = self.stochastic_size, self.stochastic_classes
+        pri = self.categorical.mixed_probs(prior_logits.view(b, S, C))
+        pos = self.categorical.mixed_probs(posterior_logits.view(b, S, C))
+        eps = 0.0 if self.categorical.unimix > 0.0 else 1e-8        # unimix bounds the log; the legacy epsilon only without it
+        lp, lq = torch.log(pri + eps), torch.log(pos + eps)
+        dyn_i = (pos.detach() * (lq.detach() - lp)).sum(dim=-1)      # (B, S)  KL(sg[q] || p)
+        rep_i = (pos * (lq - lp.detach())).sum(dim=-1)               # (B, S)  KL(q || sg[p])
+        if self.kl_dyn_floor == "none":
+            dyn = dyn_i.mean()
+        else:
+            dyn = torch.clamp(dyn_i, min=0.1).mean()
+        if self.kl_rep_floor == "frame":
+            rep = torch.clamp(rep_i.sum(dim=-1), min=self.kl_rep_free_nats).mean() / S
+        else:
+            rep = torch.clamp(rep_i, min=self.kl_rep_free_nats).mean()
+        return 1.0 * dyn + 0.1 * rep
+
     def compute_kl_loss(
         self,
         prior_logits: torch.Tensor,
@@ -417,6 +564,9 @@ class RSSM(nn.Module):
     ) -> torch.Tensor:
         """
         DreamerV3-style KL balancing between posterior and prior.
+
+        WP-21: with any option set (configure_objective) the form in `_compute_kl_loss_options` is used; with none set, the
+        body below runs unchanged (bit-identical to the model before WP-21).
 
         The key insight: split KL into two terms so the prior ALWAYS gets
         a learning signal, even when KL is small.
@@ -428,6 +578,8 @@ class RSSM(nn.Module):
         prior predictions are what make dreams accurate. Without this,
         free nats can completely block gradient flow to the prior.
         """
+        if not self._legacy_objective():
+            return self._compute_kl_loss_options(prior_logits, posterior_logits)
         batch_size = prior_logits.shape[0]
         prior = prior_logits.view(batch_size, self.stochastic_size, self.stochastic_classes)
         posterior = posterior_logits.view(batch_size, self.stochastic_size, self.stochastic_classes)
@@ -475,6 +627,12 @@ class RSSM(nn.Module):
         for.
         """
         b = prior_logits.shape[0]
+        if self.categorical.unimix > 0.0:                    # WP-21: the same mixed probabilities the objective uses
+            _pri = self.categorical.mixed_probs(
+                prior_logits.view(b, self.stochastic_size, self.stochastic_classes))
+            _pos = self.categorical.mixed_probs(
+                posterior_logits.view(b, self.stochastic_size, self.stochastic_classes)).detach()
+            return (_pos * (torch.log(_pos) - torch.log(_pri))).sum(-1).mean()
         pri = F.log_softmax(
             prior_logits.view(b, self.stochastic_size, self.stochastic_classes),
             dim=-1)
@@ -1332,6 +1490,25 @@ class WorldModel(nn.Module):
         pc_hebbian_lr: float = 0.01,
         pc_hebbian_iters: int = 6,
         pc_target_norm: bool = False,
+        # WP-21 (GOV-019, ADR-009): objective repair. Every default reproduces the model before WP-21 exactly.
+        kl_dyn_floor: str = "perfeature",
+        kl_rep_floor: str = "perfeature",
+        kl_rep_free_nats: float = 0.1,
+        unimix: float = 0.0,
+        z_sampler: str = "gumbel",
+        # WP-22 (GOV-019 section 4, ADR-009): a JEPA-style latent-prediction target, modes aux | lead | free; None / off = the model before WP-22
+        # (no module, no keys). See world_model/latent_target.py.
+        latent_target: Optional[dict] = None,
+        # WP-35 (GOV-021, RES-013 section 1): the price of a nat in the KL. None or mode off = no module, no keys, today's loss.
+        # See world_model/rate_control.py.
+        rate: Optional[dict] = None,
+        # WP-29 (GOV-019 section 6, ADR-009): anchored forward-backward consistency, modes back | cycle; None / off = the model before WP-29
+        # (no module, no keys). See world_model/anchored_cycle.py.
+        anchored_cycle: Optional[dict] = None,
+        # WP-28 (GOV-019 section 6, ADR-009 clause 9): confidence scores about the model's own predictions, OUTPUTS ONLY (stop-gradient everywhere, nothing
+        # reads them); modes ens | err | both; None / off = the model before WP-28 (no module, no keys). See world_model/confidence.py.
+        confidence: Optional[dict] = None,
+        experimental: Optional[dict] = None,
     ):
         super().__init__()
         # EVERY CONSTRUCTOR ARGUMENT, as given (2026-10-17, stage D). The
@@ -1419,6 +1596,12 @@ class WorldModel(nn.Module):
             film_conditioning=film_conditioning,
             **_core_kw,
         )
+
+        if core == "pc" and float(unimix) > 0.0:
+            raise ValueError("world_model.unimix is not supported with core: pc (the settling reads the unmixed softmax)")
+        self.rssm.configure_objective(
+            kl_dyn_floor=kl_dyn_floor, kl_rep_floor=kl_rep_floor, kl_rep_free_nats=kl_rep_free_nats,
+            unimix=unimix, z_sampler=z_sampler)
 
         # Decoder needs latent_dim from RSSM — rebuild CNN decoder with correct dim
         if pixel_obs:
@@ -1597,6 +1780,60 @@ class WorldModel(nn.Module):
             from developmental_ai.world_model.representation import (
                 RepresentationAux)
             self.repr_aux = RepresentationAux(self.encoder.vec_dim, repr_aux)
+
+        self.latent_target = None
+        from developmental_ai.world_model import latent_target as _lt_mod
+        _lt_cfg = _lt_mod.parse(latent_target)
+        if _lt_cfg is not None:
+            if not pixel_obs:
+                raise ValueError("world_model.latent_target needs pixel_obs (the target is the encoder's embedding of the frame)")
+            if core != "rssm":
+                raise ValueError("world_model.latent_target is not combined with core: pc in one arm (ADR-009 3)")
+            self.latent_target = _lt_mod.LatentTarget(self.encoder, self.rssm.latent_dim, _lt_cfg)
+
+        self.anchored_cycle = None
+        from developmental_ai.world_model import anchored_cycle as _ac_mod
+        _ac_cfg = _ac_mod.parse(anchored_cycle)
+        if _ac_cfg is not None:
+            if core != "rssm":
+                raise ValueError("world_model.anchored_cycle is not combined with core: pc (ADR-009 3)")
+            # A measuring/control module must not advance the learner's RNG.
+            # Construction is on CPU; its weights still draw from the caller's seed.
+            with torch.random.fork_rng(devices=[]):
+                self.anchored_cycle = _ac_mod.AnchoredCycle(
+                    deterministic_size, stochastic_size, stochastic_classes, action_dim, _ac_cfg)
+
+        self.confidence = None
+        from developmental_ai.world_model import confidence as _cf_mod
+        _cf_cfg = _cf_mod.parse(confidence)
+        if _cf_cfg is not None:
+            with torch.random.fork_rng(devices=[]):
+                self.confidence = _cf_mod.Confidence(deterministic_size, stochastic_size, stochastic_classes, _cf_cfg)
+
+        self.rate = None
+        from developmental_ai.world_model import rate_control as _rate_mod
+        _rate_cfg = _rate_mod.parse(rate)
+        if _rate_cfg is not None:
+            if core != "rssm":
+                raise ValueError("world_model.rate is not combined with core: pc in one arm (ADR-009 3)")
+            if experimental:
+                raise ValueError("world_model.rate is not combined with an experimental package in one arm (ADR-009 3)")
+            if not self.rssm._legacy_objective():
+                raise ValueError("world_model.rate replaces the KL form, so it is not combined with the WP-21 KL options in one arm (ADR-009 3)")
+            self.rate = _rate_mod.RateControl(_rate_cfg)
+
+        from .experiments import parse as _parse_experiment, Experiment, BlockedGRU, GroupedPrior
+        _ex = _parse_experiment(experimental)
+        if _ex is not None:
+            if core != "rssm" or any(x is not None for x in (self.latent_target,self.anchored_cycle,self.confidence,self.repr_aux)):
+                raise ValueError("experimental packages run separately from other research packages")
+            with torch.random.fork_rng(devices=[]):
+                if _ex["name"] == "blocked_core":
+                    self.rssm.gru = BlockedGRU(hidden_dim, deterministic_size, _ex["blocks"])
+                if _ex["name"] == "dependent_prior":
+                    self.rssm.prior_net = GroupedPrior(self.rssm.prior_net, deterministic_size,
+                                                     stochastic_size, stochastic_classes, _ex["blocks"])
+                self.rssm.experiment = Experiment(_ex,self.rssm,self.rssm.obs_dim)
 
         # Optimizer for all world model parameters (includes inverse head if present)
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
@@ -1887,12 +2124,41 @@ class WorldModel(nn.Module):
                 motion_floor=motion_floor)[0])
         return out
 
+    def confidence_scores(self, h: torch.Tensor) -> Dict[str, torch.Tensor]:
+        """WP-28: the confidence scores (u_ens, u_err, p_ens_mean) for deterministic states h [N, H], no gradient. Raises if the model has no
+        confidence module. Read by the pilot's measurements and by nothing else (ADR-009 clause 9)."""
+        if self.confidence is None:
+            raise RuntimeError("this world model was built without world_model.confidence")
+        return self.confidence.scores(h)
+
+    def compare_actions(self,state,actions,seed=0,coupled=True):
+        """Explicit counterfactual estimator (E13); never couples replay streams.
+        Actions [N,A] share one starting state [1,H/Z]. No true alternative
+        outcome is asserted; callers receive only model predictions.
+        """
+        ex=self.rssm.experiment
+        if ex is None or ex.name!='coupled_sampling':raise ValueError('coupled_sampling experiment required')
+        if state['h'].shape[0]!=1:raise ValueError('counterfactuals must share one starting state')
+        devices=[actions.device.index or 0] if actions.is_cuda else []
+        with torch.random.fork_rng(devices=devices):
+            torch.manual_seed(seed)
+            sampling_was_training=self.rssm.categorical.training
+            self.rssm.categorical.train()
+            self.rssm.categorical._coupled=bool(coupled)
+            try:
+                shared={k:v.expand(len(actions),-1) for k,v in state.items() if torch.is_tensor(v)}
+                return self.rssm.imagine_step(shared,actions)
+            finally:
+                self.rssm.categorical._coupled=False
+                self.rssm.categorical.train(sampling_was_training)
+
     def observe_sequence(
         self,
         observations: torch.Tensor,
         actions: torch.Tensor,
         proprio: Optional[torch.Tensor] = None,
         return_maps: bool = False,
+        elapsed: Optional[torch.Tensor] = None,
     ) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor]]:
         """
         Process a sequence of real experience through the world model.
@@ -1909,6 +2175,9 @@ class WorldModel(nn.Module):
         """
         batch_size, seq_len, _ = observations.shape
         device = observations.device
+        if self.rssm.experiment is not None and self.rssm.experiment.name=='elapsed_time':
+            if elapsed is None or elapsed.shape!=observations.shape[:2] or not torch.isfinite(elapsed).all() or (elapsed<=0).any():
+                raise ValueError('elapsed_time requires aligned positive measured durations')
 
         # Causal alignment: build state_t from the action that CAUSED o_t, i.e.
         # a_{t-1} (shift actions right by one; a_{-1} = zeros). The GRU transition
@@ -1943,15 +2212,25 @@ class WorldModel(nn.Module):
 
         # Step through the sequence
         state = self.rssm.initial_state(batch_size, device)
+        if self.rssm.experiment is not None and self.rssm.experiment.name=='masked_observations':
+            self.rssm.experiment._mask_run = None
         all_h, all_z = [], []
         all_prior_logits, all_posterior_logits = [], []
 
         for t in range(seq_len):
+            ex = self.rssm.experiment
+            if ex is not None and ex.name == "elapsed_time":
+                ex.elapsed = (elapsed[:,0]*0 if t==0 else elapsed[:,t-1])
+            if ex is not None and ex.name == "burn_in" and t == ex.cfg["burn_in"]:
+                state = {k:v.detach() for k,v in state.items()}
             state, info = self.rssm.observe_step(state, actions[:, t], encoded[:, t])
             all_h.append(state["h"])
             all_z.append(state["z"])
             all_prior_logits.append(info["prior_logits"])
             all_posterior_logits.append(info["posterior_logits"])
+
+        if self.rssm.experiment is not None:
+            self.rssm.experiment.elapsed = None
 
         states = {
             "h": torch.stack(all_h, dim=1),
@@ -2032,6 +2311,7 @@ class WorldModel(nn.Module):
         importance_weights: Optional[torch.Tensor] = None,
         return_per_sample: bool = False,
         proprio: Optional[torch.Tensor] = None,
+        elapsed: Optional[torch.Tensor] = None,
     ):
         """
         Compute all world model training losses.
@@ -2058,9 +2338,23 @@ class WorldModel(nn.Module):
             self.rssm.begin_collect()          # WP-20: remember the steps the local update will learn from
         states, infos = self.observe_sequence(
             observations, actions, proprio,
-            return_maps=self.slots_enabled)
+            return_maps=self.slots_enabled, elapsed=elapsed)
         if _collect:
             self.rssm.end_collect()
+
+        ex = self.rssm.experiment
+        if ex is not None and ex.name == "burn_in":
+            n = ex.cfg["burn_in"]
+            if observations.shape[1] <= n:
+                raise ValueError("burn_in requires a context prefix and a loss-bearing suffix")
+            old_b, old_t = observations.shape[:2]
+            observations, actions, rewards, continues = [v[:,n:] for v in (observations,actions,rewards,continues)]
+            if proprio is not None:proprio=proprio[:,n:]
+            states={k:v[:,n:] for k,v in states.items()}
+            for k,v in infos.items():
+                if k=="feature_map" and v is not None:
+                    infos[k]=v.reshape(old_b,old_t,*v.shape[1:])[:,n:].reshape(-1,*v.shape[1:])
+                elif torch.is_tensor(v):infos[k]=v[:,n:]
 
         # Get latent representations
         batch_size, seq_len, _ = observations.shape
@@ -2221,12 +2515,17 @@ class WorldModel(nn.Module):
         # Safe to wrap ONLY the decoder -- CNNDecoder is deterministic, so
         # there is no RNG state to replay; the RSSM's stochastic sampling
         # happens outside this call.
-        if (self.grad_checkpoint and self.training
-                and latents_flat.requires_grad):
+        # WP-22 mode `free`: the decoder reads a DETACHED latent -- a probe that is still trained, whose pixel loss reaches no other parameter.
+        _dec_in = (latents_flat.detach() if (self.latent_target is not None and self.latent_target.decoder_detached)
+                   else latents_flat)
+        if (self.grad_checkpoint and self.training and torch.is_grad_enabled()):
+            # Non-reentrant checkpointing also trains parameters when the input
+            # is detached (WP-22 free). Requiring input gradients disabled its
+            # memory policy precisely for the probe decoder.
             from torch.utils.checkpoint import checkpoint as _ckpt
-            _dec = _ckpt(self.decoder, latents_flat, use_reentrant=False)
+            _dec = _ckpt(self.decoder, _dec_in, use_reentrant=False)
         else:
-            _dec = self.decoder(latents_flat)
+            _dec = self.decoder(_dec_in)
         pred_obs = _dec.view(batch_size, seq_len, -1)
         self._recon_elems = int(pred_obs.shape[-1])   # values reconstructed per frame
         recon_target = observations if self.pixel_obs else symlog(observations)
@@ -2296,11 +2595,27 @@ class WorldModel(nn.Module):
         # small must not be an artefact of the dtype. `enabled=False` is a
         # no-op when autocast was never on (CPU), so this costs nothing there.
         with torch.autocast("cuda", enabled=False):
-            kl_loss = self.rssm.compute_kl_loss(
-                infos["prior_logits"].reshape(-1, self.rssm.stoch_dim).float(),
-                infos["posterior_logits"].reshape(
-                    -1, self.rssm.stoch_dim).float(),
-            )
+            if self.rate is not None:
+                kl_loss = self.rate.kl(
+                    infos["prior_logits"].reshape(-1, self.rssm.stoch_dim).float(),
+                    infos["posterior_logits"].reshape(-1, self.rssm.stoch_dim).float(),
+                    self.rssm.categorical, self.rssm.stochastic_size, self.rssm.stochastic_classes)
+            else:
+                kl_loss = self.rssm.compute_kl_loss(
+                    infos["prior_logits"].reshape(-1, self.rssm.stoch_dim).float(),
+                    infos["posterior_logits"].reshape(
+                        -1, self.rssm.stoch_dim).float(),
+                )
+            if ex is not None and ex.name == "adaptive_capacity":
+                pri = infos["prior_logits"].float().reshape(-1,self.rssm.stochastic_size,self.rssm.stochastic_classes)
+                post = infos["posterior_logits"].float().reshape_as(pri)
+                q,p=F.softmax(post,-1),F.softmax(pri,-1)
+                raw=(q*(F.log_softmax(post,-1)-F.log_softmax(pri,-1))).sum((-1,-2)).mean()
+                # Control only posterior compression; retain ordinary prior learning.
+                dyn=(q.detach()*(torch.log(q.detach()+1e-8)-torch.log(p+1e-8))).sum(-1).clamp(min=.1).mean()
+                rep=(q*(torch.log(q+1e-8)-torch.log(p.detach()+1e-8))).sum(-1).clamp(min=.1).mean()
+                kl_loss=dyn+.1*ex.kl_coefficient.detach().clone()*rep
+                self._experimental_raw_kl=raw.detach()
         if COLLECT_STATS and self.training:
             # Detached references only (no copy, no sync); train_step consumes
             # and clears them. Not part of `losses`, whose every value is
@@ -2451,7 +2766,9 @@ class WorldModel(nn.Module):
             starts = list(range(0, seq_len - k, k))
             if not starts:
                 continue
-            idx = torch.tensor(starts, device=latents.device)
+            idx = (ex.horizon_starts(k,seq_len,latents.device) if ex is not None and ex.name=="randomized_starts"
+                   else torch.tensor(starts, device=latents.device))
+            if idx.numel()==0:continue
             state = {"h": states["h"][:, idx].reshape(-1, states["h"].shape[-1]),
                      "z": states["z"][:, idx].reshape(-1, states["z"].shape[-1])}
             # Roll the PRIOR forward with the actions actually taken. Under
@@ -2460,7 +2777,9 @@ class WorldModel(nn.Module):
             # the flow head use.
             for j in range(k):
                 a_j = actions[:, idx + j].reshape(-1, actions.shape[-1])
+                if ex is not None and ex.name=='elapsed_time':ex.elapsed=elapsed[:,idx+j].reshape(-1)
                 state = self.rssm.imagine_step(state, a_j)
+            if ex is not None:ex.elapsed=None
             # The posterior at t+k is what actually happened. Detached: this
             # term trains the TRANSITION to reach the right place, not the
             # encoder to make the place easier to reach — without the detach
@@ -2469,12 +2788,28 @@ class WorldModel(nn.Module):
             tgt = infos["posterior_logits"][:, idx + k].reshape(
                 -1, self.rssm.stoch_dim).detach()
             pri = self.rssm.prior_net(state["h"])
+            if ex is not None and ex.name=='dependent_prior':
+                pri=self.rssm.prior_net.conditional_logits(state['h'],states['z'][:,idx+k].reshape(-1,self.rssm.stoch_dim))
             # RAW divergence, not compute_kl_loss — see prior_divergence for
             # the measurement that forced the distinction.
             horizon_loss = horizon_loss + self.rssm.prior_divergence(pri, tgt)
             n_h += 1
         if n_h:
             horizon_loss = horizon_loss / n_h
+
+        # ---- WP-22: the latent-prediction target (GOV-019 section 4). None unless world_model.latent_target is on.
+        lt_loss = None
+        if self.latent_target is not None:
+            lt_loss = self.latent_target.loss(self.rssm, states, infos, observations, actions)
+        # ---- WP-29: anchored forward-backward consistency (GOV-019 section 6). None unless world_model.anchored_cycle is on.
+        ac_loss = None
+        if self.anchored_cycle is not None:
+            ac_loss = self.anchored_cycle.loss(self.rssm, states, infos, actions)
+        # ---- WP-28: confidence scores, outputs only (GOV-019 section 6). Every input is detached; it moves only its own parameters. LAST of the
+        # extra terms, and it draws its bootstrap masks from its own generator, so the global RNG stream the rest of the loss sees is untouched.
+        cf_loss = None
+        if self.confidence is not None:
+            cf_loss = self.confidence.loss(states, infos)
 
         # POSTERIOR COLLAPSE (2026-10-17, measured on main). With the MEAN
         # over 49,152 pixel values the reconstruction term was ~0.035 with a
@@ -2488,7 +2823,9 @@ class WorldModel(nn.Module):
         # stage thresholds, PER priorities and telemetry read that number.
         recon_scale = (float(getattr(self, "_recon_elems", self.obs_dim))
                        if self.recon_reduction == "sum" else 1.0)
-        kl_scale = 0.3
+        if self.latent_target is not None:
+            recon_scale = recon_scale * self.latent_target.pixel_scale      # WP-22 `lead`: the pixel loss at pixel_weight
+        kl_scale = 0.3 if self.rate is None else 1.0      # WP-35: the rate module's terms already carry their price per nat
         reward_scale = 1.0
         continue_scale = 5.0
         inverse_scale = self.inverse_dynamics_scale if self.inverse_head is not None else 0.0
@@ -2507,7 +2844,18 @@ class WorldModel(nn.Module):
             + (self.latent_horizon_weight if n_h else 0.0) * horizon_loss
             + (self.slot_weight if self.slots_enabled else 0.0) * slot_loss
             + (self.pc_weight * pc_loss if pc_loss is not None else 0.0)
+            + (lt_loss if lt_loss is not None else 0.0)
+            + (ac_loss if ac_loss is not None else 0.0)
+            + (cf_loss if cf_loss is not None else 0.0)
         )
+        if ex is not None and ex.name == "hindsight_teacher":
+            total_loss = total_loss + ex.teacher_loss(states,infos)
+        if ex is not None and ex.name == "gradient_balance":
+            self._experimental_objectives = [recon_scale*recon_loss, kl_scale*kl_loss,
+                reward_scale*reward_loss+continue_scale*continue_loss+inverse_scale*inverse_loss
+                +(self.latent_horizon_weight if n_h else 0.)*horizon_loss
+                +flow_scale*flow_loss+flow_smooth_scale*flow_smooth_loss
+                +(self.slot_weight if self.slots_enabled else 0.)*slot_loss]
 
         losses = {
             "total": total_loss,
@@ -2534,6 +2882,12 @@ class WorldModel(nn.Module):
         }
         if pc_loss is not None:
             losses["pc"] = pc_loss
+        if lt_loss is not None:
+            losses["latent_target"] = lt_loss
+        if ac_loss is not None:
+            losses["anchored_cycle"] = ac_loss
+        if cf_loss is not None:
+            losses["confidence"] = cf_loss
 
         if return_per_sample:
             # Per-sequence reconstruction error is the PER priority signal.
@@ -2549,6 +2903,7 @@ class WorldModel(nn.Module):
         importance_weights: Optional[torch.Tensor] = None,
         return_per_sample: bool = False,
         proprio: Optional[torch.Tensor] = None,
+        elapsed: Optional[torch.Tensor] = None,
     ):
         """One gradient update step. Returns loss values as plain floats for logging.
 
@@ -2575,6 +2930,7 @@ class WorldModel(nn.Module):
                 importance_weights=importance_weights,
                 return_per_sample=return_per_sample,
                 proprio=proprio,
+                elapsed=elapsed,
             )
         if return_per_sample:
             losses, per_sample = out
@@ -2596,18 +2952,53 @@ class WorldModel(nn.Module):
             self.optimizer = torch.optim.Adam(self.parameters(), lr=_lr, fused=True)
             self._want_fused = False
         self.optimizer.zero_grad()
+        _projected=None
+        ex=self.rssm.experiment
+        if ex is not None and ex.name=="gradient_balance":
+            from .experiments import pcgrad
+            shared=list(self.encoder.parameters())+[p for n,p in self.rssm.named_parameters() if not n.startswith('experiment.')]
+            _projected,_fraction=pcgrad(self._experimental_objectives,shared,ex.last)
+            ex.last['gradient_conflict_fraction']=_fraction
+            ex.calls+=1
+            ex.last['gradient_conflict_mean']=ex.last.get('gradient_conflict_mean',0.)+(_fraction-ex.last.get('gradient_conflict_mean',0.))/ex.calls
         losses["total"].backward()
+        if _projected is not None:
+            for p,g in zip(shared,_projected):p.grad=g
+            self._experimental_objectives=None
 
-        # Gradient clipping for stability (DreamerV3 uses 100.0)
-        _gn = torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=100.0)
+        # Stop-gradient alone does not isolate learning: a detached probe's
+        # gradient norm must not rescale the learner, nor may a broken probe
+        # veto a finite learner update. Adam state remains per parameter.
+        _groups = self._optimization_groups()
+        _gn = torch.nn.utils.clip_grad_norm_(_groups.pop("learner"), max_norm=100.0)
+        for _name, _params in _groups.items():
+            _probe_norm = torch.nn.utils.clip_grad_norm_(_params, max_norm=100.0)
+            if not bool(torch.isfinite(_probe_norm)):
+                for _param in _params:
+                    _param.grad = None  # Adam must skip its state and parameters
+                _counter = _name + "_nonfinite_steps"
+                setattr(self, _counter, getattr(self, _counter, 0) + 1)
+                import logging
+                logging.getLogger(__name__).warning("world model %s update refused: non-finite gradient", _name)
         # GOV-015 F-02: a non-finite observation gives a non-finite gradient;
         # one optimiser step on it makes every parameter NaN for good. Refuse
         # the step (parameters and optimiser state untouched). A finite
         # gradient takes the unchanged path.
         if bool(torch.isfinite(_gn)):
             self.optimizer.step()
+            if ex is not None:
+                if ex.name=="adaptive_capacity":ex.update_capacity(self._experimental_raw_kl)
+                if ex.name=="plasticity":ex.update_plasticity(self.rssm,self.optimizer)
+                if ex.name=="elapsed_time":
+                    with torch.no_grad():
+                        if not torch.isfinite(ex.forecast_duration):ex.forecast_duration.copy_(elapsed.mean())
+                        else:ex.forecast_duration.lerp_(elapsed.mean(),.01)
             if getattr(self.rssm, "hebbian", False):
                 self.rssm.hebbian_update()       # WP-20: the latent core's local (Hebbian) learning step
+            if self.latent_target is not None:
+                self.latent_target.update_ema(self.encoder)      # WP-22: the target encoder follows the online one
+            if self.rate is not None:
+                self.rate.update()                               # WP-35: the bounded controller, in mode `target` only
         else:
             self.optimizer.zero_grad()
             if getattr(self.rssm, "hebbian", False):
@@ -2620,14 +3011,38 @@ class WorldModel(nn.Module):
                                self.nonfinite_steps)
 
         metrics = {k: v.item() for k, v in losses.items()}
+        if ex is not None:metrics.update({"experiment_"+k:float(v) for k,v in ex.last.items()})
         if self.repr_aux is not None:
             metrics.update(self.repr_aux.last)
+        if self.latent_target is not None:
+            metrics.update({k: float(v) for k, v in self.latent_target.last.items()})
+        if self.rate is not None:
+            metrics.update({k: float(v) for k, v in self.rate.last.items()})
+        if self.anchored_cycle is not None:
+            metrics.update({k: float(v) for k, v in self.anchored_cycle.last.items()})
+        if self.confidence is not None:
+            metrics.update({k: float(v) for k, v in self.confidence.last.items()})
         if COLLECT_STATS:
             self.last_step_stats = self._step_stats(metrics, _gn)
         self._stats_logits = None
         if return_per_sample:
             return metrics, per_sample.detach().cpu().numpy()
         return metrics
+
+    def _optimization_groups(self):
+        """Independent clipping/finite guards for the learner and detached probes."""
+        probes = {}
+        if self.confidence is not None:
+            probes["confidence"] = list(self.confidence.parameters())
+        if self.anchored_cycle is not None:
+            probes["reverse"] = list(self.anchored_cycle.parameters())
+        ex=self.rssm.experiment
+        if ex is not None and ex.name=='hindsight_teacher':
+            probes['hindsight_teacher']=list(ex.teacher.parameters())+list(ex.teacher_head.parameters())
+        if self.latent_target is not None and self.latent_target.decoder_detached:
+            probes["decoder_probe"] = list(self.decoder.parameters())
+        excluded = {id(p) for params in probes.values() for p in params}
+        return {"learner": [p for p in self.parameters() if id(p) not in excluded], **probes}
 
     def _step_stats(self, metrics, grad_norm):
         """Plain-float diagnostics of one gradient step. ONE device sync.

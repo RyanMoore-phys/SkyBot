@@ -6,8 +6,7 @@ Standalone `__main__` scripts, not pytest. Each prints numbered contract lines a
     PYTHONPATH=. python tests/<group>/_<name>_smoke.py          # one suite
 
 Suites are grouped by the **subsystem under test**, which mirrors the packages of `developmental_ai/` where one exists (reorganised 2026-10-28; file
-names did not change, so a suite is still found by `_<name>_smoke`). Tests are queued on `main`, not run on the development machine
-(see [ASS-013](../docs/assurance/ass-013-unattended-test-campaign.md)).
+names did not change, so a suite is still found by `_<name>_smoke`). Tests are queued on `main`; the development machine may run **fast CPU suites as a pre-flight** (owner, 2026-10-29: new suites before they are staged, and any other suite that runs in about a minute or less), recorded in the register of [ASS-013](../docs/assurance/ass-013-unattended-test-campaign.md) section 9. A local pass is necessary, not sufficient, and is never evidence for a decision.
 
 | Folder | What it holds |
 |---|---|
@@ -28,3 +27,17 @@ names did not change, so a suite is still found by `_<name>_smoke`). Tests are q
 | `viewer/` | fixture data for the viewer suites |
 
 A suite reads the repository root from its own location (`ROOT = dirname(dirname(dirname(__file__)))`); move a suite only together with that line.
+
+The two RSSM recommendation suites are `world_model/_rssm_experiments_smoke.py`
+(mechanisms, gradients, causal isolation and persistence) and
+`campaign/_rssm_experiment_program_smoke.py` (schedule, measurement and invalid
+evidence). Both are contract-tier tests. They start no environment or learning
+pilot. Host learning/adoption evidence follows
+[ASS-025](../docs/assurance/ass-025-rssm-experiment-protocol.md); results and pending
+work are in [ASS-026](../docs/assurance/ass-026-rssm-experiment-implementation-findings.md).
+
+`campaign/_campaign_stop_start_smoke.py` covers the owner stop and start, log durability, stranded supervisors and the status report (ASS-013 section 14).
+`campaign/_rssm_efficient_program_smoke.py` adds ASS-025 Amendment 1 contracts
+for shared controls, early futility, measured concurrency admission, isolated
+costs, ten-seed power and per-arm failure/resume handling. Its 19 tests use CPU
+fixtures; hardware and learning evidence still comes from the queued host stages.

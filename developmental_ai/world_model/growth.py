@@ -301,6 +301,30 @@ def build_from_arch(arch: Dict, dims: Optional[Dims] = None):
         # WP-20: growth knows the RSSM's h/z column layout only. A resized predictive-coding core would
         # silently lose its generative head; refuse until a growth rule is written for it (GOV-016).
         raise ValueError("growing a world model with core=%r is not supported" % kw["core"])
+    if dims is not None and kw.get('experimental'):
+        from developmental_ai.world_model.experiments import parse
+        if parse(kw['experimental']) is not None:
+            raise ValueError('growing an experimental RSSM is not supported')
+    if dims is not None and kw.get("rate"):
+        # WP-35: growing changes S, so the price per nat would change under the controller. Refused until shown to be preserved.
+        from developmental_ai.world_model.rate_control import parse as _rate_parse
+        if _rate_parse(kw["rate"]) is not None:
+            raise ValueError("growing a world model with world_model.rate (WP-35) is not supported")
+    if dims is not None and kw.get("latent_target"):
+        # WP-22: the predictor reads the latent width; no growth rule is written for it (ADR-009 consequences). Refuse by name.
+        from developmental_ai.world_model.latent_target import parse as _lt_parse
+        if _lt_parse(kw["latent_target"]) is not None:
+            raise ValueError("growing a world model with latent_target (WP-22) is not supported")
+    if dims is not None and kw.get("anchored_cycle"):
+        # WP-29: the backward model reads the latent width; no growth rule is written for it (ADR-009 consequences). Refuse by name.
+        from developmental_ai.world_model.anchored_cycle import parse as _ac_parse
+        if _ac_parse(kw["anchored_cycle"]) is not None:
+            raise ValueError("growing a world model with anchored_cycle (WP-29) is not supported")
+    if dims is not None and kw.get("confidence"):
+        # WP-28: the confidence heads read the deterministic width; no growth rule is written for them (ADR-009 consequences). Refuse by name.
+        from developmental_ai.world_model.confidence import parse as _cf_parse
+        if _cf_parse(kw["confidence"]) is not None:
+            raise ValueError("growing a world model with confidence (WP-28) is not supported")
     if kw.get("sensor_image_specs") is not None:
         kw["sensor_image_specs"] = [tuple(x) for x in kw["sensor_image_specs"]]
     if dims is not None:

@@ -67,8 +67,10 @@ rides that anneal.
 ## Referenced by
 
 - [ARC-002](arc-002-flow-maps.md): Developmental AI — current flow maps (the real organism)
+- [ARC-010](arc-010-target-learning-loop.md): Target structure of the learning loop
 - [ASS-004](../assurance/ass-004-system-report.md): SkyBot — system report, September 2026
 - [ADR-007](../decisions/adr-007-two-selectable-world-model-cores.md): Two selectable world-model cores until a comparison decides
 - [OPS-006](../operations/ops-006-replication.md): Replication guide
 - [RES-010](../research/res-010-predictive-coding-core.md): Predictive coding as the world model's latent core
+- [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
 <!-- backlinks:end -->

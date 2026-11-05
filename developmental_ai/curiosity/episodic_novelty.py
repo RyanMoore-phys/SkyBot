@@ -43,7 +43,17 @@ import torch
 class EpisodicNovelty:
     def __init__(self, k: int = 10, capacity: int = 2000, eps: float = 1e-3,
                  c: float = 1e-3, dm_decay: float = 0.99,
-                 cluster_distance: float = 0.0):
+                 cluster_distance: float = 0.0, persistent: bool = False):
+        # RES-015 IMP-39 (owner, 2026-11-02), `curiosity.episodic.memory: persistent`, default off. The memory outlives the life: a death,
+        # reset or rewind no longer clears it, so the place a life died in is already familiar to the next, and a later life is paid
+        # for going further than the last one. Bounded by `capacity`, oldest first out, in a preallocated ring (a growing
+        # torch.cat would copy the whole memory every step at the hour-long capacities this needs). Off = the code below, unchanged.
+        self.persistent = bool(persistent)
+        self.resets_kept = 0                          # life boundaries that did NOT clear the memory (telemetry)
+        self._ring: Dict[int, torch.Tensor] = {}
+        self._ring_n: Dict[int, int] = {}
+        self._ring_i: Dict[int, int] = {}
+        self._ring_sq: Dict[int, torch.Tensor] = {}   # squared norm of each remembered row, so distances are one matrix product
         # cluster_distance (NGU's xi, WP-5 arm; 0 = off = the original form):
         # neighbour distances, in units of their running mean, below this are
         # treated as zero, so near-identical views stop paying.
@@ -54,12 +64,34 @@ class EpisodicNovelty:
         self._dm: Dict[int, float] = {}
 
     def reset(self, stream: int) -> None:
-        """A new life: forget this stream's views (the running scale is kept)."""
+        """A new life: forget this stream's views (the running scale is kept). Persistent memory keeps them."""
+        if self.persistent:
+            self.resets_kept += 1
+            return
         self._mem.pop(int(stream), None)
 
     def size(self, stream: int) -> int:
+        if self.persistent:
+            return int(self._ring_n.get(int(stream), 0))
         m = self._mem.get(int(stream))
         return 0 if m is None else int(m.shape[0])
+
+    def _remembered(self, s: int) -> Optional[torch.Tensor]:
+        """The persistent ring's filled rows, in no particular order (the k nearest do not depend on order)."""
+        n = self._ring_n.get(s, 0)
+        return None if n == 0 else self._ring[s][:n]
+
+    def _remember(self, s: int, e: torch.Tensor) -> None:
+        r = self._ring.get(s)
+        if r is None:
+            r = self._ring[s] = torch.zeros(self.capacity, e.shape[1], dtype=e.dtype, device=e.device)
+            self._ring_sq[s] = torch.zeros(self.capacity, dtype=e.dtype, device=e.device)
+            self._ring_n[s], self._ring_i[s] = 0, 0
+        i = self._ring_i[s]
+        r[i] = e[0].to(r.device)
+        self._ring_sq[s][i] = (r[i] * r[i]).sum()
+        self._ring_i[s] = (i + 1) % self.capacity
+        self._ring_n[s] = min(self.capacity, self._ring_n[s] + 1)
 
     @torch.no_grad()
     def bonus(self, stream: int, emb: Optional[torch.Tensor]) -> float:
@@ -71,10 +103,14 @@ class EpisodicNovelty:
         e = emb.reshape(1, -1).float()
         e = e / (e.norm(dim=1, keepdim=True) + 1e-6)
         s = int(stream)
-        mem = self._mem.get(s)
+        mem = self._remembered(s) if self.persistent else self._mem.get(s)
         out = 0.0
         if mem is not None and mem.shape[0] >= self.k:
-            d = ((mem - e) ** 2).sum(1)
+            if self.persistent:   # same squared distance, without a (capacity x D) temporary every step
+                n = mem.shape[0]
+                d = (self._ring_sq[s][:n] + (e * e).sum() - 2.0 * (mem @ e.reshape(-1).to(mem.device))).clamp_min(0.0)
+            else:
+                d = ((mem - e) ** 2).sum(1)
             kn = torch.topk(d, self.k, largest=False).values
             km = float(kn.mean())
             dm = self._dm.get(s)
@@ -85,6 +121,9 @@ class EpisodicNovelty:
                 dn = (dn - self.cluster_distance).clamp(min=0.0)
             K = self.eps / (dn + self.eps)
             out = float(self.c ** 0.5 / torch.sqrt(K.sum() + self.c))
+        if self.persistent:
+            self._remember(s, e)
+            return out
         if mem is None:
             mem = e
         else:

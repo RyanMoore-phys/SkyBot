@@ -370,6 +370,29 @@ Against the predictions of 11i: **P4-1 failed** (the step equals the clip at the
 - **P5-4.** Acting time is unchanged (about 5 ms); this does not address G4.
 - **Overall:** a better head and the same reconstruction are more likely than not. A better head with a better reconstruction would be the first sign that the head matters; neither would bring reconstruction near the RSSM's 0.018.
 
+## 11m. Results of the five queued checks (2026-10-29; `pc_launcher_tests`, `pc_loop_tests2`, `pc_boot_check3`, `pc_pilot5_diag`)
+
+All four stages finished on `main` on 2026-10-29 (07:50 to 08:42 UTC, after `t2_rw1_modulation`). Records: `stages/<id>/stage.log`.
+
+| Stage | Result |
+|---|---|
+| `pc_launcher_tests` | **Passed**, 7 of 7: the real `alive()` line matches both entry-point names, rejects an empty listing, an unrelated process and the entry point without the run config; the scan of `tools/*.sh` and `scripts/*.sh` finds no basic-regex alternation; the falsifier flags the old line. The launcher defect of 11k is confirmed fixed. |
+| `pc_loop_tests2` | **Passed**, 10 of 10, on the CartPole harness: the real loop built the predictive-coding core with Hebbian (buffer) networks, ran three segments through the settle (240 rollout rows), trained through its own path with finite metrics and no refused update, moved all three local networks, published the buffers to the acting copy, wrote the checkpoint and the architecture file (`core=pc`, hebbian), and the rssm falsifier built the plain RSSM in the same harness. The core works inside the real loop. |
+| `pc_boot_check3` | **Passed**: `wp20_pc_core: ok`, the agent came up in the real trainer and closed cleanly ("async WM trainer joined"). `arm_boot_checks.json` now records `ok` for `wp20_pc_core`, so the boot block on `t1_wp20_pc_core` is released. **The A/B stays blocked by the pilot gate** (`requires pc_pilot, which failed`). Together with the two stages above this closes the 11g to 11k question: the earlier boot failures were the launcher, not the core. |
+| `pc_pilot5_diag` | Diagnostic only; see below. |
+
+**`pc_pilot5_diag` (diagnostic only, no registered arm, no attempt counted; same data, batches and seed; the RSSM re-run as reference).**
+
+| Arm | reconstruction | KL (clamped) | open-loop vs copy-last | head error | head step (clip) | s per step | acting ms |
+|---|---|---|---|---|---|---|---|
+| `rssm` | 0.0181 | 1.457 | 0.818 | - | - | 0.145 | 1.04 |
+| `d_norm_c20` (clip 0.2) | 0.0410 | 0.110 | 0.798 | 0.209 | 0.20 (pinned) | 0.293 | 5.27 |
+| `d_norm_c50` (clip 0.5) | 0.0415 | 0.118 | 0.823 | 0.139 | 0.033 (unpinned) | 0.294 | 5.27 |
+
+**Predictions, scored.** P5-1 (the head's error falls with the clip, below 0.39 at 0.2, lower again or unstable at 0.5) **held**: 0.209 and 0.139. P5-2 (the 0.5 step is unpinned, the 0.2 step still pinned) **held**: 0.033 against a clip of 0.5, and 0.20 against 0.2. P5-3 (reconstruction within 0.003 of 0.035 in both arms; below 0.030 would overturn 11k) **missed its numeric band** (0.041 and 0.042, above the band: reconstruction got slightly worse than the 0.035 of the 0.05 clip) but its qualitative content **held**: neither arm is near 0.030. P5-4 (acting time unchanged, about 5 ms) **held** (5.3 ms; the RSSM's is 1.04 ms, a 5.1 x ratio).
+
+**Reading.** A larger clip is the first setting at which the normalised head's step is unpinned and its error falls well (0.139 against 0.39 at the original clip), so the head can be made to learn. Reconstruction does not follow (0.041, no better than before and 2.3 x the RSSM's), and the clamped KL stays at its floor (0.110 to 0.118 against the RSSM's 1.46), so the latent still carries almost no information. The generative head is therefore not what limits reconstruction, which strengthens the rejection of H-sat in 11k; the limit is elsewhere in the latent path (11h and the risk named in section 6: the posterior cannot be shaped by the decoder's gradient when the latent core learns locally). Open-loop error relative to copy-last is comparable to the RSSM's (0.80 and 0.82 against 0.818), but with a latent that carries little information that figure is not evidence of a good model. Against the gate: G3 would still fail on reconstruction (2.3 x) and G4 on acting time (5.1 x, limit 3 x). No gate result changes; the pilot gate has failed twice (11d, 11e) and `t1_wp20_pc_core` stays blocked. Whether to amend the gate, change what is built, or retire the core is the owner's (section 9), and a diagnostic-only run cannot make that decision.
+
 ## 12. Related records
 
 [RES-010](../research/res-010-predictive-coding-core.md), [ADR-007](../decisions/adr-007-two-selectable-world-model-cores.md), [ASS-019](../assurance/ass-019-predictive-coding-core-comparison-protocol.md),
@@ -379,4 +402,9 @@ Against the predictions of 11i: **P4-1 failed** (the step equals the clip at the
 ## Referenced by
 
 - [ASS-017](../assurance/ass-017-host-test-stages-and-queue-incidents.md): Host test stages and two queue incidents (2026-10-23)
+- [ASS-023](../assurance/ass-023-world-model-changes-pilot-and-ab-protocol.md): World-model objective and structure changes: pilot and A/B protocol
+- [ADR-009](../decisions/adr-009-world-model-changes-are-selectable-options.md): World-model objective and structure changes are selectable options
+- [GOV-019](gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
+- [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
+- [RES-014](../research/res-014-energy-probes-and-critic-noise.md): Energy-based models for SkyBot, and what the local critic probes add
 <!-- backlinks:end -->

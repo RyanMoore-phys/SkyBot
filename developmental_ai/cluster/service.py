@@ -78,14 +78,29 @@ class Application:
                 last = json.loads(stamp.read_text()) if stamp.exists() else {}
                 now = time.time()
                 digest = fingerprint(clean)
-                if now - last.get("at", 0) < 1800 or last.get("digest") == digest:
-                    return 200, {"skipped": True, "reason": "cooldown_or_unchanged"}
-                report = observe(clean, self.budget, self.provider)
+                if last.get("digest") == digest:
+                    return 200, {"skipped": True, "reason": "unchanged"}
+                # Preserve the paid clock through free reports and restarts.
+                # Old-format stamps conservatively retain their prior cooldown.
+                paid_at = last.get("paid_at", last.get("at"))
+                paid_digest = last.get("paid_digest", last.get("digest"))
+                eligible = (self.provider is not None and digest != paid_digest
+                            and (paid_at is None or now - paid_at >= 1800))
+                report = observe(clean)  # local failures are never held by the paid cooldown
+                record = {"at": now, "digest": digest, "report": report,
+                          "paid_at": paid_at, "paid_digest": paid_digest}
+                tmp = self.state / "last_observation.tmp"
+                if eligible:
+                    record.update(paid_at=now, paid_digest=digest)
+                    # Persist the attempt before sending; a crash cannot erase its cooldown.
+                    tmp.write_text(canonical(record))
+                    tmp.replace(stamp)
+                    report = observe(clean, self.budget, self.provider)
+                    record["report"] = report
                 reports = self.state / "reports"
                 reports.mkdir(exist_ok=True)
                 (reports / (str(time.time_ns()) + ".json")).write_text(canonical(report))
-                tmp = self.state / "last_observation.tmp"
-                tmp.write_text(canonical({"at": now, "digest": digest, "report": report}))
+                tmp.write_text(canonical(record))
                 tmp.replace(stamp)
                 return 200, report
         return 403, {"error": "forbidden"}

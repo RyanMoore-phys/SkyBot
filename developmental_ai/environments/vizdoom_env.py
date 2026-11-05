@@ -63,6 +63,9 @@ logger = logging.getLogger(__name__)
 UNITS_PER_BLOCK = 32.0
 
 _SAMPLING = {11025: "SR_11025", 22050: "SR_22050", 44100: "SR_44100"}
+# IMP-05 (RES-015): evaluator-only names for grading what the policy did with an enemy in view. Never a model input (ADR-002).
+EVAL_MONSTERS = frozenset({"ZombieMan", "ShotgunGuy", "ChaingunGuy", "DoomImp", "Demon", "Spectre", "LostSoul", "Cacodemon", "HellKnight", "BaronOfHell", "Arachnotron",
+                           "PainElemental", "Revenant", "Fatso", "Archvile", "SpiderMastermind", "Cyberdemon", "MarineChainsawVzd", "DeadZombieMan"})
 
 
 def _stop_clock_at_exit(stop: threading.Event, clock: threading.Thread) -> None:
@@ -164,10 +167,37 @@ class ViZDoomEnvAdapter(gym.Env):
             # clock thread over however many tics a decision spans (realtime)
             g.set_audio_buffer_size(1 if self.game_cfg.get("realtime")
                                     else self.action_repeat)
+        # WP-30 (RES-012 INS-03, INS-04): evaluator-only labels for the ladder's probes. Never a model input (ADR-002); default off.
+        self._ev_labels_on = bool(self.game_cfg.get("evaluator_labels", False))
+        self._rt_ev_snapshot: Dict[str, Any] = {}
+        # IMP-05: count fire choices by what is in view, for the evaluator line only. Needs the labels above; default off.
+        self._ev_grade_on = self._ev_labels_on and bool(self.game_cfg.get("evaluator_action_grade", False))
+        self._ev_grade = {f"g_{k}_{w}": 0.0 for k in ("dec", "fire") for w in ("none", "enemy", "aim")}
+        # RES-015 IMP-43: one evaluator line per life: how far from where it began, places new to the life and to the run, stuck spells
+        # and how they ended. Engine position, so evaluation only (ADR-002): never a reward, never an input. Default off.
+        self._ev_life_on = bool(self.game_cfg.get("evaluator_life_summary", False))
+        self._lt: Dict[str, Any] = {}
+        self._lt_run_cells: set = set()
+        self._lt_life_n = 0
+        # RES-015 IMP-46: where each life got relative to the map's exit (straight and walking distance, whether USE could reach the exit
+        # switch), from the game file's geometry (environments/doom_map.py). Evaluation only, on the same line; built before the clock.
+        self._rom_path = rom
+        self._ev_exit_on = self._ev_life_on and bool(self.game_cfg.get("evaluator_exit_distance", True))
+        if self._ev_exit_on:
+            from developmental_ai.environments.doom_map import geometry
+            geometry(rom, self.maps[0])
+        if self._ev_labels_on:
+            g.set_labels_buffer_enabled(True)
+            g.set_depth_buffer_enabled(True)
+        # WP-33 (ADR-011 clause 3): a DIAGNOSTIC arm's reward from evaluator counters. core/diagnostic.py refuses it outside such an arm.
+        self._diag_reward = dict(self.game_cfg.get("diagnostic_reward") or {})
+        self._diag_prev: Optional[Dict[str, float]] = None
         g.set_available_buttons([getattr(vzd.Button, b) for b in self._buttons])
         self._vars = ["HEALTH", "ARMOR", "POSITION_X", "POSITION_Y",
                       "POSITION_Z", "ANGLE", "PITCH", "KILLCOUNT",
-                      "ITEMCOUNT", "SECRETCOUNT", "SELECTED_WEAPON_AMMO"]
+                      "ITEMCOUNT", "SECRETCOUNT", "SELECTED_WEAPON_AMMO",
+                      # IMP-07 (RES-015): KILLCOUNT also credits deaths the player did not cause; these two read 0 with firing disabled.
+                      "HITCOUNT", "DAMAGECOUNT"]
         g.set_available_game_variables([getattr(vzd.GameVariable, v)
                                         for v in self._vars])
         if self.game_cfg.get("visual_stream"):       # WP-6: configuration only
@@ -229,6 +259,10 @@ class ViZDoomEnvAdapter(gym.Env):
         self._ev_items_total = 0.0
         self._ev_prev_kills = 0.0
         self._ev_prev_items = 0.0
+        self._ev_hits_total = 0.0
+        self._ev_damage_total = 0.0
+        self._ev_prev_hits = 0.0
+        self._ev_prev_damage = 0.0
         self._audio_nonsilent = 0
         self._audio_warned = False
         self._log_every = int(self.game_cfg.get("log_every", 5000))
@@ -378,8 +412,51 @@ class ViZDoomEnvAdapter(gym.Env):
         if st is None:                                # episode just ended
             return self._last_obs, {}
         v = {k: float(x) for k, x in zip(self._vars, st.game_variables)}
+        if self._ev_labels_on:
+            self._rt_ev_snapshot = self._ev_snapshot(st)
         return self._compose(np.asarray(st.screen_buffer, dtype=np.uint8), v,
                              st.audio_buffer, self.action_repeat)
+
+    @staticmethod
+    def _ev_snapshot(st) -> Dict[str, Any]:
+        """RED, evaluator only. The object classes in view and the depth at the screen's centre."""
+        out: Dict[str, Any] = {"visible": sorted({str(l.object_name) for l in (st.labels or [])})}
+        # IMP-05: an enemy whose box spans the screen's centre column, which is where a shot goes. The labels buffer is height x width;
+        # the screen buffer is height x width x 3 in RGB24 (this adapter's format), so its last axis is NOT the width (ASS-013 section 18).
+        _lb = getattr(st, "labels_buffer", None)
+        _sb = np.asarray(st.screen_buffer)
+        _w = float(np.asarray(_lb).shape[-1] if _lb is not None else (_sb.shape[-2] if _sb.ndim == 3 and _sb.shape[-1] in (3, 4) else _sb.shape[-1]))
+        out["enemy_in_view"] = any(str(l.object_name) in EVAL_MONSTERS for l in (st.labels or []))
+        out["enemy_at_aim"] = any(str(l.object_name) in EVAL_MONSTERS and l.x <= _w / 2 <= l.x + l.width for l in (st.labels or []))
+        if st.depth_buffer is not None:
+            d = np.asarray(st.depth_buffer)
+            h, w = d.shape[-2:]
+            out["depth_center"] = float(np.median(d[..., h // 2 - 4:h // 2 + 4, w // 2 - 4:w // 2 + 4]))
+        return out
+
+    def _grade_decision(self, a: int) -> None:
+        """IMP-05: what this decision chose, against what the newest frame showed. Evaluator line only."""
+        s = self._rt_ev_snapshot
+        where = "aim" if s.get("enemy_at_aim") else ("enemy" if s.get("enemy_in_view") else "none")
+        self._ev_grade[f"g_dec_{where}"] += 1.0
+        if self.controller[a].get("ATTACK"):
+            self._ev_grade[f"g_fire_{where}"] += 1.0
+
+    def _diagnostic_reward(self, info: Dict[str, Any]) -> float:
+        """WP-33: the change in evaluator counters as reward, for a diagnostic arm only. 0.0 otherwise, as every other run."""
+        if not self._diag_reward:
+            return 0.0
+        ev = info.get("evaluator") or {}
+        now = {k: float(ev.get(k, 0.0)) for k in ("kills_total", "items_total", "exits", "hits_total", "damage_total")}
+        prev, self._diag_prev = self._diag_prev, now
+        if prev is None:
+            return 0.0
+        d = self._diag_reward
+        return (float(d.get("kills", 0.0)) * max(0.0, now["kills_total"] - prev["kills_total"])
+                + float(d.get("items", 0.0)) * max(0.0, now["items_total"] - prev["items_total"])
+                + float(d.get("exits", 0.0)) * max(0.0, now["exits"] - prev["exits"])
+                + float(d.get("hits", 0.0)) * max(0.0, now["hits_total"] - prev["hits_total"])
+                + float(d.get("damage", 0.0)) * max(0.0, now["damage_total"] - prev["damage_total"]))
 
     def _compose(self, frame: np.ndarray, v: Dict[str, float], audio,
                  decision_tics: int) -> Tuple[np.ndarray, Dict[str, Any]]:
@@ -417,17 +494,99 @@ class ViZDoomEnvAdapter(gym.Env):
         self._ev_kills_total += (_k - self._ev_prev_kills) if _k >= self._ev_prev_kills else _k
         self._ev_items_total += (_i - self._ev_prev_items) if _i >= self._ev_prev_items else _i
         self._ev_prev_kills, self._ev_prev_items = _k, _i
+        _h, _d = float(v["HITCOUNT"]), float(v["DAMAGECOUNT"])
+        self._ev_hits_total += (_h - self._ev_prev_hits) if _h >= self._ev_prev_hits else _h
+        self._ev_damage_total += (_d - self._ev_prev_damage) if _d >= self._ev_prev_damage else _d
+        self._ev_prev_hits, self._ev_prev_damage = _h, _d
         info["evaluator"] = {"map": self.maps[self._map_i],
                              "kills_total": self._ev_kills_total,
                              "items_total": self._ev_items_total,
+                             "hits_total": self._ev_hits_total,
+                             "damage_total": self._ev_damage_total,
                              "kills": v["KILLCOUNT"], "items": v["ITEMCOUNT"],
                              "secrets": v["SECRETCOUNT"],
                              "health": v["HEALTH"], "armor": v["ARMOR"],
                              "deaths": self.deaths, "exits": self.exits,
                              "rewinds": self.rewinds_done,
                              "fresh_starts": self.fresh_starts}
+        if self._ev_labels_on:
+            info["evaluator"].update(self._rt_ev_snapshot)
+            info["evaluator"].update(pos_x=v["POSITION_X"], pos_y=v["POSITION_Y"], ammo=v["SELECTED_WEAPON_AMMO"])
+        if self._ev_grade_on:
+            info["evaluator"].update(self._ev_grade)
+        if self._ev_life_on:
+            self._life_track(v, decision_tics)
         self._last_obs = obs
         return obs, info
+
+    LIFE_CELL = 128.0           # Doom units a side, about four blocks
+    STUCK_RADIUS = 128.0        # within this of one point ...
+    STUCK_TICS = 35 * 20        # ... for 20 s of game time is a stuck spell
+
+    def _life_track(self, v: Dict[str, float], tics: int) -> None:
+        """IMP-43, evaluator only. A life starts at the first frame after a death or exit; its line is written when it ends."""
+        x, y = float(v["POSITION_X"]), float(v["POSITION_Y"])
+        ends = self.deaths + self.exits
+        lt = self._lt
+        if not lt or ends != lt["ends"]:
+            if lt:
+                self._life_emit(lt, "died" if self.deaths > lt["deaths"] else "exit")
+            self._lt_life_n += 1
+            lt = self._lt = {"ends": ends, "deaths": self.deaths, "n": self._lt_life_n, "map": self.maps[self._map_i], "x0": x, "y0": y,
+                             "tics": 0, "far": 0.0, "cells": set(), "new": 0, "ax": x, "ay": y, "at": 0, "stuck": False,
+                             "spells": 0, "escaped": 0, "esc": [],
+                             "e_min": None, "w0": None, "w_min": None, "w_t": 0, "usable": 0, "used": 0}
+        lt["tics"] += max(0, int(tics))
+        if getattr(self, "_ev_exit_on", False):
+            self._exit_track(lt, x, y, float(v["ANGLE"]))
+        lt["far"] = max(lt["far"], float(np.hypot(x - lt["x0"], y - lt["y0"])))
+        c = (int(x // self.LIFE_CELL), int(y // self.LIFE_CELL))
+        if c not in lt["cells"]:
+            lt["cells"].add(c)
+            if c not in self._lt_run_cells:
+                self._lt_run_cells.add(c)
+                lt["new"] += 1
+        if float(np.hypot(x - lt["ax"], y - lt["ay"])) > self.STUCK_RADIUS:
+            if lt["stuck"]:
+                lt["escaped"] += 1
+                lt["esc"].append((lt["tics"] - lt["at"]) / 35.0)
+            lt["ax"], lt["ay"], lt["at"], lt["stuck"] = x, y, lt["tics"], False
+        elif not lt["stuck"] and lt["tics"] - lt["at"] >= self.STUCK_TICS:
+            lt["stuck"] = True
+            lt["spells"] += 1
+
+    def _exit_track(self, lt: Dict[str, Any], x: float, y: float, angle: float) -> None:
+        """IMP-46, evaluator only: the life's closest approach to the map's exit, straight and on foot, and the decisions on which USE
+        would have reached the exit switch (and how many of them held USE). Engine position and the game file: never an input."""
+        from developmental_ai.environments.doom_map import geometry
+        geo = geometry(self._rom_path, lt["map"])
+        if geo is None or not geo.exits:
+            return
+        s, w = geo.straight(x, y), geo.walk(x, y)
+        if s is not None:
+            lt["e_min"] = s if lt["e_min"] is None else min(lt["e_min"], s)
+        if w is not None:
+            if lt["w0"] is None:
+                lt["w0"] = w
+            if lt["w_min"] is None or w < lt["w_min"]:
+                lt["w_min"], lt["w_t"] = w, lt["tics"]
+        if geo.usable(x, y, angle):
+            lt["usable"] += 1
+            a = getattr(self, "_held_pair", (None, None))[1]
+            if a is not None and self.controller[a].get("USE"):
+                lt["used"] += 1
+
+    def _life_emit(self, lt: Dict[str, Any], ended: str) -> None:
+        line = {"stream": int(self.stream_index), "life": lt["n"], "map": lt["map"], "ended": ended,
+                "life_s": round(lt["tics"] / 35.0, 2), "far": round(lt["far"], 1), "cells": len(lt["cells"]),
+                "new_cells": lt["new"], "run_cells": len(self._lt_run_cells), "stuck_spells": lt["spells"],
+                "escaped": lt["escaped"], "died_stuck": int(lt["stuck"] and ended == "died"),
+                "escape_s": [round(t, 1) for t in lt["esc"]]}
+        if getattr(self, "_ev_exit_on", False):   # IMP-46: in 128-unit cells, like `cells`; None when the map has no exit or no walk
+            c = lambda u: None if u is None else round(u / self.LIFE_CELL, 2)  # noqa: E731
+            line.update(exit_min=c(lt.get("e_min")), exit_walk_start=c(lt.get("w0")), exit_walk_min=c(lt.get("w_min")),
+                        exit_walk_min_s=round(lt.get("w_t", 0) / 35.0, 1), exit_usable=lt.get("usable", 0), exit_used=lt.get("used", 0))
+        logger.info("doom life: %s", line)
 
     # ------------------------------------------------------------ real time
     def _clock_loop(self) -> None:
@@ -468,6 +627,8 @@ class ViZDoomEnvAdapter(gym.Env):
                     v = {k: float(x) for k, x in zip(self._vars, st.game_variables)}
                     aud = (None if st.audio_buffer is None
                            else np.array(st.audio_buffer))
+                    if self._ev_labels_on:
+                        self._rt_ev_snapshot = self._ev_snapshot(st)
                     with self._cv:
                         self._rt_latest = (frame, v)
                         self._rt_slots.append(slot)
@@ -627,13 +788,15 @@ class ViZDoomEnvAdapter(gym.Env):
         info["env_restarted"] = False
         info["rewind"] = False
         self._periodic_checks(info)
-        return obs, 0.0, terminated, False, info
+        return obs, self._diagnostic_reward(info), terminated, False, info
 
     def _step_realtime(self, a: int):
         """Hold slot `a` from now on; return the newest frame and how much
         game time passed since the last decision. Never advances the game."""
         prev = self._held_pair[1]
         self._held_pair = (self._vectors[a], a)        # atomic ref swap
+        if self._ev_grade_on:
+            self._grade_decision(a)
         frame, v, audio, tics, events = self._rt_collect()
         self.steps += 1
         self.decision_tics_last = tics
@@ -662,7 +825,7 @@ class ViZDoomEnvAdapter(gym.Env):
         self._purity_sum += pur
         self._purity_n += 1
         self._periodic_checks(info)
-        return obs, 0.0, terminated, False, info
+        return obs, self._diagnostic_reward(info), terminated, False, info
 
     def _periodic_checks(self, info) -> None:
         if (self.audio_enabled and not self._audio_warned

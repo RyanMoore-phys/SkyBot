@@ -1649,12 +1649,20 @@ def b04_ct02(brk):
 
 @sc("CT-03", "BND-04: one non-finite fresh-data loss reaches competence, curriculum, meta and strategy together and must "
              "move none of them (REAL DEFECT if red: WP-8 / WP-13 / RW-6 book NaN as progress)",
-    brk="inf_instead_of_nan", min_exercised=8,
+    brk="competence_finiteness_guard_removed", min_exercised=8,
     oracle="after warm valid segments, a NaN/inf measurement on one stream leaves every controller's state finite and "
            "unchanged and does not displace mixer.intrinsic_gain or the entropy-target scale")
 def b04_ct03(brk):
     c = Chk()
-    with measuring(), tempfile.TemporaryDirectory() as d:
+    with measuring(), tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as st:
+        if brk:
+            # DEFECT (GOV-015 9.18): the finiteness guard of CompetenceController.update is gone, so a NaN reaches the controller's state.
+            # The previous break fed inf instead of NaN, which is not a defect at all (the guard rejects both), so the scenario stayed green under
+            # it and the harness reported that the test could not fail (gov015_verify3, 2026-10-29). Only the name `math` INSIDE competence.py is
+            # replaced (a copy of the module with isfinite always true); the test's own math.isfinite checks are untouched.
+            shim = SimpleNamespace(**{k: getattr(math, k) for k in dir(math) if not k.startswith("_")})
+            shim.isfinite = lambda _x: True
+            st.enter_context(mock.patch("developmental_ai.core.competence.math", shim))
         ns = b04_brain(tmp=d)
         b04_run(ns, 10, "changing")
         Cc, Cu, Ma = ns._comp, ns._curr, ns._ma
@@ -1663,7 +1671,7 @@ def b04_ct03(brk):
                         "meta": (Ma.accepts, Ma.rejects), "gain": ns.reward_mixer.intrinsic_gain,
                         "ets": registry_for(ns).get("explore.entropy_target_scale")}
         before = snap()
-        bad = float("inf") if brk else float("nan")
+        bad = float("nan")                                       # the same invalid measurement in the good run and under the break
         for _ in range(2):
             b04_seg(ns, [bad, 1.0])
         after = snap()

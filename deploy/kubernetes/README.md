@@ -19,6 +19,8 @@ From the repository root, no credentials or cluster connection are needed:
 ```bash
 python3 tests/infra/_cluster_infrastructure_smoke.py
 python3 tests/infra/_cluster_audit_smoke.py
+python3 tests/infra/_cluster_fixes_smoke.py
+venv/bin/python tools/probes/cluster_open_findings.py
 kubectl kustomize deploy/kubernetes/base > /tmp/skybot-base.yaml
 kubectl kustomize deploy/kubernetes/kueue > /tmp/skybot-kueue.yaml
 python3 -m developmental_ai.cluster.cli render-job \
@@ -204,8 +206,33 @@ a new run ID. Training Job cleanup is withheld; only observer Jobs currently
 have automatic TTL. Install an artifact-aware cleanup controller before long
 unattended operation.
 
-## 7. Known gaps found by the 2026-10-28 audit
+## 7. Doom asset preparation and remaining audit gates
 
-See ASS-022 section 7. Before a fresh finite Doom Job can start, the precomposed run config must name the WAD by absolute path under the read-only
-assets mount (`/assets/doom/freedoom2.wad`); the Doom adapter otherwise looks for `roms/doom/freedoom2.wad` relative to the work directory (CL-16).
+CL-16 and CL-17 code fixes and local evidence are recorded in ASS-022 section 9.
+Before approving a fresh finite Doom run, prepare its composed config using the
+repository venv (PyYAML required):
+
+```bash
+venv/bin/python -m developmental_ai.cluster.cli prepare-doom-config \
+  /private/path/composed.yaml --out /private/path/container-run.yaml
+venv/bin/python -m developmental_ai.cluster.cli render-config \
+  /private/path/container-run.yaml > /tmp/skybot-doom-config.json
+```
+
+The first command prints `config_sha256`; use that exact digest in the request
+and execution allowlist. Review the prepared file before approval. It maps
+`roms/doom/freedoom2.wad` to `/assets/doom/freedoom2.wad` for every composed
+ViZDoom stream without changing learning options. Supply the matching files
+under `doom/` in the read-only assets claim. Existing absolute paths must be
+under `/assets`; traversal and output overwrite are rejected. Custom
+`--assets-root` values require matching site mounts; the supplied Job uses
+`/assets`. The worker checks assets before allocating the workspace or starting
+the trainer. This checks availability, not WAD format or renderer operation.
+The real first-step Doom canary remains outstanding.
+
+Gateway reports for changed evidence remain available during the paid-call
+cooldown. Identical evidence is deduplicated; paid calls retain their 30-minute
+attempt interval across free reports and restarts. Paid access stays disabled.
 `--state` accepts the service directory or the queue database file (CL-20).
+Writer takeover fencing and complete learner restoration remain open; do not
+activate continuous training until those gates are satisfied.

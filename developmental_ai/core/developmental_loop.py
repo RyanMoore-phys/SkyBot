@@ -133,7 +133,9 @@ _RESUME_ENCODER_KEYED = ("perception", "familiarity",
                          # the policy's feature layers read the world model's
                          # latent (arch rssm/wm): on a FRESH world model they
                          # would be features of a representation that is gone
-                         "policy_features", "policy_kickstart", "policy_full")
+                         "policy_features", "policy_kickstart", "policy_full",
+                         # the dream actor plans in the world model's latent (ASS-029)
+                         "dream_actor_full")
 
 
 class _ResumePreflightRefusal(RuntimeError):
@@ -208,6 +210,12 @@ class _NullSymbolicDecoder:
         return {}
 
 
+def _os_path_join_checkpoints(log_dir):
+    """Where the loop's checkpoints live, or None when no log directory is configured."""
+    import os as _os
+    return _os.path.join(str(log_dir), "checkpoints") if log_dir else None
+
+
 class DevelopmentalAI:
     """
     The complete developmental AI agent.
@@ -255,6 +263,16 @@ class DevelopmentalAI:
         # .get() is recorded; the first segment log reports what was NEVER
         # read. Failure to wrap must never block a run.
         self._config_path = config_path
+        # WP-33 (GOV-021, ADR-011 clause 3): a diagnostic arm cannot reach a kept brain, and a brain that was one cannot enter the program.
+        from developmental_ai.core.diagnostic import check as _diagnostic_check
+        _lg = (self.config.get("loop") or {}).get("log_dir") if isinstance(self.config, dict) else None
+        self.is_diagnostic_run = _diagnostic_check(self.config, _os_path_join_checkpoints(_lg))
+        # WP-31 (GOV-021): off = the segment is called directly.
+        from developmental_ai.infra.step_profile import SegmentProfiler
+        self._segment_profiler = SegmentProfiler((self.config.get("infra") or {}).get("profile_detail") if isinstance(self.config, dict) else None)
+        if self._segment_profiler.enabled:
+            _segment = self._collect_segment
+            self._collect_segment = lambda: self._segment_profiler.run(_segment)
         try:
             from developmental_ai.infra.config_echo import TrackedConfig
             if isinstance(self.config, dict):
@@ -502,7 +520,8 @@ class DevelopmentalAI:
             logger.info("proprioception: %d dims from %s (%s)",
                         int(self._proprio_source.PROPRIO_DIM),
                         type(self._proprio_source).__name__,
-                        ", ".join(self._proprio_source.PROPRIO_KEYS))
+                        # a template game (WP-16) has no named body fields; reading the attribute bare stopped the trainer (ASS-029 F-1)
+                        ", ".join(getattr(self._proprio_source, "PROPRIO_KEYS", ())))
         self.action_dim = self.env.action_dim
         self.is_discrete = self.env.is_discrete
 
@@ -633,7 +652,7 @@ class DevelopmentalAI:
                 "now tell 'I turned my head' from 'the world spun' — the "
                 "discrimination the flow head needs.",
                 self._wm_proprio_dim,
-                ", ".join(self._proprio_source.PROPRIO_KEYS))
+                ", ".join(getattr(self._proprio_source, "PROPRIO_KEYS", ())))
         self.world_model = WorldModel(
             obs_dim=self.obs_dim,
             action_dim=self.action_dim,
@@ -731,6 +750,20 @@ class DevelopmentalAI:
             pc_hebbian_lr=float(wm_cfg.get("pc_hebbian_lr", 0.01)),
             pc_hebbian_iters=int(wm_cfg.get("pc_hebbian_iters", 6)),
             pc_target_norm=bool(wm_cfg.get("pc_target_norm", False)),
+            # WP-21 (GOV-019, ADR-009): KL objective repair; every default = the model before WP-21
+            kl_dyn_floor=str(wm_cfg.get("kl_dyn_floor", "perfeature")),
+            kl_rep_floor=str(wm_cfg.get("kl_rep_floor", "perfeature")),
+            kl_rep_free_nats=float(wm_cfg.get("kl_rep_free_nats", 0.1)),
+            unimix=float(wm_cfg.get("unimix", 0.0)),
+            z_sampler=str(wm_cfg.get("z_sampler", "gumbel")),
+            # WP-22 (GOV-019 section 4, ADR-009): JEPA-style latent-prediction target; absent / mode off = the model before WP-22
+            latent_target=(dict(wm_cfg.get("latent_target") or {}) or None),
+            rate=(dict(wm_cfg.get("rate") or {}) or None),
+            # WP-29 (GOV-019 section 6, ADR-009): anchored forward-backward consistency; absent / mode off = the model before WP-29
+            anchored_cycle=(dict(wm_cfg.get("anchored_cycle") or {}) or None),
+            # WP-28 (GOV-019 section 6, ADR-009 clause 9): confidence scores, outputs only; absent / mode off = the model before WP-28
+            confidence=(dict(wm_cfg.get("confidence") or {}) or None),
+            experimental=wm_cfg.get("experimental"),
         ).to(self.device)
         # Causal action alignment (ON by default since the July 2026 audit —
         # CODE_AUDIT_2026-07.md §A). When on, the WM learns true
@@ -855,6 +888,7 @@ class DevelopmentalAI:
                 growth=wm_cfg.get("buffer_growth"),
                 proprio_dim=self._wm_proprio_dim,
                 sensor_layout=self._sensor_layout_hash,
+                store_timing=(self.world_model.rssm.experiment is not None and self.world_model.rssm.experiment.name=="elapsed_time"),
                 # WP-2 (GOV-011): policy log-prob / value / paid-reward
                 # columns for off-policy consolidation. Off by default.
                 policy_cols=bool((self.config.get("consolidation", {}) or {})
@@ -872,11 +906,29 @@ class DevelopmentalAI:
                 growth=wm_cfg.get("buffer_growth"),
                 proprio_dim=self._wm_proprio_dim,
                 sensor_layout=self._sensor_layout_hash,
+                store_timing=(self.world_model.rssm.experiment is not None and self.world_model.rssm.experiment.name=="elapsed_time"),
                 # WP-2 (GOV-011): policy log-prob / value / paid-reward
                 # columns for off-policy consolidation. Off by default.
                 policy_cols=bool((self.config.get("consolidation", {}) or {})
                                  .get("store_policy_columns", False)),
             )
+        # LIFELONG MEMORY (2026-11-04, world_model.lifelong_memory; GOV-022, ASS-030). Default off: None, no thread, no file.
+        # On: a disk store beside the ring, fed by a tap in ReplayBuffer.add (so every stepping body feeds it), mixed into
+        # every world-model batch, with an optional latent archive. Lifelong (parallel) streams only.
+        self._lifelong_memory = None
+        _lmc = dict(wm_cfg.get("lifelong_memory") or {})
+        if _lmc.get("enabled"):
+            if not self._use_parallel_envs:
+                logger.warning("lifelong memory: needs the parallel (lifelong) streams; off for the single-env path")
+            else:
+                from developmental_ai.world_model.lifelong_memory import LifelongMemory
+                self._lifelong_memory = LifelongMemory(
+                    _lmc, num_streams=self._num_envs, obs_dim=self.obs_dim, action_dim=self.action_dim,
+                    proprio_dim=self._wm_proprio_dim,
+                    store_timing=(self.world_model.rssm.experiment is not None
+                                  and self.world_model.rssm.experiment.name == "elapsed_time"))
+                self.replay_buffer.attach_lifelong(self._lifelong_memory)
+                logger.info("lifelong memory ON: %s", self._lifelong_memory.report())
         # Prioritized + asynchronous replay are opt-in. When both are off, the
         # buffer behaves exactly like the original uniform/synchronous sampler.
         self._use_per = per_cfg.get("enabled", False)
@@ -942,6 +994,9 @@ class DevelopmentalAI:
         self._rt_boot_proprio = None
         self._rt_lookahead_n = 0
         self._rt_hmatch = [0, 0]                # lookahead h == next posterior h
+        # IMP-10 (RES-015 PF-01), default today's sampled prior; IMP-04: log what that input holds, with the policy telemetry.
+        self._policy_input = str((self.config.get("policy") or {}).get("input", "sample"))
+        self._act_input_log = bool(((self.config.get("policy") or {}).get("telemetry") or {}).get("split_half", False))
         self._rt_configure_replay()             # before any resume loads it
         self._wm_metrics_fresh = False  # consume-once gate for run()'s users
         # replay-ratio instrumentation (equal-learning verdict): count cadence
@@ -1111,6 +1166,20 @@ class DevelopmentalAI:
         self._episodic_weight = float(
             self.config.get("curiosity", {}).get("episodic_weight", 0.0))
         self._episodic = None
+        # RES-015 IMP-39 to IMP-42 (owner, 2026-11-02): persistent episodic memory (`curiosity.episodic.memory`), lifelong novelty
+        # (`curiosity.lifelong`) and the explore drive (`explore`). All off by default; off = no object, no kwarg, no line.
+        # NAMED _lifelong_novelty (2026-11-04, ASS-029 Result 3): it was `self._lifelong`, which is ALREADY the lifelong-MODE
+        # flag (set above, read by run() to choose the stepping body). Overwriting it with None sent every run with IMP-40 off
+        # down the EPISODIC body (_run_episode_parallel, plus a world-model block per episode on the acting thread); with
+        # IMP-40 on, the object happened to be truthy. tests/loop/_lifelong_body_smoke.py.
+        self._lifelong_novelty = None
+        self._explore = None
+        _xc = dict(self.config.get("explore") or {})
+        if _xc.get("mode", "off") not in ("off", False, None):      # an unquoted YAML `off` is the boolean False
+            from developmental_ai.core.explore_drive import ExploreDrive
+            _xc.pop("seed", None)
+            self._explore = ExploreDrive(int(self.action_dim), seed=int(self.config.get("seed", 0) or 0), **_xc)
+            logger.info("explore drive ON: mode=%s trigger=%s eps_max=%.2f (RES-015 IMP-41/42)", self._explore.mode, self._explore.trigger, self._explore.eps_max)
         self._deaths_seen = 0
         # one construction for stream 0 and each scout's own instance
         self.imagination_curiosity = self._new_imagination_curiosity()
@@ -1848,6 +1917,11 @@ class DevelopmentalAI:
             # region is judged on the whole rollout — see actor_critic.py
             logit_bound_valid_only=bool(
                 pol_cfg.get("logit_bound_valid_only", False)),
+            split_half=bool((pol_cfg.get("telemetry") or {}).get("split_half", False)),
+            diagnostic_random=bool((self.config.get("diagnostic") or {}).get("random_policy", False)),
+            diagnostic_action_weights=(self.config.get("diagnostic") or {}).get("action_weights"),
+            diagnostic_shuffle_advantages=bool((self.config.get("diagnostic") or {}).get("shuffle_advantages", False)),
+            diagnostic_warmup_updates=int((self.config.get("diagnostic") or {}).get("warmup_updates", 0) or 0),
             kl_check=str(pol_cfg.get("kl_check", "minibatch")),
             kl_check_every=int(pol_cfg.get("kl_check_every", 32) or 32),
             entropy_coef=float(pol_cfg.get("entropy_coef", 0.01)),
@@ -2095,6 +2169,8 @@ class DevelopmentalAI:
                     gate_retry_after=self._frames_per(
                         int(opt_cfg.get("gate_retry_after", 3000)))),
                 gamma=pol_cfg.get("gamma", 0.99))
+            if self._explore is not None:
+                self.option_executor.explore_provider = self._explore.decide
             logger.info("Skills-as-options ACTIVE: head %d = %d primitives "
                         "+ %d slots", self.meta_action_dim, self.action_dim,
                         _k_slots)
@@ -2284,6 +2360,18 @@ class DevelopmentalAI:
         # the real policy is doing. Signal-driven — no fixed ratio.
         self.dream_distill_trust_gate = bool(dream_cfg.get("trust_gate", True))
         self.dream_distill_trust_kl_max = float(dream_cfg.get("trust_kl_max", 6.0))
+        # WP-36 (GOV-021, RES-012 FIX-01). The fixed 6 nats dates from the collapsed latent; at z-info 19 to 25 it never opens, so trust_ema sits
+        # near 0.02, eff_w under distill_min_weight, and no distillation step is ever taken: a latch. `quantile` compares a state with the
+        # stream's own recent KL, opening on a fixed share of states by construction (the escape). `measure_only` reports the loss and takes
+        # no step, because opening the gate alone would restore a pull toward a teacher with nothing to teach (ASS-003).
+        # `_wm_trust_ema` keeps its fixed meaning for its other readers, so this changes nothing but the distillation gate.
+        self.dream_distill_trust_mode = str(dream_cfg.get("trust_mode", "fixed"))
+        if self.dream_distill_trust_mode not in ("fixed", "quantile"):
+            raise ValueError("dream_training.trust_mode must be fixed|quantile")
+        self.dream_distill_trust_quantile = float(dream_cfg.get("trust_quantile", 0.5))
+        self.dream_distill_measure_only = bool(dream_cfg.get("distill_measure_only", False))
+        self._trust_kl_hist = deque(maxlen=int(dream_cfg.get("trust_window", 4096)))
+        self._wm_trust_q_ema = 0.0
         self._wm_trust_ema = 0.0
         self._wm_trust_beta = float(dream_cfg.get("trust_ema_beta", 0.1))
 
@@ -2787,7 +2875,10 @@ class DevelopmentalAI:
             "infra_farm": _plain(infra.get("farm", {}) or {}),
             "symbolic_grounding": bool((cfg.get("symbolic_grounding", {}) or {})
                                        .get("enabled", False)),
-            "games": sorted(str(g) for g in (uni.get("games") or [])),
+            # ASS-029 (owner, 2026-11-04): the games list names the game interface, not the reward; one learning process pays
+            # every game alike, so `loop.portable_brain` (default off) leaves it out and a brain carries its policy across games
+            "games": (None if bool((cfg.get("loop", {}) or {}).get("portable_brain", False))
+                      else sorted(str(g) for g in (uni.get("games") or []))),
             "action_slots": _plain(uni.get("action_slots")),
             "action_dim": int(self.action_dim),
             "meta_action_dim": int(getattr(self, "meta_action_dim", self.action_dim)),
@@ -2836,6 +2927,43 @@ class DevelopmentalAI:
         # inner module, which is None under the pixel gate) and glue_layer.pt
         # as a TWO-KEY DICT {"gnn", "gate"} — loading either into the outer
         # object would raise, or worse, silently no-op.
+        # PORTABLE BRAIN (ASS-029, owner 2026-11-04; default off). A part fit to a reward economy is dropped at a resume because
+        # the economy may have changed. When the stored reward fingerprint equals today's, it has not, so `loop.portable_brain`
+        # keeps those parts too: the world model's reward head, and the curiosity model and dream actor through the gated
+        # components `curiosity_full` and `dream_actor_full`. A changed fingerprint drops them exactly as before.
+        _portable = bool(self.config.get("loop", {}).get("portable_brain", False))
+        _same_reward = False
+        if _portable:
+            try:
+                with open(_os.path.join(checkpoint_dir, "policy_meta.json")) as _f:
+                    _same_reward = str((json.load(_f) or {}).get("reward_fingerprint") or "") == self._reward_fingerprint()[0]
+            except (OSError, ValueError):
+                _same_reward = False
+
+        def _portable_gate(name):
+            if not _portable:
+                raise _ResumePreflightRefusal(f"'{name}' needs loop.portable_brain.")
+            if not _same_reward:
+                raise _ResumePreflightRefusal(f"'{name}': the reward fingerprint changed (or is unreadable), so its optimum is stale.")
+
+        def _load_curiosity_full(m):
+            _portable_gate("curiosity_full")
+            self.curiosity.load_state_dict(m)
+            from developmental_ai.infra.progress_curiosity import load_pickle_sidecar
+            if isinstance(self.curiosity, LearningProgressCuriosity):
+                load_pickle_sidecar(_os.path.join(checkpoint_dir, "curiosity_visits.pkl"),
+                                    self.curiosity.load_visit_state_dict, "curiosity visits", log=logger)
+            if getattr(self, "_progress", None) is not None:
+                load_pickle_sidecar(_os.path.join(checkpoint_dir, "progress_probes.pkl"),
+                                    self._progress.load_state_dict, "paired progress probes", log=logger)
+            if getattr(self, "_explore_tracker", None) is not None:
+                load_pickle_sidecar(_os.path.join(checkpoint_dir, "exploration_cells.pkl"),
+                                    self._explore_tracker.load_state_dict, "exploration cells", log=logger)
+
+        def _load_dream_full(m):
+            _portable_gate("dream_actor_full")
+            self.dream_actor.load_state_dict(m)
+
         def _load_wm(m):
             # SPLIT THE RESTORE BY WHAT THE WEIGHTS MEAN (2026-08-13).
             #
@@ -2860,8 +2988,8 @@ class DevelopmentalAI:
             _drop = {k: v for k, v in m.items()
                      if not str(k).startswith(_WM_ECONOMY_PREFIXES)}
             _n_dropped = len(m) - len(_drop)
-            if _n_dropped and bool(self.config.get("loop", {}).get(
-                    "resume_reward_head", False)):
+            if _n_dropped and (bool(self.config.get("loop", {}).get(
+                    "resume_reward_head", False)) or (_portable and _same_reward)):
                 _drop = m                      # explicit opt-in to the old
                 _n_dropped = 0                 # behaviour, off by default
             # PRE-FLIGHT, BEFORE ANY MUTATION (2026-08-23 review). torch copies
@@ -3156,6 +3284,9 @@ class DevelopmentalAI:
             # FULL POLICY, reward-fingerprint gated (2026-10-18); falls back
             # to policy_features when the reward or the shapes changed.
             "policy_full": ("policy.pt", _load_policy_full),
+            # ASS-029: only under loop.portable_brain with an unchanged reward fingerprint (refused cleanly otherwise)
+            "curiosity_full": ("curiosity.pt", _load_curiosity_full),
+            "dream_actor_full": ("dream_actor.pt", _load_dream_full),
         }
         _ok, _skip = [], []
         # DEPENDENCY ORDER, not config order: `perception`/`familiarity` are
@@ -3168,7 +3299,8 @@ class DevelopmentalAI:
                                                    "magnet",
                                                    "policy_features",
                                                    "policy_kickstart",
-                                                   "policy_full")))
+                                                   "policy_full",
+                                                   "dream_actor_full")))
         for _n in names:
             if _n == "knowledge_graph":
                 _kp = _os.path.join(checkpoint_dir, "knowledge_graph.json")
@@ -3299,6 +3431,8 @@ class DevelopmentalAI:
 
     def close(self) -> None:
         """Clean up resources (Neo4j connections, LLM threads, etc.)."""
+        if getattr(self, "_segment_profiler", None) is not None:
+            self._segment_profiler.close()
         # FIRST: the standby actor may be stepping the real-time envs that
         # are closed below
         _sb = getattr(self, "_standby", None)
@@ -3332,6 +3466,12 @@ class DevelopmentalAI:
                 logger.warning("async WM trainer did not stop within 90s")
         if hasattr(self, "_bg_sampler") and self._bg_sampler is not None:
             self._bg_sampler.close()
+        # After the trainer (it reads the memory): flush partial chunks, stop the writer, save the index.
+        if getattr(self, "_lifelong_memory", None) is not None:
+            try:
+                self._lifelong_memory.close()
+            except Exception as _le:
+                logger.warning("lifelong memory: close failed (%s)", _le)
         # Close any extra parallel envs (index 0 is self.env, closed below).
         for e in getattr(self, "_parallel_envs", [])[1:]:
             try:
@@ -4410,7 +4550,7 @@ class DevelopmentalAI:
             # Replay buffer (for world model training). Stores the SHAPED
             # extrinsic so the WM reward head — and therefore the dream
             # actor — inherits the (annealing) instinct signal.
-            self.replay_buffer.add(obs, action, shaped_extrinsic, done)
+            self.replay_buffer.add(obs, action, shaped_extrinsic, done, elapsed=self._rssm_elapsed(rssm_state))
 
             # Policy buffer (skipped during dream training)
             if not self.dream_training_active:
@@ -4735,11 +4875,19 @@ class DevelopmentalAI:
                         rows.append(e)
                         held.append(int(h))
         lat, hit = lookahead_latent(self.world_model.rssm, rssm_state,
-                                    rows, held, self.action_dim)
+                                    rows, held, self.action_dim, self._policy_input)
         lat = lat.detach()
         self._rt_pred_h = None
         if hit:
             self._rt_lookahead_n += 1
+            if self._act_input_log and self._rt_lookahead_n % 1024 == 1:
+                from developmental_ai.core.realtime_credit import acting_input_stats
+                try:
+                    with torch.no_grad():
+                        _ai = acting_input_stats(self.world_model.rssm, lat[rows])
+                    logger.info("policy/acting_input: input=%s %s", self._policy_input, " ".join(f"{k}={v:.4f}" for k, v in sorted(_ai.items())))
+                except Exception as _e:              # measurement only: never into acting
+                    logger.warning("acting-input telemetry failed: %s", _e)
             H = int(rssm_state["h"].shape[-1])
             self._rt_pred_h = (rows, lat[rows, :H].clone())
         self._rt_boot_feats = lat
@@ -5499,7 +5647,8 @@ class DevelopmentalAI:
                             obs_list[e_i],
                             knowledge=primary_kv if e_i == 0 else None,
                             feats=(None if self._act_latent is None
-                                   else self._act_latent[e_i:e_i + 1]))
+                                   else self._act_latent[e_i:e_i + 1]),
+                            **({} if self._explore is None else {"explore": self._explore.decide(e_i)}))
                         env_actions.append(int(a) if self.is_discrete else a)
                         self._noopt_pol[e_i] = pinfo
                         if e_i == 0:
@@ -5865,6 +6014,9 @@ class DevelopmentalAI:
             # RISK FEATURE (WP-11, GOV-011; off unless risk.enabled). A state
             # input, never a reward. ONE helper for both stepping bodies.
             self._risk_step(latent, dones, restarted, step_infos)
+            # LIFE VALUE (RES-015 IMP-44/45; off unless life_value.enabled): the agent's own prediction of its
+            # remaining life, the pain of its falling and the fear of a fall foreseen. ONE helper for both bodies.
+            self._life_value_step(latent, rssm_state, intrinsic, dones, restarted, step_infos)
 
             # pair fresh unlocks with the latent of the stream that earned
             # them (context provenance for skill minting / the brain graph)
@@ -6261,6 +6413,7 @@ class DevelopmentalAI:
                     obs_list[e_i], _ex_actions[e_i],
                     prim_extrinsic if e_i == 0 else rewards[e_i],
                     dones[e_i], stream=e_i,
+                    elapsed=self._rssm_elapsed(rssm_state,e_i),
                     policy_logp=_pc[e_i][0], policy_value=_pc[e_i][1],
                     # WHICH KIND OF `done` THIS IS (2026-09-01). Both the
                     # loop-level step timeout (`restarted`) and the
@@ -6423,7 +6576,7 @@ class DevelopmentalAI:
                                 tau=_closed["tau"],
                                 action_mask=_closed["mask"],
                                 proprio=_closed.get("proprio"),
-                                feats=_closed.get("feats")))
+                                feats=_closed.get("feats"), is_weight=_closed.get("is_weight")))
                             self.skill_bank.record_invocation(
                                 _closed["skill_id"], _closed["outcome"],
                                 _closed["reward"])
@@ -6450,13 +6603,14 @@ class DevelopmentalAI:
                                 knowledge=primary_kv, tau=1,
                                 action_mask=_pp["mask"],
                                 proprio=_pp.get("proprio"),
-                                feats=_pp.get("feats")))
+                                feats=_pp.get("feats"), is_weight=_pp.get("is_weight")))
                 else:
                     self._ppo_store(0, dict(
                         obs=obs_list[0], action=env_actions[0], reward=mixed,
                         done=dones[0], log_prob=primary_pol["log_prob"],
                         value=primary_pol["value"],
-                        knowledge=primary_kv, feats=self._feats_row(0)))
+                        knowledge=primary_kv, feats=self._feats_row(0),
+                        is_weight=primary_pol.get("is_weight")))
 
             # REAL-TIME CREDIT: pay the primary's pending PPO row for the
             # interval just observed (core/realtime_credit.py).
@@ -6786,7 +6940,8 @@ class DevelopmentalAI:
                             obs_list[e_i],
                             knowledge=primary_kv if e_i == 0 else None,
                             feats=(None if self._act_latent is None
-                                   else self._act_latent[e_i:e_i + 1]))
+                                   else self._act_latent[e_i:e_i + 1]),
+                            **({} if self._explore is None else {"explore": self._explore.decide(e_i)}))
                         env_actions.append(int(a) if self.is_discrete else a)
                         self._noopt_pol[e_i] = pinfo
                         if e_i == 0:
@@ -7217,6 +7372,9 @@ class DevelopmentalAI:
             # RISK FEATURE (WP-11, GOV-011; off unless risk.enabled). A state
             # input, never a reward. ONE helper for both stepping bodies.
             self._risk_step(latent, dones, restarted, step_infos)
+            # LIFE VALUE (RES-015 IMP-44/45; off unless life_value.enabled): the agent's own prediction of its
+            # remaining life, the pain of its falling and the fear of a fall foreseen. ONE helper for both bodies.
+            self._life_value_step(latent, rssm_state, intrinsic, dones, restarted, step_infos)
 
             # ---- IMAGINATION CURIOSITY (primary stream, INTRINSIC only) ----
             # Rolls the WM forward from the live latent: pays for reaching
@@ -7250,6 +7408,10 @@ class DevelopmentalAI:
                         self.world_model, rssm_state, _imag_policy,
                         self.total_timesteps, _glp,
                         knowledge=_kn, symexp_fn=symexp)
+                # RES-015 IMP-42: one probe of stream 0, as the unclipped surprise ratio; the clipped bonus could not spike (ASS-013 section 18)
+                _sp = getattr(self.imagination_curiosity, "last_surprise", None)
+                if self._explore is not None and _sp is not None:
+                    self._explore.observe_imagination(0, float(_sp))
                 # REWARD CENSUS (2026-08-02). The segment log itemised
                 # coverage, gaze, centring, symbols, novelty, reach and
                 # persistence — together ~2% of a +0.19/step drive. The other
@@ -8042,6 +8204,7 @@ class DevelopmentalAI:
                     obs_list[e_i], _ex_actions[e_i],
                     prim_extrinsic if e_i == 0 else rewards[e_i],
                     dones[e_i], stream=e_i,
+                    elapsed=self._rssm_elapsed(rssm_state,e_i),
                     policy_logp=_pc[e_i][0], policy_value=_pc[e_i][1],
                     # WHICH KIND OF `done` THIS IS (2026-09-01). Both the
                     # loop-level step timeout (`restarted`) and the
@@ -8204,7 +8367,7 @@ class DevelopmentalAI:
                                 tau=_closed["tau"],
                                 action_mask=_closed["mask"],
                                 proprio=_closed.get("proprio"),
-                                feats=_closed.get("feats")))
+                                feats=_closed.get("feats"), is_weight=_closed.get("is_weight")))
                             self.skill_bank.record_invocation(
                                 _closed["skill_id"], _closed["outcome"],
                                 _closed["reward"])
@@ -8231,13 +8394,14 @@ class DevelopmentalAI:
                                 knowledge=primary_kv, tau=1,
                                 action_mask=_pp["mask"],
                                 proprio=_pp.get("proprio"),
-                                feats=_pp.get("feats")))
+                                feats=_pp.get("feats"), is_weight=_pp.get("is_weight")))
                 else:
                     self._ppo_store(0, dict(
                         obs=obs_list[0], action=env_actions[0], reward=mixed,
                         done=dones[0], log_prob=primary_pol["log_prob"],
                         value=primary_pol["value"],
-                        knowledge=primary_kv, feats=self._feats_row(0)))
+                        knowledge=primary_kv, feats=self._feats_row(0),
+                        is_weight=primary_pol.get("is_weight")))
 
             # ---- 5b. SCOUT STREAMS FEED PPO TOO (2026-09-01) -------------
             # Every scout decision is the SHARED policy choosing under a
@@ -8273,7 +8437,7 @@ class DevelopmentalAI:
                         reward=_sc_mixed[_e], done=dones[_e],
                         log_prob=_pi["log_prob"], value=_pi["value"],
                         knowledge=None, tau=1,
-                        feats=self._feats_row(_e)))
+                        feats=self._feats_row(_e), is_weight=_pi.get("is_weight")))
             elif (not use_dream_actor and self.option_executor is not None
                     and self._scouts_in_ppo and n > 1):
                 _sc_closed = self.option_executor.observe_scouts(
@@ -8290,7 +8454,7 @@ class DevelopmentalAI:
                             knowledge=_cl["kv"], tau=_cl["tau"],
                             action_mask=_cl["mask"],
                             proprio=_cl.get("proprio"),
-                            feats=_cl.get("feats")))
+                            feats=_cl.get("feats"), is_weight=_cl.get("is_weight")))
                         # stream=_e keeps `option_spike_ema` primary-only, so
                         # paging and the competence gate keep reading the
                         # same quantity they always have (see
@@ -8312,7 +8476,7 @@ class DevelopmentalAI:
                             knowledge=None, tau=1,
                             action_mask=_sp["mask"],
                             proprio=_sp.get("proprio"),
-                            feats=_sp.get("feats")))
+                            feats=_sp.get("feats"), is_weight=_sp.get("is_weight")))
 
             # REAL-TIME CREDIT: pay each real-time stream's pending PPO row
             # for the interval just observed (core/realtime_credit.py).
@@ -8715,6 +8879,14 @@ class DevelopmentalAI:
         ("symbolic_decoder_accuracy", "symbolic_decoder_accuracy"),
     )
 
+    @staticmethod
+    def _rssm_elapsed(state,index=0):
+        """Measured interval between causal perception updates (E08 only).
+        No engine state or synthetic constant is used as elapsed metadata.
+        """
+        value=state.get('elapsed')
+        return None if value is None else float(value.reshape(-1)[index].detach().cpu())
+
     def _record_wm_telemetry(self, m: Optional[Dict[str, float]]) -> None:
         """Record world-model losses for the logs/metrics sink.
 
@@ -8778,6 +8950,8 @@ class DevelopmentalAI:
         wm_cfg = self.config.get("world_model", {})
         batch_size = wm_cfg.get("batch_size", 16)
         seq_len = wm_cfg.get("sequence_length", 50)
+        _experiment=self.world_model.rssm.experiment
+        if _experiment is not None and _experiment.name=='burn_in':seq_len+=_experiment.cfg['burn_in']
         # LIVE value, not the config literal: `_wm_train_iters` is seeded from
         # config and may be adapted from the measured async skip rate (see the
         # goal-horizon block). Reading wm_cfg here would have made that
@@ -8820,6 +8994,13 @@ class DevelopmentalAI:
             never see torn parameters mid-update. Uncontended (sync mode) the
             RLock costs ~1us per iteration.
             """
+            # LIFELONG MEMORY (world_model.lifelong_memory, default off: _lm is None and nothing below changes). A share of
+            # this batch's rows comes from the disk store; the ring's rows keep their PER indices, the store's rows get
+            # their per-sequence error back as their informativeness score.
+            _lm = self._lifelong_memory
+            if _lm is not None:
+                batch = _lm.mix_into(batch, seq_len)
+            _lm_nh = batch.get("_lm_n_hot")
             with _step_lock:
                 if prioritized:
                     m, errs = _wm.train_step(
@@ -8834,21 +9015,44 @@ class DevelopmentalAI:
                         # expects; a model built WITH one reads neutral zeros
                         # rather than raising (see WorldModel.embed).
                         proprio=batch.get("proprio"),
+                        elapsed=batch.get("elapsed"),
                     )
-                    self.replay_buffer.update_priorities(
-                        batch["start_indices"], seq_len, errs
-                    )
+                    if _lm_nh is not None:
+                        _lm.update_scores(batch["_lm_ids"], errs[_lm_nh:])
+                        self.replay_buffer.update_priorities(
+                            batch["start_indices"][:_lm_nh], seq_len, errs[:_lm_nh])
+                    else:
+                        self.replay_buffer.update_priorities(
+                            batch["start_indices"], seq_len, errs
+                        )
+                    if _lm is not None:
+                        self._lm_after_step(_wm, seq_len)
                     self._lt_wm_step(batch)     # telemetry: read-only
                     self._wm_frames_trained += int(batch["observations"].shape[0]
                                                    * batch["observations"].shape[1])
                     return m
-                m = _wm.train_step(
-                    observations=batch["observations"],
-                    actions=batch["actions"],
-                    rewards=batch["rewards"],
-                    continues=batch["continues"],
-                    proprio=batch.get("proprio"),
-                )
+                if _lm_nh is not None and _lm.need_scores:
+                    m, errs = _wm.train_step(
+                        observations=batch["observations"],
+                        actions=batch["actions"],
+                        rewards=batch["rewards"],
+                        continues=batch["continues"],
+                        return_per_sample=True,
+                        proprio=batch.get("proprio"),
+                        elapsed=batch.get("elapsed"),
+                    )
+                    _lm.update_scores(batch["_lm_ids"], errs[_lm_nh:])
+                else:
+                    m = _wm.train_step(
+                        observations=batch["observations"],
+                        actions=batch["actions"],
+                        rewards=batch["rewards"],
+                        continues=batch["continues"],
+                        proprio=batch.get("proprio"),
+                            elapsed=batch.get("elapsed"),
+                    )
+                if _lm is not None:
+                    self._lm_after_step(_wm, seq_len)
                 self._lt_wm_step(batch)         # telemetry: read-only
                 # autoscaler replay ratio: frames trained / frames collected
                 self._wm_frames_trained += int(batch["observations"].shape[0]
@@ -8858,6 +9062,14 @@ class DevelopmentalAI:
         try:
             metrics = {}
             batch = None
+            # LIFELONG MEMORY, part 5: chunks evicted from the disk store since the last block are encoded into the latent
+            # archive by this block's model before it trains (default off: no memory, nothing runs).
+            if self._lifelong_memory is not None and self._lifelong_memory.latent is not None:
+                try:
+                    with _step_lock:
+                        self._lifelong_memory.consolidate(_wm)
+                except Exception as _le:      # never let the archive stop a training block
+                    logger.warning("lifelong memory: consolidation failed (%s)", _le)
 
             # ---- HOW LONG A BLOCK ACTUALLY TAKES (2026-09-01) ------------
             # The replay buffer became block-storage this wave so long runs
@@ -8901,6 +9113,8 @@ class DevelopmentalAI:
                     metrics = _do_train(batch)
                     self._maybe_publish_wm()
             self._wm_block_ms = 1000.0 * (time.perf_counter() - _t_wm)
+            if self._lifelong_memory is not None:
+                logger.info(self._lifelong_memory.report())
             self._publish_wm()          # the block's final weights, always
             self._wm_block_iters = int(train_iters)
             # HOW MANY GOAL WINDOWS THE STRATUM ACTUALLY HAD. This is the
@@ -8917,7 +9131,7 @@ class DevelopmentalAI:
                 with torch.no_grad():
                     states, _ = _wm.observe_sequence(
                         batch["observations"], batch["actions"],
-                        batch.get("proprio"),
+                        batch.get("proprio"), elapsed=batch.get("elapsed"),
                     )
                     latent_states = torch.cat(
                         [states["h"], states["z"]], dim=-1)
@@ -8977,6 +9191,17 @@ class DevelopmentalAI:
                     "controller stays blind and the dream cannot activate.",
                     self._wm_skip_count, e, exc_info=True)
             return {}
+
+    def _lm_after_step(self, wm, seq_len: int) -> None:
+        """Lifelong memory, after each world-model gradient step (caller holds the step lock): advance the archive's code clock
+        and, every `latent_archive.every` steps, one rehearsal step of the dynamics on archived codes (part 5)."""
+        _lm = self._lifelong_memory
+        _lm.tick(wm)
+        if _lm.latent_due():
+            try:
+                _lm.latent_step(wm, seq_len)
+            except Exception as _le:          # the archive must never stop the world model training
+                logger.warning("lifelong memory: latent rehearsal failed (%s)", _le)
 
     def _get_bg_sampler(self, batch_size: int, seq_len: int, prioritized: bool):
         """Lazily create the background prefetch sampler (async replay).
@@ -9221,7 +9446,7 @@ class DevelopmentalAI:
         with torch.no_grad():
             states, _ = self.world_model.observe_sequence(
                 batch["observations"], batch["actions"],
-                batch.get("proprio"))
+                batch.get("proprio"), elapsed=batch.get("elapsed"))
             t_idx = torch.randint(0, states["h"].shape[1], (n_roll,))
             start = {"h": states["h"][torch.arange(n_roll), t_idx],
                      "z": states["z"][torch.arange(n_roll), t_idx]}
@@ -9464,6 +9689,10 @@ class DevelopmentalAI:
         except Exception:
             return None
 
+    def _imag_sampling(self) -> str:
+        """WP-36: how dream and prospection rollouts draw z. "default" is today's eval-mode argmax."""
+        return str((self.config.get("world_model", {}).get("imagination") or {}).get("sampling", "default"))
+
     def _new_imagination_curiosity(self):
         """One ImaginationCuriosity from `imagination_curiosity.*` — stream
         0's, and (scouts_same_reward) each scout stream's own instance, so
@@ -9486,6 +9715,9 @@ class DevelopmentalAI:
             past_states=_imag.get("past_states", 32),
             baseline_every=_imag.get("baseline_every", 10),
             baseline_samples=_imag.get("baseline_samples", 4),
+            sampling=str((self.config.get("world_model", {}).get("imagination") or {}).get("sampling", "default")),
+            report_uncertainty=bool(_imag.get("report_uncertainty", False)),
+            bonus_source=str(_imag.get("bonus_source", "action")),
         )
 
     def _imagination_policy_fn(self, ikv, stream: int = 0):
@@ -9616,7 +9848,7 @@ class DevelopmentalAI:
             with self._wm_param_lock:
                 self.world_model.eval()
                 try:
-                    with torch.no_grad():
+                    with torch.no_grad(), self.world_model.rssm.sampling(self._imag_sampling()):
                         # snapshot the primary stream's live latent (row 0);
                         # clone so decay()'s in-place mul can never touch it
                         s0 = {k: self._ll.rssm_state[k][0:1].detach()
@@ -10369,6 +10601,12 @@ class DevelopmentalAI:
         # internal lock, so it is safe to snapshot concurrently.
         if replay:
             self._save_replay_buffer()
+        # The lifelong memory's chunks are already on disk as they are written; this saves its index (and the archive's).
+        if getattr(self, "_lifelong_memory", None) is not None:
+            try:
+                self._lifelong_memory.save()
+            except Exception as _le:
+                logger.warning("lifelong memory: index save failed (%s); the next open rebuilds it from the chunk files", _le)
 
     def _replay_persist_cfg(self):
         """(enabled, path, max_transitions_per_stream) or (False, ..) if off."""
@@ -10847,7 +11085,7 @@ class DevelopmentalAI:
             with torch.no_grad():
                 states, _ = self.world_model.observe_sequence(
                     batch["observations"], batch["actions"],
-                    batch.get("proprio")
+                    batch.get("proprio"), elapsed=batch.get("elapsed")
                 )
                 # Pick random timesteps along the sequences as starting points
                 seq_len = states["h"].shape[1]
@@ -10864,7 +11102,7 @@ class DevelopmentalAI:
                 knowledge = knowledge.unsqueeze(0).expand(batch_size, -1)
 
             self.world_model.eval()
-            with torch.no_grad():
+            with torch.no_grad(), self.world_model.rssm.sampling(self._imag_sampling()):
                 imagined = self.world_model.imagine_trajectory(
                     starting_states,
                     policy_fn=self.dream_actor.policy_fn,
@@ -10931,7 +11169,7 @@ class DevelopmentalAI:
         ld = self.world_model.rssm.latent_dim
         with torch.no_grad():
             states, infos = self.world_model.observe_sequence(
-                obs, acts, data.get("proprio"))
+                obs, acts, data.get("proprio"), elapsed=data.get("elapsed"))
             latent = self.world_model.rssm.get_latent(
                 {"h": states["h"], "z": states["z"]}).reshape(-1, ld)
             teacher_logits = self.dream_actor.get_action_dist(latent).logits  # (N, A)
@@ -10980,6 +11218,12 @@ class DevelopmentalAI:
             trust_frac = float(trust.mean().item())
             self._wm_trust_ema += self._wm_trust_beta * (
                 trust_frac - self._wm_trust_ema)
+            if getattr(self, "dream_distill_trust_mode", "fixed") == "quantile":
+                self._trust_kl_hist.extend(kl_ps.detach().float().cpu().tolist())
+                _thr = float(np.quantile(np.fromiter(self._trust_kl_hist, dtype=np.float64), self.dream_distill_trust_quantile))
+                trust = (kl_ps <= _thr).float()
+                trust_frac = float(trust.mean().item())
+                self._wm_trust_q_ema += self._wm_trust_beta * (trust_frac - self._wm_trust_q_ema)
             gate = gate * trust
         gate_frac = float(gate.mean().item())
         # (c) sharpened teacher target (temperature < 1 -> preferred action, not softness)
@@ -11027,8 +11271,8 @@ class DevelopmentalAI:
         # EMA fades the pull wherever the WM hasn't earned trust, regardless
         # of how badly the real policy is doing.
         if self.dream_distill_trust_gate:
-            eff_w = eff_w * max(0.0, min(1.0, self._wm_trust_ema))
-        if eff_w < self.dream_distill_min_weight:
+            eff_w = eff_w * max(0.0, min(1.0, self._wm_trust_q_ema if getattr(self, "dream_distill_trust_mode", "fixed") == "quantile" else self._wm_trust_ema))
+        if getattr(self, "dream_distill_measure_only", False) or eff_w < self.dream_distill_min_weight:
             # Adam cancels a constant loss scale: a tiny eff_w still moves the
             # actor ~lr per step, so below the floor the step is not taken
             return {"dream_distill_loss": float(distill.item()),
@@ -11748,9 +11992,19 @@ class DevelopmentalAI:
         if getattr(self, "_episodic", None) is None:
             from developmental_ai.curiosity.episodic_novelty import EpisodicNovelty
             _ec = (self.config.get("curiosity", {}) or {}).get("episodic", {}) or {}
+            _mem = str(_ec.get("memory", "life"))
+            if _mem not in ("life", "persistent"):
+                raise ValueError(f"curiosity.episodic.memory must be 'life' or 'persistent', got {_mem!r}")
             self._episodic = EpisodicNovelty(
                 k=int(_ec.get("k", 10)), capacity=int(_ec.get("capacity", 2000)),
-                cluster_distance=float(_ec.get("cluster_distance", 0.0)))
+                cluster_distance=float(_ec.get("cluster_distance", 0.0)),
+                persistent=(_mem == "persistent"))
+            _lc = dict((self.config.get("curiosity", {}) or {}).get("lifelong", {}) or {})
+            if _lc.pop("enabled", False):
+                from developmental_ai.curiosity.lifelong_novelty import LifelongNovelty
+                self._lifelong_novelty = LifelongNovelty(seed=int(self.config.get("seed", 0) or 0), **_lc)
+            if self._episodic.persistent or getattr(self, "_lifelong_novelty", None) is not None:
+                logger.info("episodic novelty: memory=%s capacity=%d lifelong=%s (RES-015 IMP-39/40)", _mem, self._episodic.capacity, self._lifelong_novelty is not None)
             # WP-5 (GOV-011): per-term income share cap, OFF at 0.
             _cs = float(_ec.get("cap_share", 0.0) or 0.0)
             if _cs > 0.0:
@@ -11758,10 +12012,21 @@ class DevelopmentalAI:
                 self._episodic_cap = ShareCap(
                     _cs, floor=float(_ec.get("cap_floor", 0.002)))
         _keys = []
+        _alpha = None
+        _ll, _xd = getattr(self, "_lifelong_novelty", None), getattr(self, "_explore", None)
+        if _ll is not None:          # RES-015 IMP-40: every stream's view first, then one multiplier each
+            _keys = [self._view_key(next_obs_t[i]) for i in range(n)]
+            _alpha = _ll.multipliers(_keys)
         for i in range(n):
-            _k = self._view_key(next_obs_t[i])
-            _keys.append(_k)
+            if _alpha is None:
+                _k = self._view_key(next_obs_t[i])
+                _keys.append(_k)
+            else:
+                _k = _keys[i]
             b = self._episodic.bonus(i, _k)
+            if b and _alpha is not None:
+                b = b * _alpha[i]
+            _paid = 0.0
             if b:
                 _pay = w * b
                 _cap = getattr(self, "_episodic_cap", None)
@@ -11771,13 +12036,39 @@ class DevelopmentalAI:
                 if i == 0:
                     self._epi_sum = getattr(self, "_epi_sum", 0.0) + _pay
                     self._epi_step0 = _pay
+                _paid = float(_pay)
+            if _xd is not None:                 # RES-015 IMP-41: interest is what novelty paid this decision
+                _xd.observe_interest(i, _paid)
             ended = (bool(dones[i]) or bool(restarted[i])
                      or bool((step_infos[i] or {}).get("env_restarted"))) if i < len(dones) else False
             if ended:
                 self._episodic.reset(i)
+                if _xd is not None:
+                    _xd.life_end(i)
         self._vk_step = (int(self.total_timesteps), _keys)
         self._epi_n = getattr(self, "_epi_n", 0) + 1
+        # Its own counter: `_epi_n` is the progress printer's per-segment income count and is reset every segment (~128 steps),
+        # so keyed on it the line never printed (ASS-013 section 18, nov_dryrun_check, 2026-11-02).
+        self._nov_tel_n = getattr(self, "_nov_tel_n", 0) + 1
+        if (_xd is not None or _ll is not None or getattr(self._episodic, "persistent", False)) and self._nov_tel_n % int(getattr(self, "_nov_tel_every", 2048)) == 0:
+            self._novelty_telemetry()
         return intrinsic
+
+    def _novelty_telemetry(self) -> None:
+        """RES-015 IMP-39 to IMP-42: one line each, every 2048 steps, read by tools/policy_bench.py. Measurement only."""
+        try:
+            ep = self._episodic
+            logger.info("curiosity/episodic_memory: memory=%s resets_kept=%d size0=%d", "persistent" if ep.persistent else "life",
+                        int(ep.resets_kept), int(ep.size(0)))
+            if self._lifelong_novelty is not None:
+                logger.info("curiosity/lifelong: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(self._lifelong_novelty.summary().items())))
+            if self._explore is not None:
+                x = self._explore
+                rows = getattr(self.policy, "last_explore_rows", None) or {}
+                logger.info("explore/drive: mode=%s trigger=%s %s", x.mode, x.trigger,
+                            " ".join(f"{k}={v:.4f}" for k, v in sorted({**x.summary(), **{f"ppo_{k}": v for k, v in rows.items()}}.items())))
+        except Exception as _e:                 # never into the step
+            logger.warning("novelty telemetry failed: %s", _e)
 
     def _policy_cols(self, n: int, primary_pol):
         """WP-2: per-stream (log_prob, value) of the policy decision made at
@@ -12151,6 +12442,84 @@ class DevelopmentalAI:
                 self._rk_warned = True
                 logger.warning("risk feature failed (idle): %r", exc,
                                exc_info=True)
+
+    @staticmethod
+    def _life_events(dones, restarted, step_infos, n):
+        """RES-015 IMP-44: (died, broke) per stream. A death is the game interface's own `world.died` on a finished episode; a game
+        that reports no such flag follows the gymnasium convention, a terminated episode that is not a restart. Any other break
+        (a rewind, a level exit, a healed stream) is not a death. One rule for every game."""
+        died, broke = [], []
+        for i in range(n):
+            si = (step_infos[i] or {}) if i < len(step_infos) else {}
+            rst = bool(restarted[i]) or bool(si.get("env_restarted")) or bool(si.get("rewind"))
+            end = bool(dones[i]) if i < len(dones) else False
+            w = si.get("world") or {}
+            d = (bool(w.get("died")) if "died" in w else not rst) if end else False
+            d = d and not rst
+            died.append(d)
+            broke.append((end or rst) and not d)
+        return died, broke
+
+    def _life_value_step(self, latent, rssm_state, intrinsic, dones, restarted, step_infos):
+        """RES-015 IMP-44/45 (core/life_value.py): train the agent's prediction of its own remaining life on every stream, and add its
+        pain and its imagined fear to `intrinsic` after the observe step, in every game. At weight 0 a measurement only. Off unless
+        life_value.enabled; a failure idles it and pays 0."""
+        lv = getattr(self, "_lv", None)
+        if lv is False:
+            return
+        try:
+            n = int(latent.shape[0])
+            if lv is None:
+                _c = dict(self.config.get("life_value", {}) or {})
+                if not _c.pop("enabled", False):
+                    self._lv = False
+                    return
+                from developmental_ai.core.life_value import LifeValue
+                self._lv_every = max(1, int(_c.pop("report_every", 2048) or 2048))
+                lv = self._lv = LifeValue(int(latent.shape[1]), max(n, int(getattr(self, "_num_envs", 1) or 1)), self.device,
+                                          seed=int(self.config.get("seed", 0) or 0),
+                                          path=os.path.join(self.skill_bank.storage_dir, "life_value.pt"), **_c)
+                logger.info("life value ON: gamma=%.4f pain_weight=%.3f fear_weight=%.3f shift=%d warmup=%d (RES-015 IMP-44/45)",
+                            lv.g, lv.w, lv.wf, lv.shift, lv.warmup)
+            if lv.wants_fear() and self.policy.arch == "rssm":
+                with self._wm_param_lock:
+                    lv.fear_probe(self.world_model, rssm_state, self._life_policy_fn(n, lv.M))
+            died, broke = self._life_events(dones, restarted, step_infos, n)
+            pay = lv.observe(latent, died, broke)
+            for i in range(n):
+                if pay[i]:
+                    intrinsic[i] = intrinsic[i] + pay[i]
+            if pay and pay[0]:
+                self._lv_sum0 = getattr(self, "_lv_sum0", 0.0) + pay[0]
+            if lv.calls % self._lv_every == 0:
+                logger.info("life/value: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(lv.summary().items())))
+                lv.save()
+        except Exception as exc:
+            if not getattr(self, "_lv_warned", False):
+                self._lv_warned = True
+                logger.warning("life value failed (idle): %r", exc, exc_info=True)
+            self._lv = False
+
+    def _life_policy_fn(self, n: int, M: int):
+        """The live actor for the fear probe's imagined futures: rows are stream-major, M per stream; each row gets its own stream's
+        body sense, and stream 0 its knowledge vector while the scouts get the neutral one, as when they act (_imagination_policy_fn)."""
+        _P = self.action_dim
+        k0 = self.policy._prep_knowledge(self._current_knowledge_feature())
+        kz = self.policy._prep_knowledge(None)
+        kn = None
+        if k0 is not None and kz is not None:
+            kn = torch.cat([k0.reshape(1, -1)] * M + [kz.reshape(1, -1)] * (M * (n - 1)), dim=0)
+        pps = [self._cur_proprio_t(i) for i in range(n)]
+        pp = None
+        if pps and all(p is not None for p in pps):
+            pp = torch.cat([p.reshape(1, -1) for p in pps], dim=0).repeat_interleave(M, 0)
+
+        def _fn(_lat):
+            _aug = self.policy._augment(_lat, None if kn is None else kn.to(_lat.device), None if pp is None else pp.to(_lat.device))
+            _lg = self.policy.actor.action_head(self.policy.actor.shared(_aug))
+            _a = torch.distributions.Categorical(logits=_lg[..., :_P]).sample()
+            return torch.nn.functional.one_hot(_a, _P).float()
+        return _fn
 
     def _peer_board(self):
         """WP-12: the PeerBoard, built on first use; None when off or when
@@ -13319,9 +13688,9 @@ class DevelopmentalAI:
                 with self._wm_param_lock, torch.no_grad():
                     L = wm.compute_loss(nb["observations"], nb["actions"],
                                         nb["rewards"], nb["continues"],
-                                        proprio=nb.get("proprio"))
+                                        proprio=nb.get("proprio"), elapsed=nb.get("elapsed"))
                     _, infos = wm.observe_sequence(nb["observations"], nb["actions"],
-                                                   nb.get("proprio"))
+                                                   nb.get("proprio"), elapsed=nb.get("elapsed"))
                     S, C = wm.rssm.stochastic_size, wm.rssm.stochastic_classes
                     _lsm = torch.nn.functional.log_softmax
                     pri = _lsm(infos["prior_logits"].reshape(-1, S, C).float(), -1)
@@ -14206,11 +14575,15 @@ class DevelopmentalAI:
                    if self.vision_scaffold is not None else {})
             _glp = float(_vs.get("global_lp", 0.0) or 0.0)
             with self._wm_param_lock:
-                return float(inst.bonus(
+                _v = float(inst.bonus(
                     self.world_model, rows,
                     self._imagination_policy_fn(None, e_i),
                     self.total_timesteps, _glp, knowledge=None,
                     symexp_fn=symexp))
+            _sp = getattr(inst, "last_surprise", None)  # RES-015 IMP-42: one probe of this scout, unclipped (ASS-013 section 18)
+            if self._explore is not None and _sp is not None:
+                self._explore.observe_imagination(e_i, float(_sp))
+            return _v
         except Exception:
             return 0.0
 

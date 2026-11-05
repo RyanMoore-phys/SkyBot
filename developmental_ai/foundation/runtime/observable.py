@@ -23,14 +23,17 @@ def transition(rssm, state, action):
     film = getattr(rssm, 'film', None)
     base = (film(action, state['z']) if film is not None
             else torch.cat([state['z'], action], -1))
-    return rssm.gru_norm(rssm.gru(rssm.gru_input_proj(base), state['h']))
+    h = rssm.gru_norm(rssm.gru(rssm.gru_input_proj(base), state['h']))
+    ex = getattr(rssm, 'experiment', None)
+    return h if ex is None else ex.transition(rssm, state, action, h)
 
 
 def prior_step(rssm, state, action):
     """(h_{t+1}, prior logits of z_{t+1}) — ONE GRU transition, reused by the
     categorical prediction and the observable forecast alike."""
     h = transition(rssm, state, action)
-    return h, rssm.prior_net(h)
+    prior = rssm.prior_net
+    return h, (prior.mode_logits(h) if hasattr(prior, 'mode_logits') else prior(h))
 
 
 def categorical_mode(rssm, logits):
@@ -116,6 +119,12 @@ def sequence_loss(model, batch):
         if _rk in batch and bool(batch[_rk].any()):
             raise ValueError('recovery sequence cannot be a progress probe')
     state = model.rssm.initial_state(len(obs), obs.device)
+    ex = getattr(model.rssm, 'experiment', None)
+    timed = ex is not None and ex.name == 'elapsed_time'
+    if timed:
+        dt = batch.get('elapsed')
+        if dt is None or dt.shape != obs.shape[:2] or not torch.isfinite(dt).all() or (dt <= 0).any():
+            raise ValueError('observable probe needs aligned measured durations')
     encoded = model.embed(obs.reshape(-1, obs.shape[-1]),
                           None if batch.get('proprio') is None else
                           batch['proprio'].reshape(-1, model.proprio_dim))
@@ -123,10 +132,14 @@ def sequence_loss(model, batch):
     total, count = obs.new_zeros(()), 0
     for t in range(obs.shape[1] - 1):
         prev = torch.zeros_like(actions[:, t]) if t == 0 else actions[:, t-1]
+        if timed:state['elapsed'] = dt[:, t-1] if t else dt[:, 0]*0
         h = transition(model.rssm, state, prev)
-        z = categorical_mode(model.rssm, model.rssm.posterior_net(
-            torch.cat([h, encoded[:, t]], -1)))
+        posterior = model.rssm.posterior_net(torch.cat([h, encoded[:, t]], -1))
+        if ex is not None and ex.name == 'residual_posterior':
+            posterior = model.rssm.prior_net(h).detach() + ex.correction_scale*posterior
+        z = categorical_mode(model.rssm, posterior)
         state = {'h': h, 'z': z}
+        if timed:state['elapsed'] = dt[:, t]
         pred = predict_observation(model, state, actions[:, t])
         errors = (pred - obs[:, t+1]).square().flatten(1).mean(1)
         mask = torch.ones_like(errors, dtype=torch.bool)
