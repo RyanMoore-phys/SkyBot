@@ -1,6 +1,6 @@
 # Learned replay mix (IMP-50, smallest version): build, pre-flight and screen
 
-> **Document control:** [ASS-040](../README.md#assurance) · Assurance / protocol · **State:** Protocol, 2026-11-30; built, pre-flight passed, dry run and screen pending · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-040](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-11-30; screen and falsifier read: no claim for the learned mix (futility stop); switch stays default off · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-11-30:
 - "go with the small IMP-50, build it";
@@ -149,6 +149,45 @@ Per seed, log(end error of the control / end error of the arm) on CliffWalking (
 - By the screen rule the bandit earns seeds 4 and 5 and the shuffled falsifier.
 - Job 330 runs seeds 1 to 5 with the `mixr_bandit_shuffled` arm, in its own folders (`runs/mixf_*`).
 - **If the shuffled bandit matches the bandit, the claim is "a share helps", which MEM-1 already showed, and IMP-50 adds nothing.**
+
+**Falsifier wave (job 330, seeds 1 to 5, all five arms, `runs/mixf_*`, 20:44 to about 21:05 UTC).**
+- 5 of 5 exited with rc 0, with peak RSS 3.63 to 3.75 GB.
+- The scorer's first read failed: my own pipe fed the jobs' `rc=` lines into the JSON reader. It was read again directly, and no data was affected.
+
+| Seed | A/A | MEM-1 50 % | Bandit | Shuffled bandit | Bandit against shuffled |
+|---|---|---|---|---|---|
+| 1 | +0.66 | +1.16 | +1.25 | +0.65 | +0.60 |
+| 2 | +0.19 | +0.81 | +0.80 | +0.08 | +0.72 |
+| 3 | -0.20 | +0.45 | +0.54 | +0.54 | -0.00 |
+| 4 | +0.17 | +1.10 | +0.73 | +0.70 | +0.03 |
+| 5 | -0.24 | +0.95 | +0.71 | +0.69 | +0.02 |
+
+**Claim rule** (`power_plan.kofn_verdict`, `floor_rule="t"`, family 2):
+- The A/A SD is pooled over all 8 A/A readings of this tree (3 in the screen, 5 here): SD 0.37, df 7, floor 0.24.
+
+| Comparison | Seeds beyond the floor | Mean | Claim |
+|---|---|---|---|
+| Bandit against the control (screen seeds 1 to 3, plus seeds 4 and 5) | 5 of 5 | +0.61 | CLAIM |
+| Bandit against the control (this wave, seeds 1 to 5) | 5 of 5 | +0.80 | CLAIM |
+| **Shuffled bandit against the control** | 4 of 5 | +0.53 | **CLAIM** |
+| **Bandit against the shuffled bandit (P-TM-6)** | 2 of 5 | +0.27 | **no claim** |
+
+**Verdict.**
+- **The falsifier meets P-IM-2 itself, so the gain is from mixing, not from the record.**
+  - A bandit whose credit is random beats the control as well as the learning bandit does in 3 of 5 seeds.
+  - The learning bandit is ahead of it only in seeds 1 and 2.
+  - The bandit is no better than MEM-1 hand-set at 50 %: bandit against MEM-1 50 % is -0.08, +0.01, -0.09, +0.37, +0.24.
+- **What holds is MEM-1's own effect** (a share of the newest rows helps a new game). The learned choice of the share adds nothing measurable.
+- **IMP-50 stops here (futility).** The switch stays in the code, default off.
+- The pre-registered risk came true: one block's held-out gain on one window is too noisy to steer a 4-level choice in 32 blocks.
+  - Final probabilities never rose above 0.42.
+  - By GOV-033 and section 3 of this protocol, any further IMP-50 work needs IMP-52 (a better outcome signal) first. That is the owner's call.
+
+**Two further readings, recorded:**
+- **The same seed does not repeat on this GPU.** Seed 1's A/A read -0.18 in the screen and +0.66 here. Its bandit read +0.59 and +1.25. The trees, seeds and arms were identical; only the job differed.
+  - The GPU path is not deterministic (CLAUDE.md's "a CPU tour is deterministic" holds only on CPU).
+  - Seeds therefore count as independent draws, and a rerun is not a check.
+- P-IM-1 as written for 5 seeds: MEM-1 at 50 % is beyond this wave's A/A spread (0.66) in 4 of 5 (seed 3: +0.45). The tree is not broken: it is beyond the pooled floor (0.24) in 5 of 5.
 
 ## 6. Related records
 
