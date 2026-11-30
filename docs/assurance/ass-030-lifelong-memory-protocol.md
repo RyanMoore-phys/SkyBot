@@ -251,6 +251,7 @@ Read from `stages/seam_20261109_report/report.md` (ended 16:35 UTC). Late target
 - [ASS-034](ass-034-affective-learning-evaluation-protocol.md): Evaluation protocol for affective memory and learning
 - [ASS-035](ass-035-lifelong-fixes-protocol.md): Protocol and predictions for the lifelong-learning fixes
 - [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-040](ass-040-learned-replay-mix-screen.md): Learned replay mix (IMP-50, smallest version): build, pre-flight and screen
 - [GOV-028](../governance/gov-028-simple-to-doom-transfer-and-replay-fix.md): Simple world to Doom: MEM-1 transfer A/B, the replay fix, and MEM-1 on in the continuous run
 - [GOV-029](../governance/gov-029-implementation-plan-from-ass-033.md): Implementation plan from the ASS-033 audit
 - [GOV-033](../governance/gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)

@@ -42,7 +42,9 @@ import sys
 JUNK = re.compile(r"(^|/)(__pycache__|\._[^/]*|\.DS_Store)(/|$)")
 DEFAULT_FOREIGN = [r"object_dynamics", r"GOV-026", r"OC-1\b"]
 QUOTA_WORD = re.compile(r"frac|share|ratio|prob|pct|percent|portion")
-LOG_READ = re.compile(r"""(\.log\b|stage\.log|progress\.txt|results/|/results\b)""")
+# `(?<!math)(?<!np)(?<!torch)`: a logarithm (`math.log(`) is not a log file (false positive on tools/reftest/mix_check.py,
+# 2026-11-30, ASS-040 pre-flight).
+LOG_READ = re.compile(r"""((?<!math)(?<!np)(?<!torch)\.log\b|stage\.log|progress\.txt|results/|/results\b)""")
 KEY_READ = re.compile(r"""\.get\(\s*["']([A-Za-z_][A-Za-z0-9_]*)["']|\[\s*["']([A-Za-z_][A-Za-z0-9_]*)["']\s*\]""")
 
 

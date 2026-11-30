@@ -1012,6 +1012,21 @@ class DevelopmentalAI:
             self.replay_buffer.set_heldout_reserve(_hres if isinstance(_hres, bool) else int(_hres))
             logger.info("held-out reserve %s (the leak counter runs either way)",
                         "off, measuring" if _hres is False else "ON, %d extra rows" % int(_hres))
+        # GOV-033 IMP-50, THE LEARNED REPLAY MIX, smallest version (world_model.replay_mix, default mode fixed = None, nothing
+        # changes). The trainer picks MEM-1's share per world-model block from `levels` and learns from the held-out loss of
+        # the newest window, which therefore must be untrainable: an integer heldout_reserve is required (a configuration
+        # error, not a guard). The share MEM-1 config sets is replaced by the bandit's level; its window is replay_mix's.
+        from developmental_ai.world_model import replay_mix as _RMX
+        _rmx_cfg = wm_cfg.get("replay_mix")
+        self._replay_mix = _RMX.build(_rmx_cfg, seed=int(self.seed or 0))
+        self._replay_mix_idx = None
+        if self._replay_mix is not None:
+            if _hres is None or isinstance(_hres, bool):
+                raise ValueError("world_model.replay_mix in a bandit mode needs world_model.heldout_reserve set to an "
+                                 "integer >= 0: its outcome window must be one training cannot draw from")
+            self._new_share = (0.0, int((_rmx_cfg or {}).get("window_rows", 256)))
+            logger.info("replay mix ON (%s): MEM-1 share chosen per block from %s, newest %d rows per stream",
+                        self._replay_mix.mode, self._replay_mix.levels, self._new_share[1])
         # GOV-029 IP-1 (ASS-033 A-01): the held-out reading both ways each segment (measurement only, default off).
         self._fresh_both_on = bool(wm_cfg.get("fresh_both_ways", False))
         # GOV-029 IP-3 / GOV-030 step 0.5: a fixed probe bank from ANOTHER run's kept replay (never this run's), scored each
@@ -9525,6 +9540,19 @@ class DevelopmentalAI:
             # blocks (raise world_model.buffer_growth.block_transitions),
             # and the knob already exists.
             _t_wm = time.perf_counter()
+            # GOV-033 IMP-50 (default off: _replay_mix is None). Pick this block's MEM-1 share and read the held-out loss
+            # before it; the gain is credited after the block. Both sampling paths read the share set here.
+            _rmx = getattr(self, "_replay_mix", None)
+            _rmx_before = _rmx_nb = None
+            if _rmx is not None:
+                self._replay_mix_idx = _rmx.choose()
+                self._new_share = (float(_rmx.levels[self._replay_mix_idx]), int(self._new_share[1]))
+                if self._bg_sampler is not None:
+                    self._bg_sampler.recent_fraction = self._new_share[0]
+                # ONE window, read before the block and scored again after it: with the async trainer the acting thread
+                # keeps writing, so re-reading "the newest window" afterwards would score a different one (review 2026-11-30)
+                _rmx_nb = self._mix_heldout_window()
+                _rmx_before = self._mix_heldout_loss(_wm, _step_lock, _rmx_nb)
             if self._use_async_replay:
                 # Prefetch all batches for this call on a background thread so
                 # sampling overlaps with the (CPU/GPU-bound) gradient steps.
@@ -9564,6 +9592,8 @@ class DevelopmentalAI:
             if self._lifelong_memory is not None:
                 logger.info(self._lifelong_memory.report())
             self._publish_wm()          # the block's final weights, always
+            if _rmx is not None:        # GOV-033 IMP-50: credit the block's held-out gain to the level it played
+                _rmx.observe(self._replay_mix_idx, _rmx_before, self._mix_heldout_loss(_wm, _step_lock, _rmx_nb))
             self._wm_block_iters = int(train_iters)
             # HOW MANY GOAL WINDOWS THE STRATUM ACTUALLY HAD. This is the
             # measurement that says whether goal_replay_threshold changed
@@ -9639,6 +9669,35 @@ class DevelopmentalAI:
                     "controller stays blind and the dream cannot activate.",
                     self._wm_skip_count, e, exc_info=True)
             return {}
+
+    def _mix_heldout_window(self):
+        """GOV-033 IMP-50: the newest window of every stream (the one `fresh=` scores, held out of training by
+        world_model.heldout_reserve), read ONCE per block. None when there is none yet or it cannot be read."""
+        try:
+            seq = int(self.config.get("world_model", {}).get("sequence_length", 50))   # the training default (line above)
+            return (self.replay_buffer.newest_sequences(seq, device=self.device)
+                    if hasattr(self.replay_buffer, "newest_sequences") else None)
+        except Exception as exc:
+            if not getattr(self, "_mix_loss_warned", False):
+                self._mix_loss_warned = True
+                logger.warning("replay mix: held-out window unavailable (%r); that block is not credited", exc)
+            return None
+
+    def _mix_heldout_loss(self, wm, lock, nb) -> Optional[float]:
+        """GOV-033 IMP-50's outcome: the reconstruction loss of `wm` on the window `nb` (_mix_heldout_window). None when
+        there is no window or it cannot be scored; the bandit then credits nothing for that block."""
+        try:
+            if nb is None:
+                return None
+            with lock, torch.no_grad():
+                L = wm.compute_loss(nb["observations"], nb["actions"], nb["rewards"], nb["continues"],
+                                    proprio=nb.get("proprio"), elapsed=nb.get("elapsed"))
+            return float(L["reconstruction"])
+        except Exception as exc:
+            if not getattr(self, "_mix_loss_warned", False):
+                self._mix_loss_warned = True
+                logger.warning("replay mix: held-out loss unavailable (%r); that block is not credited", exc)
+            return None
 
     def _lm_after_step(self, wm, seq_len: int) -> None:
         """Lifelong memory, after each world-model gradient step (caller holds the step lock): advance the archive's code clock
@@ -16858,6 +16917,13 @@ class DevelopmentalAI:
                           f"pool={_tot['pool']} drawn_over_asked="
                           f"{(_tot['drawn'] / _tot['asked']) if _tot['asked'] else 0.0:.3f} "
                           f"fraction={self._new_share[0]:.2f} window_rows={self._new_share[1]}")
+                if getattr(self, "_replay_mix", None) is not None:    # GOV-033 IMP-50's effect counter, cumulative
+                    _rb = getattr(self, "replay_buffer", None)
+                    _sts = [getattr(s, "new_share_stats", None)
+                            for s in (getattr(_rb, "streams", None) or ([_rb] if _rb is not None else []))]
+                    _sts = [x for x in _sts if x]
+                    print(self._replay_mix.report_line(asked=sum(int(x.get("asked", 0)) for x in _sts),
+                                                       drawn=sum(int(x.get("drawn", 0)) for x in _sts)))
                 if getattr(self, "_fail_dreams", None) is not None:     # GOV-030 AF-20's own counters, cumulative
                     _fs = self._fail_stats
                     print(f"  dream/failure_starts: batches={_fs['batches']} asked={_fs['asked']} drawn={_fs['drawn']} "

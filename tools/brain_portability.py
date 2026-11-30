@@ -69,6 +69,9 @@ PK = json.loads(os.environ.get("PORT_PK", "") or "null")
 NDS = json.loads(os.environ.get("PORT_NDS", "") or "null")
 # GOV-025 MEM-1b (owner decision M5, 2026-11-08): world_model.cross_episode_windows on ("1") or off. cmd_xep sets it per arm.
 XEP = os.environ.get("PORT_XEP", "0") == "1"
+# GOV-033 IMP-50 (2026-11-30): a world_model overlay that _held_out_experiment sets per arm from ARM_SPECS[arm]["wm"] (e.g. the
+# replay mix and the held-out reserve). None outside a held-out leg: no other command and no tour leg is touched.
+WMO = None
 # GOV-030 AF-07 (2026-11-15): PORT_OVERLAY, a JSON dict deep-merged into every leg's config after the harness's own settings.
 OVERLAY = json.loads(os.environ.get("PORT_OVERLAY", "") or "null")
 # GOV-032 FL-3a (2026-11-17): PORT_LEG_OVERLAYS, a JSON LIST; entry i (a dict, or null) is deep-merged after PORT_OVERLAY into the
@@ -116,7 +119,9 @@ def runnable(game, log_dir, size="tiny", seed=0):
         wm["new_data_share"] = dict(NDS, enabled=True)
     if XEP:
         wm["cross_episode_windows"] = True
-    if OVERLAY:      # GOV-030 AF-07: a settings overlay (JSON), deep-merged, e.g. the appraisal on and its dump path
+    if WMO:          # GOV-033 IMP-50: a per-arm world_model overlay set by _held_out_experiment (None = nothing)
+        wm.update(copy.deepcopy(WMO))
+    if OVERLAY:     # GOV-030 AF-07: a settings overlay (JSON), deep-merged, e.g. the appraisal on and its dump path
         import compose_run_config as C
         cfg = C.deep_merge(cfg, copy.deepcopy(OVERLAY))
         wm = cfg.setdefault("world_model", {})
@@ -594,6 +599,15 @@ def _dream_stats(ai):
             "gate": (sum(g) / len(g) if g else None), "distills": len(g)}
 
 
+def _heldout_sum(ai):
+    """GOV-029 IP-2's held-out reserve counters summed over the replay's streams; None when the reserve was never set."""
+    rb = getattr(ai, "replay_buffer", None)
+    sts = [getattr(s, "heldout_stats", None) for s in (getattr(rb, "streams", None) or ([rb] if rb is not None else []))]
+    sts = [x for x in sts if x]
+    return {k: sum(int(x.get(k, 0)) for x in sts) for k in ("calls", "windows", "fresh_overlap", "in_reserve", "refused")} \
+        if sts else None
+
+
 def leg(game, root, size, seed, segs, batch=None, matrix=None):
     """One leg: a new trainer for `game` resumes whatever brain is in root/logs/checkpoints, plays `segs` segments, saves.
     `matrix` ({game: held-out batch}): the world model's error on every game after the leg (the forgetting matrix, ASS-030)."""
@@ -637,6 +651,10 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             "pk_steps": getattr(getattr(ai.world_model, "plasticity_keep", None), "steps", None),
             "pk_events": getattr(getattr(ai.world_model, "plasticity_keep", None), "events", None),
             "replay_mix": replay_mix, "cross_episode": bool(getattr(ai.world_model, "cross_episode", False)),
+            "mix_bandit": (ai._replay_mix.stats() if getattr(ai, "_replay_mix", None) is not None else None),   # IMP-50
+            # GOV-029 IP-2's leak counter, summed over streams (None when no reserve is set): `in_reserve` > 0 means training
+            # drew the held-out window anyway (the sampler's "every start" fallback), which IMP-50's dry-run check refuses
+            "heldout_reserve": _heldout_sum(ai),
             "end_noreset": end_noreset,
             # GOV-031: the effect counters of the fixes and of pain/fear, kept in the result (the tour deletes its brain folder)
             "life_value": (ai._lv.summary() if getattr(ai, "_lv", None) not in (None, False) else None),
@@ -923,7 +941,24 @@ ARM_SPECS = {
     "toured_xep": {"weights": "toured", "replay": True, "xep": True},
     "toured_xep_nds50_w256": {"weights": "toured", "replay": True, "xep": True, "nds": {"fraction": 0.5, "window_rows": 256}},
     "toured_noreplay_xep": {"weights": "toured", "replay": False, "xep": True},
+    # GOV-033 IMP-50, the smallest learned replay mix (owner 2026-11-30: "go with the small IMP-50, build it"; ASS-040). EVERY
+    # arm holds the newest window out of training (heldout_reserve 0), because the bandit learns from that window's loss: the
+    # reserve is the same in all four, so the bandit is the only difference from the control.
+    "mixr_full": {"weights": "toured", "replay": True, "wm": {"heldout_reserve": 0}},
+    "mixr_full_aa": {"weights": "toured", "replay": True, "seed_off": 1000, "wm": {"heldout_reserve": 0}},
+    "mixr_nds50_w256": {"weights": "toured", "replay": True, "nds": {"fraction": 0.5, "window_rows": 256},
+                        "wm": {"heldout_reserve": 0}},
+    "mixr_bandit": {"weights": "toured", "replay": True,
+                    "wm": {"heldout_reserve": 0, "replay_mix": {"mode": "bandit", "levels": [0.0, 0.25, 0.5, 0.75],
+                                                                "explore": 0.1, "min_share": 0.05, "window_rows": 256}}},
+    "mixr_bandit_shuffled": {"weights": "toured", "replay": True,
+                             "wm": {"heldout_reserve": 0, "replay_mix": {"mode": "bandit_shuffled",
+                                                                         "levels": [0.0, 0.25, 0.5, 0.75], "explore": 0.1,
+                                                                         "min_share": 0.05, "window_rows": 256}}},
 }
+# The screen runs the first four; the shuffled falsifier joins only if the bandit leans favourably (ASS-040).
+MIX_ARMS = ("mixr_full", "mixr_full_aa", "mixr_nds50_w256", "mixr_bandit")
+MIX_ARMS_FALSIFIER = MIX_ARMS + ("mixr_bandit_shuffled",)
 NEWSHARE_ARMS = ("toured_full", "toured_full_aa", "toured_nds25_w256", "toured_nds50_w256", "toured_nds50_w512", "toured_noreplay")
 XEP_ARMS = ("toured_full", "toured_full_aa", "toured_xep", "toured_xep_nds50_w256", "toured_noreplay", "toured_noreplay_xep")
 
@@ -940,7 +975,7 @@ def _held_out_experiment(a, arms):
     """A tour of a.order, then the held-out game a.held from each arm's start (ARM_SPECS). The held-out leg lasts PORT_HELD_SEGS
     segments (default: the tour's). Every arm records every game's reconstruction, KL and open-loop error after its leg, the
     old games' end / learned, the batch's new-data share and usable windows, and the plasticity readings."""
-    global NDS, XEP
+    global NDS, XEP, WMO
     _clean_job_dir(a.out, arms)
     tour = a.order.split(",")
     held = a.held
@@ -974,20 +1009,22 @@ def _held_out_experiment(a, arms):
             spec = ARM_SPECS[arm]
             NDS = spec.get("nds") or env_nds
             XEP = bool(spec.get("xep")) or env_xep
+            WMO = spec.get("wm")                 # GOV-033 IMP-50: this arm's world_model overlay (None for every older arm)
             leg_seed = a.seed + 500 + int(spec.get("seed_off", 0))
             info = leg(held, roots[arm], "tiny", leg_seed, held_segs, batch=mats[held], matrix=mats)
             old = {g: (info["matrix"][g] / learned[g]) if learned.get(g) else None for g in tour}
             res[arm] = {k: info.get(k) for k in ("curve", "curve_dyn", "matrix", "matrix_dyn", "matrix_ol", "wm_frames_trained",
                                                  "plasticity", "trained", "replay_mix", "finite", "cross_episode",
-                                                 "end_noreset")}
+                                                 "end_noreset", "mix_bandit", "heldout_reserve")}
             res[arm]["old_end_over_learned"] = old
+            res[arm]["wm"] = WMO
             res[arm]["nds"] = NDS
             res[arm]["xep"] = XEP
             json.dump(res, open(os.path.join(a.out, "result.json"), "w"), indent=1, default=str)
             if not a.keep:
                 shutil.rmtree(roots[arm], ignore_errors=True)
     finally:
-        NDS, XEP = env_nds, env_xep
+        NDS, XEP, WMO = env_nds, env_xep, None
     if not a.keep:
         shutil.rmtree(troot, ignore_errors=True)
     res["pass"] = all(res[k].get("finite", False) for k in arms)
@@ -1010,6 +1047,16 @@ def cmd_newshare(a):
     return _held_out_experiment(a, NEWSHARE_ARMS)
 
 
+def cmd_mixbandit(a):
+    """GOV-033 IMP-50, smallest version (owner 2026-11-30: "go with the small IMP-50, build it"; protocol ASS-040): the MEM-1
+    tour and held-out leg, every arm with the newest window held out of training (heldout_reserve 0). Arms: the control and
+    its A/A twin; MEM-1 hand-set at 50 % over 256 rows (the known positive, GOV-025 section 14: if it does not beat the
+    control the tree is broken); and the bandit that picks MEM-1's share per world-model block. PORT_MIX_FALSIFIER=1 adds
+    the shuffled-outcome bandit (GOV-033 P-TM-6), run only if the bandit leans favourably."""
+    arms = MIX_ARMS_FALSIFIER if os.environ.get("PORT_MIX_FALSIFIER", "0") == "1" else MIX_ARMS
+    return _held_out_experiment(a, arms)
+
+
 def cmd_xep(a):
     """GOV-025 step 3, MEM-1b (owner, 2026-11-08: "Approve M5, build and queue it"): the same tour and held-out leg, with the
     old replay KEPT, and world-model windows allowed to cross an episode end with the state reset at the start
@@ -1022,7 +1069,7 @@ def cmd_xep(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("shapes", "shift", "tour", "transfer", "replaymix", "newshare", "xep"))
+    ap.add_argument("cmd", choices=("shapes", "shift", "tour", "transfer", "replaymix", "newshare", "xep", "mixbandit"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--a")
     ap.add_argument("--b")
@@ -1044,7 +1091,8 @@ def main(argv=None):
     t0 = time.time()
     try:
         res = {"shapes": cmd_shapes, "shift": cmd_shift, "tour": cmd_tour, "transfer": cmd_transfer,
-               "replaymix": cmd_replaymix, "newshare": cmd_newshare, "xep": cmd_xep}[a.cmd](a)
+               "replaymix": cmd_replaymix, "newshare": cmd_newshare, "xep": cmd_xep,
+               "mixbandit": cmd_mixbandit}[a.cmd](a)
     except Exception as e:
         import traceback
         res = {"pass": False, "error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-4000:]}

@@ -581,6 +581,7 @@ The queued replay A/B `mem_20261108c_seam` never started and is superseded (bloc
 
 - [ASS-033](../assurance/ass-033-audit-of-recent-work-2026-11-09.md): Audit of recent work (revisions 14 to 23c): configuration, documents, code and goals
 - [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-040](../assurance/ass-040-learned-replay-mix-screen.md): Learned replay mix (IMP-50, smallest version): build, pre-flight and screen
 - [GOV-027](gov-027-continuous-run-plan.md): One long continuous run with evaluation-only checkpoints: plan and record
 - [GOV-030](gov-030-affective-learning-implementation-plan.md): Implementation plan: from today's SkyBot to affective memory and learning
 - [GOV-031](gov-031-lifelong-learning-fixes.md): Lifelong-learning fixes 1 to 6: balance, mix, anchor, savings, context, and emotion as reward

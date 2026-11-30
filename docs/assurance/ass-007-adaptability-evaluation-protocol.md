@@ -547,6 +547,7 @@ Limit: when the arm and the A/A share a base arm the floor is approximate. The t
 - [ASS-036](ass-036-fast-learner-protocol.md): Protocol and predictions for the fast learner
 - [ASS-038](ass-038-reward-repair-quick-ab-protocol.md): Reward repair: quick A/B protocol
 - [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-040](ass-040-learned-replay-mix-screen.md): Learned replay mix (IMP-50, smallest version): build, pre-flight and screen
 - [ADR-007](../decisions/adr-007-two-selectable-world-model-cores.md): Two selectable world-model cores until a comparison decides
 - [ADR-009](../decisions/adr-009-world-model-changes-are-selectable-options.md): World-model objective and structure changes are selectable options
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program

@@ -14,6 +14,7 @@ G. GOV-029 PR-2: a driver that drops a stage of the active one.
 Added 2026-11-30 (ASS-039 R-3; each with a falsifier that must PASS the corrected form):
 H. quota: MEM-1's `int(batch * share)` is refused; the stochastic-rounding fix and `# lint: quota-ok` pass.
 I. pruned: a check that opens `stage.log` with no .gz handling is refused; the same check reading the .gz copy passes.
+   `math.log(` is not a log file (false positive fixed 2026-11-30); a real `.log` read beside it is still refused.
 J. keys: revision 33b's check reading `pain_paid` (never returned) is refused; reading `pain_sum` (returned) passes.
 K. nochange: a NEW report without tools/measure_guard.py is refused; with it, and an edited old report, pass.
 L. aa: revision 35's twin on its control's seeds is refused (lib and CLI); seed + 1000 passes. measure_guard flags an unmoved leg.
@@ -154,6 +155,12 @@ def main():
         s = os.path.join(t, "i2")
         put(s, "tools/x_check.py", "import gzip\ndef read(d):\n    return gzip.open(d + '/stage.log.gz', 'rt').read()\n")
         check("pruned" not in kinds(SL.lint(p, s)[0]), "I falsifier: reading the .gz copy passes")
+        s = os.path.join(t, "i3")
+        put(s, "tools/x_check.py", "import math\ndef lr(a, b):\n    return math.log(a / b)\n")
+        check("pruned" not in kinds(SL.lint(p, s)[0]), "I a logarithm (math.log) is not a log read (2026-11-30 false positive)")
+        s = os.path.join(t, "i4")
+        put(s, "tools/x_check.py", "import math\ndef read(d):\n    return math.log(2), open(d + '/run.log').read()\n")
+        check("pruned" in kinds(SL.lint(p, s)[0]), "I falsifier: a real .log read beside math.log is still refused")
 
         print("[stage-lint] J: keys (revision 33b: pain_paid never returned)")
         s = os.path.join(t, "j")

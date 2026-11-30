@@ -587,6 +587,9 @@ world_model:
   # is overwritten and then begins in the newest rows). A sampler-thread race can remain (the tail guard left 1 window
   # in 57,431 live), so a check asks for a ratio against the unguarded arm, never zero.
   heldout_reserve: null
+  # GOV-033 IMP-50 (ASS-040), the learned replay mix. fixed = off, byte-identical. bandit | bandit_shuffled pick MEM-1's share
+  # per world-model block from `levels` by held-out gain; they need heldout_reserve set to an integer (else a startup error).
+  replay_mix: {mode: fixed, levels: [0.0, 0.25, 0.5, 0.75], explore: 0.1, min_share: 0.05, window_rows: 256}
   # GOV-029 IP-1 (ASS-033 A-01). DEFAULT false. true = each segment also prints `infra/fresh_both:` (the held-out
   # reading with and without a reset at episode starts, in ANY arm). Measurement only; turn it on in every arm.
   fresh_both_ways: false

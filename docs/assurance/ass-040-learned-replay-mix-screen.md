@@ -1,0 +1,118 @@
+# Learned replay mix (IMP-50, smallest version): build, pre-flight and screen
+
+> **Document control:** [ASS-040](../README.md#assurance) · Assurance / protocol · **State:** Protocol, 2026-11-30; built, pre-flight passed, dry run and screen pending · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Authority.** The owner, 2026-11-30:
+- "go with the small IMP-50, build it";
+- the draft it answers proposed a smaller first step than [GOV-033](../governance/gov-033-training-memory-plan.md) section 3's order (IMP-52 and IMP-53 first).
+
+**Noted with the owner before the build:**
+- This is a world-model (replay) test. The standing rule says "policy-side gaps before more replay experiments".
+- GOV-033 makes no behavioural prediction for it, and none is made here.
+
+## 1. What was built (one difference, default off)
+
+**The switch.** `world_model.replay_mix: {mode: fixed | bandit | bandit_shuffled, levels: [0.0, 0.25, 0.5, 0.75], explore: 0.1, min_share: 0.05, window_rows: 256}`.
+- `fixed`, the shipped default, builds nothing.
+- The module is `developmental_ai/world_model/replay_mix.py`.
+
+**The bandit.**
+- Before each world-model block, the trainer picks MEM-1's new-data share ([GOV-025](../governance/gov-025-human-like-long-term-memory-plan.md) section 11) from `levels`.
+- Every level is played once first, in a seeded random order. After that the pick is a softmax over each level's mean credited gain, mixed with `explore`, and floored at `min_share` by water-filling.
+- The gain of a block is log(held-out loss before / after), on ONE window read before the block and scored again after it.
+- `bandit_shuffled` credits each gain to a random level. It is the falsifier, GOV-033 P-TM-6.
+
+**The outcome window must be untrainable.**
+- Bandit modes refuse to start unless `world_model.heldout_reserve` is an integer ([GOV-029](../governance/gov-029-implementation-plan-from-ass-033.md) IP-2).
+- The leg result records the reserve's leak counter (`heldout_reserve.in_reserve`).
+
+**Wiring.**
+- In the loop (`developmental_loop.py`), the bandit is built after the reserve, chosen and credited in `_train_world_model`, and counted in a `replay/mix:` report line.
+- `_mix_heldout_window` and `_mix_heldout_loss` do the reading.
+- Both sampling paths read the share it sets; the `BackgroundSampler`'s copy is updated before each block.
+- Neither stepping body is touched.
+
+**Harness** (`tools/brain_portability.py`):
+- a per-arm `world_model` overlay (`ARM_SPECS[arm]["wm"]`, applied only to held-out legs);
+- the arms `mixr_*` and the command `mixbandit`;
+- `mix_bandit` and `heldout_reserve` in each leg result.
+
+**Not reward.** Nothing enters the policy's income.
+
+**Code tree.** `mix_20261130_code` = `dl_20261129_code` + these files. `diff -rq` against the parent shows only them.
+
+## 2. Screen design
+
+**Harness.** MEM-1's held-out experiment: a tour of CartPole, Acrobot and MountainCar, then held-out CliffWalking from each arm. One job is one seed, with one shared tour. The wave is `tools/reftest/mix_wave.sbatch` (cluster copy `rw/`).
+
+**Sizing.**
+- As the MEM-1 wave: 128-decision segments, 2 per leg, synchronous.
+- **One deviation, in every arm:** 4 world-model iterations every 8 steps instead of 16 every 32.
+  - The training per leg is the same, in 4 x as many blocks.
+  - At 16/32 a held-out leg has about 8 blocks, and a 4-level bandit spends 4 of them on its first round.
+
+**Nodes.** `main` only (its GPU; never mixed with CPU nodes), 3 at a time.
+
+| Arm | Role |
+|---|---|
+| `mixr_full` | control |
+| `mixr_full_aa` | A/A twin (leg seed + 1000), measured in the same job |
+| `mixr_nds50_w256` | MEM-1 hand-set at 50 %, the known positive (ASS-030 Result 6: 5 of 5, about 2.9 x) |
+| `mixr_bandit` | IMP-50 |
+
+All four arms set `heldout_reserve: 0`, so the reserve is not a difference.
+
+**Measure.** log(end error of the control / end error of the arm) on the held-out game. It is the MEM-1 report's measure (`tools/newshare_report.py`), and positive means better. Scored by `tools/reftest/mix_check.py score`.
+
+**Order:**
+1. Suites (pre-flight on `main`).
+2. Dry run (`mix_check.py dry` must pass: every arm moved, the bandit played at least 2 blocks and at least 2 levels and credited at least 1, MEM-1 drew rows, and the reserve leak is at most 1 % of windows).
+3. Positive control `posctl.sbatch` on `mix_20261130_code`.
+4. Screen, seeds 1 to 3.
+5. Seeds 4 and 5, plus the `bandit_shuffled` falsifier, only if P-IM-2 leans favourably.
+
+## 3. Predictions (written 2026-11-30, before any result)
+
+- **P-IM-0 (instrument).** In every seed the bandit uses at least 2 levels, and MEM-1 draws at least 80 % of what it asks.
+- **P-IM-1 (gate).** `mixr_nds50_w256` beats the control in 3 of 3 seeds beyond the A/A spread (max |log(aa / control)|). If not, stop: the tree or the harness is broken, and nothing is read.
+- **P-IM-2 (the question).** The bandit ends below the control in at least 2 of 3 seeds.
+  - If so: seeds 4 and 5 run with the shuffled falsifier.
+  - Then the claim rule applies: 4 of 5 beyond the t-adjusted A/A floor, with a positive mean (ASS-007 Amendment 10).
+  - Otherwise: futility stop.
+- **P-IM-3 (how much).** The bandit's end error is within 1.5 x of the hand-set 50 % in at least 2 of 3 seeds. Low-to-moderate confidence.
+- **P-IM-4 (price).** The old games' mean end / learned is at most 1.5 x the control's in every seed.
+- **Risk.** If a block's gain is mostly noise, the mix wanders, P-IM-2 fails, and the shuffled falsifier would match it. That would argue for IMP-52 before any further IMP-50 work.
+
+## 4. Pre-flight record
+
+**The cold review** (a fresh code reviewer, change-preflight section 7), before any run. Findings, recorded before the fixes:
+- **Bug:** the probability floor did not hold after renormalisation (0.0491 against 0.05; contract C would fail). Fixed by water-filling.
+- **Risk:** with the async trainer, the before and after readings could score different windows. Fixed: one window per block.
+- **Risk:** the first round in a fixed order gave level 0.0 the early, fastest-falling loss. Fixed: a seeded random order.
+- **Risk:** the replay's "every start" fallback can train on the held-out window. The leak is now recorded and refused by the dry-run check.
+- **Nits:**
+  - The window length now uses the training default.
+  - Contract F reads only the source text, so G now asserts the exact refusal message.
+  - D's threshold is now "at least 2 x any other level".
+- Not fixed, recorded: a block stopped early leaves prefetched batches at the previous level (only on a stop request).
+
+**Pre-flight 1** (`/workspace/experiments/mix_preflight_tree_v1`, 20:10 to 20:12 UTC):
+- `_replay_mix_smoke` FAILED contract C (0.0491), exactly as the review predicted.
+- The other three suites passed (`_new_data_share_smoke`, `_heldout_reserve_smoke`, `_brain_portability_smoke`).
+- In this run, contract G on `main` (a real leg) played 10 blocks and all 4 levels, and MEM-1 drew 50 of the 68 rows it asked for.
+
+**Pre-flight 2** (tree v2, fixes in, 20:13 to 20:15 UTC): 4 of 4 suites passed.
+- Contract G's tiny leg starts from an empty brain. There the leak counter read `in_reserve` 49 of 256 windows, so the fallback does fire in small buffers.
+- The screen's legs start from a full toured replay, and the dry-run check decides.
+
+**Defect of the R-3 lint, recorded.** Rule `pruned` matched `math.log(` as a log file in `mix_check.py`. The pattern was narrowed, and contract I gained a case and its falsifier. `_stage_lint_smoke` passed on `main` (tree `r3_preflight_tree_v2`).
+
+**Dry run and positive control.** Slurm jobs 325 (dry, seed 1) and 326 (`posctl` on `mix_20261130_code`). Results are appended below.
+
+## 5. Results
+
+(none yet)
+
+## 6. Related records
+
+[GOV-033](../governance/gov-033-training-memory-plan.md) (the design) · [GOV-025](../governance/gov-025-human-like-long-term-memory-plan.md) (MEM-1, the harness) · [ASS-030](ass-030-lifelong-memory-protocol.md) (MEM-1's result) · [ASS-039](ass-039-progress-and-error-review-2026-11.md) (the positive control, three at a time) · [ASS-007](ass-007-adaptability-evaluation-protocol.md) (claim rule).
