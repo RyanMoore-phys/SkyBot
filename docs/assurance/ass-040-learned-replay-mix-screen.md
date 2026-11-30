@@ -189,6 +189,19 @@ Per seed, log(end error of the control / end error of the arm) on CliffWalking (
   - Seeds therefore count as independent draws, and a rerun is not a check.
 - P-IM-1 as written for 5 seeds: MEM-1 at 50 % is beyond this wave's A/A spread (0.66) in 4 of 5 (seed 3: +0.45). The tree is not broken: it is beyond the pooled floor (0.24) in 5 of 5.
 
+**Recheck and two corrections (2026-11-30, after the read).** A second pass recomputed every figure from the raw `result.json` of `runs/mix_*` and `runs/mixf_*`. Nothing was re-run, and nothing above is edited.
+- **Confirmed.** Every table entry matches the raw files. The claim-rule verdicts are the same with family 2 or 3.
+- **Correction 1, a sign.** The screen table's column "Bandit against MEM-1 50 %" and the five readings in the verdict are log(bandit end error / MEM-1 50 % end error), as `mix_check.py` writes them (`bandit_over_nds50_log`). There, positive means the bandit is WORSE, the opposite of this document's "positive = better".
+  - In this document's convention the readings are: screen +0.01, -0.47, -0.25; falsifier wave +0.08, -0.01, +0.09, -0.37, -0.24.
+  - The bandit is ahead of MEM-1 50 % beyond the floor (0.24) in 0 of 5 seeds; it is behind by 0.37 and 0.24 in seeds 4 and 5.
+  - The verdict ("no better than MEM-1 hand-set") stands. P-IM-3 was scored on the ratio itself and is unaffected.
+- **Correction 2, "the GPU path is not deterministic" is broader than the evidence.**
+  - The positive control on the same GPU repeats exactly: jobs 304 and 326 are identical episode by episode on each stream (582 episodes; only the order in which the two streams' lines were written differs).
+  - Here, same-seed runs already differ at the end of the first tour leg (seed 1, CartPole: 0.00602 against 0.00585) from an identical start (1.1385).
+  - Both harnesses report the same non-deterministic CUDA operation (`grid_sampler_2d_backward_cuda`, the world model's flow residual; the loop sets `use_deterministic_algorithms(True, warn_only=True)`). A likely reading, not tested: the control's discrete outcomes absorb last-bit differences, while this harness's continuous world-model error amplifies them.
+  - So what is shown is that THIS harness's measure does not repeat per seed; the cause is not established. The working rule stands: seeds are independent draws, and a rerun is not a check.
+  - How sensitive the measure is: those differences alone moved seed 1's control end error from 0.0075 to 0.0130 (log 0.55). That sensitivity is much of the A/A SD of 0.37.
+
 ## 6. Related records
 
 [GOV-033](../governance/gov-033-training-memory-plan.md) (the design) · [GOV-025](../governance/gov-025-human-like-long-term-memory-plan.md) (MEM-1, the harness) · [ASS-030](ass-030-lifelong-memory-protocol.md) (MEM-1's result) · [ASS-039](ass-039-progress-and-error-review-2026-11.md) (the positive control, three at a time) · [ASS-007](ass-007-adaptability-evaluation-protocol.md) (claim rule).

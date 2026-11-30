@@ -32,8 +32,9 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
 - **IMP-50, smallest version** (owner 2026-11-30: "go with the small IMP-50, build it"; [ASS-040](docs/assurance/ass-040-learned-replay-mix-screen.md)):
   `world_model.replay_mix` (default `fixed`), tree `mix_20261130_code`. **Read: futility stop.** The bandit beats the
   control (5 of 5) but so does a shuffled bandit that learns nothing (4 of 5); bandit vs shuffled 2 of 5, no claim. The gain
-  is MEM-1's share, not the learning. Further IMP-50 work needs IMP-52 first (owner's call). **GPU runs are not
-  repeatable per seed** (seed 1 A/A -0.18 then +0.66): seeds are independent draws; a rerun is not a check.
+  is MEM-1's share, not the learning. Further IMP-50 work needs IMP-52 first (owner's call). **Its harness does not
+  repeat per seed on the GPU** (seed 1 A/A -0.18 then +0.66; the positive control does repeat exactly; cause not
+  established, ASS-040 section 5 recheck): seeds are independent draws; a rerun is not a check.
   Nothing in flight on the cluster.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
