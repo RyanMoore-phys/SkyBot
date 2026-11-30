@@ -32,8 +32,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   Nothing in flight on the cluster. GPU measured (ASS-039 10.2): 3 runs at once on `main` = +31 %, RAM-limited; awaits owner.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
-  faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. `main` fits 2 runs at a time: memory
-  (about 4 GB each; Slurm keeps 2 GB back, `MemSpecLimit`), not the GPU (about 1 GB of VRAM each).
+  faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
+  2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
+  1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
+  whose peak is over about 3.9 GB keeps 5,000 MB (2 at a time). `posctl.sbatch` does this already.
 - **Firm November findings** (claims, gym): MEM-1 (new-data share) on CliffWalking; MEM-1b (cross-episode windows) on
   FrozenLake; a toured brain learns new games worse because of the old replay, not the weights (GOV-025, ASS-030).
 - **Deferred:** IMP-50 to IMP-53 (GOV-033) until the reward work is read; the 3-day continuous run (owner: leave it out of
