@@ -15,6 +15,7 @@ Added 2026-11-30 (ASS-039 R-3; each with a falsifier that must PASS the correcte
 H. quota: MEM-1's `int(batch * share)` is refused; the stochastic-rounding fix and `# lint: quota-ok` pass.
 I. pruned: a check that opens `stage.log` with no .gz handling is refused; the same check reading the .gz copy passes.
    `math.log(` is not a log file (false positive fixed 2026-11-30); a real `.log` read beside it is still refused.
+J. keys: also, `out["k"] = v` is a write, not a read (false positive fixed 2026-11-30); `x["k"] == v` is still a read.
 J. keys: revision 33b's check reading `pain_paid` (never returned) is refused; reading `pain_sum` (returned) passes.
 K. nochange: a NEW report without tools/measure_guard.py is refused; with it, and an edited old report, pass.
 L. aa: revision 35's twin on its control's seeds is refused (lib and CLI); seed + 1000 passes. measure_guard flags an unmoved leg.
@@ -170,6 +171,12 @@ def main():
         s = os.path.join(t, "j2")
         put(s, "tools/lf_dryrun_check.py", "def ok(summ):\n    return summ.get('pain_sum', 0) > 0\n")
         check("keys" not in kinds(SL.lint(p, s)[0]), "J falsifier: pain_sum (the producer returns it) passes")
+        s = os.path.join(t, "j3")
+        put(s, "tools/lf_dryrun_check.py", "def rep(summ):\n    out = {}\n    out['my_own_key'] = 1\n    return out\n")
+        check("keys" not in kinds(SL.lint(p, s)[0]), "J a key the check WRITES (out[k] = v) is not a read (2026-11-30)")
+        s = os.path.join(t, "j4")
+        put(s, "tools/lf_dryrun_check.py", "def ok(summ):\n    return summ['pain_paid'] == 1\n")
+        check(any(e.startswith("keys:") and "pain_paid" in e for e in SL.lint(p, s)[0]), "J falsifier: x[k] == v is still a read")
         bare = os.path.join(t, "bare")
         put(bare, "tools/old_report.py", "print('old')\n")
         errs, rep = SL.lint(bare, os.path.join(t, "j"))

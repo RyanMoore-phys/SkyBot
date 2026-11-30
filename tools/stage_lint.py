@@ -45,7 +45,9 @@ QUOTA_WORD = re.compile(r"frac|share|ratio|prob|pct|percent|portion")
 # `(?<!math)(?<!np)(?<!torch)`: a logarithm (`math.log(`) is not a log file (false positive on tools/reftest/mix_check.py,
 # 2026-11-30, ASS-040 pre-flight).
 LOG_READ = re.compile(r"""((?<!math)(?<!np)(?<!torch)\.log\b|stage\.log|progress\.txt|results/|/results\b)""")
-KEY_READ = re.compile(r"""\.get\(\s*["']([A-Za-z_][A-Za-z0-9_]*)["']|\[\s*["']([A-Za-z_][A-Za-z0-9_]*)["']\s*\]""")
+# `(?!\s*=[^=])`: `out["k"] = ...` WRITES a key, it does not read one (false positive on tools/reftest/mix_check.py, which
+# writes its own report keys; 2026-11-30, the second R-3 defect that day). `x["k"] == v` is still a read.
+KEY_READ = re.compile(r"""\.get\(\s*["']([A-Za-z_][A-Za-z0-9_]*)["']|\[\s*["']([A-Za-z_][A-Za-z0-9_]*)["']\s*\](?!\s*=[^=])""")
 
 
 def walk(root):

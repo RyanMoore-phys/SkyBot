@@ -12,6 +12,9 @@ DRY (each item reads a counter the producer writes; "configured" is never enough
   * MEM-1 drew rows in the hand-set arm and in the bandit arm (`replay_mix.new_data_share.drawn` > 0);
   * the held-out window stayed out of training: `heldout_reserve.in_reserve` / `windows` <= 1 % in the bandit arm
     (a ratio, never "exactly zero": a sampler race can remain, CLAUDE.md lesson).
+SIGNS (owner recheck 2026-11-30): every key ending in `_logratio`, `_better` or `bandit_over_shuffled_log` is positive =
+BETTER (the named arm ends lower). `bandit_over_nds50_log` alone is log(bandit / MEM-1 end error), positive = WORSE; read
+`bandit_vs_nds50_better` instead. `old_price_ratio` is a plain ratio (above 1 = the old games pay more).
 SCORE (with the falsifier arm present, also bandit against shuffled, per seed): the measure is log(end error of the control / end error of the arm) on the held-out game (positive = the arm ends
 lower = better), as in tools/newshare_report.py. Spread = max |log(aa / control)| over the seeds read.
 """
@@ -92,6 +95,9 @@ def score(dirs):
         (n or {}).get("asked", 0) > 0 and n.get("drawn", 0) / n["asked"] >= 0.8 for n in nd_b.values())
     out = {"mode": "score", "seeds": seeds, "aa_logratio": aa, "aa_spread": spread,
            "nds50_logratio": nds, "bandit_logratio": ban, "bandit_over_nds50_log": vs_nds, "old_price_ratio": price,
+           # the same comparison in this report's convention (positive = the bandit ends LOWER = better); the key above is
+           # kept for old readers and is the OPPOSITE sign (owner recheck 2026-11-30, ASS-040 section 5, correction 1)
+           "bandit_vs_nds50_better": {s: -v for s, v in vs_nds.items()},
            "bandit_stats": mbs, "bandit_nds": nd_b,
            "P-IM-0": p0,
            "P-IM-1": sum(1 for v in nds.values() if v > spread) == len(seeds),
