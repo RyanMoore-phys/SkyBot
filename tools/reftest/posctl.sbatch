@@ -5,12 +5,15 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=7-00:00:00
-#SBATCH --exclude=node1,node2
+#SBATCH --exclude=node1,node2,skybot
 #SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/posctl_%j.out
 # STANDING POSITIVE CONTROL (ASS-039 R-1; owner, 2026-11-30: "Go ahead with R-1 to R-6").
 # Before ANY wave from a new code tree is read, that tree must reproduce a known result: the PAID `hybrid` policy learns
-# ViZDoom `basic` (ASS-037 section 3.6). One seed, 16,384 decisions. Calibration (hy_* runs, 2026-11-29, at decision 16,384):
-# hybrid last tenth +74 to +76 (3 of 3), the old latent-only default -84 to -216. Threshold -50 (posctl_check.py).
+# ViZDoom `basic` (ASS-037 section 3.6). One seed, 8,192 decisions (~18 min on `main`; owner 2026-11-30: no run longer than it
+# needs). Calibration (hy_* runs, 2026-11-29): at 8,192 working learners (hybrid, conv) +52 to +75 (6 of 6), the old latent-only
+# default -165 to -188 (3 of 3); at 4,096 they do NOT separate (hybrid -115 to -200), so 8,192 is the smallest safe budget.
+# A 1-minute run (~500 decisions) can only show the tree RUNS, never that it learns. Threshold -50 (posctl_check.py).
+# `skybot` runs these jobs ~6-7x slower than `main` (6,120 decisions in 115 min, 2026-11-30): it is excluded.
 # A FAIL means the tree's learner, harness or instrument is broken: read nothing from that tree until it is found.
 # The score is a DIAGNOSTIC reward (ADR-011): it tests the learner, it never teaches SkyBot the game.
 #
@@ -20,7 +23,7 @@
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE to a tree under /srv/openmc/skybot/code}
-seed=${SEED:-1}; SEGS=${SEGS:-64}; SCEN=basic; NB=3
+seed=${SEED:-1}; SEGS=${SEGS:-32}; SCEN=basic; NB=3
 if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/posctl_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code

@@ -5,9 +5,10 @@ PASS when, over the run's first `--decisions` decisions (the `steps` field of re
   * the run reached at least 95 % of that budget (a run that stopped early is not a pass);
   * the last tenth of episodes has a mean return above `--threshold` (default -50);
   * the last tenth is above the first tenth (the measure moved; an unmoved measure is a broken instrument, ASS-029 Result 5).
-Calibration (2026-11-29, hy_* runs at decision 16,384): working `hybrid` +74 to +76; non-learning default -84 to -216.
+Calibration (2026-11-29, hy_* runs at decision 8,192): working `hybrid`/`conv` +52 to +75 (6 of 6); non-learning default
+-165 to -188 (3 of 3). At 4,096 decisions they do not separate.
 
-    python3 tools/reftest/posctl_check.py --run RUN_DIR --code TREE [--seed 1] [--decisions 16384] [--threshold -50]
+    python3 tools/reftest/posctl_check.py --run RUN_DIR --code TREE [--seed 1] [--decisions 8192] [--threshold -50]
 
 Writes RUN_DIR/posctl.json and exits 0 on PASS, 1 on FAIL. Standard library only.
 """
@@ -43,7 +44,7 @@ def main(argv=None):
     ap.add_argument("--run", required=True)
     ap.add_argument("--code", required=True)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--decisions", type=int, default=16384)
+    ap.add_argument("--decisions", type=int, default=8192)
     ap.add_argument("--threshold", type=float, default=-50.0)
     a = ap.parse_args(argv)
     path = os.path.join(a.run, "returns.jsonl")
