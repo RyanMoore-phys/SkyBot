@@ -12,7 +12,7 @@ DRY (each item reads a counter the producer writes; "configured" is never enough
   * MEM-1 drew rows in the hand-set arm and in the bandit arm (`replay_mix.new_data_share.drawn` > 0);
   * the held-out window stayed out of training: `heldout_reserve.in_reserve` / `windows` <= 1 % in the bandit arm
     (a ratio, never "exactly zero": a sampler race can remain, CLAUDE.md lesson).
-SCORE: the measure is log(end error of the control / end error of the arm) on the held-out game (positive = the arm ends
+SCORE (with the falsifier arm present, also bandit against shuffled, per seed): the measure is log(end error of the control / end error of the arm) on the held-out game (positive = the arm ends
 lower = better), as in tools/newshare_report.py. Spread = max |log(aa / control)| over the seeds read.
 """
 from __future__ import annotations
@@ -98,6 +98,11 @@ def score(dirs):
            "P-IM-2_lean": sum(1 for v in ban.values() if v > 0) >= 2,
            "P-IM-3": sum(1 for v in vs_nds.values() if v <= math.log(1.5)) >= 2,
            "P-IM-4": all(v <= 1.5 for v in price.values() if math.isfinite(v))}
+    if all(isinstance(rs[s].get("mixr_bandit_shuffled"), dict) for s in seeds):   # the falsifier wave (GOV-033 P-TM-6)
+        sh = {s: lr(rs[s], "mixr_bandit_shuffled") for s in seeds}
+        out["shuffled_logratio"] = sh
+        out["bandit_over_shuffled_log"] = {s: lr(rs[s], "mixr_bandit", "mixr_bandit_shuffled") for s in seeds}
+        out["shuffled_stats"] = {s: (rs[s].get("mixr_bandit_shuffled") or {}).get("mix_bandit") for s in seeds}
     print(json.dumps(out, indent=1, default=str))
     return 0
 

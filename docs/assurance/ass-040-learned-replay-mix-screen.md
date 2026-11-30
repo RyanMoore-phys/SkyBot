@@ -111,7 +111,44 @@ All four arms set `heldout_reserve: 0`, so the reserve is not a difference.
 
 ## 5. Results
 
-(none yet)
+**Dry run (job 325, seed 1, one segment per leg): `mix_check.py dry` PASS.**
+- The bandit played 16 blocks and all 4 levels, and credited every block.
+- The reserve leak was **0 of 513 windows** (186 starts refused), so the fallback did not fire from a toured replay.
+- MEM-1 drew rows in both share arms.
+- Peak RSS was 3.67 GB.
+- Its end errors come from a one-segment leg and are not read.
+
+**Positive control (job 326, `posctl` on `mix_20261130_code`): PASS.**
+- First tenth -125.57, last tenth +52.17, identical to job 304 on the parent tree. With the switch off, the new tree behaves as the parent did.
+- Peak RSS was 4.10 GB, inside the 4,300 MB request but within 5 % of it.
+
+**Screen.** Job 327, seeds 1 to 3, all three at once on `main`, 20:33 to 20:43 UTC (about 10 min).
+- All three runs exited with rc 0, with peak RSS 3.65 to 3.68 GB.
+- Each bandit played 32 blocks, all 4 levels, and skipped none.
+
+Per seed, log(end error of the control / end error of the arm) on CliffWalking (positive = better than the control):
+
+| Seed | A/A twin | MEM-1 50 % | Bandit | Bandit against MEM-1 50 % (log ratio of end errors) | Old games, bandit / control |
+|---|---|---|---|---|---|
+| 1 | -0.18 | +0.58 | +0.59 | -0.01 | 1.37 |
+| 2 | -0.56 | +0.77 | +0.31 | +0.47 | 1.05 |
+| 3 | +0.12 | +0.94 | +0.69 | +0.25 | 1.15 |
+
+**Predictions, scored as written:**
+- **P-IM-0 met.** The bandit used 4 levels in every seed, and MEM-1 drew 100 % of what it asked.
+- **P-IM-1 met.** MEM-1 at 50 % beats the control beyond the A/A spread (0.56) in 3 of 3 seeds. Seed 1 is only just beyond it.
+- **P-IM-2 leans favourably.** The bandit ends below the control in 3 of 3 seeds, 2 of them beyond the A/A spread.
+- **P-IM-3 met.** The bandit is within 1.5 x of MEM-1 50 % in 2 of 3 seeds (0.99, 1.60 and 1.28 x).
+- **P-IM-4 met.** The price is 1.05 to 1.37 x.
+
+**Read with care, written before the falsifier ran.** In 32 blocks the bandit barely concentrated.
+- Its final probabilities are at most 0.37.
+- The share it actually played averaged 0.41, 0.48 and 0.34 by seed. A uniform random choice among the levels averages 0.375.
+- So its gain may be "any MEM-1 share helps", not "the record picked the right share".
+- The A/A spread from 3 seeds is wide (0.56).
+- By the screen rule the bandit earns seeds 4 and 5 and the shuffled falsifier.
+- Job 330 runs seeds 1 to 5 with the `mixr_bandit_shuffled` arm, in its own folders (`runs/mixf_*`).
+- **If the shuffled bandit matches the bandit, the claim is "a share helps", which MEM-1 already showed, and IMP-50 adds nothing.**
 
 ## 6. Related records
 
