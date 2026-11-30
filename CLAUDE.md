@@ -25,9 +25,14 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
 - **Reward A/B** (`conv`, score never paid): RF-0 safe; E3B and control progress no better than the fixed default; emotion
   pay worse (the death label). `basic` cannot separate reward terms (any reward that ends episodes learns it); use
   `defend_the_center`. `my_way_home` is out of reach at 32,768 decisions.
-- **In flight:** the `defend_the_center` screen (ASS-038 4.4, hybrid, arms paid/base/rf0/emo x 3 seeds, 16,384 decisions,
-  Slurm jobs 292 and 303, all on `main`) and the positive control on its tree (job 304, 8,192 decisions). Next,
-  owner-approved: measure the GPU for these runs.
+- **`defend_the_center` screen read** (ASS-038 4.5; control passed first): `paid` learns 3 of 3; the default reward does
+  NOT pay dying here (P-D2 falsified); emotion pay makes lives shorter 3 of 3 although its death predictor works (AUC
+  0.94-0.96): futility stop. `rf0` leans favourably 2 of 3 (weak). **In flight:** seeds 4-5 for `rf0` and `base` (job
+  321) after the GPU throughput measurement (job 320).
+- **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
+  present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
+  faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. `main` fits 2 runs at a time: memory
+  (about 4 GB each; Slurm keeps 2 GB back, `MemSpecLimit`), not the GPU (about 1 GB of VRAM each).
 - **Firm November findings** (claims, gym): MEM-1 (new-data share) on CliffWalking; MEM-1b (cross-episode windows) on
   FrozenLake; a toured brain learns new games worse because of the old replay, not the weights (GOV-025, ASS-030).
 - **Deferred:** IMP-50 to IMP-53 (GOV-033) until the reward work is read; the 3-day continuous run (owner: leave it out of

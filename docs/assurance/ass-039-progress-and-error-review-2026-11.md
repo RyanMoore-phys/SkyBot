@@ -357,3 +357,40 @@ The following is the reviewer's general knowledge, not checked against sources f
 | R-1 positive control | `tools/reftest/posctl.sbatch` + `posctl_check.py` (copied to the cluster's `rw/`): paid `hybrid` on `basic`, one seed, pass if the last tenth is above -50 and above the first tenth. Budget cut from 16,384 to 8,192 decisions the same day (owner: no run longer than needed): at 8,192 the 2026-11-29 runs separate cleanly (working +52 to +75, 6 of 6; broken -165 to -188, 3 of 3); at 4,096 they do not. First use: job 304 on `dl_20261129_code`, the tree of the running screen (job 302 at 16,384 was cancelled before it started). | change-preflight skill section 9 |
 | R-4 scope | Written as a standing rule in the change-preflight skill and the new CLAUDE.md. | |
 | R-6 CLAUDE.md | Shown to the owner, approved ("Follow 5"), installed: 169 lines against 1,177. The old text is kept word for word as `legacy/CLAUDE-2026-11-30.md`. | ASS-013 section 42 |
+
+### 10.1 First use of the positive control (2026-11-30)
+
+Job 304 on `dl_20261129_code` passed: first tenth -125.6, last tenth +52.2, 8,190 decisions, 16.7 min on `main`. The `defend_the_center` screen on that tree was read only after this pass (ASS-038 4.5).
+
+### 10.2 GPU measurement (owner, 2026-11-29: "yes look into the GPU after this screen")
+
+**Finding before measuring.** The reference-test runs were thought to be CPU runs. They are not.
+- The loop picks CUDA whenever a GPU exists (`developmental_loop.py`, `self.device = cuda if available`). The harness's `PORT_DEVICE` is ignored, and `result.json` reports it wrongly as `cpu`.
+- So every run on `main` used its RTX 5050. That includes every `defend_the_center` run and every `basic` calibration run; only two `my_way_home` runs, which ran elsewhere, used the CPU.
+- That GPU is why `skybot` and `node1`, which have none, are 6 to 9 x slower.
+- Rule: never mix GPU and CPU nodes inside one comparison.
+
+**Measurement.** Slurm job 320, `rw/gpubench.sbatch`, measures only and changes nothing. The paid `hybrid` posctl harness ran on `basic`, with k copies at once on `main`. The rate is decisions per second from the first to the last episode, so start-up is excluded.
+
+| Level | Rate per copy (decisions/s) | Total (decisions/s) | Peak RAM per copy | Peak VRAM, total | Mean GPU use |
+|---|---|---|---|---|---|
+| GPU, k = 1 | 8.35 | 8.35 | 3.57 GB | 1.09 GB | 25 % |
+| GPU, k = 2 (today's setting) | 7.62 | 15.2 | 3.55 GB | 2.17 GB | 69 % |
+| GPU, k = 3 | 6.67 | 20.0 | 3.57 GB | 3.25 GB | 75 % |
+| CPU only (`CUDA_VISIBLE_DEVICES=""`), k = 1 | 2.15 | 2.15 | 1.97 GB | 0 | 0 |
+
+**Reading:**
+- On `main`, one GPU run is 3.9 x faster than the same run on `main`'s CPU.
+- A third run at once raises total throughput by 31 % (15.2 to 20.0 decisions/s). Each run slows by about 12 %.
+- The GPU is far from full: 3.3 of 8 GB, 75 % use.
+- The limit is memory. Slurm keeps 2 GB of `main` for the system (`MemSpecLimit=2048`), which leaves 12,952 MB for jobs. Today's jobs ask 5,000 MB each, so only two fit.
+- A 16,384-decision run reached about 4.1 GB of RAM by its 28th minute, as its replay grows. Three such runs would need about 12.6 GB or more, at the edge of what the node can hold.
+
+**Proposal (not done; the owner decides).** Run three at a time on `main` by asking 4,300 MB per job. That is about 25 % less wall time for a 12-run screen (about 3.6 h down to about 2.7 h).
+- Safe now for the 8,192-decision control (3.6 GB peak).
+- For 16,384-decision waves, first measure the peak RSS at the end of one run. Alternatively, lower `MemSpecLimit` to about 1.5 GB, which is a host change.
+- `skybot` and `node1` stay off these runs: they are CPU nodes, and adding them would mix devices.
+
+**Defect of this measurement, recorded.** The first submission (job 319) omitted `PROBE_OUT`, which `ladder/probe.py` requires. Every copy exited at start-up, about 3 min was lost, and the job was resubmitted as job 320.
+- The failed run directory was kept as `runs/gpubench_20261130T0830_FAILED_noPROBE_OUT`.
+- Cause: the script was built from `posctl.sbatch` by hand, and that variable was dropped.
