@@ -1,0 +1,314 @@
+# Reward repair: quick A/B protocol
+
+> **Document control:** [ASS-038](../README.md#assurance) · Assurance / protocol · **State:** Built, untested; suites first on the cluster; written before any run · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Owner instructions (2026-11-27):**
+- "Fixing the known defects should come first so they don't mess with results from any runs."
+- "Follow through with this control progress for Q3, please make sure these tests are quick, changes are flexible, direct, and solid. Make sure the docs have all of this information, and place the tests on the homelab."
+- For the main reward signal: "do both" (E3B-style novelty AND emotion as reward, as A/B arms).
+- "Don't run any local tests (use the homelab)."
+
+## 1. Why
+
+- **The default reward pays random play as much as good play.** The cold audit ([ASS-037](ass-037-default-path-audit-and-reference-test.md) section 2) found three causes:
+  - AU-01: episodic novelty, 85 % of pay, sits at its ceiling under random play.
+  - AU-02: the imagination bonus, 13 %, reads the policy's indecision.
+  - AU-06: rare learning-progress spikes inflate the advantage scale.
+- **The audit also found defects in what dreams, life value and fear learn from.** The continue head never sees a death (AU-03) and the terminal and reward strata are never drawn (AU-04). Smaller items: rewinds pay being stuck (AU-05), and two shaping terms carry the CLAUDE.md 4.3 discount hazard.
+- **The reward test needs a learner that can learn.** ASS-037 sections 3.2 to 3.5: only the `conv` policy, which trains its own CNN, learns `basic` when paid. Every earlier reading of "the agent earns what random earns" used the latent-reading policy, which cannot learn even a clean reward. So the reward is tested here with the `conv` policy.
+- **The reward catalogue.** The pay terms and their shares are in [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md) section 3.7. The emotion program, with the owner's Q-3 answer that SkyBot's own emotion becomes its reward, is in [GOV-030](../governance/gov-030-affective-learning-implementation-plan.md) and [ADR-012](../decisions/adr-012-affective-memory-principles.md) clause 16.
+
+## 2. What is built (default OFF; off = byte-identical behaviour)
+
+Every term is universal: no per-game branch and no engine read. Each sits in its own module, configured by one block in `configs/universal.yaml`, so an arm is one overlay. Each prints a cumulative effect line every segment.
+
+| Package | Switch (block) | Module | Effect line |
+|---|---|---|---|
+| RF-0: seven defect fixes ([ASS-037](ass-037-default-path-audit-and-reference-test.md) 2.4) | `reward_fixes.rf0` (or each fix alone) | `core/reward_fixes.py` and the fixed modules | `rf0/<fix>:` |
+| RW-E3B: elliptical episodic bonus | `curiosity.e3b` (`enabled`, `mode: replace` or `add`) | `curiosity/e3b.py` | `rw/e3b:` mean bonus, paid sum, income share, inverse-dynamics loss |
+| RW-EMO: emotion as pay | `affect.pay` (`enabled`, per-channel `weights`, `allow_unvalidated`) | `affect/pay.py` | `rw/affect_pay:` per channel: steps, sum, income share |
+| RW-CTRL: progress in control | `curiosity.control_progress` (`enabled`, `shift`) | `curiosity/control_progress.py` | `rw/control_progress:` see below |
+
+All three terms run in one loop helper, `_reward_terms_step`, called once in each stepping body (grep count 2) right after the appraisal. Each term's per-life state resets at every life boundary (death, reset, rewind, rebuild), after that step is paid. A term is added to the reward fingerprint only while it is on, so an existing brain's fingerprint is unchanged.
+
+### 2.1 RW-E3B (Henaff et al. 2022)
+
+- **The bonus:** b_t = lambda · phi_tᵀ C⁻¹ phi_t, in (0, 1].
+  - C = lambda·I + the sum of phi·phiᵀ over this life, kept per stream, with its inverse updated by Sherman-Morrison rank-1 steps.
+  - phi is a small MLP on the agent's own frozen view key (the same input episodic novelty reads). It is trained online by inverse dynamics only (predict the executed action from phi(o_t) and phi(o_{t+1})), so it keeps what the action changes.
+- **No running-mean division.** The lambda factor is a fixed change of units: a new direction at the start of a life pays 1, and a repeated view pays 1, then lambda/(1+lambda), then lambda/(2+lambda), and so on.
+- **Modes.** `replace` (the arm's setting) pays E3B instead of episodic novelty; episodic still computes its bonus unpaid, so the appraisal's N is unchanged. `add` pays both.
+
+### 2.2 RW-EMO (ADR-012 clause 16, GOV-030 step 2.5 AF-06r)
+
+**Pay rule:** pay = Σ weight × appraisal channel. A channel pays only after it passes its validation on known truth, read against [ASS-034](ass-034-affective-learning-evaluation-protocol.md) Results 4 and 5:
+
+- **C, consequence (change of log v): pays.**
+  - Validated: P-AF07-4b met, and in hazard C falls before a death (AUROC 0.71).
+  - It is a state difference already in plain form (log v′ − log v, CLAUDE.md 4.3): 0 while the predicted life holds, a refund on recovery.
+  - It is the same quantity as life_value's pain, so an arm pays one or the other, never both. The `emo` arm pays C here, with `life_value.pain_weight` 0, and keeps life_value's fear.
+- **S, surprise: does not pay.** It is high at deaths and when stuck (P-AF07-1 and P-AF07-2 met), so paying it would pay dying. It is unvalenced, and P-AF07-3 was not met.
+- **K, control: does not pay.** No validation prediction was scored, and the owner ruled out a drive on the level of agency. Its approved form is RW-CTRL.
+- **N, novelty: does not pay.** It is already paid as episodic novelty or E3B.
+- **R, anticipation: does not pay.** It is measured only; its validation is open.
+
+A nonzero weight on an unvalidated channel is refused at build time unless `allow_unvalidated: true` is set. Gate G2 as a whole is not met (ASS-034 Result 5: P-AF07-3 and the helplessness detector), so only C qualifies.
+
+### 2.3 RW-CTRL: progress in control (owner approved Q3 in this form, 2026-11-27)
+
+- **Influence** = KL(action-conditioned prior ‖ action-free prior), in the latent.
+  - The action-conditioned prior is the one the world model computed this step.
+  - The action-free prior is a small head (`ActionFreePrior`) trained online on the acting stream. It predicts that prior from the state before the step without the action, so the cost is one extra pass, not one per action. Its inputs and targets are detached, so nothing reaches the world model.
+  - Object slots come later.
+- **Pay** = for the learned kind of this step's latent change z_{t+1} − z_t, the rise of that kind's mean influence (the last `window` visits against the `window` before, 0 if it did not rise), with four adjustments:
+  - divided by √(visits of that kind this life);
+  - times exp(−S / mean S), the world model's own confidence (continuous, never a threshold);
+  - capped per life at `budget`;
+  - times `weight`.
+- **Kinds** are online nearest-centroid clusters. A new kind is created beyond `spawn` × the running mean distance: learned, never declared.
+- **Falsifier.** `shift: K` pays the same values K decisions late.
+- **Counters** (`rw/control_progress:`): influence mean, paid sum and steps, cap hits, number of kinds, top-kind share, top-action share, income share, the action-free head's loss, and the action histogram. The histogram is by action id only (no game names); the turning share is read offline from the scenario's button list, as evaluation only.
+
+**Mitigations, and their sources.** All approved by the owner on 2026-11-27.
+
+| Mitigation | What it prevents | Source |
+|---|---|---|
+| Pay progress, not level | Paying a mastered or permanently controllable effect (a farm) | Oudeyer & Kaplan 2007; Colas et al. 2019 |
+| Influence measured in the latent, against an action-free prior | Paying change the action did not cause (flicker, other agents) | Seitzer et al. 2021, causal influence detection; Mohamed & Rezende 2015 (empowerment) |
+| Per-kind habituation, 1/√visits this life | Repeating one controllable effect (spinning in place) | Bellemare et al. 2016 (count-based bonuses) |
+| Confidence weighting from the model's own surprise | Paying influence a bad model hallucinates | Sekar et al. 2020, Plan2Explore (disagreement as uncertainty) |
+| Per-life cap | One kind or one life dominating the return | design rule, CLAUDE.md 9 (the scoreboard) |
+| Action-free prior as one head | Cost: one pass instead of one per action | ADR-005 compute order |
+| Added beside novelty and emotion, not replacing them | Losing the exploration signal while control is still unlearned | owner, 2026-11-27 |
+| Pay only, never steering or masking an action | The ruled-out surprise × agency drive | owner, 2026-11-04 |
+| A new kind reopens pay automatically | A guard becoming a latch (CLAUDE.md 4.1) | design rule |
+
+E3B: Henaff, Raileanu, Jiang & Rocktäschel 2022, "Exploration via Elliptical Episodic Bonuses".
+
+## 3. Suites (run on the cluster first; nothing was run locally)
+
+- `tests/curiosity/_reward_fixes_rf0_smoke.py`, contracts A to H (RF-0).
+- `tests/curiosity/_reward_terms_rw_smoke.py`, contracts A to D:
+  - off is unchanged: fingerprint, intrinsic and body counts;
+  - the E3B bonus falls for a repeated view and resets at a life boundary;
+  - control progress pays 0 for a mastered effect and for flicker, pays a new kind, the shift falsifier holds, and confidence is continuous;
+  - emotion pay refuses unvalidated channels and is a plain difference.
+
+Both are CPU suites of about a minute. They are the first stage. No arm starts unless both pass, plus a 2-segment dry run per arm in which that arm's effect line is nonzero.
+
+## 4. The quick A/B
+
+- **Learner:** `policy.arch: conv`, the learner that can learn (ASS-037 3.2).
+- **Harness:** the ASS-037 harness (`tools/brain_portability.py tour` with `tools/reftest/ref_gym_adapter.py`; 2 streams, 64×64, 256-decision segments, world model 16 iterations every 32 decisions), through `PORT_OVERLAY`.
+- **Scenarios:** ViZDoom `my_way_home` (find a room: exploration) and `health_gathering` (pick up medikits to survive), through `tools/reftest/vizdoom_scenario_env.py`.
+- **Score is evaluation only, never paid** (ADR-011): every arm has extrinsic weight 0 and intrinsic weight 0.7, and the game's native diagnostic weight is 0. Each episode's raw score is logged.
+- **Size and placement:** 32,768 decisions, seeds 1 to 5, on the Slurm cluster. 8 arms × 2 scenarios × 5 seeds = 80 runs.
+
+**Overlays** (`PORT_OVERLAY` JSON). Let COMMON = `{"policy": {"arch": "conv", "intrinsic_reward_weight": 0.7, "extrinsic_reward_weight": 0.0}}`; each arm below is deep-merged on COMMON.
+
+| Arm | Overlay | Seeds |
+|---|---|---|
+| `base` | `{}` | 1-5 |
+| `rf0` | `{"reward_fixes": {"rf0": true}}` | 1-5 |
+| `rf0_aa` | `{"reward_fixes": {"rf0": true}}` | 1001-1005 |
+| `e3b` | `{"reward_fixes": {"rf0": true}, "curiosity": {"e3b": {"enabled": true, "mode": "replace"}}}` | 1-5 |
+| `emo` | `{"reward_fixes": {"rf0": true}, "affect": {"appraisal": true, "pay": {"enabled": true, "weights": {"C": 0.5}}}, "life_value": {"enabled": true, "pain_weight": 0.0, "fear_weight": 0.1, "warmup": 1024}}` | 1-5 |
+| `both` | the union of `e3b` and `emo` | 1-5 |
+| `ctrl` | `{"reward_fixes": {"rf0": true}, "curiosity": {"control_progress": {"enabled": true}}}` | 1-5 |
+| `ctrl_shift` | `{"reward_fixes": {"rf0": true}, "curiosity": {"control_progress": {"enabled": true, "shift": 64}}}` | 1-5 |
+
+**Measure.** Per run, the mean raw episode score over the last tenth of episodes minus the first tenth (ASS-037's reading). Comparisons are paired by seed.
+
+**Claim rule.** [ASS-007](ass-007-adaptability-evaluation-protocol.md) Amendment 10: at least 4 of 5 seeds favourable beyond the t-adjusted floor computed from the pooled A/A SD (`rf0` against `rf0_aa`), with a positive mean, at alpha 0.05 split over the stage's registered comparisons (P-RW-1 to P-RW-5, two scenarios each: 10). Null and negative results are recorded as they fall.
+
+**Validity, per arm:** every run's effect line is nonzero for its own term, and its world model trained.
+
+**Predictions** (written before any run, with falsifiers):
+
+- **P-RW-1, `rf0` against `base`:** no claim either way on either scenario. The fixes remove defects; they add no task signal. Falsifier: `base` beats `rf0` by the claim rule, meaning a fix harms learning and is investigated before any other arm is read.
+- **P-RW-2, `e3b` against `rf0`, `my_way_home`:** claim (E3B finds the goal room more often). Falsifier: no claim, meaning the novelty form is not the gap.
+- **P-RW-3, `emo` against `rf0`, `health_gathering`:** claim (longer lives score higher). Falsifier: no claim.
+- **P-RW-4, `both` against the better of `e3b` and `emo` per scenario:** not worse by the claim rule.
+- **P-RW-5, `ctrl` against `ctrl_shift`:** `ctrl` wins by the claim rule on at least one scenario. If not, any `ctrl` effect is extra pay, not control timing, and RW-CTRL is not promoted whatever it does against `rf0`.
+- **P-RW-6, turning must not dominate:** in no arm does one action exceed 60 % of the last tenth's actions (the action histogram), and in `ctrl` the top kind of effect is under 80 % of visits. Falsifier: a farm of one controllable effect.
+- **P-RW-7, A/A:** `rf0_aa` against `rf0`: no claim (instrument check).
+- **P-RW-8, mechanism:** in `e3b`, the mean bonus falls within lives (below 0.5 of a fresh direction). In `ctrl`, the number of kinds grows during the run, and influence rises in at least one kind. Read descriptively.
+
+**Status:** built, untested; suites first on the cluster. No default is changed. RW-CTRL and RW-EMO pay only in their arms, until an A/B and the owner decide otherwise.
+
+### 4.1 Execution record (owner 2026-11-27: "place the tests on the homelab"; priority above every other queued test)
+
+- **Code tree:** `/srv/openmc/skybot/code/rw_20261127_code` = `af16_20261118_code` plus the local working tree's `developmental_ai`, `configs`, `tools`, `tests` and `scripts` of 2026-11-27 (it therefore also carries other programs' unstaged, default-off work; every arm shares the tree, so it cannot bias one arm against another). Wave script and arms: `/srv/openmc/skybot/reftest_20261123/rw/` (`rw_wave.sbatch`, `arms.txt`; `MODE=dry` = 4 segments). `tools/brain_portability.py` gained `PORT_LOG_LEVEL` (default WARNING, unchanged) so the effect counters reach `run.log`; `tools/reftest/vizdoom_scenario_env.py` gained `my_way_home`.
+- **Priority:** pending reference jobs 113 and 117 were lowered (`nice` 10000; `scontrol top` is not permitted to users) so this work runs first.
+- **Pre-flight 1 (Slurm jobs 120, 122), FAILED; causes recorded before the fixes:**
+  - Suites: `_reward_terms_rw_smoke`, `_gui_farm_smoke`, `_cross_episode_smoke`, `_posterior_collapse_smoke` PASS. `_reward_fixes_rf0_smoke` failed at import (a test defect: it imported `ActorCritic`, which does not exist; the PPO class is `StandaloneActorCritic`). `_no_engine_reward_smoke` failed with `'SimpleNamespace' object has no attribute '_rf'` (a fragility in RF-0: the episodic-novelty build site called the loop method `self._rf`, which a caller that builds it without the loop object lacks; it now reads the switch from the config through `reward_fixes.resolve`).
+  - Dry run: all 10 jobs refused at start, "controller needs slot 0 plus N native actions" (a defect of my wave script: the native actions include the no-op, so the controller needs one more entry per scenario).
+- **Pre-flight 2 (Slurm jobs 140 suites, 141 dry run):** queued 2026-11-27 with the three fixes; the full wave (8 arms x 2 scenarios x 5 seeds, 80 jobs) is submitted only if every suite passes and each arm's own counter shows its effect in the dry run.
+  - Result: all six suites PASS (`_reward_fixes_rf0_smoke`, `_reward_terms_rw_smoke`, `_no_engine_reward_smoke`, `_gui_farm_smoke`, `_cross_episode_smoke`, `_posterior_collapse_smoke`); all 10 dry runs completed. **But no effect counter reached the logs** (a defect of the instrument, mine): the harness drives `run()` with its progress printer off, and that printer is where the RF-0 and RW counters print. Fixed in `tools/brain_portability.py`: each leg's result now carries `effect_counters`, read at the leg's end (measurement only).
+- **Pre-flight 3 (Slurm job 151, dry run), PASSED, 2026-11-27.** Each arm's own switch shows its effect: `e3b` scored 2,048 steps, income share 1.00 under `replace`; `ctrl` influence 0.28 to 0.52, paid on 276 to 598 steps; `ctrl_shift` pays the same total (the cap binds) at the wrong moments; `emo` pays channel C on 1,792 steps; RF-0's novelty scale, outcome bonus and terminal training act (114 to 248 terminal windows drawn and trained). **Watch-points, recorded before the A/B:**
+  1. `emo` pays very little: its income share is -0.4 to -1.1 % in the dry run, so the arm may differ from `rf0` only slightly. Its share is read per seed before any verdict is read.
+  2. `ctrl` found only one kind of effect (`kinds=1`) in 4 segments, so per-kind habituation was not yet acting. P-RW-8 reads whether kinds grow.
+  3. The L3 gate paid 0 in every arm.
+  4. The matched imagination baseline never matched (`baselines_matched=0`).
+  5. No rewinds and no persistence pay exist in these scenarios, so those two fixes are idle here.
+- **Full wave: Slurm job 161, 80 jobs, submitted 2026-11-27, ahead of every other queued test.** Runs land in `runs/rw_<arm>_<scenario>_s<seed>`, and each result carries its `effect_counters`.
+- **Design change, 2026-11-27, before any wave result was read: `health_gathering` replaced by `basic`.** ASS-037 section 3.4 showed that even the score-paid `conv` learner does not learn `health_gathering` in 32,768 decisions (all 3 seeds fall), so no arm could show an effect there. `basic` is learnable at this budget (paid `conv` +73 to +75; the default intrinsic reward +15 and +60 in 2 of 3 seeds). The 40 `health_gathering` jobs of 161 were cancelled (the few that had started were deleted unread), and the same indices were resubmitted on `basic` as Slurm job 172. The predictions in section 4 apply unchanged, with `basic` read in place of `health_gathering`.
+
+### 4.2 Result (read 2026-11-29; 80 runs, Slurm jobs 161 and 172; scored by `rw/score.py` with `kofn_verdict`, t floor, family 10, A/A SD per scenario, df 4)
+
+One run (`rf0_aa`, `basic`, seed 1004) segfaulted in ViZDoom's shutdown after all 128 segments: its episode log is complete and is scored; its effect counters are lost.
+
+**Gain in score** (mean of the last tenth of episodes minus the first tenth), per seed 1 to 5:
+
+| Arm | `my_way_home` | `basic` | `basic` last tenth |
+|---|---|---|---|
+| `base` (no fixes) | -0.10, +0.24, +0.09, +0.18, +0.00 | +182, +240, +177, +209, +173 | +74 |
+| `rf0` | +0.09, -0.00, -0.26, +0.28, +0.43 | +228, +210, +197, +274, +223 | +71 |
+| `rf0_aa` | -0.19, +0.00, -0.25, +0.00, -0.17 | +262, +198, +275, +177, +162 | +75 |
+| `e3b` | +0.00, +0.08, +0.17, +0.01, +0.00 | +169, +195, +143, +85, +85 | +73 |
+| `emo` | -0.09, -0.09, -0.00, +0.28, +0.09 | -120, -141, -132, -115, -120 | **-287** |
+| `both` | +0.01, -0.01, -0.00, +0.08, +0.00 | -139, -144, -82, -111, -98 | **-281** |
+| `ctrl` | +0.09, -0.09, +0.17, +0.09, +0.00 | +245, +232, +229, +257, +198 | +75 |
+| `ctrl_shift` | +0.07, +0.08, +0.00, +0.27, +0.01 | +215, +208, +225, +281, +228 | +72 |
+
+(The paid `conv` learner of ASS-037 section 3.2 ends `basic` at +73 to +75.)
+
+**Scored predictions.**
+- **P-RW-1 MET** (no claim either way on either scenario; on `basic`, `rf0` was ahead of `base` in 4 of 5 seeds, mean +30, all within the A/A floor of 95). The fixes do not harm learning.
+- **P-RW-2 NOT MET.** `e3b` did not beat `rf0` on `my_way_home` (no arm learns that map at this budget: gains of about ±0.3 against a goal worth +1). On `basic` it is lower in all 5 seeds (mean -91, within the floor).
+- **P-RW-3 NOT MET**, and `emo` is harmful: it unlearns `basic` in every seed (-352 against `rf0`). `health_gathering` was dropped (section 4.1), so the prediction was read on `basic`.
+- **P-RW-4 NOT MET.** `e3b` beats `both` by the claim rule on `basic` (5 of 5 beyond the floor, mean +250): adding emotion pay destroys the learning.
+- **P-RW-5 NOT MET.** `ctrl` does not beat `ctrl_shift` on either map (mean +0.9 on `basic`). Any `ctrl` effect is extra pay, not control timing, so RW-CTRL is not promoted. It also does not beat `rf0` (mean +6).
+- **P-RW-6 MET.** No farm: the top action is 16 to 29 % of actions in every `ctrl` and `ctrl_shift` run.
+- **P-RW-7 MET** (the A/A twin shows no claim).
+- **P-RW-8, read descriptively.**
+  - `e3b` carries all novelty pay (income share 0.997 to 1.0).
+  - `ctrl` pays 23 to 36 % of income on `basic` but finds only ONE kind of effect in every `basic` run, so per-kind habituation never acted there. On `my_way_home` it finds 1 to 32 kinds, at 1 % of income.
+
+**Findings.**
+1. **Life value counts every episode end as a death (a defect, the cause of `emo`'s collapse).** In `basic` an episode ends when the agent KILLS the monster, and life value recorded 133 to 300 "deaths" per run. Channel C (the fall in predicted life) is therefore paid NEGATIVELY at each success, and the learner unlearns killing. The same rule would charge a level EXIT in Doom as a death. Life value must learn from the game's own end-of-life signal (the player died), not from every terminal. The fix is not built; it is a precondition for any emotion-as-reward test. Also, death prediction was at chance in `basic` (AUC 0.35 to 0.60), as expected when the "deaths" are kills. The `loss: nan` in the final summaries is the known empty-window reading after a reset (ASS-035), not a divergence: during the runs the loss was 0.46 to 0.54.
+2. **The test maps limit what this A/B can show.** `my_way_home` is out of reach for every reward at 32,768 decisions, so it separates nothing. `basic` is learned by the default intrinsic reward with or without the fixes (to +71 to +75, the paid level). A kill ends a `basic` episode, and a fresh life resets episodic novelty, so the intrinsic reward plausibly pays ending episodes, which `basic` happens to reward (untested). A reward that teaches a task needs a map where success does not end the episode.
+3. **No new term earned a place.**
+   - E3B is no better than the fixed default (lower on `basic`).
+   - Control progress is no better than its time-shifted twin, and its habituation was inert on `basic` (one kind).
+   - Emotion pay is blocked by finding 1.
+
+**What stands.** RF-0 is safe (P-RW-1), and the reward pipeline with the fixes works when the learner can learn. Nothing is promoted, and no default is changed.
+
+### 4.3 Correction and the death-label defect (2026-11-29)
+
+Owner, 2026-11-29: "yes, fix the death label". Built locally, compiled only; nothing run, staged or promoted. The suite runs on the homelab first.
+
+**Correction to 4.2 finding 1.** "Every episode end" is corrected to "every TERMINATED episode (time-limit cut-offs excluded)". A truncation was always a break, never a death.
+
+**Cause: two code sites.**
+1. `developmental_ai/environments/gym_pixels.py` `_engine_advance` emitted the event "died" for every terminated gym episode ("life_end" only for a truncation). The reference ViZDoom env (`tools/reftest/vizdoom_scenario_env.py`) reports a kill in `basic` and the goal in `my_way_home` as terminations, so both became deaths.
+2. `developmental_ai/core/developmental_loop.py` `_life_events` treats a finished episode as a death when the game reports no `world.died` flag (`d = bool(w.get("died")) if "died" in w else not rst`). This fallback did not cause this incident (the template always sets the flag from the events), but it makes any game without a death signal count every end as a death.
+
+Life value (`core/life_value.py`) and its pain and fear, appraisal channel C, `affect.pay`, the event records' labels and the fast learner's values all read these deaths.
+
+**Measured evidence (the 4.2 runs).**
+- In `basic`, life value recorded 133 to 300 "deaths" per run, each one a kill (the player cannot die in `basic`).
+- In `emo`, the mean episode length rose from about 45 to 74 decisions. That is the timeout: the arm stopped killing, as a negative C at each kill teaches.
+- In `my_way_home`, the 6 to 15 "deaths" per run were goal reaches.
+- Death prediction was at chance in `basic` (AUC 0.35 to 0.60), as expected when the "deaths" are kills.
+
+**The fix.** The game interface reports the game's own death signal; nothing declares a meaning.
+1. `tools/reftest/vizdoom_scenario_env.py` puts ViZDoom's own `is_player_dead()` in `info["died"]` on every finished step. A kill, the goal and a timeout are not deaths.
+2. `gym_pixels.py` reads a per-game `game.death` setting:
+   - `terminal`: every termination is a death.
+   - `info`: the env's own `info["died"]`. A termination without the key counts as a death, with one warning.
+   - `never`: no termination is a death.
+   - `{reward_below: X}`: a termination whose step reward is below X is a death.
+   
+   A termination that is not a death emits "exit", which `_life_events` reads as a break. Absent, the setting means `terminal` (byte-identical to the old rule), except that an env whose finished step carries `info["died"]` is read by it. `RefGymAdapter` uses `info` unless the game YAML sets another value.
+3. The gym games (`configs/games/gym/`; each YAML states its reason in a comment):
+
+   | Game | `game.death` | Why |
+   |---|---|---|
+   | CartPole | `terminal` | it terminates only on failure |
+   | Acrobot | `never` | it terminates only at the goal |
+   | MountainCar | `never` | it terminates only at the goal |
+   | CliffWalking | `never` | a cliff step costs -100 and returns to the start without terminating |
+   | Taxi | `never` | it terminates only on a drop-off |
+   | FrozenLake | `{reward_below: 0.5}` | hole 0, goal 1 |
+
+   This changes those games' death labels; that is the fix.
+4. New switch `life_value.death_without_flag: death|break` (default `death`, today's rule; read by the loop even with life value off). `break` makes a finished episode with no death flag at all a break, for a game with no death signal. A flag, when present, is always read as it is.
+
+Suite: `tests/environments/_death_label_smoke.py`, contracts 1 to 10. The default-unchanged contract compares every event with the old rule. The falsifier shows that the old rule counts a success as a death. The real ViZDoom check runs only where `vizdoom` imports. The minimal worlds stay unchanged.
+
+**Which earlier results are contaminated.** These are readings of deaths, life value, pain, fear, channel C or the fast learner taken on gym or reference games whose success ends the episode.
+- **This A/B:** every `emo` and `both` run on both scenarios: Slurm jobs 161 (`my_way_home`) and 172 (`basic`), plus the `emo` dry run of job 151.
+  - P-RW-3 and P-RW-4 (4.2) are void as tests of emotion pay. They measure the defect, not the signal.
+  - P-RW-1, P-RW-2, P-RW-5 to P-RW-7 and the `e3b`, `ctrl`, `ctrl_shift`, `rf0` and `base` arms do not read life value and stand.
+- **`fl3b_20261117_wave` (GOV-032 FL-3b, ASS-036 Amendment 2): labels only.** Its gym tour (cartpole, cliffwalking, frozenlake, acrobot, taxi, mountaincar, cartpole, cliffwalking) ran the appraisal and its event records. Goal ends in every game but CartPole were tagged "died" in the appraisal dump and in the records.
+  - Life value was off, so channel C and pain were absent.
+  - Records are written on surprise spikes and a boundary ends a stream's moments whether it is a death or a break, so the anchors, the rehearsal and the scored forgetting measure do not depend on the label.
+  - Any death count read from that dump is wrong. No result of that wave is recorded.
+- **Not affected (verified from `tools/portability_wave.py`):** GOV-031 fix 6 (`lf_20261117_emotion_wave`, `lf_20261119_emotion_wave`) ran in the minimal `hazard` world, so its claim (ASS-035 Result 2) stands. The following also ran only in the minimal worlds (hazard, gift, static, chaser, door and the Phase 1 to 3 worlds), whose deaths come from the world itself:
+  - FL-1 (`fl_20261117_wave`), FL-3a (`fl3_20261117_wave`), FT (`ft_20261120_*`);
+  - AF-16, AF-17 and AF-20 (`af16_`, `af17_`, `af20_20261118_wave`);
+  - IMP-49 (`tagrpo`);
+  - every ASS-034 stage.
+  
+  The ASS-035 lifelong wave (`lf_20261117_lifelong_wave`) ran the gym tour without life value or the appraisal. The IMP-44/45 runs on real Doom (`pol_20261102_pain`) used `vizdoom_env.py`'s own death flag.
+
+**Next.** Emotion pay can be tested again only after this suite passes on the homelab.
+
+### 4.4 Screen on `defend_the_center` (owner 2026-11-29: "yes, fix the death label and follow your order"; Slurm jobs 281 suites, 282 dry run; the screen follows)
+
+**Why this map.** In `defend_the_center` a kill does NOT end the episode and a death does (ViZDoom's own `is_player_dead()`, reported now). So a reward that pays ending episodes is not rewarded for it, and life value has real deaths to learn from. `basic` could not separate reward terms (4.2 finding 2).
+
+**Design.** This follows the testing economy (CLAUDE.md section 0, owner 2026-11-29):
+- **Code tree:** `dl_20261129_code` = `hy_20261127_code` + the death-label fix.
+- **Policy:** `policy.arch: hybrid` for every arm (ASS-037 3.6: the learner that learns).
+- **Seeds and budget:** 3 seeds, 32,768 decisions.
+- **Wave:** `rw/dtc_wave.sbatch`, arms in `rw/dtc_arms.txt`, 15 jobs, fast nodes only.
+- **Order:** suites first, then a dry run that must pass.
+- **Escalation:** seeds 4 and 5 run only for an arm that leans favourably in at least 2 of 3 seeds.
+
+| Arm | Pay |
+|---|---|
+| `paid` | the score only (the ceiling) |
+| `base` | default intrinsic reward (0.7), no fixes |
+| `rf0` | default intrinsic reward + RF-0 |
+| `emo` | `rf0` + emotion pay (channel C), the first test with correct death labels |
+| `e3b` | `rf0` + E3B novelty |
+
+**Measures.** Per run, first and last tenth of episodes:
+- score (kills minus deaths);
+- episode length (how long a life lasts);
+- with `life_value`, deaths seen and death AUC.
+
+**Predictions, written before any result:**
+- **P-D1:** `paid` learns (last-tenth score above the first tenth in 3 of 3).
+- **P-D2, "does the default reward pay dying?":** in `base`, lives get SHORTER from the first to the last tenth in at least 2 of 3 seeds. Falsifier: lives as long or longer.
+- **P-D3:** `rf0` lives longer than `base` (last tenth) in at least 2 of 3.
+- **P-D4, emotion:** `emo` lives longer than `rf0` in at least 2 of 3, and its life-value death AUC is above 0.6.
+- **P-D5:** `e3b` scores higher than `rf0` in at least 2 of 3.
+
+**Screen rule.** An arm that leans favourably in at least 2 of 3 gets seeds 4 and 5 and is then read by the claim rule. Otherwise it stops here (futility).
+
+**Changes before any result (owner 2026-11-30: "Can you speed these up or decrease the run/seed count?"):**
+- The budget is halved to **16,384 decisions** (`SEGS=64`; on `basic` learning showed within a third of 32,768).
+- **`e3b` is dropped** (4.2: no better than `rf0`), leaving 4 arms x 3 seeds = **12 runs**, and P-D5 is withdrawn.
+- The leftover maze run of job 241 (`hybrid_nolat`, `my_way_home`, seed 2; that map separates nothing) was cancelled.
+- The full screen is submitted by `rw/dtc_go.sh` on `skybot` only if every dry-run arm passed (log `rw/dtc_go.log`).
+
+**Pre-flight record:**
+- Suite job 281: the death-label suite exited 1 with no captured cause and no recorded node; the other five passed.
+- It passed all 10 contracts when run by hand from the shared tree, and again in job 286 on `main`, where all six passed. The suite job now records each suite's node and output.
+- The cause of the single failure is unknown.
+
+## 5. Related records
+
+[ASS-037](ass-037-default-path-audit-and-reference-test.md) (the audit and RF-0) · [ASS-034](ass-034-affective-learning-evaluation-protocol.md) (channel validation) · [ASS-007](ass-007-adaptability-evaluation-protocol.md) (claim rule) · [GOV-030](../governance/gov-030-affective-learning-implementation-plan.md) (AF-06r, Q-3) · [ADR-012](../decisions/adr-012-affective-memory-principles.md) (clause 16) · [GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md) (the learning-progress gate) · [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md) (the reward catalogue).
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ASS-035](ass-035-lifelong-fixes-protocol.md): Protocol and predictions for the lifelong-learning fixes
+- [ASS-036](ass-036-fast-learner-protocol.md): Protocol and predictions for the fast learner
+- [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+<!-- backlinks:end -->

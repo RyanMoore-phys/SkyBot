@@ -1,0 +1,4 @@
+# GOV-025 section 18 (owner, 2026-11-08: "Build the tail guard and queue its A/B. Follow what you think is best"): against
+# seam_base, the ONE difference is the tail guard on: a full ring's cached scans refuse starts the next writes can overwrite.
+world_model:
+  replay_tail_guard: true

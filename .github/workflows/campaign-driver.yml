@@ -58,7 +58,7 @@ jobs:
           SRC="/tmp/campaign_driver_src_${SHA:0:12}"
           echo "commit: $SHA"
           tar czf - tools/campaign_driver_release.py tools/campaign.py tools/campaign_arms.py tools/learning_ladder_program.py \
-                tools/policy_bench.py tools/policy_bench_program.py tools/portability_program.py tools/rssm_efficient_program.py \
+                tools/policy_bench.py tools/policy_bench_program.py tools/portability_program.py tools/compute_program.py tools/object_program.py tools/lifelong_gaps_program.py tools/memory_program.py tools/rssm_efficient_program.py \
                 tools/rssm_experiment_program.py tools/wm_followup.py scripts/campaign_ctl.sh configs \
             | $SSH "$MAIN_USER@$MAIN_HOST" "rm -rf $SRC && mkdir -p $SRC && tar xzf - -C $SRC"
           set +e

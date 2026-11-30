@@ -207,6 +207,27 @@ class SAViSlots(nn.Module):
             slots[:, :h] = self.cond(hints[:, :h].to(slots.dtype))
         return {"slots": slots, "identity": slots.clone()}
 
+    def decode(self, slots: torch.Tensor, detach_params: bool = False):
+        """Slots (B, K, D) -> (pred_flow (B, 2, S, S), mask (B, K, 1, S, S)): the field the slots explain together.
+
+        `detach_params` applies the decoder with its weights detached (GOV-026 OC-1 probe mode): gradients still reach `slots`, so a
+        dynamics model can be trained through the decoder without the decoder learning from it. Same arithmetic either way."""
+        b = slots.shape[0]
+        s = slots.reshape(b * self.num_slots, self.slot_dim, 1, 1)
+        if detach_params:
+            canvas = s + self.dec_pos.detach().to(s.dtype)
+            params = {k: v.detach() for k, v in self.decoder.named_parameters()}
+            out = torch.func.functional_call(self.decoder, params, (canvas,))
+        else:
+            canvas = s + self.dec_pos.to(s.dtype)
+            out = self.decoder(canvas)
+        flow_k = out[:, :2].view(b, self.num_slots, 2,
+                                 self.flow_size, self.flow_size)
+        mask = out[:, 2:].view(b, self.num_slots, 1,
+                               self.flow_size, self.flow_size).softmax(dim=1)
+        pred_flow = torch.tanh((flow_k * mask).sum(dim=1)) * self.max_flow
+        return pred_flow, mask
+
     def step(self, feat_map: torch.Tensor, state: Dict[str, torch.Tensor]
              ) -> Dict[str, torch.Tensor]:
         """One frame. `feat_map` is the encoder's (B, C, grid, grid)."""
@@ -231,14 +252,7 @@ class SAViSlots(nn.Module):
         identity = a * ident_new + (1.0 - a) * state["identity"]
 
         # ---- decode the flow field the slots collectively explain --------
-        s = slots.reshape(b * self.num_slots, self.slot_dim, 1, 1)
-        canvas = s + self.dec_pos.to(s.dtype)
-        out = self.decoder(canvas)
-        flow_k = out[:, :2].view(b, self.num_slots, 2,
-                                 self.flow_size, self.flow_size)
-        mask = out[:, 2:].view(b, self.num_slots, 1,
-                               self.flow_size, self.flow_size).softmax(dim=1)
-        pred_flow = torch.tanh((flow_k * mask).sum(dim=1)) * self.max_flow
+        pred_flow, mask = self.decode(slots)
 
         return {"slots": slots, "identity": identity, "attn": attn,
                 "alpha": alpha, "mask": mask, "pred_flow": pred_flow}

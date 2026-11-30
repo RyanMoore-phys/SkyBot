@@ -317,8 +317,132 @@ Owner: "Investigate all of the findings even on the right games, focus mainly on
 - **Fixed locally** (`self._lifelong_novelty`; `tests/loop/_lifelong_body_smoke.py`, with a falsifier).
 - **On `main`.** The queued `port_20261104_replicate` and `_forget` run from a snapshot that still has the defect. The corrected waves are staged as `port_20261104_*_v2` from `port_20261104_code_v2`, and wait for the owner (ASS-013 section 19).
 
+### Result 4 (2026-11-05, `main`, read 08:30 UTC): the replication on `main`, and what is wrong with it
+
+**What ran.** `port_20261104_replicate`, 87 jobs, four at a time on CPU, 2026-11-04 20:01 to 2026-11-05 04:36 UTC (8 h 35 min against an estimate of 2.5 h). Every job left a result file. The report `port_20261104_report` read them at 08:27. **This wave ran the snapshot with the stepping-body defect (Result 3, addendum), so it measures the episodic body.** The mechanical checks below do not depend on the body; the learning numbers do.
+
+**Mechanical checks: they hold on `main`.**
+
+| Check | Portable arm (`loop.portable_brain` on) | Default arm |
+|---|---|---|
+| P1 one learning process | PASS: 879 config keys compared, 0 differ | (same run) |
+| P2 one brain shape | PASS at tiny and at small: 236 entries, 24 files each | (same run) |
+| P3 lossless shift | **30/30 cross-game, 6/6 same-game**; falsifier caught 36/36 | 0/6 and 0/6, as F-2 predicts; falsifier 12/12 |
+| P3, files that differ | none | world model, curiosity, dream actor and probes at every relaunch; the policy and its optimiser too when the game changes |
+| P5 growth | **5/5**, max difference 1.4e-6 to 1.9e-6; 6 Adam entries widened by design in each, nothing else | 0/5: the same reset parts as P3 differ after the growth (F-2, not a growth defect) |
+
+The 23 jobs that exited with code 1 all left a result. 12 are default-arm shifts, which fail P3 by design. 8 are tours whose P4 failed (3 portable, 5 default), in every one because a FrozenLake leg did not improve (below). The last 3 are default-arm growth tours that failed only P5, by design.
+
+**Learning numbers: read against the training budget.** The report's per-leg table shows the defect directly. In the episodic body the world model trains one block of 2,048 frames per EPISODE, so a leg's training follows its number of episodes, not its experience:
+
+| Game (leg position in the tour) | Steps per leg | World-model frames per leg (median) | Seconds per leg | Legs that improved |
+|---|---|---|---|---|
+| CartPole (1) | 524 | 49,152 (24 blocks) | 567 | 20/20 |
+| Acrobot (2) | 1,000 | 4,096 | 94 | 20/20 |
+| MountainCar (3) | 1,000 | 4,096 | 94 | 20/20 |
+| FrozenLake (4) | 518 | 133,120 (65 blocks) | 1,442 | **12/20** |
+| CliffWalking (5) | 800 | 8,192 | 127 | 20/20 |
+| Taxi (6) | 800 | 8,192 | 137 | 20/20 |
+
+518 FrozenLake steps at about 8 steps per random episode is 65 episodes: 65 blocks, exactly. CartPole's 524 steps at about 22 per episode is 24. So FrozenLake got 32 times the training of Acrobot, and the FrozenLake legs alone took two thirds of the wave's time.
+
+**P4 (the brain keeps learning in each game): 3/5 and 4/5 tours in the portable arm, 2/5 and 3/5 in the default arm.** Every failed leg is FrozenLake in fourth position.
+- **The FrozenLake plateau.** A brain that has played CartPole, Acrobot and MountainCar reaches FrozenLake at an error of about 0.064 and stays there (median 0.058 after the leg, 0.014 at best), despite 133,120 frames of training. A fresh brain reaches 0.001 on the same held-out frames (P6 below).
+- In the forgetting wave's order (ASS-030; FrozenLake third, after CliffWalking) FrozenLake starts at 0.16 and learns to 0.0125, in 24 of 24 legs.
+- Result 3 measured the same ~0.06 level after one CartPole leg alone, a "generic white picture" level. **Reading (H, not yet tested):** after the classic-control games the decoder sits in a basin that predicts a near-generic FrozenLake frame, and more training of the same kind does not leave it; a loss of plasticity rather than too little training. Whether it survives the fixed body is the first question for `port_20261104_replicate_v2`, which repeats this order.
+
+**Forgetting (the tour's own measure).** The harness's `mean_retention`, (start − end) / (start − learned) averaged over games, is **not read**: a game that barely improved sets a seed's mean (dynamics retention 5.88 for Acrobot on a gain of 0.21; −83.9 for CliffWalking on 0.30). The fixed report (below) scores retention only where a leg improved its game by at least 10 % of its start, never the tour's last game, and adds end / learned per game:
+
+| Arm | Reconstruction retention, median (games scored) | End / learned, median | CartPole end / learned | FrozenLake end / learned |
+|---|---|---|---|---|
+| tour, portable | 0.997 (23/25) | 1.04 | 2.32 | 2.87 |
+| tourgrow, portable | 0.995 (23/25) | 1.08 | 2.86 | 1.08 |
+| tour, default | 0.995 (21/25) | 1.07 | 2.26 | 1.51 |
+| tourgrow, default | 0.996 (23/25) | 1.01 | 2.78 | 3.73 |
+
+- Retention near 1 says each game ends far below where it started; end / learned says how much of the leg's own gain was given back. CartPole, the first game, ends 2.3 to 2.9 times worse than right after its leg in every arm.
+- The dynamics error is too noisy at this size to read: fewer than 15 of 25 games qualify, and its end / learned medians run from 2.4 to 6.5.
+
+**P6 (transfer to an unseen game), three seeds per game.** The toured brain starts better on every game in every seed (learning-curve mean 3/3 everywhere; ratio 0.02 to 0.32). At the end of the leg it is better on Acrobot and MountainCar (3/3; end ratio 0.03 to 0.05) and worse on the other four (0/3; CartPole 2.2 x, CliffWalking 1.9 x, Taxi 1.3 x, FrozenLake 62 x). On CartPole the toured brain trained more frames than the fresh one (110,592 against 49,152) and still ended worse. Together with the FrozenLake plateau this reads as the same loss of plasticity (H, untested), but on this body every comparison is also a budget comparison, so no transfer claim is made.
+
+**Issues found and what was done.**
+
+| # | Issue | Cause | Fix |
+|---|---|---|---|
+| R4-1 | 32 x more world-model training on short-episode games; FrozenLake legs 15 x slower | the episodic body (Result 3, addendum) | Fixed in the code on 2026-11-04. The `_v2` waves, from the fixed snapshot, are now queued and run next (ASS-013 section 19, revision 7c). |
+| R4-2 | `mean_retention` explodes on small gains; `retention_by_game` read the last game as 1.0 | the measure, not the brain | `tools/portability_report.py` adds the robust measures beside the old ones (kept as computed); contracts `tests/environments/_portability_report_smoke.py`. Queued on `main` as `port_20261104_rereport_v1` (the v1 waves) and used by `port_20261104_report_v2`. |
+| R4-3 | The report hid the training budget | the report | The same tool adds frames and seconds per leg by game and their spread (29 to 36 x in every arm). |
+| R4-4 | The wave's estimates were 3.4 and 2.6 times too low | sized from the VM, where a leg took about 5 minutes | The `_v2` estimates are the measured 8.6 h and 3.9 h, an upper bound. The board's forecast from the wave's progress takes over once jobs finish (ASS-013 section 20.2). |
+| R4-5 | FrozenLake plateau after the classic-control games | open (H: loss of plasticity) | Not changed. The `_v2` replicate repeats the order on the fixed body; a pre-registered prediction is below. |
+
+**Predictions for `port_20261104_*_v2` (written 2026-11-05, before any `_v2` job ran).**
+- **V2-P1.** World-model frames per leg differ by at most 2 x across the six games (they differed by 32 x). A wider spread means the body is still not uniform.
+- **V2-P2.** P1, P2, P3 (portable 36/36, falsifier 36/36) and P5 (5/5) pass again.
+- **V2-P3.** If R4-5 was overtraining by the per-episode blocks, FrozenLake legs improve in at least 18 of 20 tours. If they still stall near 0.06 in fourth position, the plateau is a property of the brain, and a plasticity diagnostic is proposed to the owner before anything is changed.
+- **V2-P4.** Descriptive: P6's end-of-leg comparison, now at equal budgets.
+
+### Result 5 (2026-11-05, `main`, read 19:30 UTC): the `_v2` waves trained nothing, a test-sizing defect of mine
+
+**What ran** (revision 7c, the fixed lifelong body): `port_20261104_tests_v2` passed (14:35 to 14:37). `port_20261104_replicate_v2` ran 14:37 to 15:27 and ended `failed`: 86 of 87 results. `port_20261104_forget_v2` ran 15:27 to 16:31 and finished with 24 of 24 after one restart. `port_20261104_report_v2` did not run (it waits for `replicate_v2`); the same report was run on copies of the result files.
+
+**Failure 1: the out-of-memory killer, twice.**
+- 14:44: it killed `portable/transfer_mountaincar_s2` (rc −9, no result). The scheduler's unit failed with `oom-kill` and systemd restarted it at 14:45; the running wave was reattached. That one missing result is the only reason `replicate_v2` is `failed`.
+- 15:58: it killed `lm_all/tour_s1`; the unit failed again and restarted at 15:59, and `forget_v2` re-entered and ran all 24 jobs again (the first pass had finished 23).
+- **Cause:** four jobs at once on the lifelong body. The unit peaked at 14.1 GB of memory plus 3.8 GB of swap on the 16 GB host. The v1 waves (episodic body) ran four at once without this.
+
+**Failure 2: no leg trained the world model.** In every leg of every tour, transfer and arm, the held-out error after the leg equals the error before it to every printed digit (CartPole 1.1385 → 1.1385, Taxi 0.2688 → 0.2688). P4 reads 0 of 5 in every tour arm, every game "not learning"; P6 reads nothing. V2-P1 (frames within 2 x across games) is met at exactly 256 frames per leg in every game, which is the defect, not the prediction.
+
+**Cause, read from the code and the numbers:**
+- The waves shorten a leg to 128 decisions x 2 segments = 256 loop iterations (`tools/portability_wave.py` `BASE`), sized at revision 7 for the episodic body, which trained once per episode on the acting thread.
+- The lifelong body trains the world model every `lifelong.wm_train_every` = 250 loop iterations, on the background trainer (`async_wm.enabled: true`, `inference_copy: true`). The trainer trains its own copy and publishes into the acting model every 4 gradient steps and at the end of a block.
+- So each leg queues ONE block at iteration 250, the leg ends 6 iterations later, and the harness measures and saves the acting model before the trainer has published anything. The 256 "frames trained" were counted by the trainer, on a copy nobody measured; the next leg resumed the unchanged checkpoint.
+- **Whose:** mine. The wave sizing was never revisited when the body was fixed, and the harness had no check that a leg changed anything.
+
+**What still holds on the lifelong body:** P1 (879 keys, 0 differ), P2 (tiny and small), P3 portable 30/30 + 6/6 lossless with the falsifier caught 36/36, P3 default 0/12 as F-2 predicts, P5 portable 5/5. These checks do not depend on training.
+
+**Not read:** the robust forgetting and transfer numbers of these waves. Every leg is untrained, so there is nothing to read.
+
+**The fix (revision 7d, 2026-11-05).** Owner: "yes, go ahead with 7d. Report, Explain, Adjust, Fix, Document, Apply, Test."
+- **Reproduced first.** Locally, with the wave's exact settings, a CartPole → Acrobot tour gave CartPole 1.1385265588760376 → the same value and Acrobot 1.1242088079452515 → the same value: the numbers seen on `main`.
+- **Harness** (`tools/brain_portability.py`):
+  - `PORT_WM_EVERY` sets `lifelong.wm_train_every`;
+  - `PORT_ASYNC_WM=0` trains on the acting thread, the lifelong body's synchronous trainer, which is a path of the real loop, so every leg gets the same number of blocks and the measurement sees them;
+  - `settle_wm()` waits for a background trainer to publish before a leg is measured. It is a guard on a stuck trainer, not a time limit: on expiry the leg is measured and marked `wm_settled: false`;
+  - every leg records `trained` (its error moved at all), and P4 records `untrained_legs`.
+- **Waves** (`tools/portability_wave.py`): training every 32 loop iterations, synchronous, about 7 blocks of 16 steps a leg, the same in every game and arm. Three jobs at a time (`PAR_V4`).
+- **Report** (`tools/portability_report.py`): an arm with any leg whose error did not move is marked INVALID for P4, forgetting and transfer, in the data and the markdown. Read on the `_v2` results: 30/30 legs untrained in every tour arm and 34/34 in P6, all INVALID. On the v1 results: 0 untrained, valid.
+- **Contracts** (`tests/environments/_portability_report_smoke.py`, 7, ALL PASS): F (the untrained check) and G (`trained()`, `settle_wm()` against a queued, a running and a stuck trainer, and the wave sizing). Neither function existed before, so G fails on the old harness.
+- **Tested.**
+  - Locally, a CartPole → Acrobot → FrozenLake tour with the fix: every leg trained (CartPole 1.1385 → 0.0056, Acrobot 0.0233 → 0.0121, FrozenLake 0.0638 → 0.0451), at 28,672 to 32,768 frames a leg (1.14 x spread, from 32 x), 1.26 GB peak.
+  - On `main`, at `nice -n 19` beside `understand_first`: both suites ALL PASS (`_brain_portability_smoke` 14 contracts in 15 s), and a CartPole → Acrobot tour trained (1.1385 → 0.0053, 0.0231 → 0.0123) at 157 and 178 s a leg, 2.0 GB peak.
+- **Applied:** `port_20261104_tests_v4`, `_replicate_v4` (6.0 h), `_forget_v4` (2.5 h) and `_report_v4`, queued after `pol_20261102_understand_first` (ASS-013 section 19, revision 7d).
+
+**Predictions for `_v4` (written 2026-11-05, before it ran).** V2-P1 to V2-P4 of Result 4 carry over unchanged, with one addition:
+- **V4-P0.** The report marks no arm INVALID: every leg's error moves. If any leg is untrained, nothing else in that arm is read.
+
+### Result 6 (2026-11-07, `main`, revision 7d, read and audited 01:00 UTC): the trained re-run
+
+`replicate_v4` (87 jobs, 0 missing) and its report, from snapshot `port_20261104_code_v4` (the corrected body, synchronous training every 32 iterations). Audited read-only by the results-auditor against the predictions as written; every number recomputed from the `result.json` files.
+
+- **Valid this time.** 0 untrained legs in any arm (0/30 per tour arm, 0/36 in P6); frames per leg within 1.14 x; no restart, no lost job. The 22 `rc=1` jobs are explained: F-2 by design (12 default shifts, 5 default growth tours) and P4 failures.
+- **Met:** V4-P0, V2-P1, V2-P2 (P1 879 keys, 0 differing; P2 tiny and small; P3 portable 30/30 + 6/6, falsifier 36/36; P5 portable 5/5, max 1.9e-6, 6 Adam entries widened by design).
+- **V2-P3 met as written but hollow:** 18/20 FrozenLake legs "improve" by the harness flag, which counts any decrease; only 10/20 improve by 10 % or more and the median end is 0.062. **The FrozenLake plateau replicates on the fixed body.**
+- **P4 not met** (portable tour 4/5, growth tour 3/5): MountainCar in 3 of the 4 seed-4 tours (a seed effect), FrozenLake in two.
+- **P6: a toured brain ends WORSE than a fresh one in 18 of 18 runs**, by game: Acrobot 1.05-1.20 x, MountainCar 1.38-1.92, CartPole 2.0-2.7, Taxi 3.3-3.8, CliffWalking 3.9-10.8, FrozenLake 14-66, although the toured brain trained more frames. This reverses Result 4's Acrobot and MountainCar readings. The "toured better AUC 18/18" is nearly automatic (a 2-point curve against a fresh brain starting high) and is not evidence of transfer.
+- **Not readable here:** loss of plasticity (no plasticity readings in this snapshot; GOV-024's `pk` stages carry them) and anything on the dynamics measure (ASS-030 Result 4).
+
+What it means: moving the brain is lossless, and every leg learns something, but **a brain that has toured learns a new game worse than a fresh one** at this budget. That is the lifelong-learning gap GOV-024 is aimed at.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
 - [ASS-013](ass-013-unattended-test-campaign.md): Unattended test campaign
+- [ASS-035](ass-035-lifelong-fixes-protocol.md): Protocol and predictions for the lifelong-learning fixes
+- [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md): Learning forever: the six gaps, plan and record
+- [GOV-025](../governance/gov-025-human-like-long-term-memory-plan.md): Human-like long-term memory: consolidation, protection and skills, plan
+- [GOV-028](../governance/gov-028-simple-to-doom-transfer-and-replay-fix.md): Simple world to Doom: MEM-1 transfer A/B, the replay fix, and MEM-1 on in the continuous run
+- [GOV-033](../governance/gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)
+- [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md): PPO investigation and the policy-learning improvement register
+- [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

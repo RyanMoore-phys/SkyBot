@@ -147,8 +147,15 @@ class ViZDoomEnvAdapter(gym.Env):
             raise ValueError(f"doom audio.sample_rate must be one of "
                              f"{sorted(_SAMPLING)}")
 
+        # SCENARIO (owner, 2026-11-09, GOV-028: "Choose a smaller env to Doom but similar"): an optional PWAD played on top of the
+        # IWAD `rom`, e.g. ViZDoom's own training scenarios (defend_the_center, health_gathering, deadly_corridor). A bare name
+        # resolves to the ViZDoom package's scenarios directory. The scenario's .cfg is NOT read: buttons, rewards (always 0),
+        # timeouts and skill stay this adapter's, so the game differs from Doom only in its map and its scripts.
+        self.scenario = self._scenario_path(vzd, self.game_cfg.get("scenario"))
         g = (_game_factory or vzd.DoomGame)()
         g.set_doom_game_path(rom)
+        if self.scenario:
+            g.set_doom_scenario_path(self.scenario)
         g.set_doom_map(self.maps[0])
         g.set_screen_resolution(getattr(vzd.ScreenResolution,
                                         self.game_cfg.get("render", "RES_256X192")))
@@ -182,7 +189,9 @@ class ViZDoomEnvAdapter(gym.Env):
         # RES-015 IMP-46: where each life got relative to the map's exit (straight and walking distance, whether USE could reach the exit
         # switch), from the game file's geometry (environments/doom_map.py). Evaluation only, on the same line; built before the clock.
         self._rom_path = rom
-        self._ev_exit_on = self._ev_life_on and bool(self.game_cfg.get("evaluator_exit_distance", True))
+        # the exit geometry is read from the IWAD's map; a scenario's map lives in its PWAD, so the exit distance is off there
+        self._ev_exit_on = (self._ev_life_on and not self.scenario
+                            and bool(self.game_cfg.get("evaluator_exit_distance", True)))
         if self._ev_exit_on:
             from developmental_ai.environments.doom_map import geometry
             geometry(rom, self.maps[0])
@@ -323,6 +332,21 @@ class ViZDoomEnvAdapter(gym.Env):
         self._clock: Optional[threading.Thread] = None
 
     # ------------------------------------------------------------ body
+    @staticmethod
+    def _scenario_path(vzd, scenario) -> Optional[str]:
+        """`game.scenario`: None, a path to a PWAD, or a bare ViZDoom scenario name (resolved in vzd.scenarios_path). A
+        scenario that cannot be found is refused at start, never silently replaced by the IWAD's own map."""
+        if not scenario:
+            return None
+        s = str(scenario)
+        if os.path.isfile(s):
+            return s
+        base = getattr(vzd, "scenarios_path", None)
+        cand = os.path.join(base, s if s.endswith(".wad") else s + ".wad") if base else None
+        if cand and os.path.isfile(cand):
+            return cand
+        raise FileNotFoundError(f"doom scenario {s!r} not found (neither a file nor in the ViZDoom scenarios at {base})")
+
     def _reset_body(self) -> None:
         self._prev_xz: Optional[Tuple[float, float]] = None
         self._prev_yaw: Optional[float] = None

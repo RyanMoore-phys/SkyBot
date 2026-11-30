@@ -7,6 +7,8 @@ game:
   adapter: developmental_ai.environments.gym_pixels:GymPixelsAdapter
   gym_id: Acrobot-v1
   max_episode_steps: 500
+  # game.death (ASS-038 section 4.3): Acrobot-v1 terminates only when the tip reaches the target height (the goal, reward 0); there is no way to die.
+  death: never
   timing: synchronous
   streams: 2
   audio:

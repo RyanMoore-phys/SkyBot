@@ -7,6 +7,8 @@ game:
   adapter: developmental_ai.environments.gym_pixels:GymPixelsAdapter
   gym_id: CliffWalking-v1
   max_episode_steps: 200
+  # game.death (ASS-038 section 4.3): CliffWalking-v1 terminates only at the goal; a step into the cliff costs -100 and returns to the start WITHOUT ending the episode.
+  death: never
   timing: synchronous
   streams: 2
   audio:

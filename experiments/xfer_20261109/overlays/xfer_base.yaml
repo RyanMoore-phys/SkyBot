@@ -1,0 +1,24 @@
+# GOV-028 (owner, 2026-11-09): the CONTROL of the simple-to-Doom transfer A/B, and its A/A twin. Against configs/universal.yaml,
+# two things every arm shares (so the A/B still changes ONE thing, MEM-1 + MEM-1b):
+#   1. the replay fix (owner: "find a way to fix the replay skipping"): the write-seam margin 256 (was 4096: the newest ~13
+#      minutes never trained; now ~1.4 minutes, kept as a measurement reserve so `fresh=` stays held out, GOV-028 section 8 R-2)
+#      plus the tail guard (the side the writes DO reach);
+#   2. the portable brain (ASS-029): the brain moves whole across the change of games, policy, critic, curiosity and dream actor
+#      included (the reward fingerprint leaves the games list out; lists replace in the composer, so the whole list is repeated).
+world_model:
+  replay_seam_margin: 256
+  replay_tail_guard: true
+loop:
+  portable_brain: true
+  resume_components:
+    - world_model
+    - symbolic_decoder
+    - glue_layer
+    - knowledge_graph
+    - perception
+    - familiarity
+    - magnet
+    - replay_buffer
+    - policy_full
+    - curiosity_full
+    - dream_actor_full

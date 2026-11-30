@@ -1,6 +1,6 @@
 # PPO investigation and the policy-learning improvement register
 
-> **Document control:** [RES-015](../README.md#research) · Research / central improvement register · **State:** IMP-01 to IMP-10 named by the owner on 2026-11-02, built behind default-off switches and queued on `main`, with no learning result yet; IMP-39 to IMP-43 (lives that build on each other) named, built and queued the same day; no default changed; every other improvement waits for the owner to name it · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [RES-015](../README.md#research) · Research / central improvement register · **State:** IMP-01 to IMP-10 named by the owner on 2026-11-02, built behind default-off switches and queued on `main`, with no learning result yet; IMP-39 to IMP-43 (lives that build on each other) named, built and queued the same day; IMP-49 (segment-group advantages, no critic in the actor's update) named and built on 2026-11-21, running on the Slurm cluster; no default changed; every other improvement waits for the owner to name it · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Date:** 2026-11-02. **Authority:** the owner, 2026-11-02: update the findings, investigate the PPO in the code, theorize and research fixes or whole rewrites that fit the current system and goal, examine bottlenecks and dependencies, keep the suggestions centralized, maintainable and documented, and change or test nothing yet.
 
@@ -296,6 +296,38 @@ Every arm is `nov_lifelong` underneath (persistent memory and the lifetime multi
 - **Fear 0.1** per log unit of foreseen drop.
 - **Shift 600 decisions,** about 110 seconds, so a shifted value usually comes from another life.
 
+### 3.12 IMP-21 read: learning progress paid least where learning was clearest (2026-11-06)
+
+**Owner instruction:** "go down the list and work on each one if they have not been addressed yet" (2026-11-06; [GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md) item 1). IMP-21 is the one item of section 7 that needed no host time.
+
+**Method.** `tools/lp_gate_power.py` feeds the live `LearningProgressCuriosity._lp_from_history` 30-visit histories with a PLANTED improvement: error `base x (0.1 + 0.9 exp(-k / tau)) x (1 + cv u_k)`, `u` AR(1) with lag-1 `rho`, live settings (`lp_sig_z` 2.33, `lp_rho_max` 0.9, `lp_abs_frac` 0.05). Share of histories paid, 1,500 a cell; `tau = inf` is the null (offline, synthetic, development evidence).
+
+**Result (M).** The gate is not merely strict; **it is inverted.** Old gate, window at the start of learning:
+
+| tau (visits per e-fold) | drop seen | cv 0.05 | cv 0.1 | cv 0.2 | cv 0.4 (all rho 0) |
+|---|---|---|---|---|---|
+| null | -1 % | 0 % | 1 % | 0 % | 0 % |
+| 120 | 9 % | 67 % | 41 % | 11 % | 3 % |
+| 30 | 34 % | 0 % | 24 % | 62 % | 37 % |
+| 8 | 68 % | 0 % | 0 % | 1 % | 23 % |
+
+A 68 % error drop at 5 % noise pays 0 % of histories; a 9 % drop pays 67 %. **Cause (M, read from the code and confirmed by the fix):** the noise (within-half variance) and the lag-1 autocorrelation are estimated from deviations about each half's MEAN, so a learning trend inside a half is read as noise and a smooth trend as near-perfect autocorrelation (small first differences against a large variance). The estimate hits `lp_rho_max` 0.9 and the threshold inflates about 19 x. This is CLAUDE.md 4.1 (a guard that the best evidence cannot open). It is consistent with PF-19 (about 1 % paid live) but does not by itself explain it: how often real buckets learn this fast is not measured.
+
+**Fix, default OFF: `curiosity.lp_detrend`.** When the plain estimate's r exceeds 0.5 (the symptom), the variance and r are re-estimated from residuals about one quadratic over the whole window (3 dof), with a larger small-sample correction (4 + 6 r) / m. Four forms were tried and judged on the same grid before choosing; per-half lines and an always-on quadratic leaked up to 6 % under AR(1) 0.8, one straight line lost fast learning, and a hybrid (mean variance, detrended r) lost tau 8. The chosen form, same grid:
+
+| tau | cv 0.05 rho 0 | cv 0.1 rho 0 | cv 0.2 rho 0 | cv 0.4 rho 0 | cv 0.1 rho 0.8 | cv 0.4 rho 0.8 |
+|---|---|---|---|---|---|---|
+| null | 0 % | 1 % | 0 % | 0 % | 1 % | 1 % |
+| 120 | 88 % | 41 % | 11 % | 3 % | 8 % | 2 % |
+| 30 | 100 % | 98 % | 82 % | 38 % | 31 % | 7 % |
+| 8 | 95 % | 76 % | 87 % | 75 % | 67 % | 22 % |
+
+Nulls up to rho 0.8 are identical to the old gate on the same draws (4,000 a cell); at rho 0.95, beyond the module's own 0.9 clip, 2.7 % against 1.6 %, the one cost. The whole correlated-gate suite (micro-turn farm, A/B oscillation, pinned dwell, mastered bucket, noop, read-only, legacy witness) passes with it on. Contracts: `tests/curiosity/_lp_gate_power_smoke.py` (A to F). Full grids: `tools/lp_gate_power.py [--detrend]`.
+
+**The register's expected reading (section 7, IMP-21 row; no section 9 prediction was written) scored as written:** "Test opens on a planted improvement: it is honest and little is improving". **Not met:** it opens on slow, modest improvements and stays shut on fast, clean ones. **Next:** a live arm `lp_detrend: true` against the unchanged agent on the normal reward, with the gate counters (`pop_gate_stats`) and the reward audit as the primary readings, so the effect on PF-19's 1 % is measured before any behaviour is read (GOV-024 section 3). No default changed.
+
+**Correction after an independent review, same day (appended; the text above describes the first version).** The correction (4 + 6 r) / m leaked nulls away from the calibrated point: 2.4 to 3.3 % on partial histories (12 to 20 visits, as buckets fill) and under random-walk drift, against the old gate's 1.4 to 1.9 %. It is now (6 + 9 r) / m. Every null tested is at or below the old gate's rate: AR(1) to rho 0.95 and random walks, at 12, 20 and 30 visits (`_lp_gate_power_smoke` B1 to B3). The price is power on fast, clean learning: 61 to 95 % instead of 75 to 99 %, against the old gate's 0 %. The table above is the (4, 6) version; `tools/lp_gate_power.py --detrend` prints the current one. GOV-024 section 7.2.
+
 ## 4. PPO findings
 
 | ID | Finding | Basis | Where | Consequence |
@@ -320,6 +352,7 @@ Every arm is `nov_lifelong` underneath (persistent memory and the lifetime multi
 
 | **PF-18** | **KILLCOUNT does not measure the agent.** A uniform policy with firing removed scored more kills on MAP32 than with firing (144 to 186 against 102 to 147 in 20 game-minutes) and about half as many on MAP01 (9 to 11 against 20 to 24). HITCOUNT and DAMAGECOUNT read 0 in all six no-fire runs. Monsters killing one another is the likely cause, not separately checked. The `diag` paid arm was therefore partly paid for kills it did not cause, and every kill count since 2026-10-21 includes them | M locally, not yet on `main` | `vizdoom_env.py` `_compose`, `experiments/pol_20261102/RESULTS.md` | Every kill-based reading is at best activity. The paid arm's pay was noisier than intended, so P-33a's verdict stands as scored but tested a weaker signal. New pay and new readings use the player's own damage. Items on MAP29 also track deaths, about one per life, so items can count lives |
 | **PF-19** | **Learning progress almost never pays.** 91 of 80,577 evaluations pass its significance test across three baseline seeds, and 122 of 98,779 under a uniform policy, 1 % of the drive. Whether the test is right and little is being learned, or it is a guard too strict to open, is unread | M | `curiosity/learning_progress.py` | The one curiosity term tied to understanding is nearly silent. See IMP-21 |
+| **PF-20** | **The shuffled-advantage null still learns when shuffled within each stream** (found 2026-11-21 building IMP-49). A within-stream shuffle keeps each stream's MEAN advantage, so a stream that happened to choose the paid action more keeps more pay and the update pushes its rows up. In a two-stream toy paid for one action, the segment-group null rose from 0.475 to about 0.61 (12 seeds) and the GAE null (IMP-03 as built) to about 0.55 (9 seeds); shuffled across the whole rollout the segment-group null drifted +0.03, within one standard error (13 seeds). A mirror-image comparison (paying the other action) doubled the apparent effect and is not a valid test of a leak | O (local toy, CPU) | `actor_critic.py` IMP-03 block; `tests/policy/_ta_grpo_smoke.py` G | IMP-03's null is a lower bound on "no signal", most of all with few streams; its live readings (8 streams) are kept with this note. New nulls shuffle the whole rollout: `diagnostic.shuffle_scope: all` (default `stream`, so IMP-03's recorded runs keep their definition) |
 
 **What is not wrong.** Per-stream GAE, delayed credit (purity 0.995; 0.4 % of rows dropped), the bootstrap, advantages from values frozen at act time, masking, and the mask-aware logit bound all read correctly. Separate actor and critic networks are already what DNA and PPG argue for. PPO on this input is not shown to be hopeless, since the paid arm gains on MAP01, but the gain is small after an hour's budget.
 
@@ -447,6 +480,36 @@ Status: **named by the owner on 2026-11-02, built behind default-off switches, q
 
 Status: **named by the owner on 2026-11-04, built behind default-off switches, queued after `report`** (GOV-021 section 18). Surprise times agency is withdrawn by the owner and is not on this list.
 
+### Tier 2b: the actor without a critic (owner, 2026-11-21)
+
+| ID | Improvement | Why | Kill test or decision | Cost | Depends on |
+|---|---|---|---|---|---|
+| **IMP-49** | **Segment-group advantages, no critic in the actor's update** (TA-GRPO, arXiv 2611.18397, miHoYo 2026, adapted). `policy.advantage.source: segment_group` (default `gae`): each stream's rows are cut into segments of 8 decisions of one life; a segment's score is SkyBot's own pay over the next 32 decisions, stopping at the life's end; its advantage is (score - group mean) / group std over segments that began at the same LIFE AGE (16 groups, the last holding all older segments), pooled over every stream and up to 64 earlier scores. Every row of a segment gets its segment's advantage (uniform weights, mean one). A segment is scored only when its whole 32-decision window lies inside the rollout; a group needs 4 members and some spread. The critic still trains (the appraisal's V channel reads it) | The critic is weak (fresh EV 0 to 0.36, RES-014, ASS-027 Result of 2026-11-11) and critic noise is the leading hypothesis for slow learning. Where the paper restarts a scenario to compare attempts from the SAME state, a lifelong body cannot; age since the start of a life is the universal stand-in, so the group mean is an age-indexed Monte Carlo baseline, not a same-state one. No game meaning is supplied and no engine state is read (the end of a life is the game's own flag) | Hazard world with pain and fear paid (GOV-031 fix 6), seeds 21-30, against critic PPO, its A/A twin and the whole-rollout shuffled null (P-TG-1 to P-TG-4, ASS-027 Amendment 5). It must beat its null; whether it beats the critic is open | Small; 40 jobs on the Slurm cluster (OPS-012) | None; PF-20 for the null |
+
+Status: **named by the owner on 2026-11-21; BUILT behind a default-off switch, contracts `tests/policy/_ta_grpo_smoke.py` (A-G), report `tools/ta_grpo_report.py`; package WP-75 in [GOV-021](../governance/gov-021-learning-loop-repair-plan.md) section 19; the wave runs on the Slurm cluster ([OPS-012](../operations/ops-012-slurm-cluster.md)); no result yet; no default changed.** Also read from the paper, not built: shuffling which key does what per run (a transfer aid) and down-weighting repeated actions in imitation (only FL-3a imitates).
+
+### Tier 1d: compute throughput (owner, 2026-11-05; GOV-023)
+
+| ID | Improvement | Why | Kill test or decision | Cost, host | Depends on |
+|---|---|---|---|---|---|
+| **IMP-47** | **V-trace and truncated importance weights** for PPO rows collected by a policy one or two updates older than the one trained (the process split, [GOV-023](../governance/gov-023-compute-throughput-plan.md) CP-8) | Asynchronous acting and learning make PPO slightly off-policy; uncorrected, the lag biases the advantage | A/B at matched lag: none against V-trace, five seeds | Medium | GOV-023 CP-8 |
+| **IMP-48** | **Wider imagination:** more imagined start states per dream | Imagination is the cheapest extra learning signal once its batch is wide; GOV-023 CP-1 measures what width costs | A/B: current width against the widest the cost gate allows | Small to medium | GOV-023 CP-1, CP-3 |
+
+Status: **named by the owner on 2026-11-05 as part of GOV-023; not built.**
+
+### Tier 3: training memory for the world model (owner, 2026-11-27; GOV-033)
+
+Source: Self-Improvement Memory Enables Continual Recursive Self-Improvement, [arXiv 2611.18856](https://arxiv.org/html/2611.18856v1) (Google Cloud AI with two DeepMind co-authors, 13 Nov 2026). Its memory belongs to the OPTIMISER, not the model: each change is stored with its rationale, predicted and observed outcome and provenance, grouped by root-cause hypothesis, and re-read every round; it reports +2 to 4 points, mostly from single runs (**L**, another setting). Translated here to how SkyBot's world model is TRAINED, not to what it learns. These items are world-model training items; they are kept in this register because it is the single improvement list. Plan, switches, order, tests and predictions: [GOV-033](../governance/gov-033-training-memory-plan.md).
+
+| ID | Improvement | Why | Kill test or decision | Cost | Depends on |
+|---|---|---|---|---|---|
+| **IMP-50** | **Learned replay mix.** A bandit over replay DATA SOURCES (newest rows, old games, recent event anchors, short-episode and cross-episode windows, the lifelong store) replaces hand-set fractions (MEM-1's 50 % share, the episode-window rule, uniform sampling). Each world-model training block records, per source, its predicted and observed held-out error drop; the next mix is chosen from that history. `world_model.replay_mix` (default `mode: fixed` = today). Learning progress is used to SELECT DATA only and is never paid as reward | The window rule starved FrozenLake and the gift and chaser worlds ([GOV-025](../governance/gov-025-human-like-long-term-memory-plan.md); ASS-034 Result 6); MEM-1's share is fixed by hand; toured brains learn new games worse because of the replay mix ([ASS-029](../assurance/ass-029-brain-portability-across-environments.md), GOV-025). Precedents (**L**): Graves et al. 2017, automated curriculum learning; Jiang et al. 2021, prioritized level replay. Unlike the reward-side learning-progress gate (inverted, then silent: [GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md) sections 7.9 and 7.10), nothing here reaches the policy's reward. Universal and learned: no source is named per game | Gym tour, five seeds: bandit against `fixed` (today's mix), its A/A twin, and a shuffled-outcome bandit that must NOT match the real one (GOV-033 P-TM-3 to P-TM-6) | Small to medium; Slurm (OPS-012) | IMP-52 (per-source outcome), IMP-53 (ledger) |
+| **IMP-51** | **Training memory that travels.** The IMP-50 history is saved with the brain on the portable-brain path (ASS-029), so a new game or a grown model starts from what helped before instead of defaults. `world_model.replay_mix.carry` (default false) | A toured brain re-learns its mix from scratch each leg; the paper's gain comes from re-reading the record across rounds | Gym tour: carried history against a fresh history at every new game, A/A twin; judged by speed of learning the new game (GOV-033 P-TM-7, P-TM-8) | Small | IMP-50 |
+| **IMP-52** | **Held-out error by learned situation kind.** Held-out world-model error kept per cluster of situations, clusters learned from the model's own surprise, latent change and event records (never declared labels), instead of one `fresh=` number. Reads forgetting (a cluster worsens while the mean holds) and plasticity (new clusters stop improving). `world_model.heldout_by_kind` (default off). Measurement only; also the per-source outcome IMP-50 reads | One mean hides what is lost and what has stopped learning; AF-10 and AF-11 ([ASS-034](../assurance/ass-034-affective-learning-evaluation-protocol.md)) and GOV-024's plasticity readings already sort experience, but not the held-out error | Instrument checks: a planted forgetting of one kind must show in that kind while the mean holds; shuffled cluster labels must show none (GOV-033 P-TM-1) | Small | None |
+| **IMP-53** | **Every training choice judged by its predicted effect.** Each world-model training option (the existing switches and the IMP-50 choices) logs its predicted effect in a `training_ledger` (default off) and is scored on whether that effect appeared; an option whose effect never appears is flagged. The rule AF-11 uses for memories, applied to training settings. Measurement and reporting; no behaviour change | The audits found switches that did nothing: E07's detector can never fire ([ASS-025](../assurance/ass-025-rssm-experiment-protocol.md) Result 1), consolidation mostly inert (ASS-034 Result 6) | A planted inert switch must be flagged and a planted working one must not (GOV-033 P-TM-2) | Small | None |
+
+Status: **PROPOSED; designed in GOV-033, NOT built, nothing run. Deferred: named by the owner on 2026-11-27 for the list of work that starts only once the reward issue ([ASS-037](../assurance/ass-037-default-path-audit-and-reference-test.md) sections 3.4 and 3.5) is read and the owner names it.** Order when started: IMP-52 and IMP-53 (instruments), then IMP-50, then IMP-51. World-model gains here will not show in behaviour until the latent-reading policy defect (ASS-037 section 3.3) is resolved, so they are judged by world-model measures.
+
 ### Whole rewrites considered
 
 | Option | Verdict | Reason |
@@ -545,14 +608,23 @@ Section 3.8 is this author's reading; Burda et al. was recalled, not re-read for
 - Barreto et al., [Successor Features](https://arxiv.org/abs/1606.05312); Arjona-Medina et al., [RUDDER](https://arxiv.org/abs/1806.07857); [temporal credit assignment survey](https://arxiv.org/abs/2312.01072).
 - Petrenko et al., [Sample Factory](https://arxiv.org/abs/2006.11751): the frame scale of model-free Doom.
 - Dabney, Ostrovski and Barreto, "Temporally-extended epsilon-greedy exploration", ICLR 2021: held random actions; and Pislar et al., "When should agents explore?", ICLR 2022: switching into an explore mode on triggers. Both recalled for section 3.9, not re-read.
+- Self-Improvement Memory Enables Continual Recursive Self-Improvement, [arXiv 2611.18856](https://arxiv.org/html/2611.18856v1), Google Cloud AI with two DeepMind co-authors, 13 Nov 2026: the optimiser's memory of changes, outcomes and provenance (Tier 3, IMP-50 to IMP-53).
+- Graves et al., [Automated Curriculum Learning for Neural Networks](https://arxiv.org/abs/1704.03003), ICML 2017; Jiang, Grefenstette and Rocktäschel, [Prioritized Level Replay](https://arxiv.org/abs/2010.03934), ICML 2021: learning progress as a data-selection signal (IMP-50). Recalled, not re-read.
 
 ## 12. Related records
 
-[ASS-027](../assurance/ass-027-learning-ladder-protocol.md), [GOV-021](../governance/gov-021-learning-loop-repair-plan.md), [RES-012](res-012-combined-learning-hypotheses-catalogue.md), [RES-013](res-013-learning-loop-component-designs.md), [RES-014](res-014-energy-probes-and-critic-noise.md), [ASS-003](../assurance/ass-003-policy-learning.md), [ASS-028](../assurance/ass-028-learning-review-findings-and-queue-record.md), [GOV-008](../governance/gov-008-human-like-learning-motivation.md), [ADR-009](../decisions/adr-009-world-model-changes-are-selectable-options.md), [ADR-010](../decisions/adr-010-learning-evidence-is-read-bottom-up.md), [ADR-011](../decisions/adr-011-innate-capacities-and-diagnostic-reward.md).
+[ASS-027](../assurance/ass-027-learning-ladder-protocol.md), [GOV-021](../governance/gov-021-learning-loop-repair-plan.md), [RES-012](res-012-combined-learning-hypotheses-catalogue.md), [RES-013](res-013-learning-loop-component-designs.md), [RES-014](res-014-energy-probes-and-critic-noise.md), [ASS-003](../assurance/ass-003-policy-learning.md), [ASS-028](../assurance/ass-028-learning-review-findings-and-queue-record.md), [GOV-008](../governance/gov-008-human-like-learning-motivation.md), [ADR-009](../decisions/adr-009-world-model-changes-are-selectable-options.md), [ADR-010](../decisions/adr-010-learning-evidence-is-read-bottom-up.md), [ADR-011](../decisions/adr-011-innate-capacities-and-diagnostic-reward.md), [GOV-033](../governance/gov-033-training-memory-plan.md).
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
+- [ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md): Adaptability evaluation protocol (the program's main metric)
+- [ASS-033](../assurance/ass-033-audit-of-recent-work-2026-11-09.md): Audit of recent work (revisions 14 to 23c): configuration, documents, code and goals
+- [ASS-038](../assurance/ass-038-reward-repair-quick-ab-protocol.md): Reward repair: quick A/B protocol
+- [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ADR-014](../decisions/adr-014-two-learning-systems.md): Two learning systems: a fast learner that acts directly, in front of the slow one
+- [GOV-029](../governance/gov-029-implementation-plan-from-ass-033.md): Implementation plan from the ASS-033 audit
 - [RES-005](res-005-skill-discovery.md): Skill discovery from the agent's own experience — plan (2026-10-18)
 - [RES-016](res-016-forgetting-and-lifelong-memory.md): Forgetting, the FrozenLake leg, G-1 and the lifelong memory: investigation
+- [RES-018](res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

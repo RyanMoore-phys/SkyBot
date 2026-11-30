@@ -399,6 +399,11 @@ def check_dashboards(cx):
         titles[d["title"]] = d["uid"]
         if fn == "skybot.json":
             continue                     # the pre-existing live board
+        if fn == "skybot_tests.json":
+            # the campaign board (2026-11-04) reads its own SQLite (datasource `campaign-board`: tables calendar, stages, meta),
+            # not this telemetry DB; its queries are pinned by tests/campaign/_campaign_board_smoke.py. Running them here failed
+            # with "no such table: meta" from 2026-11-04 until 2026-11-07 (found by the GOV-024 pre-flight, ASS-013 section 9).
+            continue
         for p in d["panels"]:
             if p["type"] == "row":
                 continue

@@ -121,7 +121,7 @@ Written before any run. A wrong prediction is recorded as wrong.
 
 - **P-All.** No single package moves a rung 6 measure beyond noise before WP-38, WP-39 and WP-41 exist together. If one does, the loop reading of this program was too pessimistic.
 
-## 8. Proposed amendment to the instrument (not adopted; ASS-007 is the owner's)
+## 8. Proposed amendment to the instrument (ADOPTED by the owner 2026-11-07, ASS-007 Amendment 9; kills from HITCOUNT/DAMAGECOUNT)
 
 **Problem:** `first_exit` is the only discriminating checkpoint in the Doom proxy, and has never fired in about 1,350 stream-hours.
 
@@ -187,6 +187,20 @@ Stages: [GOV-021](../governance/gov-021-learning-loop-repair-plan.md) section 18
 5. **The exit is descriptive.** Each arm's best walking distance, its median per life, early and late, and the lives on which USE could reach the switch are reported for every arm, `nov_*` reruns included; they are not a criterion.
 6. **Cost.** The fear arms' decisions per hour (from the `life/value:` step counts) are reported against `lv_pain`'s.
 7. As before: the dry run is never evidence, and kills are not read.
+
+## Amendment 5, 2026-11-21, the actor without a critic (IMP-49), before any of its jobs ran
+
+Package: [GOV-021](../governance/gov-021-learning-loop-repair-plan.md) section 19 (WP-75). Item: [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md) IMP-49. Run on the Slurm cluster ([OPS-012](../operations/ops-012-slurm-cluster.md)); scored by `tools/ta_grpo_report.py` exactly as written here.
+
+**Design.** The hazard world with pain (0.5) and fear (0.1) paid, the reward PPO was shown to climb there (GOV-031 fix 6: 8 of 10 seeds died less, [ASS-035](ass-035-lifelong-fixes-protocol.md) Result 2); GOV-031's leg exactly (24 segments of 256 decisions, two streams). Arms: `ppo` (the critic's GAE advantage), `ppo_aa` (the same at seed + 1000: the noise floor), `tagrpo` (`policy.advantage.source: segment_group`), `tagrpo_null` (the same, its advantages shuffled across the whole rollout: the falsifier). Fresh seeds 21-30. Each seed's four jobs run in one Slurm job, on one machine. Measures from the appraisal dump's truth: deaths per 1,000 decisions in the last third of the leg (lower is better) and decisions per death (higher is better). Claim rule: `kofn_verdict`, `floor_rule` "t", A/A SD from `ppo` - `ppo_aa`, family 4 (2 comparisons x 2 measures).
+
+**Predictions.**
+- **P-TG-1, mechanism (validity).** Every `tagrpo` and `tagrpo_null` job scores segments on at least half its rows, never falls back to the critic, and the null shuffled at every update that ran (`tagrpo` never); pain is paid in every arm; no seed's arms ran on different machines. A job failing this is INVALID, never scored. Expected: met.
+- **P-TG-2, the falsifier.** `tagrpo` dies less than `tagrpo_null`. Expected: **met**. If not, a `tagrpo` gain over `ppo` cannot be credited to its advantages.
+- **P-TG-3.** `tagrpo` dies less than `ppo`. Expected: **NOT met** (no claim): in this small world the critic is probably not the limit, and 10 seeds detect only large effects.
+- **P-TG-4, descriptive.** The mean of `tagrpo` - `ppo` deaths lies within one A/A SD: no worse without the critic. Expected: met.
+
+**Reading rules.** Decisions per death is read beside deaths, never instead. The machine of each seed is reported; nothing is pooled across a seed's machines. This is development evidence in a toy world, not a behavioural claim for Doom; a pass here licenses a Doom A/B only by the owner's decision.
 
 ## Results
 
@@ -439,8 +453,55 @@ Predictions as written in RES-015 section 9, scored:
 
 This note adds to the reading above and does not edit it. A re-run of P-IMP-40 on a fixed snapshot is the owner's decision.
 
+### Result: IMP-44 to IMP-46, `pol_20261102_pain` (read 2026-11-08; development evidence, 3 seeds, ordinary reward)
+
+**Owner instruction (2026-11-08):** "Go with your order: fix the tools, queue the margin A/B. Then follow through with 1-6. Do all of them, document, create tests and wait" (item 5: read the pain results). Read with the stage's own reader (`pol_20261102_code_v6/tools/policy_bench.py read`; output `/workspace/experiments/pain_read_20261108/report.md` on `main`). All 15 runs completed (the last seed of `lv_fear_shift` was re-run after the owner's pause, ASS-013 section 26). Lifelong body in every arm.
+
+| arm | deaths / h (s1, s2, s3) | damage (s1, s2, s3) | places at 60 min | life-value r | AUC |
+|---|---|---|---|---|---|
+| `lv_base` | 320, 281, 382 | 2057, 2166, 1750 | 63, 67, 73 | 0.39, 0.47, 0.27 | 0.81, 0.82, 0.72 |
+| `lv_pain` | 295, 299, 350 | 1963, 1825, 1930 | 61, 62, 70 | 0.42, -0.00, 0.40 | 0.81, 0.56, 0.79 |
+| `lv_pain_shift` | 397, 398, 289 | 2511, 2584, 2153 | 69, 70, 70 | 0.03, 0.40, 0.20 | 0.60, 0.82, 0.68 |
+| `lv_fear` | 257, 380, 262 | 1813, 1897, 1726 | 62, 74, 71 | 0.38, 0.27, 0.43 | 0.79, 0.76, 0.84 |
+| `lv_fear_shift` | 313, 351, 311 | 1579, 2899, 1568 | 70, 72, 62 | 0.48, 0.46, 0.38 | 0.84, 0.87, 0.82 |
+
+**Predictions (RES-015 section 9), scored as written:**
+- **P-IMP-44a, NOT met.** In `lv_base` the life-value head's AUC is above 0.7 in all three seeds (0.72 to 0.82), but its r is 0.27 in seed 3, below 0.3. The agent's own latent does carry danger: a lower predicted life marks a death's last 32 decisions at AUC 0.72 to 0.87 in most runs.
+- **P-IMP-44b, NOT met.** `lv_pain` dies less than `lv_base` in two seeds, not three (299 against 281 in seed 2). It dies less than `lv_pain_shift` in two of three, which meets that half.
+- **P-IMP-44c, met.** Pain does not reduce coverage below the base in every seed (61, 62, 70 against 63, 67, 73), so no hiding was shown.
+- **P-IMP-45, met.** Fear does not separate from pain on deaths (2 seeds lower, 1 higher).
+- **P-IMP-46, met.** No life came within USE range of the exit switch, and the best walk stayed 17 to 23 cells (start 38.5) in every run. Still 0 exits.
+
+**Seen, not registered:**
+- **Damage per 15 minutes of policy age falls in every arm** (`lv_base` 835, 482, 380, 121): the agent deals less damage as it ages. The time-shifted pain arm keeps the most (613 to 359).
+- **Total paid.** Pain paid -586 to -857 per run and fear -719 to -862. Their share of income is not read here.
+
+**Development evidence only:** three seeds; a claim needs five (ASS-007 Amendment 9).
+
+### Result: `pol_20261102_input`, `_bench_paid`, `_bench_floor`, `_understand_first`, `_understand_control`, read 2026-11-11 (GOV-030 step 0.1 = GOV-029 PG-1; diagnostic and development evidence, 3 seeds, never program evidence)
+
+These stages ended between 2026-11-04 and 2026-11-07 and their report (`stages/pol_20261102_report/report.md` on `main`) had not been read into this record. Read per the reading rules above, within budget; damage and hits credit only the player (PF-18).
+
+- **The learner CAN climb a reward that separates behaviours.** `bench_paid` (ADR-011 diagnostic pay, 240 min): income per step rose from 0.024 in the first third to 0.032 in the last in all 3 seeds (+33 %); damage per 15 minutes of policy age rose from 584 to 5,643 (about 10 x) across 16 blocks. `bench_floor` (the same budget, ordinary reward): income 0.020 to 0.020, damage flat (566, 412 ... 505). `understand_first`: the paid arm's damage per 15 min rose (914 to 2,249) while the normal arm's fell (735 to 143).
+- **With the ordinary reward the policy does not climb,** as `mixes` (IMP-08, P-IMP-08 not met) and `null` (shuffled advantages do as well) already showed.
+- **PG-1 answered (descriptive): the reward is the first gap, not the learner.** RES-015's step order applies: reward work ahead of learner work.
+- **PG-2 answered from the same runs' split-half telemetry (WP-32 instrument; no new build needed).** Critic explained variance on FRESH Monte Carlo returns (`critic_mc_ev`) is 0.0 to 0.36 (median about 0.12) while the self-referential `ev_before_fit` reads 0.16 to 0.88; the advantage's reproducible state signal (`sh_state_r`) is 0.0 to 0.1 in ordinary-reward arms against a shuffled null near 0. The critic is weak, but `bench_paid` learned with a fresh EV of 0.11 to 0.14, so **critic quality is not what blocks learning now**; the critic repair (GOV-030 step 0.4) is deferred behind the reward.
+- Limits: three seeds; one map family; the paid reward reads the evaluator (diagnostic only, ADR-011 clause 3).
+
+### Result: IMP-49 `tagrpo` wave, read 2026-11-23 (Amendment 5; 10 seeds, hazard world on the Slurm cluster; development evidence, never a Doom behaviour claim)
+- **Provenance (audited cold by the results auditor).** Tree `tagrpo_20261121_code_v2`; 40 of 40 jobs (`ppo`, `ppo_aa` at seed + 1000, `tagrpo`, `tagrpo_null`, seeds 21-30); each seed's four arms in one Slurm job on one machine (main: 22, 24, 25; node1: 21, 27, 28, 30; skybot: 23, 26, 29). Seed 22's node2 attempt (rc 1) was overwritten in full by its rerun on main; seed 28 was cancelled on node2, OOM-killed once on skybot (job 58, no request in its header) and completed on node1 (job 59). Identical budgets in every job (12,288 decisions, 24 segments, 782,336 world-model frames); every leg trained. Report: `tools/ta_grpo_report.py` on the share, `runs/tagrpo_20261121/report/tagrpo.json`.
+- **Measure:** deaths per 1,000 decisions over the last third of each stream. Means: `ppo` 0.49, `ppo_aa` 0.81, `tagrpo` 1.07, `tagrpo_null` 8.1. A/A SD 0.681 (10 pairs), floor rule t, alpha 0.0125 a comparison.
+- **P-TG-1 MET** (scored rows 0.87-0.89, no critic fallback, the null shuffled at 24 of 24 updates, pain paid in all 40 jobs, no mixed hosts). **P-TG-2 MET** (10 of 10 seeds beyond the floor). **P-TG-3 NOT MET, as predicted** (1 of 10; mean 0.586 the wrong way). **P-TG-4 MET by its letter** (0.586 <= 0.681).
+- **Reading.** Advantages scored against segments of the same life age, with no critic in the actor's update, carry a usable signal: `tagrpo`'s own deaths fall about 4 x over the leg (thirds summed over seeds: 180, 54, 44) while the null's do not (321, 336, 331). **The P-TG-2 margin overstates the gain:** the shuffled null gets WORSE over the leg (s24: 14, 38, 59), so it is not a not-learning reference; no frozen-policy arm exists here.
+- **`tagrpo` is not shown equal to `ppo`.** Same-seed `tagrpo` - `ppo` deaths: worse in 8, better in 1, tied in 1 (paired t about 4.4, 9 df, post hoc). The A/A yardstick is lenient for same-seed pairs (different-seed A/A SD 0.681 against same-seed SD 0.418), and `ppo` sat on the good side of its own twin (20 against 33 last-third deaths). Probably slightly worse, by about 1 to 2.4 deaths per 4,096 decisions. **No claim; IMP-49 is not promoted; the critic stays.**
+- **Would settle it (not queued):** an A/A twin at the SAME seed with a separate noise source, and a frozen-policy reference arm.
+- **Defect (documentation):** the report's docstring said the null shuffles "within each stream"; the wave sets `shuffle_scope: all` (whole rollout), as the protocol requires. Docstring corrected locally.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
+- [ASS-034](ass-034-affective-learning-evaluation-protocol.md): Evaluation protocol for affective memory and learning
+- [GOV-030](../governance/gov-030-affective-learning-implementation-plan.md): Implementation plan: from today's SkyBot to affective memory and learning
 - [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
+- [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

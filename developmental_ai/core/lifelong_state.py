@@ -55,14 +55,16 @@ class LifelongState:
                 self._broadcaster, "decay_masks"):
             self._broadcaster.decay_masks(d)   # fade stale unlocks from the goal channel
 
-    def death_reset(self, row: int) -> None:
-        """Hard-zero ONE stream's carried rows on a true terminal / crash."""
+    def death_reset(self, row: int, keep_state: bool = False) -> None:
+        """Hard-zero ONE stream's carried rows on a true terminal / crash. GOV-030 AF-17: `keep_state` keeps that stream's h and z
+        (working memory across death); everything else here is cleared as before."""
         h = self.rssm_state.get("h")
         z = self.rssm_state.get("z")
-        if h is not None and 0 <= row < h.shape[0]:
-            h[row] = 0.0
-        if z is not None and 0 <= row < z.shape[0]:
-            z[row] = 0.0
+        if not keep_state:
+            if h is not None and 0 <= row < h.shape[0]:
+                h[row] = 0.0
+            if z is not None and 0 <= row < z.shape[0]:
+                z[row] = 0.0
         if self._broadcaster is not None and hasattr(
                 self._broadcaster, "clear_stream"):
             self._broadcaster.clear_stream(row)

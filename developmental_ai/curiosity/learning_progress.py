@@ -42,6 +42,24 @@ import torch.nn.functional as F
 from developmental_ai.curiosity.icm import IntrinsicCuriosityModule
 
 
+_DETREND_SWITCH = 0.5      # IMP-21: old-gate r above which the detrended estimate is used
+# RF-0, gate L3 (GOV-024 sections 7.10 to 7.12; the constants chosen there offline with tools/lp_gate_power.py, which keeps
+# its own copy for the offline comparison): significance z on the recent-half noise, the one-sided drift test on the recent
+# half's slope, and the shortest recent half that can estimate its own noise about a line (shorter defers to L1).
+_L3_Z = 5.0
+_L3_DRIFT_Z = 3.09
+_L3_MIN_RECENT = 4
+_DETREND_BIAS = (6.0, 9.0)
+
+
+def _quad_residuals(h: np.ndarray) -> np.ndarray:
+    """Residuals of `h` about its least-squares quadratic over visit index:
+    the smooth learning curve removed, the visit-to-visit noise kept."""
+    k = np.arange(len(h), dtype=np.float64)
+    k = (k - k.mean()) / max(float(k.std()), 1e-12)
+    return h - np.polyval(np.polyfit(k, h, 2), k)
+
+
 class LearningProgressCuriosity(IntrinsicCuriosityModule):
     """ICM whose intrinsic reward is LEARNING PROGRESS (error reduction per state
     bucket) rather than raw prediction error. Drop-in for IntrinsicCuriosityModule."""
@@ -54,8 +72,29 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
                  flow_error_weight: float = 1.0,
                  lp_sig_z: float = 2.33, lp_rho_max: float = 0.9,
                  lp_visit_collapse: bool = True,
+                 lp_detrend: bool = False,
+                 lp_gate: str = "l1",
+                 lp_paid_scale: bool = False,
                  **kwargs):
         super().__init__(*args, **kwargs)
+        # ---- RF-0 (ASS-037 section 2.4), both default off = byte-identical ----
+        # lp_gate "l3" (reward_fixes.lp_gate_l3): GOV-024 7.10 found the live gate pays FAST learning at 0 % at every history
+        # length (a fall that finishes inside the older half is read as within-half noise); option L3 (7.12) met "pays fast
+        # learning, nulls at or below L1's" offline: tau-2 learning paid 95-99 % at 20-30 visits against L1's 0 %, worst
+        # stationary null 0.2-0.9 % against L1's 2.0-2.3 %. Noise and lag-1 r from the RECENT half's residuals about its own
+        # line, t at z 5.0, and refused while that line still falls (one-sided slope t > 3.09). Same sign test and absolute
+        # floor as L1; a recent half under 4 visits defers to L1. Its cost: pays only once a fall has finished.
+        # lp_paid_scale (reward_fixes.lp_scale, AU-06): the normaliser below divides by the std of a pool that is mostly zeros,
+        # so one paid event reads ~1/sqrt(p) std (p = paid share) and hits the clip of 5: about 125 steps of episodic pay in
+        # one row, which inflates the advantage scale the flat terms are divided by. On: a paid event is divided by the mean
+        # of the PAID raw values in the same window and clipped at 1, so a typical event pays 1 x reward_scale, a large one at
+        # most that, and zero progress still pays exactly 0.
+        if str(lp_gate) not in ("l1", "l3"):
+            raise ValueError("lp_gate must be 'l1' or 'l3'")
+        self.lp_gate = str(lp_gate)
+        self.lp_paid_scale = bool(lp_paid_scale)
+        self.rf_l3_stats = {"decided": 0, "paid": 0, "drift_refused": 0, "deferred": 0}       # cumulative effect counters
+        self.rf_scale_stats = {"paid": 0, "sum_old": 0.0, "sum_new": 0.0}
         # ---- A SIGNIFICANCE TEST THAT HOLDS UNDER AUTOCORRELATION ---------
         # ---- (2026-10, the micro-turn farm) -------------------------------
         # The gate below used to be `drop > 0.5 * std(history)`. That is a
@@ -109,6 +148,24 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         self.lp_sig_z = float(lp_sig_z)
         self.lp_rho_max = float(lp_rho_max)
         self.lp_visit_collapse = bool(lp_visit_collapse)
+        # ---- DETRENDED NOISE ESTIMATE (IMP-21, 2026-11-06) ----------------
+        # The test below estimates the noise (within-half variance) and the
+        # lag-1 autocorrelation r from deviations about each half's MEAN. A
+        # learning trend inside a half is then read as noise, and a smooth one
+        # as near-perfect autocorrelation (small first differences against a
+        # large variance), so r hits lp_rho_max and the threshold inflates
+        # ~19x. Measured offline with the live gate (tools/lp_gate_power.py):
+        # a 68 % error drop at 5 % noise paid 0 % of histories, a 9 % drop
+        # paid 67 % -- the CLEARER the learning, the LESS it paid: a guard that
+        # the best evidence cannot open (CLAUDE.md 4.1). With lp_detrend the
+        # variance and r come from residuals about ONE quadratic fitted over
+        # the whole window (3 dof), so the test reads the noise and not the
+        # learning -- used only when the plain estimate's r exceeds 0.5 (the
+        # symptom), so slow noisy learning keeps the old test. Per-half lines,
+        # a single line, a hybrid and the always-on quadratic were tried and
+        # lost (RES-015 IMP-21 result). False = off = byte-identical.
+        # tests/curiosity/_lp_gate_power_smoke.py.
+        self.lp_detrend = bool(lp_detrend)
         # row index -> [bucket_key, error_sum, n_steps] of the open visit.
         self._lp_runs: dict = {}
         # Relative weight of the world model's flow residual against the
@@ -390,6 +447,10 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         # _lp_gate_stage (telemetry only): 0 = no material drop, 1 = passed
         # the absolute floor, 2 = also passed the significance test.
         self._lp_gate_stage = 0
+        if getattr(self, "lp_gate", "l1") == "l3":
+            _v = self._lp_l3(h)
+            if _v is not None:
+                return _v
         half = len(h) // 2
         a, b = h[:half], h[half:]
         older = float(a.mean())
@@ -428,6 +489,30 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         # ~(1+3r)/m (Kendall). Uncorrected, 15-point halves under-read
         # rho 0.9 and A/B oscillation passed 3-5% instead of <=2%.
         r = r + (1.0 + 3.0 * max(r, 0.0)) / max(len(a), 1)
+        if (getattr(self, "lp_detrend", False) and n >= 6
+                and r > _DETREND_SWITCH):
+            # IMP-21 (see __init__): a high r here is what a learning trend
+            # inside the halves looks like, so re-estimate the noise and r
+            # from residuals about ONE quadratic over the whole window. The
+            # fit takes 3 dof and absorbs slow wander, so its r reads lower
+            # still and gets a larger correction. Switch point and correction
+            # were chosen with tools/lp_gate_power.py: no null pays more often
+            # than under the old gate -- AR(1) up to rho 0.95 AND random-walk
+            # drift, on full (30) and partial (12, 20) histories; the review of
+            # 2026-11-06 found (4, 6) leaking 2.4-3.8 % on those -- while fast
+            # learning pays 61-95 % instead of 0 %.
+            self._gs_detrended = getattr(self, "_gs_detrended", 0) + 1   # telemetry only (GOV-024 lpd_check)
+            res = _quad_residuals(h)
+            ra, rb = res[:half], res[half:]
+            dof = n - 3
+            var = float((ra ** 2).sum() + (rb ** 2).sum()) / dof
+            if var <= 0.0:
+                self._lp_gate_stage = 2
+                return drop
+            d = np.concatenate([np.diff(ra), np.diff(rb)])
+            r = 1.0 - float((d * d).mean()) / (2.0 * var)
+            c1, c2 = _DETREND_BIAS
+            r = r + (c1 + c2 * max(r, 0.0)) / max(len(a), 1)
         r = min(max(r, 0.0), float(getattr(self, "lp_rho_max", 0.9)))
         infl = (1.0 + r) / (1.0 - r)
         se = (var * (1.0 / len(a) + 1.0 / len(b)) * infl) ** 0.5
@@ -439,6 +524,52 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
             self._lp_gate_stage = 2
         return drop if drop > t * se else 0.0
 
+    def _lp_l3(self, h: np.ndarray):
+        """RF-0: gate L3 of GOV-024 7.12, the same arithmetic as tools/lp_gate_power.py `lp_variant(..., "L3")`. Returns the
+        paid drop, 0.0, or None to defer to L1 (a recent half too short to estimate its own noise about a line)."""
+        h = np.asarray(h, dtype=np.float64)
+        half = len(h) // 2
+        a, b = h[:half], h[half:]
+        older, recent = float(a.mean()), float(b.mean())
+        drop = older - recent
+        if not drop > 0.0 or not drop > float(getattr(self, "lp_abs_frac", 0.0)) * max(recent, 1e-12):
+            return 0.0
+        nb = len(b)
+        if nb < _L3_MIN_RECENT:
+            self.rf_l3_stats["deferred"] += 1
+            return None
+        self._lp_gate_stage = 1
+        self.rf_l3_stats["decided"] += 1
+        k = np.arange(nb, dtype=np.float64) - (nb - 1) / 2.0
+        kk = float((k * k).sum())
+        slope = float((k * (b - recent)).sum() / kk)
+        res = b - recent - slope * k
+        dof = nb - 2
+        var = float((res * res).sum()) / dof
+        if var <= 0.0:
+            if slope < 0.0:
+                self.rf_l3_stats["drift_refused"] += 1
+                return 0.0
+            self._lp_gate_stage = 2
+            self.rf_l3_stats["paid"] += 1
+            return drop
+        d = np.diff(res)
+        r = 1.0 - float((d * d).mean()) / (2.0 * var)
+        r = r + (1.0 + 3.0 * max(r, 0.0)) / nb
+        r = min(max(r, 0.0), float(getattr(self, "lp_rho_max", 0.9)))
+        infl = (1.0 + r) / (1.0 - r)
+        se = (var * (1.0 / len(a) + 1.0 / nb) * infl) ** 0.5
+        dof_eff = max(1.0, dof / infl)
+        t = _L3_Z * (1.0 + (_L3_Z * _L3_Z + 1.0) / (4.0 * dof_eff))
+        if not drop > t * se:
+            return 0.0
+        if -slope / (var * infl / kk) ** 0.5 > _L3_DRIFT_Z:
+            self.rf_l3_stats["drift_refused"] += 1
+            return 0.0                         # still falling: not finished
+        self._lp_gate_stage = 2
+        self.rf_l3_stats["paid"] += 1
+        return drop
+
     def _reset_gate_stats(self) -> None:
         self._gs_evaluated = 0
         self._gs_passed_abs = 0
@@ -446,6 +577,7 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         self._gs_paid = 0
         self._gs_paid_sum = 0.0
         self._gs_collapsed = 0
+        self._gs_detrended = 0
 
     def pop_gate_stats(self) -> dict:
         """What the LP gates did on live calls since the last pop, then reset.
@@ -458,6 +590,10 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
         buckets          bucket histories currently held (a level, not a count)
         mean_paid        mean RAW (pre-normalisation) LP over paid entries,
                          None when nothing was paid
+        detrended        histories re-read by the IMP-21 detrend branch
+                         (`lp_detrend`; 0 whenever the switch is off). Counts
+                         every call, read-only ones included: it proves the
+                         branch ran, it is not a rate
         Invariant: paid <= passed_sig <= passed_abs <= evaluated."""
         if not hasattr(self, "_gs_evaluated"):
             self._reset_gate_stats()
@@ -467,6 +603,7 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
             "passed_abs": int(self._gs_passed_abs),
             "paid": int(self._gs_paid),
             "collapsed_visits": int(self._gs_collapsed),
+            "detrended": int(getattr(self, "_gs_detrended", 0)),
             "buckets": int(len(self._bucket_err)),
             "mean_paid": (float(self._gs_paid_sum / self._gs_paid)
                           if self._gs_paid else None),
@@ -610,7 +747,22 @@ class LearningProgressCuriosity(IntrinsicCuriosityModule):
             # baseline to farm (the 2026-07-12 regression).
             if update_state:
                 self._update_stats(reward)
-            if self._running_std > 1e-8:
+            if getattr(self, "lp_paid_scale", False):
+                # RF-0 AU-06 (see __init__): divide by the mean PAID raw value, clip at 1
+                _hist = np.fromiter(self.reward_history, dtype=np.float64)
+                _pos = _hist[_hist > 0.0]
+                _old = None
+                if self._running_std > 1e-8:
+                    _old = torch.clamp((reward - self._running_median) / max(self._running_std, 1e-3), 0.0, self.reward_clip)
+                _scale = float(_pos.mean()) if _pos.size else 0.0
+                _new = (torch.clamp(reward / _scale, 0.0, 1.0) if _scale > 0.0 else torch.zeros_like(reward))
+                _paid = reward > 0.0
+                if update_state and bool(_paid.any()):
+                    self.rf_scale_stats["paid"] += int(_paid.sum().item())
+                    self.rf_scale_stats["sum_new"] += float(_new[_paid].sum().item())
+                    self.rf_scale_stats["sum_old"] += float((_old if _old is not None else reward)[_paid].sum().item())
+                reward = _new
+            elif self._running_std > 1e-8:
                 # std FLOOR (audit fix): the pool is mostly zeros (scout
                 # singleton buckets + immature buckets), so an unfloored std
                 # sits at noise-tick magnitude and amplifies residual jitter

@@ -57,7 +57,11 @@ OPTIONAL = {
     "explore": "universal-brain block (core/explore_drive.py, RES-015 IMP-41/42); absent = off, no drive, "
                "no kwarg, every PPO row weight 1",
     "life_value": "universal-brain block (core/life_value.py, RES-015 IMP-44/45); absent = off, no head, "
-                  "no pain, no fear",
+                  "no pain, no fear; `death_without_flag` (death|break, default death; ASS-038 4.3) is read by the "
+                  "loop's death rule, also with the block off",
+    "fast_learner": "universal-brain block (memory/fast_learner.py, GOV-032 FL-1; set in configs/universal.yaml); absent = off",
+    "affect": "universal-brain block (affect/appraisal.py, GOV-030 AF-06; set in configs/universal.yaml); absent = off, "
+              "no appraisal, nothing measured or paid",
     "diagnostic": "universal-brain block (core/diagnostic.py, ADR-011); absent = an ordinary run, "
                   "which is what every kept brain must be",
     "realtime_credit": "universal-brain block (core/realtime_credit.py); absent = "

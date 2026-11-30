@@ -1,0 +1,4 @@
+# GOV-027, the continuous run's dry run (owner, 2026-11-09: "please pursue option 1"): configs/universal.yaml unchanged except the
+# splice MEASUREMENT (changes no sample), so the dry run exercises the integrity checkpoint. Never evidence.
+world_model:
+  replay_tail_guard: false

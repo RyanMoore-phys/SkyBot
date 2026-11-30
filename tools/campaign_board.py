@@ -43,6 +43,42 @@ SERVICE = "skybot-campaign"
 
 # (id prefix, category); first match wins. A label for grouping, read from the stage's id.
 CATEGORIES = [
+    ("mem_20261107_", "Long-term memory"),
+    ("mem_20261107b_", "Long-term memory"),
+    ("mem_20261108_", "Long-term memory"),
+    ("mem_20261108b_", "Long-term memory"),
+    ("mem_20261108c_", "Long-term memory"),
+    ("mem_20261108d_", "Long-term memory"),
+    ("mem_20261108e_", "Long-term memory"),
+    ("mem_20261108f_", "Long-term memory"),
+    ("cont_20261109_", "Continuous run"),
+    ("cont_20261109b_", "Continuous run"),
+    ("p0_20261111_", "Affective learning, Phase 0"),
+    ("p1_20261111_", "Affective learning, Phase 1"),
+    ("p1_20261111b_", "Affective learning, Phase 1"),
+    ("p2_20261115_", "Affective learning, Phase 2"),
+    ("p2_20261115b_", "Affective learning, Phase 2"),
+    ("p2_20261116c_", "Affective learning, Phase 2"),
+    ("p2_20261116e_", "Affective learning, Phase 2"),
+    ("p3_20261116_", "Affective learning, Phase 3"),
+    ("p3_20261116b_", "Affective learning, Phase 3"),
+    ("p3_20261116d_", "Affective learning, Phase 3"),
+    ("p3_20261117_", "Affective learning, Phase 3"),
+    ("lf_20261117_", "Lifelong learning fixes"),
+    ("lf_20261119_", "Lifelong learning fixes"),
+    ("fl_20261117_", "The fast learner"),
+    ("ft_20261120_", "The fast learner"),
+    ("fl3_20261117_", "The fast learner"),
+    ("fl3b_20261117_", "The fast learner"),
+    ("af16_20261118_", "Affective learning, Phase 4"),
+    ("af17_20261118_", "Affective learning, Phase 5"),
+    ("af20_20261118_", "Affective learning, Phase 6"),
+    ("xfer_20261109_", "Long-term memory"),
+    ("seam_20261109_", "Long-term memory"),
+    ("mem_20261108f_", "Long-term memory"),
+    ("gap_20261107_", "Lifelong learning gaps"),
+    ("obj_20261107_", "Object-centric world model"),
+    ("cmp_20261105_", "Compute throughput"),
     ("port_20261104_", "Brain portability & lifelong memory"),
     ("pol_20261102_", "Policy learning"),
     ("lrn_20261101_", "Learning ladder"),
@@ -57,6 +93,23 @@ CATEGORIES = [
     ("aa", "Baseline runs"), ("ab", "Baseline runs"),
 ]
 CATEGORY_PLAIN = {
+    "The fast learner": "A memory that learns from one experience and acts directly, without gradients, in front of the slow learner (GOV-032).",
+    "Lifelong learning fixes": "Fixes for forgetting and slow learning of new worlds, and SkyBot's own sense of danger as reward, each against its control (GOV-031).",
+    "Affective learning, Phase 6": "Rumination: dreams started just before moments SkyBot recorded (GOV-030 AF-20).",
+    "Affective learning, Phase 5": "Boundaries as experiences: working memory carried across death (GOV-030 AF-17).",
+    "Affective learning, Phase 4": "Using memory: anticipation from recalled events (channel R, measured only; GOV-030 AF-16).",
+    "Affective learning, Phase 3": "Event memory: SkyBot records what happened, why and how it felt, from its own surprise, never frames (GOV-030).",
+    "Affective learning, Phase 2": "The whole brain in the simplest worlds, then its emotion signals measured against known truth (GOV-030).",
+    "Affective learning, Phase 1": "The simplest worlds and a world model taken up a ladder of them, moving on only when each is learned (GOV-030).",
+    "Affective learning, Phase 0": "Checks before the emotion-driven program (GOV-030): the new world-model switches' tests, a fixed "
+                                   "Doom probe bank, and a short pilot of learned pixel precision and object seeding.",
+    "Continuous run": "One long training run of a single brain with evaluation-only checkpoints and a daily held-out-map probe, measuring whether SkyBot keeps learning (GOV-027).",
+    "Long-term memory": "Works out why SkyBot learns a new game more slowly after playing others, the first step of a plan to "
+                        "give it a human-like long-term memory (GOV-025).",
+    "Object-centric world model": "Tests a world model that also follows individual objects (slots that move together) next to its overall picture of the scene, and what that costs (GOV-026).",
+    "Lifelong learning gaps": "Tests fixes aimed at SkyBot learning for ever: a learning-progress reward that paid least for the "
+                              "fastest learning, and ways to keep the world model able to learn new games as it ages (GOV-024).",
+    "Compute throughput": "Measures how to make each decision and each world-model update cheaper on the same machine, without changing what SkyBot learns (GOV-023).",
     "Brain portability & lifelong memory": "Checks that SkyBot's saved brain can move between games without losing anything, and "
                                            "tests a longer-lasting memory so it forgets earlier games less.",
     "Policy learning": "Tests changes to how SkyBot chooses its actions in Doom, by running it with and without each change and "
@@ -137,7 +190,8 @@ def task_type(s: Dict[str, Any]) -> str:
         return "waits for a person"
     for key, name in (("dryrun_check", "dry-run check"), ("dryrun", "dry run"), ("tests", "test suites"), ("screen", "model screen"),
                       ("pilot", "pilot"), ("report", "analysis"), ("read", "analysis"), ("rescore", "analysis"), ("an_", "analysis"),
-                      ("check", "check"), ("replicate", "measurement wave"), ("forget", "measurement wave")):
+                      ("check", "check"), ("replicate", "measurement wave"), ("forget", "measurement wave"),
+                      ("wave", "measurement wave")):
         if key in sid:
             return name
     return "agent runs" if kind == "eval" else "command"
@@ -475,6 +529,16 @@ def build(root: str, driver: Optional[str], venv: str, now: Optional[dt.datetime
             return False
         memo[sid] = any(rec.get(r, {}).get("status") not in ok and behind_gate(r, seen + (sid,)) for r in by_id[sid].get("requires", []))
         return memo[sid]
+    # the owner's retire register (tools/campaign_retire.py; ASS-013 section 39): retired tasks, and tasks that can only follow
+    # one, leave the queue, the tables and every counter; the driver never starts them. An unreadable register retires nothing
+    # and says so (it never hides a task by accident).
+    retired, register_error = {}, ""
+    try:
+        import campaign_retire as RT
+        retired = RT.cascade(stages, RT.reason_map(RT.load(root), [s["id"] for s in stages]),
+                             {sid: rec.get(sid, {}).get("status", "pending") for sid in by_id}, ok)
+    except Exception as e:                             # noqa: BLE001  (one bad file must not blank the board)
+        register_error = f"retire register unreadable ({type(e).__name__}); nothing is shown as retired"
     rows, rank = [], 0
     for idx, s in enumerate(stages):
         sid = s["id"]
@@ -482,6 +546,16 @@ def build(root: str, driver: Optional[str], venv: str, now: Optional[dt.datetime
         cls = classes.get(sid, r.get("status", "pending"))
         if r.get("status") == "running":
             cls = "running" if live.get(sid) else "running (not confirmed)"
+        if sid in retired:
+            est0 = float(s.get("est_hours") or 0)
+            rows.append({
+                "id": sid, "plan_order": idx, "category": category(sid), "type": task_type(s), "status": "retired",
+                "driver_status": cls, "priority": None, "est_hours": round(est0, 4), "est_text": duration_text(est0), "elapsed_text": None,
+                "description": plain(category(sid), task_type(s)), "technical_title": s.get("title", ""), "why": retired[sid],
+                "requires": ", ".join(s.get("requires", [])), "system": system_of(s, dname), "rc": r.get("rc"),
+                "attempts": r.get("attempts"), "last_started": fmt(parse(r.get("started"))), "last_ended": fmt(parse(r.get("ended"))),
+                "folder": os.path.join(root, "stages", sid), **progress_fields(None, now)})
+            continue
         waits = cls in ("queued", "runnable", "waiting-human") and behind_gate(sid)
         prio = None
         if cls in ("runnable", "queued") and not waits:
@@ -527,7 +601,10 @@ def build(root: str, driver: Optional[str], venv: str, now: Optional[dt.datetime
         "waiting_person_stages": sum(1 for r in rows if r["status"] == "waits for a person"),
         "blocked_stages": sum(1 for r in rows if r["status"] == "blocked"),
         "blocked_text": duration_text(sum(r["est_hours"] for r in rows if r["status"] == "blocked")),
-        "done_stages": sum(1 for r in rows if r["driver_status"] in ok), "failed_stages": sum(1 for r in rows if r["driver_status"] == "failed"),
+        "done_stages": sum(1 for r in rows if r["driver_status"] in ok),
+        "failed_stages": sum(1 for r in rows if r["driver_status"] == "failed" and r["status"] != "retired"),
+        "retired_stages": sum(1 for r in rows if r["status"] == "retired"),
+        "retire_register_error": register_error,
         "crashes_24h": sum(1 for c in cr if c["severity"] == "crash" and recent(c, 24)),
         "crashes_7d": sum(1 for c in cr if c["severity"] == "crash" and recent(c, 24 * 7)),
         "last_crash": next((c["ts"] for c in cr if c["severity"] == "crash"), "") or "",

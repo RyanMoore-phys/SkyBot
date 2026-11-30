@@ -200,4 +200,6 @@ A falsifier arm counts as collapsed if its final z-info is under `z_info_min` (1
 
 - [ASS-027](ass-027-learning-ladder-protocol.md): Learning ladder: measures, gates, predictions and proposed instrument
 - [GOV-020](../governance/gov-020-rssm-experiment-program.md): RSSM experiment program: all recommendations from the two reviews
+- [GOV-030](../governance/gov-030-affective-learning-implementation-plan.md): Implementation plan: from today's SkyBot to affective memory and learning
+- [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

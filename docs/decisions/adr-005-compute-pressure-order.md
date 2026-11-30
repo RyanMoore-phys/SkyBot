@@ -93,6 +93,8 @@ Source: [ASS-009](../assurance/ass-009-audit-response-adjustments-branch.md), fi
 - [GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md): Corrective plan for the categorical-harness findings and the host contract-tier failures
 - [GOV-019](../governance/gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
 - [GOV-021](../governance/gov-021-learning-loop-repair-plan.md): Implementation plan: repairing SkyBot's learning loop (WP-30 to WP-61)
+- [GOV-023](../governance/gov-023-compute-throughput-plan.md): Compute throughput: implementation plan and record
+- [GOV-026](../governance/gov-026-object-centric-latent-dynamics-plan.md): Object-centric dynamics alongside the latent: plan and record
 - [RES-007](../research/res-007-hard-and-deferred-differences.md): Hard and deferred differences: what cannot yet be built reliably
 - [RES-010](../research/res-010-predictive-coding-core.md): Predictive coding as the world model's latent core
 - [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning

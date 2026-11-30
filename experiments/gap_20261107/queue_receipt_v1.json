@@ -1,0 +1,73 @@
+{
+ "revision": "13",
+ "program": "GOV-024 lifelong-learning gaps (D4: lpd, pk)",
+ "owner_instruction": "Approve D1, D2, and D4, if you want to change the every seed positive rule to at least 80% positive please do so just so we can see clear improvements within reasonable double.",
+ "activated_utc": "2026-11-07T01:35:49Z",
+ "driver": "driver_gap_20261107",
+ "previous_override_kept_as": "gap_v1_previous_driver.conf",
+ "previous_driver": "driver_cmp_20261105b",
+ "snapshot": "gap_20261107_code",
+ "snapshot_parent": "cmp_20261105_code_v2",
+ "manifest": "23a961657473f807c68b127da1ca4dcaeaefa9d7d9a48c1a43c56fbfbca56d16",
+ "manifest_revision": 13,
+ "files": 1035,
+ "apple_files": 0,
+ "differs_from_parent": [
+  "configs/minecraft_skybot.yaml",
+  "developmental_ai/core/developmental_loop.py",
+  "developmental_ai/curiosity/learning_progress.py",
+  "developmental_ai/world_model/plasticity_keep.py",
+  "developmental_ai/world_model/rssm.py",
+  "tests/campaign/_power_plan_smoke.py",
+  "tests/curiosity/_lp_detrend_check_smoke.py",
+  "tests/curiosity/_lp_gate_power_smoke.py",
+  "tests/environments/_portability_report_smoke.py",
+  "tests/world_model/_plasticity_keep_smoke.py",
+  "tools/brain_portability.py",
+  "tools/campaign.py",
+  "tools/campaign_board.py",
+  "tools/lifelong_gaps_program.py",
+  "tools/lp_detrend_check.py",
+  "tools/lp_gate_power.py",
+  "tools/portability_report.py",
+  "tools/portability_wave.py",
+  "tools/power_plan.py"
+ ],
+ "overlays": "gap_20261107_overlays (gap_lpd_base.yaml, gap_lpd_on.yaml)",
+ "reattached": {
+  "stage": "pol_20261102_understand_first",
+  "pid": 84829,
+  "attempt": 2
+ },
+ "new_pending": [
+  "gap_20261107_tests",
+  "gap_20261107_lpd_dryrun",
+  "gap_20261107_lpd_dryrun_check",
+  "gap_20261107_lpd",
+  "gap_20261107_lpd_report",
+  "gap_20261107_pk_wave",
+  "gap_20261107_pk_report"
+ ],
+ "position": "right after cmp_20261105_dryrun_check (board priorities 6 to 12)",
+ "est_hours": {
+  "tests": 0.1,
+  "lpd_dryrun": 0.5,
+  "lpd_dryrun_check": 0.01,
+  "lpd": 4.0,
+  "lpd_report": 0.01,
+  "pk_wave": 3.3,
+  "pk_report": 0.01
+ },
+ "board": {
+  "observer_campaign_board_py_backup": "observer/campaign_board.py.bak_gap_20261107",
+  "category_added": "gap_20261107_ -> Lifelong learning gaps",
+  "push_rc": 0
+ },
+ "preflight_on_main": {
+  "tree": "/workspace/experiments/gap_preflight_tree_v1",
+  "nice": 19,
+  "cpu_only": true,
+  "suites": "11 of 11 ALL PASS",
+  "live_tour": "not run on main (about 4.8 GB free beside the running stage); run on the Mac: shrink_perturb fired 2 per leg, FrozenLake 0.078 -> 0.013"
+ }
+}

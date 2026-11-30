@@ -299,5 +299,6 @@ indistinguishable from a config change that did not work.
 - [OPS-003](ops-003-minerl-build.md): Building MineRL — the traps
 - [OPS-008](ops-008-host-access.md): Host access: how to reach `main`, and what is never in this repository
 - [OPS-010](ops-010-cluster-storage-and-recovery.md): Cluster storage, retention and recovery plan
+- [OPS-012](ops-012-slurm-cluster.md): Slurm cluster for CPU harness waves
 - [SEC-001](../security/sec-001-security-policy.md): Security policy and threat model
 <!-- backlinks:end -->

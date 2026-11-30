@@ -202,9 +202,11 @@ class Consolidator:
         obs, act = batch["observations"], batch["actions"]
         B, T = obs.shape[0], obs.shape[1]
         pp = batch.get("proprio")
-        if policy.arch == "rssm":
+        if policy.arch in ("rssm", "hybrid"):
             states, _ = wm.observe_sequence(obs, act, pp)
             feats = torch.cat([states["h"], states["z"]], -1).reshape(B * T, -1)
+            if policy.arch == "hybrid":     # ASS-037 3.6: the policy's own conv beside the latent
+                feats = policy._encode(obs.reshape(B * T, -1), latent=feats)
         else:
             feats = policy._encode(obs.reshape(B * T, -1))
         pro = None

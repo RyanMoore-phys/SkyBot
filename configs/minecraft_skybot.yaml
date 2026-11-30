@@ -1113,6 +1113,9 @@ curiosity:
   lp_sig_z: 2.33
   lp_rho_max: 0.9
   lp_visit_collapse: true
+  # IMP-21 (RES-015): detrend the LP significance test's noise estimate;
+  # off = byte-identical. tools/lp_gate_power.py, _lp_gate_power_smoke.
+  lp_detrend: false
 
   # ---- PERSPECTIVE FROM MOTION joins the DRIVE (2026-09-18) ------------
   # Weight of the world model's flow residual — how much of the change

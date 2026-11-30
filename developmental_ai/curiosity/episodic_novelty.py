@@ -43,7 +43,25 @@ import torch
 class EpisodicNovelty:
     def __init__(self, k: int = 10, capacity: int = 2000, eps: float = 1e-3,
                  c: float = 1e-3, dm_decay: float = 0.99,
-                 cluster_distance: float = 0.0, persistent: bool = False):
+                 cluster_distance: float = 0.0, persistent: bool = False,
+                 scale_horizon: int = 0):
+        # RF-0 AU-01 (ASS-037 section 2.4; reward_fixes.episodic_scale, default off = scale_horizon 0 = the code below,
+        # unchanged). THE DEFECT: d_m above is an EMA with decay 0.99, i.e. the mean neighbour distance of about the last
+        # 100 views. Every sustained level of view change is divided by itself, so any non-repeating stream of frames reads
+        # d_i / d_m ~ 1 and pays ~0.27 to 0.30 (real Doom: uniform random 0.25-0.27, walk+turn 0.27; idle 0.01-0.03). A policy
+        # cannot raise its pay by exploring MORE than random, only by being less boring than its own last 100 steps.
+        # THE FIX (the minimal principled one): the scale is the LIFETIME mean neighbour distance of this stream -- a
+        # cumulative mean over the first `scale_horizon` scored views, then an EMA with weight 1 / scale_horizon. A fixed
+        # reference scale was rejected: it would be a declared number, and the view encoder's distance scale drifts as it is
+        # refreshed (the horizon bounds how long a refresh takes to be absorbed). With the lifetime scale, early (near
+        # random) play sets d_m, so a policy whose views are SUSTAINEDLY further apart than that pays more (up to the
+        # kernel's ceiling of 1) and one that dwells pays less; nothing is paid for doing nothing that was not before.
+        # The kernel, k, eps, c, the life-scoped memory and every other line are unchanged; only the divisor moves.
+        self.scale_horizon = max(0, int(scale_horizon))
+        self._dm_n: Dict[int, int] = {}
+        self._dm_slow: Dict[int, float] = {}
+        # effect counter (RF-0): scored views, and the bonus as paid vs as the old fast scale would have paid it
+        self.rf_stats = {"n": 0, "sum_new": 0.0, "sum_old": 0.0}
         # RES-015 IMP-39 (owner, 2026-11-02), `curiosity.episodic.memory: persistent`, default off. The memory outlives the life: a death,
         # reset or rewind no longer clears it, so the place a life died in is already familiar to the next, and a later life is paid
         # for going further than the last one. Bounded by `capacity`, oldest first out, in a preallocated ring (a growing
@@ -93,6 +111,14 @@ class EpisodicNovelty:
         self._ring_i[s] = (i + 1) % self.capacity
         self._ring_n[s] = min(self.capacity, self._ring_n[s] + 1)
 
+    def _kernel_bonus(self, kn: torch.Tensor, dm: float) -> float:
+        """The NGU kernel bonus for neighbour distances `kn` against scale `dm` (the same arithmetic as bonus())."""
+        dn = kn / (dm + 1e-8)
+        if self.cluster_distance > 0.0:
+            dn = (dn - self.cluster_distance).clamp(min=0.0)
+        K = self.eps / (dn + self.eps)
+        return float(self.c ** 0.5 / torch.sqrt(K.sum() + self.c))
+
     @torch.no_grad()
     def bonus(self, stream: int, emb: Optional[torch.Tensor]) -> float:
         """Bonus in (0, 1] for this view, then remember it. 0.0 until k views
@@ -116,11 +142,24 @@ class EpisodicNovelty:
             dm = self._dm.get(s)
             dm = km if dm is None else self.dm_decay * dm + (1.0 - self.dm_decay) * km
             self._dm[s] = dm
-            dn = kn / (dm + 1e-8)
-            if self.cluster_distance > 0.0:
-                dn = (dn - self.cluster_distance).clamp(min=0.0)
-            K = self.eps / (dn + self.eps)
-            out = float(self.c ** 0.5 / torch.sqrt(K.sum() + self.c))
+            if self.scale_horizon > 0:            # RF-0 AU-01: the lifetime scale (see __init__)
+                out_old = self._kernel_bonus(kn, dm)
+                nn = self._dm_n.get(s, 0) + 1
+                self._dm_n[s] = nn
+                ds = self._dm_slow.get(s)
+                a = 1.0 / float(min(nn, self.scale_horizon))
+                ds = km if ds is None else (1.0 - a) * ds + a * km
+                self._dm_slow[s] = ds
+                out = self._kernel_bonus(kn, ds)
+                self.rf_stats["n"] += 1
+                self.rf_stats["sum_new"] += out
+                self.rf_stats["sum_old"] += out_old
+            else:
+                dn = kn / (dm + 1e-8)
+                if self.cluster_distance > 0.0:
+                    dn = (dn - self.cluster_distance).clamp(min=0.0)
+                K = self.eps / (dn + self.eps)
+                out = float(self.c ** 0.5 / torch.sqrt(K.sum() + self.c))
         if self.persistent:
             self._remember(s, e)
             return out

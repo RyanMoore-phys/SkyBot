@@ -236,6 +236,11 @@ _COLUMNS = ("observations", "proprio", "actions", "rewards", "dones",
 
 def _column_info(col) -> Dict[str, Any]:
     from developmental_ai.world_model.replay_buffer import BlockArray
+    if hasattr(col, "bytes_per_row_estimate"):
+        # GOV-023 CP-7: the compressed frame column; `bytes` is what it holds now (sealed + raw + cache), not rows x row size
+        return {"kind": "CompressedRows", "bytes": int(col.nbytes), "rows": int(len(col)),
+                "block_rows": int(col.block), "chunk_rows": int(col.chunk), "ratio": col.ratio(),
+                "dtype": str(np.dtype(col.dtype)), "row_shape": list(col.row_shape)}
     if isinstance(col, BlockArray):
         blocks = list(col._blocks)
         return {"kind": "BlockArray", "bytes": int(sum(b.nbytes for b in blocks)),

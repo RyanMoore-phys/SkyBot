@@ -179,7 +179,9 @@ Nothing above is changed. Both results go to the same point: this record's "noth
 ## Referenced by
 
 - [ASS-026](ass-026-rssm-experiment-implementation-findings.md): RSSM experiment implementation: findings and outstanding host evidence
+- [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
 - [ADR-010](../decisions/adr-010-learning-evidence-is-read-bottom-up.md): Learning evidence is read bottom-up, and behaviour hours follow lower evidence
 - [GOV-021](../governance/gov-021-learning-loop-repair-plan.md): Implementation plan: repairing SkyBot's learning loop (WP-30 to WP-61)
+- [GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md): Learning forever: the six gaps, plan and record
 - [RES-012](../research/res-012-combined-learning-hypotheses-catalogue.md): Combined catalogue of what to test, explore and fix in SkyBot's learning
 <!-- backlinks:end -->

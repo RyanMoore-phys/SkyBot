@@ -1,0 +1,41 @@
+{
+ "revision": "41",
+ "activated": "2026-11-23T06:53Z",
+ "driver": "driver_slurm_20261123",
+ "parent_driver": "driver_ft_20261120c",
+ "changed": [
+  "tools/phase2_program.py (-4 +14)",
+  "tools/slurm_wave.py (new)"
+ ],
+ "snapshots_changed": [],
+ "stages_on_slurm": [
+  "fl3b_20261117_wave",
+  "af16_20261118_wave",
+  "af17_20261118_wave",
+  "af20_20261118_wave"
+ ],
+ "stays_local": [
+  "fl3_20261117_wave (running at activation)"
+ ],
+ "exclude": [
+  "node2"
+ ],
+ "group_request": {
+  "cpus": 4,
+  "mem_mb": 5800,
+  "par": 2
+ },
+ "readback": {
+  "fl3_20261117_wave": {
+   "pid": 252868,
+   "attempts": 1,
+   "status": "running"
+  },
+  "fl3b_20261117_wave": "pending"
+ },
+ "preflight": {
+  "contracts": "tests/campaign/_slurm_wave_smoke.py A-M PASS (Mac, main py3.10)",
+  "live_short_run": "slurmcheck_20261123c_af16: 6/6, rc 0"
+ },
+ "rollback": "restore rev41_previous_driver.conf, daemon-reload, restart skybot-campaign"
+}

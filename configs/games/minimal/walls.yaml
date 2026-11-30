@@ -1,0 +1,23 @@
+# GOV-030 Phase 1 (L0), the simplest worlds: plus interior walls that block it (developmental_ai/environments/minimal_worlds.py).
+# Not offered for real runs: it lives outside configs/games/, and the curriculum composes it with --games-dir configs/games/minimal.
+game:
+  name: walls
+  env_name: Minimal-Walls
+  backend: plugin
+  adapter: developmental_ai.environments.minimal_worlds:MinimalWorldAdapter
+  world: walls
+  max_episode_steps: 200
+  timing: synchronous
+  streams: 2
+  audio:
+    enabled: false
+    sample_rate: 22050
+  controller:
+  - {}
+  - U: 1
+  - D: 1
+  - L: 1
+  - R: 1
+  install:
+    note: built in (no package), GOV-030 Phase 1
+primary: {}

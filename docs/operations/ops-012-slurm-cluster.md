@@ -1,0 +1,95 @@
+# Slurm cluster for CPU harness waves
+
+> **Document control:** OPS-012 · Operations / runbook · **State:** Active for the three cluster nodes; `main` joins, uncapped, after the owner's steps in section 5 · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Date:** 2026-11-21. **Owner's instructions (verbatim):** "if you need to schedule any more jobs, you can use slurm which is on the skybot node (ssh <login>@skybot; login in CLAUDE.local.md) which can use 12 threads and 24 gb of combined memory"; then "You can write into the shared NFS storage ... You can share the python environment through placing in the NFS ... I want you to use slurm for dividing these 40 jobs and any future jobs between main and this slurm cluster for increased speed. I want you to use all three machine." Owner decisions the same day: **add `main` to Slurm** (the owner installs it, section 5); **future CPU harness waves go to Slurm**, GPU and real-time Doom stages stay on `main`'s campaign. Then (verbatim): "I want main to not be capped. I don't want the gpu runs to be limited because we've had issues with campaigns and large runs with OOMing ... I want the grafana board to show main's jobs as well as the jobs of any other skybot, node1, node2 job through a button like in node exporter ... Make sure this is documented in the homelab-infra folder ... Add main to NFS export still, but for specific runs which need the ssd's fast speed, please don't limit the speeds through placing in the NFS if it actually does limit".
+
+Host values (addresses) are never written here; they are in the untracked `CLAUDE.local.md` ([OPS-008](ops-008-host-access.md)).
+
+## 1. What the cluster is
+
+| Node | Other role (keep in mind) | Slurm size | Python |
+|---|---|---|---|
+| `skybot` | the Paper server's machine; Slurm controller; serves the NFS share | 4 CPUs, 6,000 MB | 3.14.4 |
+| `node1` | the Actions runner and the monitor stack (Grafana) | 4 CPUs, 6,000 MB | 3.14.4 |
+| `node2` | the brain mirror and the GOV-027 node queue (cron; idle since 2026-11-11) | 4 CPUs, 6,000 MB; **an older CPU without AVX2 or FMA (SSE4.2 only): torch jobs run about 2.7 x slower than on the others, and 2 of 4 hazard jobs died at start-up with SIGILL (illegal instruction; not reproduced by a plain torch matmul). Keep torch waves off it (`--exclude=node2`) until that is understood** | 3.14.4 |
+| `main` (after section 5) | the gateway (router, firewall, Tailscale) and the campaign's host, the GPU | uncapped: 12 CPUs, 15,000 MB with 2,048 MB held back for the gateway (`MemSpecLimit`), `gpu:rtx5050:1` | 3.10 (its own `venv_mc`) |
+
+One partition, `compute`, `OverSubscribe=NO`, time limit 7 days (default 1 h: always ask for the maximum). `MaxMemPerNode=6000` today; removed when `main` joins (each 6 GB node is still bounded by its `RealMemory`). Submit from `skybot`. The cluster's configuration is Ansible in the owner's `homelab-infra` repository (roles `slurm`, `nfs_server`; decision ADR-0007 there).
+
+**Shared storage.** `skybot` exports `/srv/openmc` over NFS, and every node mounts it at the same path. SkyBot uses only `/srv/openmc/skybot/`:
+
+```
+/srv/openmc/skybot/venv/                    Python 3.14 + torch 2.11 CPU (a copy of node2's ~/skybot_cpu/venv)
+/srv/openmc/skybot/code/<name>_code/        immutable code trees: a campaign snapshot from main + one change's files
+/srv/openmc/skybot/runs/<name>/             one folder per wave: slurm/ scripts and logs, wave/ results, progress/
+```
+
+Small-file writes over NFS are slow (the 1.2 GB environment copied at about 0.4 MB/s over the mount, and as slowly when relayed through the Mac). Write large trees on `skybot` itself, where `/srv/openmc` is a local disk, or stream them node to node with `srun -w <node> ... tar cf - | tar xf -` run on `skybot`. Jobs work in node-local scratch and copy only results to the share.
+
+## 2. How a wave runs: `tools/slurm_wave.py`
+
+One Slurm job per SEED GROUP: every job of the wave that shares a seed (the arms and the A/A twin at seed + 1000) runs inside one Slurm job, so every paired comparison is made on one machine. The nodes differ in CPU, and `main` in Python and torch build, and a CPU tour is deterministic per machine; a pair split across machines would carry a machine effect. Each job folder gets `host.json`; a report must refuse a seed whose arms ran on different machines (`tools/ta_grpo_report.py` does).
+
+```
+ssh <login>@skybot
+C=/srv/openmc/skybot/code/<name>_code; R=/srv/openmc/skybot/runs/<name>
+/srv/openmc/skybot/venv/bin/python $C/tools/slurm_wave.py plan   WAVE --code $C --root $R
+/srv/openmc/skybot/venv/bin/python $C/tools/slurm_wave.py submit WAVE --code $C --root $R [--after <preflight job ids, colon-separated>]
+/srv/openmc/skybot/venv/bin/python $C/tools/slurm_wave.py status --root $R
+squeue; sacct -j <id>
+```
+
+Defaults: 4 CPUs and 5,800 MB per group (in the script's header too, so a hand resubmission keeps it), two jobs of the group at a time (2 threads each), and the partition's maximum time (`--time 7-00:00:00`; the default 1 hour would kill a group). A hazard job peaks at about 2.4 GB. **Nothing touches NFS during a run** (owner: the SSD's speed must not be limited): the group copies the code tree to node-local scratch, runs `portability_wave.py WAVE --only <its jobs> --par 2` there (`main` uses its own NVMe and its own venv), copies finished job folders to `$R/wave/<arm>/<job>/`, its progress file and host record to `$R/progress/`, and removes the scratch (kept on any failure). Contracts: `tests/campaign/_slurm_wave_smoke.py`.
+
+**Before every wave: a pre-flight on EVERY node** (one job pinned per node with `-w`): the change's suites and a shortened real run of the new arms whose effect counters are read by the report's own rule; the wave's groups are submitted with `--after` on all of them, so a defect costs minutes. Never queue a wave without its pre-flight.
+
+**Evidence rule.** Runs on the cluster are recorded like campaign runs (ASS-013) and scored by the same rules. Every paired comparison is within one machine. A result that depends on the machine (Python 3.14 against 3.10) is read with that in mind. The board shows Slurm jobs per machine (section 7).
+
+## 3. Stopping and cleaning
+
+`scancel <id>` (one group) or `scancel -n sw_<wave>_<seed>`; `scancel -u <login>` stops all of SkyBot's jobs. A cancelled group leaves its scratch on its node (`~/.skybot_slurm_scratch/`); delete it after reading. Results on the share are kept.
+
+## 4. Which jobs go where (owner, 2026-11-21)
+
+- **Slurm:** CPU harness waves (gym and minimal-world tours, portability and memory waves), offline reports and test suites, split by seed.
+- **`main`'s campaign only:** anything that needs the GPU or real-time Doom, and the stages that write `main`'s board.
+- With `main` in Slurm (section 5), Slurm divides CPU waves across all four machines, `main` uncapped (owner). **OOM risk, stated:** the campaign is not a Slurm job, so Slurm cannot see its memory; Slurm may fill `main` up to 13 GB while a large GPU stage runs, the pattern behind earlier OOM kills. Every Slurm job is cgroup-fenced to its own request (no swap), so a Slurm job can only kill itself; the campaign's processes are not fenced. Until campaign stages are submitted as Slurm jobs (then Slurm arbitrates GPU and memory), drain `main` before a large GPU or real-time stage: `scontrol update nodename=main state=drain reason="gpu stage"`; `state=resume` after.
+
+**First use, 2026-11-22: the risk happened on day one.** Released, Slurm put TWO groups on `main` (8 of its 12 CPUs) beside the campaign's fast-learner wave (three jobs, 1.6 to 2.5 GB): `main` had 4.0 GB available with every job still growing toward about 2.4 GB, so the kernel's OOM killer would have struck within the hour, most likely a campaign job. One group was moved (`scontrol requeuehold`, `ExcNodeList=main`, release; it had run 55 s) and the waiting groups were kept off `main` (`ExcNodeList=main`): 6.2 GB available with one group. **Rule until campaign stages are Slurm jobs: while the campaign runs a wave on `main`, at most ONE SkyBot group on `main`; submit the rest with `--exclude=main` (or `scontrol update jobid=<id> ExcNodeList=main`).** Users can do this to their own jobs; draining the node needs the owner.
+
+## 5. Adding `main` as a Slurm node (owner's steps; system changes, not made by the agent)
+
+The authoritative, command-by-command runbook is in the owner's `homelab-infra` repository: `docs/runbooks/add-gateway-to-slurm.md`, with decision `docs/decisions/0007-gateway-joins-slurm.md` (`main` is the lab's gateway, so joining Slurm changes its security boundary: only the controller may reach its slurmd on 6818/tcp; jobs run with the owner's rights on the router). The private inventory already carries `main`'s values (12 CPUs, `RealMemory=15000`, `MemSpecLimit=2048`, `Gres=gpu:rtx5050:1`, no `MaxMemPerNode`), its export client line and its firewall rule; the role writes `slurm.conf` to all four machines and `gres.conf` to `main`. Steps: same Slurm release (25.11.2), `apt install slurmd munge nfs-common` on `main`, the munge key copied `skybot` to `main` (never via a laptop), an Ansible dry run then apply limited to `slurm_nodes:nfs_server`, the NFS mount on `main` with `nofail`, test jobs (`srun -w main --gres=gpu:1 nvidia-smi -L`), and the CI inventory secret refreshed. The batch script picks `main`'s own venv by hostname, and groups already waiting start on `main` as soon as it is idle.
+
+## 6. Record of use
+
+| Date | Wave | Code tree (manifest) | Groups | Notes |
+|---|---|---|---|---|
+| 2026-11-21 | `tagrpo` (RES-015 IMP-49, ASS-027 Amendment 5) | v1 `tagrpo_20261121_code` (`fe2651500ab5`), never ran a group | 10 groups submitted twice, cancelled before any started | first submission had no time request (1 h default); the pre-flight then failed on a path of mine and found the parent lacked the `pain_total` fix. ASS-013 section 40 |
+| 2026-11-22 | `tagrpo` | v2 `tagrpo_20261121_code_v2` (`364b119bb192`): v1 + `lf_20261119_code`'s `life_value.py` and `lifelong_fixes_report.py` (the `pain_total` fix) + the local-copy `slurm_wave.py` | 10 (jobs 43-52) behind pre-flights 40-42 | ASS-013 section 40 |
+
+## 7. The board: jobs per machine (owner, 2026-11-21)
+
+SkyBot Tests has a **System** menu (`main`, `skybot`, `node1`, `node2`, like node exporter's host menu) and a section under the controls: the machine's Slurm state, CPUs in use, free memory, running jobs, the Slurm wait list, and "Jobs on <system>": every Slurm job that ran there, permanently, and on `main` also the campaign's tasks. Data path: node1's crontab every 2 minutes runs `tools/slurm_board_collect.py` (`squeue -t all`, `sinfo -N`, times to UTC; node1 has the Slurm client and `skybot` has no cron) and `scripts/slurm_board_push.sh` (into `skybot-ingest`, merged by `tools/slurm_board_merge.py` into `/data/campaign_history.db`: `slurm_jobs` never deleted, `slurm_nodes`, `slurm_meta`). The scripts run from `/srv/openmc/skybot/tools/`. Contracts: `tests/campaign/_slurm_board_smoke.py` (A to C), and `_campaign_board_smoke.py` runs every panel. Deployed 2026-11-22 with `campaign_board_deploy.sh` (previous dashboard kept as `skybot_tests.json.bak_system_20261122` on `main`). The homelab-side description: `homelab-infra/docs/runbooks/slurm-dashboard.md`.
+
+## 8. Campaign waves on the cluster (owner, 2026-11-23; revision 41)
+
+Owner: "yes, build it and queue it after the seeds. Care not to schedule certain tasks to node2, just specific nontorch ones, if node2 cannot handle it". From revision 41 a campaign wave stage runs `tools/slurm_wave.py campaign` on `main` (ASS-013 section 41): the driver keeps its order, board and retire register, and the stage's tours run on the cluster, one Slurm job per seed group, node2 excluded (`--exclude` default `node2`; pass `--exclude ""` only for work without torch). Each group runs its node's pre-flight first (once per node and wave); a failed group is retried once, whole, on another node. Slurm commands and authoritative reads go through `skybot` over ssh (`main` has no Slurm client, and its NFS client can miss a file another node just wrote for up to a minute). Run folder: `/srv/openmc/skybot/runs/campaign/<stage id>/` (`dispatch.json`, `slurm/`, `progress/`, `preflight/`, `wave/`); the stage's own folder on `main` gets the results and `slurm_hosts.json`.
+
+- **Status of a running wave stage:** `slurm_wave.py status --root /srv/openmc/skybot/runs/campaign/<stage id>` on `skybot`, or the stage's `progress.txt`.
+- **Stopping:** `campaign_ctl.sh stop` (the driver's halt sends SIGTERM; the dispatcher cancels its Slurm jobs and records them `cancelled`; a start resumes and re-runs them without using their retry). Never `scancel` a campaign group by hand while its stage runs: the dispatcher would read it as a failure and retry it.
+- **Memory on `main`:** during a wave stage the campaign runs nothing else on `main`, so Slurm owns its memory (up to two groups). Ad hoc Slurm work beside a running campaign stage that is NOT a wave (a dry run, a test stage) still follows section 4's one-group rule.
+- **Not yet built:** GPU and real-time Doom stages as Slurm jobs (none is queued); stage-level parallelism (two independent stages at once).
+
+## 9. Related records
+
+[OPS-008](ops-008-host-access.md), [OPS-005](ops-005-operations.md), [ASS-013](../assurance/ass-013-unattended-test-campaign.md), [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md), [GOV-021](../governance/gov-021-learning-loop-repair-plan.md), [ASS-027](../assurance/ass-027-learning-ladder-protocol.md).
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ASS-037](../assurance/ass-037-default-path-audit-and-reference-test.md): Cold audit of the default path, and the reference test
+- [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [GOV-033](../governance/gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)
+<!-- backlinks:end -->

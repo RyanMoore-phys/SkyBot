@@ -128,6 +128,21 @@ def control(action, label, color, icon, title, body, done, x, y, w, h):
                 "elements": [], "sync": False}}
 
 
+def text_element(eid, title, tooltip, width=60):
+    return {"uid": f"el-{eid}", "id": eid, "title": title, "type": "string", "value": "", "section": "", "labelWidth": 14, "width": width,
+            "tooltip": tooltip, "unit": "", "hidden": False, "disabled": False, "showIf": ""}
+
+
+def register_form(action, label, color, icon, title, body, done, elements, x, y, w, h):
+    """ASS-013 section 39: retire / restore a task in the owner's register (scripts/campaign_control.py, tools/campaign_retire.py)."""
+    p = control(action, label, color, icon, title, body, done, x, y, w, h)
+    p["title"], p["transparent"] = title.rstrip("?"), False
+    p["options"]["elements"] = elements
+    p["options"]["layout"] = {"variant": "single", "padding": 10, "sections": []}
+    p["options"]["confirmModal"]["elementDisplayMode"] = "all"
+    return p
+
+
 def build():
     P = []
     green_red = [{"type": "value", "options": {"AVAILABLE": {"color": "green", "index": 0}, "UNAVAILABLE": {"color": "red", "index": 1},
@@ -214,6 +229,63 @@ def build():
             p["gridPos"]["y"] += 3
     for i, b in enumerate(BUTTONS):
         P.append(control(*b, x=4 * i, y=6, w=4, h=3))
+    # the owner's retire register (ASS-013 section 39), below everything else: denied tasks leave the queue, the tables above and
+    # every counter; the driver never starts them; nothing is deleted and Restore brings a task back
+    low = max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in P)
+    P.append(register_form(
+        "retire", "Retire", "#8F3BB8", "trash-alt", "Retire a task?",
+        "The task leaves the queue, the tables above and every counter, and the driver will never start it; tasks that can only "
+        "follow it go with it. Nothing is deleted: its records stay and Restore brings it back. A running task cannot be retired.",
+        "Retired. The board updates within a minute.",
+        [text_element("stage", "Task", "A task id, or a prefix ending in * to retire a whole family (for example cat_*)."),
+         text_element("reason", "Reason", "Why it is no longer relevant (kept in the register and the campaign log).", 100)],
+        0, low, 12, 8))
+    P.append(register_form(
+        "restore", "Restore", "#5794F2", "history", "Restore a retired task?",
+        "Takes the pattern out of the register: the task returns to the board as the driver classifies it, and can run again.",
+        "Restored. The board updates within a minute.",
+        [text_element("stage", "Pattern", "Exactly as it appears in the Retired tasks table's pattern column.")],
+        12, low, 12, 8))
+    P.append(table("Retired tasks", "SELECT id AS task, why AS reason, driver_status AS driver_record, est_text AS estimate, "
+                   "category FROM stages WHERE status = 'retired' ORDER BY plan_order", 0, low + 8, 24, 10, (),
+                   "Tasks the owner retired (and tasks that can only follow one). Not counted anywhere above; the driver never starts them.",
+                   [link("task", 260)]))
+    P.append(stat("Retired", "SELECT retired_stages AS tasks FROM meta", 0, low + 18, 4, 3,
+                  desc="Tasks in the owner's retire register, with the tasks that can only follow them. Not in any other counter."))
+    # OPS-012 section 7 (owner 2026-11-21: "show main's jobs as well as the jobs of any other skybot, node1, node2 job through a
+    # button like in node exporter that allows me to switch which system I am viewing"): a System menu and a section below the
+    # controls; everything from y = 9 down moves SYS_H rows
+    SYS_H = 14
+    for p in P:
+        if p["gridPos"]["y"] >= 9:
+            p["gridPos"]["y"] += SYS_H
+    y0 = 9
+    node = "FROM slurm_nodes WHERE node = '$system'"
+    P.append(stat("$system in Slurm", f"SELECT COALESCE((SELECT state {node}), 'not in Slurm') AS state", 0, y0, 4,
+                  desc="The machine's Slurm state (idle, mixed, allocated, drained, down). main shows 'not in Slurm' until it joins "
+                       "(OPS-012 section 5).",
+                  mappings=[{"type": "value", "options": {"idle": {"color": "green", "index": 0}, "mixed": {"color": "blue", "index": 1},
+                                                          "allocated": {"color": "blue", "index": 2}, "not in Slurm": {"color": "text", "index": 3}}}]))
+    P.append(stat("CPUs in use", f"SELECT cpus_alloc || ' / ' || cpus AS cpus {node}", 4, y0, 4, size=26,
+                  desc="CPUs Slurm has given to jobs on this machine, of its total."))
+    P.append(stat("Free memory", f"SELECT free_mem_mb AS mb {node}", 8, y0, 4, unit="decmbytes",
+                  desc="Memory free on the machine as Slurm last read it (everything on it, not only Slurm jobs)."))
+    P.append(stat("Slurm jobs running here", "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'", 12, y0, 4))
+    P.append(stat("Waiting in Slurm (any system)", "SELECT pending AS jobs FROM slurm_meta", 16, y0, 4,
+                  desc="Jobs Slurm has not placed yet (waiting for room or for a job they depend on)."))
+    P.append(stat("Slurm data as of (UTC)", "SELECT generated AS at FROM slurm_meta", 20, y0, 4, size=14,
+                  desc="The controller's last snapshot; it is taken every 2 minutes."))
+    states = {"RUNNING": "blue", "PENDING": "text", "COMPLETED": "green", "FAILED": "red", "CANCELLED": "orange", "TIMEOUT": "red",
+              "OUT_OF_MEMORY": "red", "NODE_FAIL": "red", "ENDED (not seen)": "text", "done": "green", "failed": "red", "running": "blue"}
+    P.append(table("Jobs on $system, newest first (Slurm jobs; on main also the campaign's tasks)",
+                   "SELECT start, \"end\", 'Slurm' AS kind, name AS job, state, cpus, mem, elapsed, jobid FROM slurm_jobs WHERE node = '$system' "
+                   "UNION ALL SELECT start, \"end\", 'campaign' AS kind, stage AS job, outcome AS state, NULL, NULL, duration_text, NULL FROM runs "
+                   "WHERE '$system' = 'main' ORDER BY start DESC LIMIT 300",
+                   0, y0 + 4, 16, 10, ["start", "end"],
+                   "Pick the machine in the System menu at the top. Slurm jobs are kept permanently on the monitor host; the campaign's "
+                   "tasks are the driver's runs on main.", [colored("state", states), width("kind", 90), width("jobid", 70)]))
+    P.append(table("Waiting in Slurm (any system)", "SELECT jobid, name AS job, cpus, mem, reason, submit FROM slurm_jobs WHERE state = 'PENDING' "
+                   "ORDER BY jobid", 16, y0 + 4, 8, 10, ["submit"], "Not yet on any machine; reason (Dependency), (Resources) or (Priority)."))
     _id[0] += 1
     P.append({"id": _id[0], "type": "text", "title": "Campaign controls", "gridPos": {"x": 12, "y": 6, "w": 12, "h": 3},
               "options": {"mode": "markdown", "content":
@@ -229,7 +301,10 @@ def build():
                                  "query": "SELECT id FROM (SELECT id, priority FROM stages WHERE priority IS NOT NULL OR status IN "
                                           "('blocked', 'waits for a person') UNION SELECT DISTINCT stage, NULL FROM runs WHERE stage NOT IN "
                                           "(SELECT id FROM stages WHERE priority IS NOT NULL)) ORDER BY COALESCE(priority, 100000), id",
-                                 "definition": "tasks", "current": {}, "sort": 0}]},
+                                 "definition": "tasks", "current": {}, "sort": 0},
+                                {"name": "system", "label": "System", "type": "custom", "query": "main,skybot,node1,node2",
+                                 "current": {"text": "main", "value": "main", "selected": True}, "includeAll": False, "multi": False,
+                                 "options": [{"text": h, "value": h, "selected": h == "main"} for h in ("main", "skybot", "node1", "node2")]}]},
         "annotations": {"list": []}, "panels": P}
 
 

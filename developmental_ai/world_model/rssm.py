@@ -298,6 +298,7 @@ class RSSM(nn.Module):
         )
         self.gru = nn.GRUCell(hidden_size, deterministic_size)
         self.gru_norm = nn.LayerNorm(deterministic_size)
+        self.ctx_proj = None                 # FIX-5 (world_model.context_infer, default off): built by enable_context
 
         # Knowledge conditioning projection (initialized lazily on first use)
         self._knowledge_proj: Optional[nn.Module] = None
@@ -324,6 +325,35 @@ class RSSM(nn.Module):
         # --- Categorical sampler for stochastic state ---
         self.categorical = StraightThroughCategorical(stochastic_size, stochastic_classes)
         self.experiment = None
+
+    def enable_context(self, dim: int = 16, rate: float = 0.2) -> None:
+        """FIX-5, a LEARNED CONTEXT (world_model.context_infer, default off). A slow state c, carried beside h and z:
+        c <- (1 - rate) c + rate tanh(W h). It scales and shifts the GRU input (FiLM, zero-initialised, so the model starts exactly
+        as without it) and learns only if telling situations apart helps prediction. Nothing names a game; c is not in
+        initial_state, so an episode start does not reset it and a context outlives a life."""
+        hid = self.gru.input_size
+        self.ctx_dim, self.ctx_rate = int(dim), float(rate)
+        self.ctx_proj = nn.Linear(self.deterministic_size, self.ctx_dim)
+        self.ctx_film = nn.Linear(self.ctx_dim, 2 * hid)
+        nn.init.zeros_(self.ctx_film.weight)
+        nn.init.zeros_(self.ctx_film.bias)
+
+    def _ctx_in(self, gru_input: torch.Tensor, prev_state: Dict[str, torch.Tensor]) -> torch.Tensor:
+        if self.ctx_proj is None:
+            return gru_input
+        c = prev_state.get("c")
+        if c is None:
+            c = gru_input.new_zeros(gru_input.shape[0], self.ctx_dim)
+        g, b = self.ctx_film(c).chunk(2, dim=-1)
+        return gru_input * (1.0 + g) + b
+
+    def _ctx_next(self, h: torch.Tensor, prev_state: Dict[str, torch.Tensor], out: Dict[str, torch.Tensor]) -> None:
+        if self.ctx_proj is None:
+            return
+        c = prev_state.get("c")
+        if c is None:
+            c = h.new_zeros(h.shape[0], self.ctx_dim)
+        out["c"] = (1.0 - self.ctx_rate) * c + self.ctx_rate * torch.tanh(self.ctx_proj(h))
 
     def initial_state(self, batch_size: int, device: torch.device) -> Dict[str, torch.Tensor]:
         """Create a blank initial state (all zeros) for the start of an episode."""
@@ -366,6 +396,7 @@ class RSSM(nn.Module):
             gru_input = self.gru_input_proj(self.film(action, prev_state["z"]))
         else:
             gru_input = self.gru_input_proj(torch.cat([prev_state["z"], action], dim=-1))
+        gru_input = self._ctx_in(gru_input, prev_state)          # FIX-5 (identity when off)
         h = self.gru_norm(self.gru(gru_input, prev_state["h"]))
         if self.experiment is not None:
             h = self.experiment.transition(self, prev_state, action, h)
@@ -391,6 +422,7 @@ class RSSM(nn.Module):
                 self.experiment.probe_h=h.detach()[:64]
 
         posterior_state = {"h": h, "z": posterior_z}
+        self._ctx_next(h, prev_state, posterior_state)            # FIX-5 (nothing when off)
         if _observed_at is not None:
             posterior_state['_observed_at']=torch.full((len(action),),_observed_at,device=action.device,dtype=torch.float64)
             posterior_state['elapsed']=self.experiment.elapsed
@@ -463,6 +495,7 @@ class RSSM(nn.Module):
             gru_input = self._knowledge_proj(full_input)
         else:
             gru_input = self.gru_input_proj(base_input)
+        gru_input = self._ctx_in(gru_input, prev_state)          # FIX-5 (identity when off)
 
         h = self.gru_norm(self.gru(gru_input, prev_state["h"]))
         if self.experiment is not None:
@@ -476,6 +509,7 @@ class RSSM(nn.Module):
             prior_z = self.categorical(prior_logits)
 
         result={"h": h, "z": prior_z}
+        self._ctx_next(h, prev_state, result)                     # FIX-5 (nothing when off)
         if self.experiment is not None and self.experiment.name=="elapsed_time" and 'elapsed' in prev_state:
             result['elapsed']=prev_state['elapsed']  # explicitly planned equal-duration continuation
         return result
@@ -608,8 +642,12 @@ class RSSM(nn.Module):
         return kl
 
     def prior_divergence(self, prior_logits: torch.Tensor,
-                         posterior_logits: torch.Tensor) -> torch.Tensor:
+                         posterior_logits: torch.Tensor,
+                         mask: Optional[torch.Tensor] = None) -> torch.Tensor:
         """UNCLAMPED KL(posterior || prior), posterior detached.
+
+        mask (GOV-025 MEM-1b, optional; (batch,), 1 = keep): the mean over kept rows only (0 when none is kept). None = the
+        plain mean, as before.
 
         WHY NOT compute_kl_loss FOR THE HORIZON TERM (2026-09-19). That
         method applies free nats of 0.1 to BOTH halves, so its value cannot
@@ -632,14 +670,39 @@ class RSSM(nn.Module):
                 prior_logits.view(b, self.stochastic_size, self.stochastic_classes))
             _pos = self.categorical.mixed_probs(
                 posterior_logits.view(b, self.stochastic_size, self.stochastic_classes)).detach()
-            return (_pos * (torch.log(_pos) - torch.log(_pri))).sum(-1).mean()
+            _kl = (_pos * (torch.log(_pos) - torch.log(_pri))).sum(-1)
+            return _kl.mean() if mask is None else _masked_rows_mean(_kl, mask)
         pri = F.log_softmax(
             prior_logits.view(b, self.stochastic_size, self.stochastic_classes),
             dim=-1)
         post = F.softmax(
             posterior_logits.view(b, self.stochastic_size,
                                   self.stochastic_classes), dim=-1).detach()
-        return (post * (torch.log(post + 1e-8) - pri)).sum(-1).mean()
+        _kl = (post * (torch.log(post + 1e-8) - pri)).sum(-1)
+        return _kl.mean() if mask is None else _masked_rows_mean(_kl, mask)
+
+
+def _masked_rows_mean(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """GOV-025 MEM-1b: the mean of x (rows first) over the rows whose mask is 1; exactly 0 (with a graph) when none is."""
+    m = mask.reshape(-1).to(x.dtype)
+    per_row = x.reshape(x.shape[0], -1).mean(dim=1)
+    return (per_row * m).sum() / m.sum().clamp(min=1.0)
+
+
+def _episode_starts(continues: torch.Tensor) -> torch.Tensor:
+    """GOV-025 MEM-1b: (batch, seq_len) float, 1 where row t starts a new episode inside the window, i.e. the previous row
+    ended one (continues[t-1] < 0.5, the replay's own done flag). Row 0 is always 0: every window starts from the initial
+    state already."""
+    first = torch.zeros_like(continues, dtype=torch.float32)
+    if continues.shape[1] > 1:
+        first[:, 1:] = (continues[:, :-1] < 0.5).to(torch.float32)
+    return first
+
+
+def _pairs_within_episode(is_first: torch.Tensor, k: int) -> torch.Tensor:
+    """GOV-025 MEM-1b: (batch, seq_len - k), 1 where frames t and t + k belong to one episode (no episode start in (t, t+k])."""
+    c = torch.cumsum(is_first, dim=1)
+    return ((c[:, k:] - c[:, :-k]) < 0.5).to(torch.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -1416,6 +1479,104 @@ class WorldModel(nn.Module):
     # until the first step. Plain floats only.
     last_step_stats = None
     _stats_logits = None
+    # GOV-025 MEM-1b (owner decision M5, 2026-11-08; world_model.cross_episode_windows, default OFF). A class attribute, so a
+    # model built by growth, loaded from a checkpoint or deep-copied for the async trainer is off unless the loop turns it on
+    # with set_cross_episode(). See compute_loss for what it changes.
+    cross_episode = False
+
+    # GOV-030 AF-17 (world_model.carry_across_death, default OFF): see set_carry_across_death.
+    carry_across_death = False
+
+    def set_terminal_step(self, on: bool) -> None:
+        """RF-0 AU-03 (ASS-037 section 2.4; reward_fixes.terminal_training, default off = never called).
+
+        THE DEFECT: under causal alignment row t's state predicts the continue and reward of ARRIVING at o_t, so the targets
+        are shifted right by one and the last row's are dropped. The sampler admits a done only on a window's LAST row
+        (anything earlier would splice two lives), and no terminal frame is stored (the next row is the respawn). So the
+        continue head never sees a 0 target (0 of 24,000 windows, even at terminal_fraction 1.0) and the death step's reward
+        is never a target either: dreams, life value and fear all read a head that can only say "continue".
+
+        THE FIX: for every window whose last row is a done, one PRIOR step from that row's state under that row's (executed)
+        action -- exactly the latent a dream reaches when it imagines that action -- is scored by the continue head against
+        0 and by the reward head against the last row's reward. The inputs are detached, so only the two heads learn from it
+        (the dynamics, encoder and posterior are untouched). The terms join the existing averages with the same class
+        balancing (the done weight, capped at 50, as the continue loss uses). `terminal_stats` is the effect counter."""
+        self.rf0_terminal_step = bool(on)
+        self.terminal_stats = {"windows": 0, "terminal": 0, "trained": 0, "errors": 0, "cont_logit_sum": 0.0}
+
+    def _rf0_terminal_step(self, states, actions, cont_last, rew_last, continue_ce, step_valid, rw_elem,
+                           reward_per_elem, continue_loss, reward_loss):
+        """RF-0 AU-03: see set_terminal_step. Returns (continue_loss, reward_loss) with the terminal step folded in."""
+        st = self.terminal_stats
+        dmask = cont_last.reshape(-1) < 0.5
+        st["windows"] += int(dmask.numel())
+        n_t = int(dmask.sum().item())
+        st["terminal"] += n_t
+        if n_t == 0:
+            return continue_loss, reward_loss
+        try:
+            idx = dmask.nonzero(as_tuple=False).reshape(-1)
+            prev = {"h": states["h"][idx, -1].detach(), "z": states["z"][idx, -1].detach()}
+            with torch.no_grad():
+                nxt = self.rssm.imagine_step(prev, actions[idx, -1].to(prev["z"].dtype))
+            lat = torch.cat([nxt["h"], nxt["z"]], dim=-1).detach()
+            # continue: target 0, weighted like the rare class of the main loss
+            c_logit = self.continue_predictor(lat).reshape(-1, 1)
+            c_ce = F.binary_cross_entropy_with_logits(c_logit, torch.zeros_like(c_logit), reduction="none")
+            m = (step_valid.unsqueeze(-1) if step_valid is not None else torch.ones_like(continue_ce))
+            n_main = m.sum()
+            w_t = (n_main / float(n_t)).clamp(max=50.0)
+            continue_loss = ((continue_ce * m).sum() + w_t * c_ce.sum()) / (n_main + float(n_t)).clamp(min=1e-8)
+            # reward: the death step's reward, two-hot like every other reward target, weight 1 per element
+            r_logp = F.log_softmax(self.reward_predictor(lat), dim=-1)
+            r_tgt = twohot_encode(symlog(rew_last[idx].reshape(-1)), self.reward_bins)
+            r_ce = -(r_tgt * r_logp).sum(dim=-1)
+            with torch.autocast("cuda", enabled=False):
+                reward_loss = ((rw_elem.float() * reward_per_elem.float()).sum() + r_ce.float().sum()) / (
+                    rw_elem.float().sum() + float(n_t)).clamp(min=1e-8)
+            st["trained"] += n_t
+            st["cont_logit_sum"] += float(c_logit.detach().sum().item())
+        except Exception:          # counted, never fatal: a failed extra term leaves the ordinary losses as they were
+            st["errors"] += 1
+            import logging
+            logging.getLogger(__name__).exception("RF-0 terminal step failed")
+        return continue_loss, reward_loss
+
+    def set_carry_across_death(self, on: bool) -> None:
+        """AF-17, WORKING MEMORY ACROSS DEATH (ADR-012 B1). Training windows that cross a death are sampled (the loop passes
+        cross_episode to the sampler) and the model trains THROUGH the death: no reset of h, z or the carried action and no
+        mask at the boundary, so the death and the respawn are a transition like any other, exactly as the acting loop now
+        keeps h and z at a death. Refused together with MEM-1b's cross_episode_windows, whose rule is the opposite (reset and
+        mask at every episode start): one arm cannot both reset and carry."""
+        on = bool(on)
+        if on and self.cross_episode:
+            raise ValueError("world_model.carry_across_death and cross_episode_windows are not combined in one arm: one carries "
+                             "the state through a death, the other resets it there (GOV-030 AF-17)")
+        self.carry_across_death = on
+        self.carry_stats = {"windows": 0, "crossing": 0}
+
+    def set_cross_episode(self, on: bool) -> None:
+        """MEM-1b: train on windows that cross an episode end, resetting the recurrent state at the boundary (DreamerV3's
+        is_first). The boundary is read from each window's own `continues` column (done at t => row t+1 starts an episode),
+        so no game label is involved. The four cross-step terms of this model are masked pair by pair (flow warp, residual
+        weights, inverse dynamics, the k-step horizons); packages whose own losses span steps and have not been given that
+        mask are refused here, at build time, with the combination named (a configuration error, not a runtime latch)."""
+        on = bool(on)
+        if on and self.carry_across_death:          # GOV-030 AF-17: refused in this order too (cold review 2026-11-18)
+            raise ValueError("world_model.carry_across_death and cross_episode_windows are not combined in one arm: one carries "
+                             "the state through a death, the other resets it there (GOV-030 AF-17)")
+        if on:
+            g = lambda name: getattr(self, name, None) is not None  # noqa: E731 - some packages are absent in older trees
+            # GOV-029 PR-5 / GOV-030 step 0.7 (2026-11-11): slots and object dynamics now reset at an episode start and mask every
+            # pair that straddles it (the slot loop and ObjectDynamics.loss below), so they are no longer refused here.
+            clash = [n for n, v in (("latent_target", g("latent_target")), ("anchored_cycle", g("anchored_cycle")),
+                                    ("confidence", g("confidence")), ("representation", g("repr_aux")),
+                                    ("core: pc", type(self.rssm) is not RSSM or bool(getattr(self.rssm, "hebbian", False))),
+                                    ("experimental", self.rssm.experiment is not None)) if v]
+            if clash:
+                raise ValueError("world_model.cross_episode_windows is not combined with %s in one arm: their losses span steps "
+                                 "and are not masked at an episode start (GOV-025 section 13)" % ", ".join(clash))
+        self.cross_episode = on
 
     def __init__(
         self,
@@ -1459,6 +1620,16 @@ class WorldModel(nn.Module):
         slot_dim: int = 64,
         slot_iters: int = 3,
         slot_weight: float = 1.0,
+        # GOV-026 OC-2 / GOV-030 step 0.7: "none" = slots start free (today); "mover" = one slot seeded at the peak of the mover
+        # residual (where the frame changed in a way the agent's own action does not explain), at frame 0 of each window and at
+        # each episode start inside it (PR-5). Where nothing moved, the slots start free as before.
+        slot_seed: str = "none",
+        # GOV-019 WP-24 / GOV-030 step 0.6: learned per-pixel precision. None / enabled false = plain MSE (today). On: a second
+        # decoder predicts log sigma^2 per pixel, bounded to [vmin, vmax]; the TRAINING reconstruction term becomes the beta-NLL
+        # (Seitzer et al. 2022). losses["reconstruction"] stays the plain MSE so every threshold and report reads the same number.
+        precision: Optional[dict] = None,
+        # GOV-026 OC-1 (object_dynamics.py): object-centric dynamics alongside the latent. None / enabled false = no module.
+        object_dynamics: Optional[dict] = None,
         proprio_dim: int = 0,
         sensor_image_specs: Optional[list] = None,
         sensor_feature_dim: int = 64,
@@ -1509,6 +1680,11 @@ class WorldModel(nn.Module):
         # reads them); modes ens | err | both; None / off = the model before WP-28 (no module, no keys). See world_model/confidence.py.
         confidence: Optional[dict] = None,
         experimental: Optional[dict] = None,
+        # GOV-024 item 5: keeping the whole world model able to learn (l2_init | shrink_perturb). None / mode off = the model
+        # before this work (no module, no keys). See world_model/plasticity_keep.py.
+        plasticity_keep: Optional[dict] = None,
+        # FIX-5 (world_model.context_infer): {"dim": 16, "rate": 0.2}; None = off
+        context_infer: Optional[dict] = None,
     ):
         super().__init__()
         # EVERY CONSTRUCTOR ARGUMENT, as given (2026-10-17, stage D). The
@@ -1611,6 +1787,19 @@ class WorldModel(nn.Module):
             )
         else:
             self.decoder = ObservationDecoder(self.rssm.latent_dim, obs_dim, hidden_dim)
+        _pc = dict(precision or {})
+        self.precision_head = None
+        self.precision_cfg = None
+        if bool(_pc.get("enabled", False)):
+            if not pixel_obs:
+                raise ValueError("world_model.precision needs pixel observations")
+            self.precision_cfg = {"beta": float(_pc.get("beta", 0.5)), "vmin": float(_pc.get("vmin", -6.0)),
+                                  "vmax": float(_pc.get("vmax", 2.0))}
+            if not self.precision_cfg["vmin"] < self.precision_cfg["vmax"]:
+                raise ValueError("world_model.precision: vmin must be below vmax")
+            # fork_rng: its initialisation must not shift the random stream the later modules start from (as OC-1)
+            with torch.random.fork_rng(devices=[]):
+                self.precision_head = CNNDecoder(self.rssm.latent_dim, image_channels, hidden_dim, image_size, min_grid=min_grid)
 
         self.reward_predictor = RewardPredictor(
             self.rssm.latent_dim, hidden_dim, num_bins=TWOHOT_BINS)
@@ -1739,6 +1928,10 @@ class WorldModel(nn.Module):
         self.num_slots = int(num_slots)
         self.slot_weight = float(slot_weight)
         self.slot_module = None
+        if str(slot_seed) not in ("none", "mover"):
+            raise ValueError(f"slots.seed must be 'none' or 'mover', got {slot_seed!r}")
+        self.slot_seed = str(slot_seed)
+        self.slot_seed_stats = {"asked": 0, "seeded": 0}       # effect counter (change-preflight rule 3)
         if self.slots_enabled:
             from developmental_ai.slots import SAViSlots
             self.slot_module = SAViSlots(
@@ -1746,6 +1939,19 @@ class WorldModel(nn.Module):
                 num_slots=num_slots, slot_dim=slot_dim, iters=slot_iters,
                 grid=self.encoder.grid, flow_size=flow_size,
                 max_flow=0.5)
+        # GOV-026 OC-1: slots predicted forward from (slots, h, action). Refuses to build without slots: never a silent no-op.
+        from . import object_dynamics as _od
+        _od_cfg = _od.parse(object_dynamics)
+        self.object_dynamics = None
+        if _od_cfg is not None:
+            if not self.slots_enabled:
+                raise ValueError("world_model.object_dynamics needs slots.enabled, the flow head and pixel observations")
+            # fork_rng: its initialisation must not shift the random stream every later module is initialised from, or the
+            # rest of the model would start from different weights with the switch on (contract C of its suite)
+            with torch.random.fork_rng(devices=[]):
+                self.object_dynamics = _od.ObjectDynamics(slot_dim=slot_dim, deter_dim=self.rssm.deterministic_size,
+                                                          action_dim=action_dim,
+                                                          **{k: v for k, v in _od_cfg.items() if k != "enabled"})
         self.flow_head = (
             FlowHead(self.rssm.latent_dim, action_dim, out_size=flow_size,
                      hidden_dim=hidden_dim, film_conditioning=film_conditioning,
@@ -1835,6 +2041,11 @@ class WorldModel(nn.Module):
                                                      stochastic_size, stochastic_classes, _ex["blocks"])
                 self.rssm.experiment = Experiment(_ex,self.rssm,self.rssm.obs_dim)
 
+        if context_infer:                                   # FIX-5: built BEFORE the optimizer, so its weights train
+            self.rssm.enable_context(int(context_infer.get("dim", 16)), float(context_infer.get("rate", 0.2)))
+        # FIX-1 and FIX-3 (world_model.recon_balance, world_model.slow_teacher): attributes the loop sets; off here
+        self.recon_balance = False
+        self.slow_teacher = None
         # Optimizer for all world model parameters (includes inverse head if present)
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         # FUSED ADAM (2026-10-17, measured on main's RTX 5050, live size, batch
@@ -1846,6 +2057,15 @@ class WorldModel(nn.Module):
         # every Mac test — is byte-identical. (torch.compile and CUDA graphs
         # were SLOWER here: 0.242 s/step, compile +1.9 GB.)
         self._want_fused = bool(fused_adam)
+
+        # GOV-024 item 5 (plasticity_keep.py): built LAST, so theta0 is every learner parameter as constructed.
+        from . import plasticity_keep as _pk
+        _pk_cfg = _pk.parse(plasticity_keep)
+        self.plasticity_keep = None
+        if _pk_cfg is not None:
+            if _ex is not None:
+                raise ValueError("world_model.plasticity_keep is not combined with an experimental package in one arm (ADR-009 3)")
+            self.plasticity_keep = _pk.PlasticityKeep(self, _pk_cfg)
 
     def _reward_symlog(self, latent: torch.Tensor) -> torch.Tensor:
         """Expected reward in SYMLOG space from the twohot head. (...,)."""
@@ -2159,9 +2379,14 @@ class WorldModel(nn.Module):
         proprio: Optional[torch.Tensor] = None,
         return_maps: bool = False,
         elapsed: Optional[torch.Tensor] = None,
+        is_first: Optional[torch.Tensor] = None,
     ) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor]]:
         """
         Process a sequence of real experience through the world model.
+
+        is_first (GOV-025 MEM-1b, optional; (batch, seq_len), 1 where row t starts a new episode): at such a t > 0 the
+        recurrent state is reset to the initial state and the action carried into it (the previous episode's last action)
+        is zeroed, exactly as at t = 0. None (every caller before MEM-1b) = the loop below is unchanged.
 
         Args:
             observations: (batch, seq_len, obs_dim) — real observations
@@ -2223,7 +2448,16 @@ class WorldModel(nn.Module):
                 ex.elapsed = (elapsed[:,0]*0 if t==0 else elapsed[:,t-1])
             if ex is not None and ex.name == "burn_in" and t == ex.cfg["burn_in"]:
                 state = {k:v.detach() for k,v in state.items()}
-            state, info = self.rssm.observe_step(state, actions[:, t], encoded[:, t])
+            a_t = actions[:, t]
+            if is_first is not None and t > 0:
+                # MEM-1b: a blend, not a branch, so rows that do not start an episode keep their values exactly (x*1 + 0*0)
+                m = is_first[:, t].to(encoded.dtype).unsqueeze(-1)
+                if bool((m > 0).any()):
+                    init = self.rssm.initial_state(batch_size, device)
+                    state = {k: (v * (1.0 - m.to(v.dtype)) + init[k] * m.to(v.dtype)) if k in init and v.dim() == 2 else v
+                             for k, v in state.items()}
+                    a_t = a_t * (1.0 - m.to(a_t.dtype))
+            state, info = self.rssm.observe_step(state, a_t, encoded[:, t])
             all_h.append(state["h"])
             all_z.append(state["z"])
             all_prior_logits.append(info["prior_logits"])
@@ -2302,6 +2536,45 @@ class WorldModel(nn.Module):
             "continues": torch.stack(continues, dim=1),
         }
 
+    def fresh_both_ways(self, observations, actions, rewards, continues, proprio=None, elapsed=None):
+        """GOV-029 IP-1 (ASS-033 A-01): the held-out reading scored BOTH ways on one batch, in any arm. MEASUREMENT ONLY.
+
+        The live `fresh=` follows the training flag: a MEM-1b arm resets h, z and the carried action at episode starts
+        inside the window and a control arm rolls through them, so the two arms were scored by different instruments
+        (and z_info never reset in either). This returns the reconstruction loss and z-info with the reset
+        (`reset`, `z_reset`) and without it (`roll`, `z_roll`), whatever `cross_episode` is, plus `starts` (episode
+        starts inside the windows; 0 = both ways are the same pass, computed once) and `windows`.
+
+        No gradient; the RNG is forked so training's random stream is untouched (GOV-019 11i); the two cached
+        attributes a compute_loss call overwrites are restored. Other side effects of a no-grad compute_loss are those
+        of today's `fresh=` reading. A package that cannot take a reset raises; the caller prints "unavailable".
+        """
+        xf = _episode_starts(continues)
+        starts = int((xf > 0).sum())
+        S, C = self.rssm.stochastic_size, self.rssm.stochastic_classes
+        _lsm = torch.nn.functional.log_softmax
+        _saved = (getattr(self, "_stats_logits", None), getattr(self, "_experimental_objectives", None))
+        _dev = observations.device
+        _devs = [(_dev.index if _dev.index is not None else torch.cuda.current_device())] if _dev.type == "cuda" else []
+
+        def _one(reset):
+            L = self.compute_loss(observations, actions, rewards, continues, proprio=proprio, elapsed=elapsed,
+                                  episode_reset=reset)
+            _, infos = self.observe_sequence(observations, actions, proprio, elapsed=elapsed,
+                                             is_first=(xf if reset else None))
+            pri = _lsm(infos["prior_logits"].reshape(-1, S, C).float(), -1)
+            post = _lsm(infos["posterior_logits"].reshape(-1, S, C).float(), -1)
+            return float(L["reconstruction"]), float((post.exp() * (post - pri)).sum(-1).sum(-1).mean())
+
+        try:
+            with torch.no_grad(), torch.random.fork_rng(devices=_devs):
+                roll, z_roll = _one(False)
+                reset, z_reset = _one(True) if starts > 0 else (roll, z_roll)
+        finally:
+            self._stats_logits, self._experimental_objectives = _saved
+        return {"reset": reset, "roll": roll, "z_reset": z_reset, "z_roll": z_roll,
+                "starts": starts, "windows": int(observations.shape[0])}
+
     def compute_loss(
         self,
         observations: torch.Tensor,
@@ -2312,6 +2585,7 @@ class WorldModel(nn.Module):
         return_per_sample: bool = False,
         proprio: Optional[torch.Tensor] = None,
         elapsed: Optional[torch.Tensor] = None,
+        episode_reset: Optional[bool] = None,
     ):
         """
         Compute all world model training losses.
@@ -2336,9 +2610,26 @@ class WorldModel(nn.Module):
         _collect = (getattr(self.rssm, "hebbian", False) and self.training and torch.is_grad_enabled())
         if _collect:
             self.rssm.begin_collect()          # WP-20: remember the steps the local update will learn from
+        # ---- GOV-025 MEM-1b, WINDOWS ACROSS EPISODE ENDS (owner decision M5, 2026-11-08; default OFF) ----
+        # Measured cause (GOV-025 section 10): a window with an episode end before its last step is never sampled, so a game
+        # whose episodes are shorter than seq_len (FrozenLake: median 7 to 9 steps against 32) is almost never trained on once
+        # any long-episode data is present (0.7 % of batches). With cross_episode on, such windows are sampled and the state is
+        # reset where a new episode starts (read from the window's own done flags), and every term that pairs step t with a
+        # later step is masked where the pair straddles that start. Off: xf is None and nothing below changes.
+        xf = None
+        # GOV-029 IP-1 (ASS-033 A-01): episode_reset None = follow the training flag (training byte-identical);
+        # True / False = the caller's choice, used only by the no-grad measurement fresh_both_ways().
+        if (self.cross_episode if episode_reset is None else bool(episode_reset)):
+            xf = _episode_starts(continues)
+            if not bool((xf > 0).any()):
+                xf = None
+        if self.carry_across_death and episode_reset is None and torch.is_grad_enabled():   # GOV-030 AF-17: TRAINING windows through a death
+            _cs = self.carry_stats
+            _cs["windows"] += int(continues.shape[0])
+            _cs["crossing"] += int((continues[:, :-1] < 0.5).any(dim=1).sum().item())
         states, infos = self.observe_sequence(
             observations, actions, proprio,
-            return_maps=self.slots_enabled, elapsed=elapsed)
+            return_maps=self.slots_enabled, elapsed=elapsed, is_first=xf)
         if _collect:
             self.rssm.end_collect()
 
@@ -2370,6 +2661,11 @@ class WorldModel(nn.Module):
         # ARRIVING at o_t — i.e. r_{t-1}, continue_{t-1}. Index 0 has no predecessor
         # action and is masked out of the reward/continue losses. Recon (state_t ->
         # o_t) and KL are unchanged.
+        # RF-0 AU-03 (reward_fixes.terminal_training, default off): the last row's continue and reward, BEFORE the shift
+        # below drops them (see the terminal step after the continue loss).
+        _rf_term = bool(getattr(self, "rf0_terminal_step", False)) and self.action_shift
+        if _rf_term:
+            _rf_cont_last, _rf_rew_last = continues[:, -1], rewards[:, -1]
         if self.action_shift:
             rewards = torch.cat([rewards[:, :1] * 0.0, rewards[:, :-1]], dim=1)
             continues = torch.cat([continues[:, :1] * 0.0 + 1.0, continues[:, :-1]], dim=1)
@@ -2377,6 +2673,10 @@ class WorldModel(nn.Module):
             step_valid[:, 0] = 0.0                                   # (B, L)
         else:
             step_valid = None
+        if xf is not None:
+            # MEM-1b: arriving at an episode's first frame is not a transition the model can predict (the reset, like row 0),
+            # so the reward and continue targets there are masked exactly as row 0's are.
+            step_valid = (torch.ones_like(rewards) if step_valid is None else step_valid) * (1.0 - xf.to(rewards.dtype))
 
         # 0. PERSPECTIVE FROM MOTION — the action-conditioned warp.
         #
@@ -2421,6 +2721,8 @@ class WorldModel(nn.Module):
                 lat_k = latents[:, :seq_len - k].reshape(-1, latents.shape[-1])
                 act_k = (acts_cum[:, k:seq_len] - acts_cum[:, :seq_len - k]
                          ).reshape(-1, actions.shape[-1])
+                # MEM-1b: 1 per (t, t+k) pair inside one episode; a pair across a start is not motion and is not charged
+                pv_k = None if xf is None else _pairs_within_episode(xf, k).reshape(-1)
                 ego_k = None
                 if pp is not None:
                     ego_k = ego_from_proprio(
@@ -2474,10 +2776,14 @@ class WorldModel(nn.Module):
                         # visible in telemetry rather than silent. Setting
                         # flow_automask=false restores the unmasked loss.
                         keep = (warp_err <= id_err + 1e-6).to(warp_err.dtype)
+                        if pv_k is not None:
+                            keep = keep * pv_k.to(keep.dtype).view(-1, *([1] * (keep.dim() - 1)))
                         mask_keep += float(keep.sum().detach())
                         mask_total += float(keep.numel())
                         term = ((warp_err * keep).sum()
                                 / keep.sum().clamp(min=1.0))
+                    elif pv_k is not None:
+                        term = _masked_rows_mean(warp_err, pv_k)
                     else:
                         term = warp_err.mean()
                     flow_loss = flow_loss + term
@@ -2487,8 +2793,13 @@ class WorldModel(nn.Module):
                         tgt_s = (tgt if tgt.shape[-1] == flow_k.shape[-1] else
                                  F.interpolate(tgt, size=flow_k.shape[-2:],
                                                mode="area"))
-                        flow_smooth_loss = flow_smooth_loss + \
-                            edge_aware_smoothness(flow_k, tgt_s)
+                        if pv_k is not None:      # MEM-1b: the field predicted for a pair across a start is not charged
+                            _ok = pv_k > 0.5
+                            if bool(_ok.any()):
+                                flow_smooth_loss = flow_smooth_loss + edge_aware_smoothness(flow_k[_ok], tgt_s[_ok])
+                        else:
+                            flow_smooth_loss = flow_smooth_loss + \
+                                edge_aware_smoothness(flow_k, tgt_s)
                     # THE RESIDUAL MAP IS STRIDE 1, FINEST SCALE, ALWAYS.
                     # It weights RECONSTRUCTION, which is a per-frame loss, so
                     # it has to describe adjacent frames at full resolution —
@@ -2497,6 +2808,8 @@ class WorldModel(nn.Module):
                     if k == 1 and sc == self.flow_scales[0]:
                         resid_map = warp_err.detach().view(
                             batch_size, seq_len - 1, 1, ps, ps)
+                        if pv_k is not None:      # MEM-1b: no residual across a start, so the weight there is the plain 1
+                            resid_map = resid_map * pv_k.to(resid_map.dtype).view(batch_size, seq_len - 1, 1, 1, 1)
 
             if n_terms:
                 flow_loss = flow_loss / n_terms
@@ -2540,6 +2853,7 @@ class WorldModel(nn.Module):
         # never recover), and the batch mean is divided out so lambda changes
         # the DISTRIBUTION of reconstruction effort, not its total magnitude
         # (otherwise lambda would silently double as a learning-rate knob).
+        _rw = None                                  # GOV-019 WP-24: the residual weighting, if any, for the NLL below
         if (self.recon_residual_lambda > 0.0 and resid_map is not None
                 and self.pixel_obs):
             r = resid_map
@@ -2578,14 +2892,49 @@ class WorldModel(nn.Module):
             # The reduction below takes the mean over every non-batch dim, so
             # the extra channel axis here needs no reshape back.
             _w = wmap.reshape(batch_size, seq_len, 1, -1)
+            _rw = _w / wmap.mean()                  # kept for WP-24: the NLL gets the same residual weighting
             recon_per_elem = recon_per_elem.view(
                 batch_size, seq_len, self.image_channels, -1
-            ) * (_w / wmap.mean())
+            ) * _rw
         per_seq_recon = recon_per_elem.mean(dim=tuple(range(1, recon_per_elem.dim())))
         if w is not None:
             recon_loss = (w * per_seq_recon).sum() / (w.sum() + 1e-8)
         else:
             recon_loss = per_seq_recon.mean()
+        recon_train, _prec_metrics = recon_loss, {}
+        _bal = None
+        if getattr(self, "recon_balance", False):
+            # FIX-1, PER-WINDOW BALANCE (world_model.recon_balance, default off): each window's reconstruction error is divided by
+            # that window's own pixel variance (+ 10 % of the batch mean, so a near-blank window cannot explode), the weights
+            # renormalised to mean 1. A visually busy game no longer outweighs a quiet one; no game label is used.
+            _counting = torch.is_grad_enabled()          # count training calls only, not held-out readings (ASS-035 5a item 4)
+            with torch.no_grad():
+                _v = recon_target.float().reshape(batch_size, -1).var(dim=1)
+                _bal = 1.0 / (_v + 0.1 * _v.mean() + 1e-8)
+                _bal = _bal / _bal.mean()
+                if _counting:
+                    _st = getattr(self, "recon_balance_stats", None) or {"calls": 0, "w_min": 1e9, "w_max": 0.0}
+                    _st["calls"] += 1
+                    _st["w_min"] = min(_st["w_min"], float(_bal.min()))
+                    _st["w_max"] = max(_st["w_max"], float(_bal.max()))
+                    self.recon_balance_stats = _st
+            _ps = per_seq_recon * _bal.to(per_seq_recon.dtype)
+            recon_train = ((w * _ps).sum() / (w.sum() + 1e-8)) if w is not None else _ps.mean()
+        if self.precision_head is not None:
+            # GOV-019 WP-24: beta-NLL with a learned, bounded log-variance per pixel; the squared-error gradient is scaled by
+            # sg[sigma^2]^beta so a high-variance pixel is neither ignored nor allowed to dominate (Seitzer et al. 2022)
+            pc = self.precision_cfg
+            v = pc["vmin"] + (pc["vmax"] - pc["vmin"]) * torch.sigmoid(
+                self.precision_head(_dec_in).view(batch_size, seq_len, -1).float())
+            err2 = (pred_obs.float() - recon_target.float()) ** 2
+            nll = (err2 / (2.0 * v.exp()) + 0.5 * v) * v.exp().detach() ** pc["beta"]
+            if _rw is not None:
+                nll = nll.view(batch_size, seq_len, self.image_channels, -1) * _rw
+            per_seq_nll = nll.mean(dim=tuple(range(1, nll.dim())))
+            if _bal is not None:
+                per_seq_nll = per_seq_nll * _bal.to(per_seq_nll.dtype)
+            recon_train = ((w * per_seq_nll).sum() / (w.sum() + 1e-8)) if w is not None else per_seq_nll.mean()
+            _prec_metrics = {"precision_nll": recon_train.detach(), "precision_logvar": v.detach().mean()}
 
         # 2. KL divergence loss: how surprised was the model?
         # ---- fp32 ISLAND (2026-09-24) -------------------------------------
@@ -2686,6 +3035,10 @@ class WorldModel(nn.Module):
             continue_loss = (continue_ce * m).sum() / m.sum().clamp(min=1e-8)
         else:
             continue_loss = continue_ce.mean()
+        if _rf_term:
+            continue_loss, reward_loss = self._rf0_terminal_step(
+                states, actions, _rf_cont_last, _rf_rew_last, continue_ce, step_valid, rw_elem, reward_per_elem,
+                continue_loss, reward_loss)
 
         # 5. Inverse dynamics loss: from consecutive latents, predict the action.
         #    This forces the RSSM transition to encode action-distinguishable
@@ -2706,7 +3059,15 @@ class WorldModel(nn.Module):
                 actions[:, :-1] if self.action_shift else actions[:, 1:]
             )                                                     # (B, L-1, A)
             true_actions_flat = true_actions.reshape(-1, self.action_dim)
-            if self.inverse_head.discrete:
+            if xf is not None:
+                # MEM-1b: the pair (t, t+1) across an episode start carries no action (the reset did it); masked
+                _pv1 = _pairs_within_episode(xf, 1).reshape(-1)
+                if self.inverse_head.discrete:
+                    _inv = F.cross_entropy(pred_action, true_actions_flat.argmax(dim=-1), reduction="none")
+                else:
+                    _inv = F.mse_loss(pred_action, true_actions_flat, reduction="none")
+                inverse_loss = _masked_rows_mean(_inv.reshape(_inv.shape[0], -1), _pv1)
+            elif self.inverse_head.discrete:
                 inverse_loss = F.cross_entropy(
                     pred_action, true_actions_flat.argmax(dim=-1))
             else:
@@ -2721,6 +3082,7 @@ class WorldModel(nn.Module):
         # its region by explaining the motion in it, which is the only kind
         # of objectness this project permits.
         slot_loss = observations.new_zeros(())
+        od_loss, od_metrics, _od_slots, _od_attn = None, {}, [], None     # GOV-026 OC-1
         if (self.slots_enabled and self.slot_module is not None
                 and seq_len >= 2 and infos.get("feature_map") is not None):
             fm = infos["feature_map"]
@@ -2730,11 +3092,44 @@ class WorldModel(nn.Module):
             imgs_s = self.as_images(observations).view(
                 batch_size, seq_len, self.image_channels,
                 self.image_size, self.image_size)
-            st = self.slot_module.initial(fm[:, 0])
+            def _seed_state(t):
+                """GOV-026 OC-2: the slots' starting state at row t; with seed 'mover', slot 0 starts at the mover peak."""
+                st0 = self.slot_module.initial(fm[:, t])
+                if self.slot_seed != "mover" or t + 1 >= seq_len:
+                    return st0
+                _a = actions[:, t] if self.action_shift else actions[:, t + 1]
+                with torch.no_grad():
+                    _, pm = self.flow_residual(observations[:, t], observations[:, t + 1], latents[:, t].detach(), _a,
+                                               return_map=True)
+                pk = pm.flatten(1).max(1)
+                has = pk.values > 0
+                self.slot_seed_stats["asked"] += int(has.numel())
+                self.slot_seed_stats["seeded"] += int(has.sum())
+                if not bool(has.any()):
+                    return st0
+                g = pm.shape[-1]
+                iy, ix = (pk.indices // g).to(fm.dtype), (pk.indices % g).to(fm.dtype)
+                xy = torch.stack([(ix + 0.5) / g * 2.0 - 1.0, (iy + 0.5) / g * 2.0 - 1.0], dim=-1).unsqueeze(1)
+                sth = self.slot_module.initial(fm[:, t], hints=xy)
+                m = has.view(-1, 1, 1).to(st0["slots"].dtype)
+                return {"slots": m * sth["slots"] + (1.0 - m) * st0["slots"],
+                        "identity": m * sth["identity"] + (1.0 - m) * st0["identity"]}
+
+            st = _seed_state(0)
             n_s = 0
             for t in range(seq_len - 1):
+                if xf is not None and t > 0:
+                    # GOV-029 PR-5: a row that starts an episode starts its slots afresh, as frame 0 does (no carry from a dead life)
+                    _m0 = xf[:, t].view(-1, 1, 1).to(st["slots"].dtype)
+                    if bool((_m0 > 0).any()):
+                        _s0 = _seed_state(t)
+                        st = {"slots": _m0 * _s0["slots"] + (1.0 - _m0) * st["slots"],
+                              "identity": _m0 * _s0["identity"] + (1.0 - _m0) * st["identity"]}
                 out_t = self.slot_module.step(fm[:, t], st)
                 st = {"slots": out_t["slots"], "identity": out_t["identity"]}
+                if self.object_dynamics is not None:
+                    _od_slots.append(out_t["slots"])
+                    _od_attn = out_t["attn"]
                 src = imgs_s[:, t]
                 tgt = imgs_s[:, t + 1]
                 if ps != self.image_size:
@@ -2745,14 +3140,60 @@ class WorldModel(nn.Module):
                     fl = F.interpolate(fl, size=(ps, ps), mode="bilinear",
                                        align_corners=True)
                 we, ie = photometric(src, tgt, fl)
+                # GOV-029 PR-5: the pair t -> t+1 that straddles an episode start has no motion to explain, only a cut; masked
+                _pm = None if xf is None else (1.0 - xf[:, t + 1]).view(-1, 1, 1, 1).to(we.dtype)
+                if _pm is not None and float(_pm.sum()) <= 0:
+                    continue
                 if self.flow_automask:
                     keep = (we <= ie + 1e-6).to(we.dtype)
+                    if _pm is not None:
+                        keep = keep * _pm
                     slot_loss = slot_loss + (we * keep).sum() / keep.sum().clamp(min=1.0)
-                else:
+                elif _pm is None:
                     slot_loss = slot_loss + we.mean()
+                else:
+                    slot_loss = slot_loss + (we * _pm).sum() / _pm.expand_as(we).sum().clamp(min=1.0)
                 n_s += 1
             if n_s:
                 slot_loss = slot_loss / n_s
+            if self.object_dynamics is not None and len(_od_slots) >= 2:
+                from .object_dynamics import slot_usage
+                _S = torch.stack(_od_slots, dim=1)                       # slots of frames 0 .. T-2
+                _n = _S.shape[1]
+                # the action that drives t -> t+1: actions[:, t] under causal alignment (see the inverse head below)
+                _A = actions if self.action_shift else torch.cat([actions[:, 1:], torch.zeros_like(actions[:, :1])], dim=1)
+
+                def _photo_next(t, fl):
+                    if t + 2 >= seq_len:
+                        return None
+                    _fm = None
+                    if xf is not None:              # GOV-029 PR-5: the predicted slots t+1 and the warp t+1 -> t+2 in one episode
+                        _fm = ((1.0 - xf[:, t + 1]) * (1.0 - xf[:, t + 2])).view(-1, 1, 1, 1)
+                        if float(_fm.sum()) <= 0:
+                            return None
+                    a_, b_ = imgs_s[:, t + 1], imgs_s[:, t + 2]
+                    if ps != self.image_size:
+                        a_ = F.interpolate(a_, size=(ps, ps), mode="area")
+                        b_ = F.interpolate(b_, size=(ps, ps), mode="area")
+                    if fl.shape[-1] != ps:
+                        fl = F.interpolate(fl, size=(ps, ps), mode="bilinear", align_corners=True)
+                    we_, ie_ = photometric(a_, b_, fl)
+                    if _fm is not None:
+                        _fm = _fm.to(we_.dtype)
+                    if self.flow_automask:
+                        kp = (we_ <= ie_ + 1e-6).to(we_.dtype)
+                        if _fm is not None:
+                            kp = kp * _fm
+                        return (we_ * kp).sum() / kp.sum().clamp(min=1.0)
+                    if _fm is not None:
+                        return (we_ * _fm).sum() / _fm.expand_as(we_).sum().clamp(min=1.0)
+                    return we_.mean()
+
+                od_loss, od_metrics = self.object_dynamics.loss(
+                    _S, states["h"][:, :_n], _A[:, :_n], lambda sl, det: self.slot_module.decode(sl, det)[0], _photo_next,
+                    pair_mask=(None if xf is None else 1.0 - xf[:, 1:_n + 1]))
+                if _od_attn is not None:
+                    od_metrics.update(slot_usage(_od_attn))
 
         # ---- P1: horizons beyond one step --------------------------------
         # STARTS ARE STRIDED BY k, not taken at every t. Every-t would cost
@@ -2792,7 +3233,9 @@ class WorldModel(nn.Module):
                 pri=self.rssm.prior_net.conditional_logits(state['h'],states['z'][:,idx+k].reshape(-1,self.rssm.stoch_dim))
             # RAW divergence, not compute_kl_loss — see prior_divergence for
             # the measurement that forced the distinction.
-            horizon_loss = horizon_loss + self.rssm.prior_divergence(pri, tgt)
+            # MEM-1b: a rollout from t that would have to cross an episode start before t+k has no true end; masked.
+            _hm = None if xf is None else _pairs_within_episode(xf, k)[:, idx].reshape(-1)
+            horizon_loss = horizon_loss + self.rssm.prior_divergence(pri, tgt, mask=_hm)
             n_h += 1
         if n_h:
             horizon_loss = horizon_loss / n_h
@@ -2810,6 +3253,10 @@ class WorldModel(nn.Module):
         cf_loss = None
         if self.confidence is not None:
             cf_loss = self.confidence.loss(states, infos)
+        # FIX-3 (world_model.slow_teacher, default off): pull the prior toward a slow moving average of this model
+        st_loss = None
+        if getattr(self, "slow_teacher", None) is not None and torch.is_grad_enabled():     # training only (ASS-035 5a item 4)
+            st_loss = self.slow_teacher.loss(self, infos, observations, actions, proprio, elapsed, xf)
 
         # POSTERIOR COLLAPSE (2026-10-17, measured on main). With the MEAN
         # over 49,152 pixel values the reconstruction term was ~0.035 with a
@@ -2834,7 +3281,7 @@ class WorldModel(nn.Module):
         flow_smooth_scale = self.flow_smooth_weight if self.flow_enabled else 0.0
 
         total_loss = (
-            recon_scale * recon_loss
+            recon_scale * recon_train
             + kl_scale * kl_loss
             + reward_scale * reward_loss
             + continue_scale * continue_loss
@@ -2847,6 +3294,8 @@ class WorldModel(nn.Module):
             + (lt_loss if lt_loss is not None else 0.0)
             + (ac_loss if ac_loss is not None else 0.0)
             + (cf_loss if cf_loss is not None else 0.0)
+            + (od_loss if od_loss is not None else 0.0)
+            + (st_loss if st_loss is not None else 0.0)
         )
         if ex is not None and ex.name == "hindsight_teacher":
             total_loss = total_loss + ex.teacher_loss(states,infos)
@@ -2860,6 +3309,7 @@ class WorldModel(nn.Module):
         losses = {
             "total": total_loss,
             "reconstruction": recon_loss,
+            **_prec_metrics,
             "kl": kl_loss,
             "reward": reward_loss,
             "continue": continue_loss,
@@ -2882,6 +3332,10 @@ class WorldModel(nn.Module):
         }
         if pc_loss is not None:
             losses["pc"] = pc_loss
+        if od_loss is not None:                                   # GOV-026 OC-1: the loss and its read-outs
+            losses["object_dynamics"] = od_loss
+            for _k, _v in od_metrics.items():
+                losses[_k] = od_loss.new_tensor(float(_v))
         if lt_loss is not None:
             losses["latent_target"] = lt_loss
         if ac_loss is not None:
@@ -2946,6 +3400,13 @@ class WorldModel(nn.Module):
             losses["repr_aux"] = _ra
             losses["total"] = losses["total"] + _ra
 
+        if self.plasticity_keep is not None:
+            # GOV-024 item 5: the l2_init pull (None in other modes). Outside autocast: a sum of squares in fp32.
+            _pkl = self.plasticity_keep.loss(self)
+            if _pkl is not None:
+                losses["l2_init"] = _pkl
+                losses["total"] = losses["total"] + _pkl
+
         if (self._want_fused and not self.optimizer.state
                 and next(self.parameters()).is_cuda):
             _lr = self.optimizer.param_groups[0]["lr"]
@@ -2986,6 +3447,8 @@ class WorldModel(nn.Module):
         # gradient takes the unchanged path.
         if bool(torch.isfinite(_gn)):
             self.optimizer.step()
+            if getattr(self, "slow_teacher", None) is not None:      # FIX-3: the teacher follows slowly (default off)
+                self.slow_teacher.update(self)
             if ex is not None:
                 if ex.name=="adaptive_capacity":ex.update_capacity(self._experimental_raw_kl)
                 if ex.name=="plasticity":ex.update_plasticity(self.rssm,self.optimizer)
@@ -2999,6 +3462,8 @@ class WorldModel(nn.Module):
                 self.latent_target.update_ema(self.encoder)      # WP-22: the target encoder follows the online one
             if self.rate is not None:
                 self.rate.update()                               # WP-35: the bounded controller, in mode `target` only
+            if self.plasticity_keep is not None:
+                self.plasticity_keep.after_step(self, self.optimizer)   # GOV-024 item 5: shrink_perturb on its cadence
         else:
             self.optimizer.zero_grad()
             if getattr(self.rssm, "hebbian", False):
@@ -3039,6 +3504,9 @@ class WorldModel(nn.Module):
         ex=self.rssm.experiment
         if ex is not None and ex.name=='hindsight_teacher':
             probes['hindsight_teacher']=list(ex.teacher.parameters())+list(ex.teacher_head.parameters())
+        _odm = getattr(self, "object_dynamics", None)
+        if _odm is not None and _odm.probe:          # GOV-026 OC-1: its own clip and finite guard; never the learner's
+            probes["object_dynamics"] = list(_odm.parameters())
         if self.latent_target is not None and self.latent_target.decoder_detached:
             probes["decoder_probe"] = list(self.decoder.parameters())
         excluded = {id(p) for params in probes.values() for p in params}

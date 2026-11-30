@@ -119,6 +119,8 @@ class InfraStack:
         # reward function runs on every stream without one stream's history
         # moving another's numbers. See DevelopmentalAI._scout_mixed_reward.
         self._emp_streams: Dict[int, Dict[str, Any]] = {}
+        self.empowerment_plain = False             # RF-0 shaping_plain (default off; set by the loop)
+        self.rf_emp_stats = {"plain_readings": 0, "resets": 0}
         self._stream_farms: Dict[int, Any] = {}
         # fovea-category <-> event association (the LEARNED replacement for
         # the hand-written category->block-name map; see category_boringness)
@@ -578,6 +580,13 @@ class InfraStack:
         hand-written geometry rules over time."""
         if self._empowerment_fn is None or self.empowerment_weight <= 0.0:
             return 0.0
+        if getattr(self, "empowerment_plain", False):
+            # RF-0 (ASS-037 2.1 smaller items; reward_fixes.shaping_plain, default off). Phi here is a normalised score that
+            # sits at a level for long stretches, so F = w(gamma Phi' - Phi) pays -w(1-gamma)Phi every reading Phi is held:
+            # the CLAUDE.md 4.3 discount wage (a wage wherever Phi < 0, a tax wherever Phi > 0). The plain difference
+            # (gamma = 1) charges on entry, refunds on exit and pays exactly 0 while held. Readings are also 25 steps apart,
+            # so a per-step gamma was the wrong discount for them anyway.
+            gamma = 1.0
         if int(stream) != 0:
             return self._stream_empowerment(world_model, rssm_state,
                                             action_dim, step, gamma,
@@ -611,10 +620,26 @@ class InfraStack:
                 return 0.0
             f = self.empowerment_weight * (gamma * phi - self._emp_phi_prev)
             self._emp_phi_prev = phi
+            if gamma == 1.0 and getattr(self, "empowerment_plain", False):
+                self.rf_emp_stats["plain_readings"] += 1
             self.record_reward("empowerment", f)
             return float(f)
         except Exception:
             return 0.0
+
+    def empowerment_reset(self, stream: int) -> None:
+        """RF-0 (reward_fixes.shaping_plain): a life boundary of `stream` (death, reset, rewind, rebuild). The next reading
+        re-adopts its potential with NO delta, as the loop's own potentials do at a boundary; without this the first reading
+        of a new life was paid the difference against the LAST life's potential."""
+        if int(stream) == 0:
+            if self._emp_phi_prev is not None:
+                self.rf_emp_stats["resets"] += 1
+            self._emp_phi_prev = None
+        else:
+            st = self._emp_streams.get(int(stream))
+            if st is not None and st.get("phi") is not None:
+                st["phi"] = None
+                self.rf_emp_stats["resets"] += 1
 
     def _stream_empowerment(self, world_model, rssm_state, action_dim, step,
                             gamma, wm_lock, stream) -> float:
@@ -649,6 +674,8 @@ class InfraStack:
                 return 0.0
             f = self.empowerment_weight * (gamma * phi - st["phi"])
             st["phi"] = phi
+            if gamma == 1.0 and getattr(self, "empowerment_plain", False):
+                self.rf_emp_stats["plain_readings"] += 1
             return float(f)
         except Exception:
             return 0.0

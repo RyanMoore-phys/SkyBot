@@ -74,19 +74,25 @@ ARMS = {
     # trains exactly as base (stop-gradient everywhere), so every other metric must equal base's: a first check on the instrument.
     "conf_ens": {"confidence": {"mode": "ens"}},
     "conf_err": {"confidence": {"mode": "err"}},
+    # GOV-030 Phase 0 (steps 0.6, 0.7): learned per-pixel precision (WP-24), and slots seeded from the mover residual (OC-2) against
+    # slots alone. Diagnostics, never gated: slots_mover is read against `slots`, 24prec against `base` (RES-018 section 3.3).
+    "24prec": {"precision": {"enabled": True}},
+    "slots": {"slots": True},
+    "slots_mover": {"slots": True, "slot_seed": "mover"},
 }
 # the gate profile of each arm: wp21 = the strict set; wp22_aux = pixels still gated; wp22_lead / wp22_free = pixels reported, not gated;
 # falsifier = never gated (its job is to collapse)
 PROFILE = {"22aux": "wp22_aux", "22lead3": "wp22_lead", "22lead1": "wp22_lead", "22free": "wp22_free", "22free_nog": "falsifier",
            "22free_collapse": "falsifier", "22free_const": "falsifier",
            "29back": "wp29", "29cyc": "wp29", "29cyc_unfrozen": "falsifier29", "29noinv": "diag", "29cyc_noinv": "diag",
-           "conf_ens": "wp28", "conf_err": "wp28"}
+           "conf_ens": "wp28", "conf_err": "wp28", "24prec": "diag", "slots": "diag", "slots_mover": "diag"}
 DEFAULT_ARMS = tuple(n for n in ARMS if not n.startswith(("22", "29", "conf", "rate")))    # the WP-21 pilot; WP-22 / WP-29 / WP-28 are selected with --arms
 WP22_ARMS = ("base", "22aux", "22lead3", "22lead1", "22free", "22free_nog")
 WP22F_ARMS = ("base", "22free", "22free_collapse", "22free_const")     # ASS-023 Amendment 8
 RATE_ARMS = ("base", "rate_v3", "rate_lo", "rate_t2", "rate_t4", "rate_t8", "rate_t16")
 WP29_ARMS = ("base", "29back", "29cyc", "29cyc_unfrozen", "29noinv", "29cyc_noinv")
 WP28_ARMS = ("base", "conf_ens", "conf_err")
+P0_ARMS = ("base", "24prec", "slots", "slots_mover")      # GOV-030 Phase 0
 GATE = {"params": 1.05, "params_wp22": 1.25, "params_wp29": 1.10, "quality": 1.10, "cost": 1.25, "z_info_min": 1.0, "z_info_keep": 0.5,
         "rank_keep": 0.5, "probe_keep": 0.95}
 
@@ -106,6 +112,25 @@ def _finite(x) -> bool:
     if isinstance(x, float):
         return math.isfinite(x)
     return True
+
+
+def precision_reading(m, obs, act, ev, T, device, X, n_windows: int = 16, n_pixels: int = 200000) -> dict:
+    """GOV-030 step 0.6: is the learned log-variance where the error is? Pearson r between each pixel's predicted log sigma^2 and
+    log of its squared error, on held-out windows (a calibrated head reads clearly positive), and the mean log-variance."""
+    import numpy as np
+    import torch
+    with torch.no_grad():
+        o, a, r, c = X.make_batch(obs, act, ev[:n_windows], T, device)
+        states, _ = m.observe_sequence(o, a)
+        lat = torch.cat([states["h"], states["z"]], dim=-1).reshape(-1, states["h"].shape[-1] + states["z"].shape[-1])
+        pred = m.decoder(lat).reshape(o.shape[0] * o.shape[1], -1).float()
+        tgt = o.reshape(pred.shape).float()
+        pc = m.precision_cfg
+        v = (pc["vmin"] + (pc["vmax"] - pc["vmin"]) * torch.sigmoid(m.precision_head(lat).float())).reshape(pred.shape)
+        e = torch.log((pred - tgt) ** 2 + 1e-8)
+    v, e = v.flatten().cpu().numpy(), e.flatten().cpu().numpy()
+    idx = np.random.default_rng(5).choice(len(v), min(n_pixels, len(v)), replace=False)
+    return {"logvar_mean": float(v.mean()), "logvar_sd": float(v.std()), "logvar_err_r": float(np.corrcoef(v[idx], e[idx])[0, 1])}
 
 
 def run_arm(name: str, data: str, steps: int, eval_every: int, device_name: str, X, C, n_eval: int = 64, seed: int = 0) -> dict:
@@ -158,6 +183,13 @@ def run_arm(name: str, data: str, steps: int, eval_every: int, device_name: str,
     ac = getattr(m, "anchored_cycle", None)
     if ac is not None:
         run["anchored_cycle_last"] = {k: _f(v) for k, v in ac.last.items()}
+    if getattr(m, "precision_head", None) is not None:
+        run["precision"] = precision_reading(m, obs, act, ev, T, device, X)
+        print(f"  {name:6s} precision: log-variance mean {run['precision']['logvar_mean']:.3f} sd {run['precision']['logvar_sd']:.3f}  "
+              f"r(log-variance, log error^2) {run['precision']['logvar_err_r']:.3f}", flush=True)
+    if getattr(m, "slots_enabled", False):
+        run["slot_seed_stats"] = dict(getattr(m, "slot_seed_stats", {}))
+        run["slot_loss_last"] = _f(curve[-1].get("train", {}).get("slot")) if curve and curve[-1].get("train") else None
     cf = getattr(m, "confidence", None)
     if cf is not None:
         run["confidence_last"] = {k: _f(v) for k, v in cf.last.items()}

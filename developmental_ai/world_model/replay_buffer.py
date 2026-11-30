@@ -414,6 +414,15 @@ class ReplayBuffer:
         self._growth_capped = False
         self._grow_events = 0
         _obs_dtype = np.uint8 if self._obs_uint8 else np.float32
+        # ---- COMPRESSED FRAME COLUMN (GOV-023 CP-7, 2026-11-05; default OFF) ----
+        # buffer_growth.compress.enabled keeps the uint8 frame column as time-delta + zlib chunks in RAM (world_model/
+        # compressed_rows.py): lossless, same reads, ~2.5x less RAM on real Doom frames. Pixel path and growable buffers only;
+        # off = None here, BlockArray below, byte-identical behaviour and files.
+        _cz = dict(_g.get("compress") or {})
+        self._obs_compress = _cz if (self._growable and self._obs_uint8 and _cz.get("enabled")) else None
+        if self._obs_compress is not None:
+            _ck = max(1, int(_cz.get("chunk_rows", 16)))
+            self._block = max(_ck, self._block - self._block % _ck)
         if self._growable:
             MEMORY_BUDGET.configure(
                 float(_g.get("max_ram_frac", 0.6)),
@@ -429,8 +438,16 @@ class ReplayBuffer:
                     "buffer_growth.block_transitions or a larger hard_max_gb.",
                     self._block, MEMORY_BUDGET.limit / 1e9,
                     MEMORY_BUDGET.reserved / 1e9)
-            self.observations = BlockArray(
-                self._block, (obs_dim,), _obs_dtype)
+            if self._obs_compress is not None:
+                from developmental_ai.world_model.compressed_rows import CompressedRows
+                _cz = self._obs_compress
+                self.observations = CompressedRows(
+                    self._block, (obs_dim,), np.uint8, chunk=int(_cz.get("chunk_rows", 16)), level=int(_cz.get("level", 1)),
+                    cache_chunks=int(_cz.get("cache_chunks", 8)), background=bool(_cz.get("background", True)),
+                    budget_ratio=float(_cz.get("budget_ratio", 2.0)))
+            else:
+                self.observations = BlockArray(
+                    self._block, (obs_dim,), _obs_dtype)
             self.actions = BlockArray(self._block, (action_dim,), np.float32)
             self.rewards = BlockArray(self._block, (), np.float32)
             self.dones = BlockArray(self._block, (), np.float32)
@@ -664,6 +681,9 @@ class ReplayBuffer:
             self.lock_wait_s += time.perf_counter() - _t_wait
             _t_write = time.perf_counter()
             self.observations[self.position] = observation
+            if getattr(self, "_look_id", None) is not None:          # FIX-2: group the new row by its look (off: no work)
+                self._look_fit()
+                self._look_id[self.position] = self._look_assign(observation)
             self.actions[self.position] = action_array
             self.rewards[self.position] = reward
             if self.elapsed is not None:self.elapsed[self.position]=elapsed
@@ -718,6 +738,183 @@ class ReplayBuffer:
         if _tap is not None:
             _tap[0].observe(_tap[1], observation, action_array, reward, done, restart=restart, proprio=proprio)
 
+    DEFAULT_SEAM_MARGIN = 4096
+
+    def set_seam_margin(self, rows: int) -> None:
+        """GOV-025 section 17 (owner, 2026-11-08; world_model.replay_seam_margin, default null = this is never called and the
+        margin stays DEFAULT_SEAM_MARGIN). The write-seam margin was sized for a 1M-row ring (0.4 % of starts); a live Doom
+        stream's ring is about 9,400 rows, where `seq_len + 64 + 4096` excludes about 45 % of the ring: the newest ~13 minutes
+        of every stream never train the world model. What the margin must cover is the rows written DURING one unlocked
+        gather (the cached scan's staleness is already covered by `_starts_refresh_after`), which is a few rows at live rates.
+        Calling this also starts `seam_stats`, the effect counter: sampled windows newer than the DEFAULT margin allowed."""
+        rows = int(rows)
+        if rows < 0:
+            raise ValueError("replay_seam_margin must be >= 0 rows")
+        with self._lock:
+            self._seam_margin = rows
+            self._starts_cache.clear()
+            self.seam_stats = {"calls": 0, "windows": 0, "newer_than_default": 0}
+
+    TAIL_GATHER_ROWS = 64
+
+    def set_stochastic_quota(self, on: bool) -> None:
+        """RF-0 AU-04 (reward_fixes.terminal_training, default off = never called): round the terminal and reward quotas
+        stochastically, so a per-stream batch of 1 draws them at their fractions in expectation (see sample_sequences).
+        `quota_stats` is the effect counter: asked and drawn windows of each stratum, cumulative."""
+        with self._lock:
+            self._stochastic_quota = bool(on)
+            self.quota_stats = {"calls": 0, "terminal_asked": 0, "terminal_drawn": 0, "reward_asked": 0,
+                                "reward_drawn": 0, "terminal_pool": 0}
+
+    def set_tail_guard(self, on: bool) -> None:
+        """GOV-025 section 18 (owner, 2026-11-08: "Build the tail guard and queue its A/B"; world_model.replay_tail_guard,
+        default null = never called). THE TAIL OF THE SEAM. The start cache is reused for up to `_starts_refresh_after`
+        writes; the seam margin protects the HEAD, but a cached start among the OLDEST rows can be overwritten by those
+        writes, and its window then glues the newest rows onto old ones (GOV-025 section 17.2: 1.7 % of windows after 60
+        writes in a contract, about 0.3 to 0.9 % live by estimate). On, a full ring's scans also refuse starts within
+        `_starts_refresh_after + TAIL_GATHER_ROWS` rows AHEAD of the write head. Calling this with on=False changes NO sample
+        (contract A) and only starts `tail_stats`, the measurement both arms of the A/B carry: `stale_spliced` counts sampled
+        windows that overlap rows written since their scan."""
+        with self._lock:
+            self._tail_guard = bool(on)
+            self._starts_cache.clear()
+            self.tail_stats = {"calls": 0, "windows": 0, "stale_spliced": 0, "guarded": 0}
+
+    def set_event_share(self, fraction: float, keep: int = 1024) -> None:
+        """GOV-032 FL-3b, EVENT REHEARSAL (owner 2026-11-17; world_model.event_rehearsal, default null = never called: no
+        attribute, no draw, byte-identical sampling and saves). When SkyBot writes an event record (AF-10: its own surprise
+        spiked), the loop calls note_event() and the newest row of that stream becomes an ANCHOR. Up to `fraction` of every
+        world-model batch is then drawn from usable windows that hold an anchor row: the moments SkyBot's own appraisal marked
+        are rehearsed more often, for as long as their rows survive in the ring (an overwritten anchor is dropped). Anchors
+        are saved beside the replay (event_anchors.json) and restored with it, so they cross relaunches and games."""
+        f = float(fraction)
+        if not 0.0 <= f <= 1.0:
+            raise ValueError("event_rehearsal.fraction must be in [0, 1]")
+        from collections import deque
+        with self._lock:
+            self._ev_share = f
+            old = list(getattr(self, "_ev_anchors", None) or [])
+            self._ev_anchors = deque(old, maxlen=max(1, int(keep)))
+            self.event_share_stats = {"calls": 0, "asked": 0, "drawn": 0, "pool": 0, "noted": 0, "live": 0, "restored": 0}
+
+    def note_event(self, salience: Optional[float] = None) -> None:
+        """FL-3b: anchor the newest row of this stream (called when an event record is written). No-op unless set.
+        GOV-030 AF-20: `salience` (the record's own surprise z) is kept beside the anchor for failure dreams; it changes no
+        sampling. Not saved: an anchor restored from disk has no salience (NaN; the dream draw then uses the median)."""
+        with self._lock:
+            an = getattr(self, "_ev_anchors", None)
+            if an is None or self.size == 0:
+                return
+            an.append((int((self.position - 1) % self.capacity), int(self._n_added)))
+            self._ev_version = getattr(self, "_ev_version", 0) + 1
+            self.event_share_stats["noted"] += 1
+            if salience is not None:
+                sal = getattr(self, "_ev_sal", None)
+                if sal is None:
+                    sal = self._ev_sal = {}
+                sal[int(self._n_added)] = float(salience)
+                if len(sal) > 4 * max(1, an.maxlen or 1):              # drop the saliences of anchors no longer held
+                    live = {a for _, a in an}
+                    for k in [k for k in sal if k not in live]:
+                        del sal[k]
+
+    def _event_live(self) -> List[int]:
+        """FL-3b: rows of anchors not yet overwritten (dead ones are dropped). Caller holds the lock."""
+        an = getattr(self, "_ev_anchors", None)
+        if not an:
+            return []
+        full = self.size >= self.capacity
+        keep = [(r, a) for r, a in an if r < self.size and (not full or int(self._n_added) - a < self.capacity)]
+        if len(keep) != len(an):
+            an.clear()
+            an.extend(keep)
+            self._ev_version = getattr(self, "_ev_version", 0) + 1
+        return [r for r, _ in keep]
+
+    def _event_pool(self, seq_len: int, valid_starts: np.ndarray) -> np.ndarray:
+        """FL-3b: usable window starts (from `valid_starts`, so no seam, restart or unusable window) whose window holds a live
+        anchor row AND the row after it. The loop's appraisal runs before that step's row is written, so the anchor is the row
+        just before the event and the event's own row is the next one (cold review, 2026-11-17): a window must hold both.
+        Caller holds the lock."""
+        rows = self._event_live()
+        if not rows or len(valid_starts) == 0 or int(seq_len) < 2:
+            return np.array([], dtype=np.int64)
+        # cached until the anchors or the start scan change (3.6 ms a call uncached at 1,024 anchors, 0.25 ms off; 2026-11-17)
+        key = (getattr(self, "_ev_version", 0), id(valid_starts), len(valid_starts), int(seq_len), int(self.capacity),
+               self.size >= self.capacity)
+        hit = getattr(self, "_ev_pool_cache", None)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        k = np.arange(int(seq_len) - 1, dtype=np.int64)
+        c = (np.asarray(rows, dtype=np.int64)[:, None] - k[None, :]).reshape(-1)
+        c = c % self.capacity if self.size >= self.capacity else c[c >= 0]
+        pool = np.intersect1d(np.unique(c), np.asarray(valid_starts, dtype=np.int64))
+        self._ev_pool_cache = (key, pool, valid_starts)      # holding valid_starts keeps its id from being reused
+        return pool
+
+    def failure_starts(self, seq_len: int, lead: int):
+        """GOV-030 AF-20, DREAMS FROM IMPORTANT FAILURES (dream_training.failure_dreams, default null: never called). Usable
+        window starts whose window ENDS `lead` rows before a live event anchor (FL-3b's anchors: the rows SkyBot's own
+        appraisal marked), so a dream rooted at the window's last state begins `lead` decisions BEFORE the moment that went
+        wrong and the dream actor can try other actions from there (the counterfactual). The window must be usable (no seam,
+        restart or earlier episode end) and no episode end or restart may lie between its last row and the anchor (the
+        dream starts in the same life as the failure). Returns (starts, salience); salience is NaN where none was noted."""
+        empty = (np.array([], dtype=np.int64), np.array([], dtype=np.float64))
+        L, lead = int(seq_len), int(lead)
+        if L < 1 or lead < 0:
+            return empty
+        with self._lock:
+            if not getattr(self, "_ev_anchors", None):
+                return empty
+            self._event_live()
+            pairs = list(self._ev_anchors)
+            if not pairs:
+                return empty
+            valid = np.asarray(self._find_valid_starts(L)[0], dtype=np.int64)
+            if len(valid) == 0:
+                return empty
+            full = self.size >= self.capacity
+            rows = np.asarray([r for r, _ in pairs], dtype=np.int64)
+            s = rows - lead - (L - 1)
+            ok = np.ones(len(s), dtype=bool) if full else s >= 0
+            if full:            # the window's first row must not have been overwritten, with 64 writes of start-cache staleness
+                age = int(self._n_added) - np.asarray([a for _, a in pairs], dtype=np.int64)        # (cold review 2026-11-18)
+                ok &= age + lead + (L - 1) + self._starts_refresh_after < self.capacity
+            s = s % self.capacity if full else np.where(ok, s, 0)
+            ok &= np.isin(s, valid)
+            gap = (s[:, None] + (L - 1) + np.arange(lead + 1)[None, :]) % self.capacity     # last row .. the anchor
+            ok &= ~np.asarray(self.dones[gap], dtype=bool).any(axis=1)
+            ok &= ~np.asarray(self.restarts[gap], dtype=bool).any(axis=1)
+            sal = getattr(self, "_ev_sal", None) or {}
+            z = np.asarray([sal.get(a, np.nan) for _, a in pairs], dtype=np.float64)
+            return s[ok].astype(np.int64), z[ok]
+
+    def set_heldout_reserve(self, rows) -> None:
+        """GOV-029 IP-2 (ASS-033 A-02; world_model.heldout_reserve, default null = never called: no attribute, no work).
+        THE HELD-OUT RESERVE AT ANY FILL. `newest_sequence` is scored as `fresh=`, but only a FULL ring keeps the sampler
+        away from it. Before the ring fills, the ordinary scan's newest start is seq_len + 1 rows old and MEM-1's pool
+        (`_scan_recent_starts`, lo = seq_len) holds the newest window itself, so an arm with MEM-1 can train on the window
+        `fresh=` scores. A start of age a (rows behind the write head) covers row ages [a - seq_len + 1, a]; it touches the
+        newest seq_len rows iff 0 < a < 2 * seq_len.
+        rows=False: MEASURE only (no sample changes). `heldout_stats` counts sampled windows that overlap the newest seq_len
+        rows at sample time (`fresh_overlap`: an UPPER bound on the leak, a reading scores the window newest at ITS time) and
+        the newest seq_len + rows rows (`in_reserve`). An int >= 0: ALSO refuse, at every fill, every start younger than
+        2 * seq_len + rows, in the ordinary, reward and newest-rows pools alike (`refused` counts starts dropped per scan).
+        ESCAPE (no latch, CLAUDE.md 4.1): when nothing else is usable the scan's "every start" fallback still samples, and
+        those windows read `in_reserve` > 0. Row ages only grow, so a cached start cannot re-enter the reserve. Counts every
+        consumer of this ring (the reserve is a property of the ring); the lifelong store samples by its own rules and is
+        NOT covered."""
+        # CORRECTED 2026-11-10 while writing the contracts: row ages do NOT only grow on a full ring. A stale cached start
+        # among the oldest rows is overwritten and then begins in the newest rows, so an integer also applies the tail
+        # guard's rule in the cached scans, and the counter (either mode) sees every such window.
+        if rows is True or (rows is not False and int(rows) < 0):
+            raise ValueError("heldout_reserve must be false (measure only) or an integer >= 0 rows")
+        with self._lock:
+            self._heldout_enforce = rows is not False
+            self._heldout_rows = 0 if rows is False else int(rows)
+            self._starts_cache.clear()
+            self.heldout_stats = {"calls": 0, "windows": 0, "fresh_overlap": 0, "in_reserve": 0, "refused": 0}
+
     def set_last_policy_reward(self, reward: float) -> None:
         """WP-2: write the reward the policy was paid for the row `add()`
         just wrote (the mixed reward is only known after the write). No-op
@@ -728,9 +925,17 @@ class ReplayBuffer:
             self.pol_reward[(self.position - 1) % self.capacity] = float(reward)
 
     def _row_bytes(self) -> int:
-        return bytes_per_row(self.obs_dim, self.action_dim,
-                             self.proprio_dim, self._obs_uint8,
-                             getattr(self, "policy_cols", False)) + (4 if self.store_timing else 0)
+        _b = bytes_per_row(self.obs_dim, self.action_dim,
+                           self.proprio_dim, self._obs_uint8,
+                           getattr(self, "policy_cols", False)) + (4 if self.store_timing else 0)
+        _cz = getattr(self, "_obs_compress", None)
+        if _cz is not None:
+            # GOV-023 CP-7: the frame column is charged at its compressed size, assumed until measured (compressed_rows.py)
+            _obs = getattr(self, "observations", None)
+            _est = (_obs.bytes_per_row_estimate() if hasattr(_obs, "bytes_per_row_estimate")
+                    else self.obs_dim / max(1.0, float(_cz.get("budget_ratio", 2.0))))
+            _b = _b - self.obs_dim + int(np.ceil(_est))
+        return _b
 
     def maybe_grow(self) -> bool:
         """Append one block to every column if the buffer is nearly full.
@@ -800,9 +1005,25 @@ class ReplayBuffer:
         beta: Optional[float] = None,
         reward_fraction: float = 0.0,
         reward_threshold: float = 1e-3,
+        recent_fraction: float = 0.0,
+        recent_window: int = 0,
+        cross_episode: bool = False,
+        look_strata: bool = False,
     ) -> Dict[str, torch.Tensor]:
         """
         Sample random contiguous sequences for world model training.
+
+        GOV-025 MEM-1b, windows across episode ends (owner decision M5, 2026-11-08; world_model.cross_episode_windows,
+        default OFF): with cross_episode True a window with an episode end before its last step is USABLE (ordinary, reward
+        and newest-rows pools alike); restarts and the write seam still exclude a window. The world model resets its state
+        where a new episode starts inside the window (WorldModel.compute_loss). Only a caller that resets may pass True: the
+        two world-model training paths. False = byte-identical sampling.
+
+        GOV-025 MEM-1, the new-data share (2026-11-07; world_model.new_data_share, default OFF): with recent_fraction > 0
+        and recent_window > 0, up to recent_fraction of the batch is drawn from usable windows that START within the newest
+        recent_window rows of this stream (age = rows written since, by insertion order only; no game label). The quota
+        shrinks to what that pool can supply without repeats; the freed slots go to the ordinary stratum, as the terminal
+        quota does. Off (either value 0) = no extra random draw, byte-identical sampling.
 
         Ensures a fraction of sequences include episode termination so the
         continue predictor sees enough done=True examples to learn from.
@@ -836,10 +1057,26 @@ class ReplayBuffer:
         # Take a consistent snapshot under the lock (cheap — just views/copies
         # of small index arrays). The heavy gather is done outside the lock.
         with self._lock:
-            valid_starts, terminal_starts = self._find_valid_starts(seq_len)
+            valid_starts, terminal_starts = self._find_valid_starts(seq_len, cross_episode)
             n_valid = len(valid_starts)
             n_terminal = int(batch_size * terminal_fraction)
             n_reward = int(batch_size * reward_fraction)
+            if getattr(self, "_stochastic_quota", False):
+                # RF-0 AU-04 (ASS-037 section 2.4; reward_fixes.terminal_training, default off = never set). Live, each stream
+                # samples ONE window per call (batch 8 over 8 streams), so int(1 x 0.05) = 0 terminal windows and
+                # int(1 x 0.15) = 0 reward windows: neither stratum was ever drawn (95 of 95 pre-death rows never sampled),
+                # the class of MEM-1's defect (ASS-013 section 30). The whole part plus one with probability equal to the
+                # remainder keeps each expected share at its fraction at any per-stream batch.
+                _qt, _qr = float(batch_size) * float(terminal_fraction), float(batch_size) * float(reward_fraction)
+                if _qt - n_terminal > 1e-9 and np.random.random() < _qt - n_terminal:
+                    n_terminal += 1
+                if _qr - n_reward > 1e-9 and np.random.random() < _qr - n_reward:
+                    n_reward += 1
+                _sq = self.quota_stats
+                _sq["calls"] += 1
+                _sq["terminal_asked"] += n_terminal
+                _sq["reward_asked"] += n_reward
+                _sq["terminal_pool"] = int(len(terminal_starts))
 
             # --- choose terminal sequences (preserves continue-predictor fix) ---
             # ---- QUOTA SHRINKS, IT DOES NOT DUPLICATE (2026-09-01) -------
@@ -867,6 +1104,8 @@ class ReplayBuffer:
             else:
                 t_idx = np.array([], dtype=np.int64)
                 n_terminal = 0
+            if getattr(self, "_stochastic_quota", False):
+                self.quota_stats["terminal_drawn"] += int(n_terminal)
 
             # --- choose reward-bearing sequences (GOAL-PRIORITIZED REPLAY) ---
             # On sparse-reward tasks the goal transition is rare, so the world
@@ -894,7 +1133,7 @@ class ReplayBuffer:
                 # (20.0 + 0.5/tick) or an ore (10.0) can clear it, and no
                 # amount of shaping reaches that.
                 reward_starts = self._find_reward_starts(
-                    seq_len, threshold=reward_threshold)
+                    seq_len, threshold=reward_threshold, cross_episode=cross_episode)
                 self.last_reward_pool = int(len(reward_starts))
                 if len(reward_starts) > 0:
                     r_probs = self._priority_probs(reward_starts, seq_len) if prioritized else None
@@ -915,12 +1154,96 @@ class ReplayBuffer:
             else:
                 r_idx = np.array([], dtype=np.int64)
                 n_reward = 0
+            if getattr(self, "_stochastic_quota", False):
+                self.quota_stats["reward_drawn"] += int(n_reward)
+
+            # --- GOV-025 MEM-1: the new-data share (default off) ---
+            # A guaranteed slice of the batch from the NEWEST rows, by age only. Measured on `main` (GOV-025 section 10):
+            # after a tour, a new game's windows were 0.7 % (FrozenLake) and 18 % (CliffWalking) of what the world model
+            # trained on, and it learned the new game 10 to 15 x worse than with the old replay removed. The pool is the
+            # same USABLE windows as everywhere else (no done inside, none across the seam or a restart): this does not
+            # change what counts as a valid window, only how often the newest ones are chosen.
+            rc_pool = np.array([], dtype=np.int64)
+            n_recent = 0
+            rc_idx = np.array([], dtype=np.int64)
+            if recent_fraction > 0.0 and recent_window > 0:
+                # FRESH, NOT FROM THE START CACHE (2026-11-07, found by revision 15's end-to-end check): the cached scan is
+                # rebuilt only every `_starts_refresh_after` (64) writes, so the newest rows (the very ones this stratum is
+                # for) are missing from it; a leg of 64 rows per stream never appeared in it at all. The pool is computed
+                # here over the newest `recent_window` rows only, with the same usability rules as the full scan.
+                rc_pool = (self._scan_recent_starts(int(seq_len), int(recent_window), cross_episode=True) if cross_episode
+                           else self._scan_recent_starts(int(seq_len), int(recent_window)))
+                # STOCHASTIC ROUNDING (2026-11-08, ASS-013 section 30): live, each stream samples ONE window per call (batch 8
+                # over 8 streams), and int(1 x 0.5) = 0 meant MEM-1 never fired. The whole part, plus one with probability
+                # equal to the remainder, keeps the expected share at `recent_fraction` at any per-stream batch; a whole
+                # quota draws no random number, so every harness result (quota 2 of 4) is unchanged.
+                _q = float(batch_size) * float(recent_fraction)
+                _ask = int(_q)
+                if _q - _ask > 1e-9 and np.random.random() < _q - _ask:
+                    _ask += 1
+                n_recent = min(_ask, len(rc_pool), max(0, batch_size - n_terminal - n_reward))
+                if n_recent > 0:
+                    rc_idx = rc_pool[np.random.choice(len(rc_pool), size=n_recent, replace=False)]
+                st = getattr(self, "new_share_stats", None)
+                if st is None:
+                    st = self.new_share_stats = {"calls": 0, "asked": 0, "drawn": 0, "pool": 0}
+                st["calls"] += 1
+                st["asked"] += _ask
+                st["drawn"] += int(n_recent)
+                st["pool"] += int(len(rc_pool))
+
+            # --- GOV-032 FL-3b: event rehearsal (default off: no attribute, no draw) ---
+            ev_pool = np.array([], dtype=np.int64)
+            n_event = 0
+            ev_idx = np.array([], dtype=np.int64)
+            _evf = float(getattr(self, "_ev_share", 0.0) or 0.0)
+            if _evf > 0.0:
+                ev_pool = self._event_pool(int(seq_len), valid_starts)
+                _q = float(batch_size) * _evf              # stochastic rounding: one window per stream per call live (MEM-1's lesson)
+                _eask = int(_q)
+                if _q - _eask > 1e-9 and np.random.random() < _q - _eask:
+                    _eask += 1
+                n_event = min(_eask, len(ev_pool), max(0, batch_size - n_terminal - n_reward - n_recent))
+                if n_event > 0:
+                    ev_idx = ev_pool[np.random.choice(len(ev_pool), size=n_event, replace=False)]
+                _es = self.event_share_stats
+                _es["calls"] += 1
+                _es["asked"] += _eask
+                _es["drawn"] += int(n_event)
+                _es["pool"] += int(len(ev_pool))
+                _es["live"] = len(getattr(self, "_ev_anchors", None) or [])
 
             # --- choose the remaining (normal) sequences ---
-            n_normal = max(0, batch_size - n_terminal - n_reward)
+            n_normal = max(0, batch_size - n_terminal - n_reward - n_recent - n_event)
             source = valid_starts if n_valid > 0 else terminal_starts
             n_probs = self._priority_probs(source, seq_len) if prioritized else None
-            if n_normal > 0:
+            if n_normal > 0 and look_strata and len(source) > 0:
+                # FIX-2, LOOK STRATA (world_model.look_strata, default off). Every row is put in a group by how it LOOKS (a coarse
+                # signature of SkyBot's own view, grouped online as rows arrive; no game label), and every draw first picks a
+                # group uniformly, then a window starting in it. Each kind of scene gets an equal share however many rows it
+                # holds, so a long old game no longer outnumbers a short new one. (The first form cut the replay into equal AGE
+                # bands; a steadily filled ring holds equal rows per band, so it changed nothing: contract B caught it.)
+                self._look_ready()
+                gid = self._look_id[source]
+                groups = [np.flatnonzero(gid == g) for g in np.unique(gid)]
+                # within a group by priority when PER is on (uniform otherwise); the probability each start was ACTUALLY drawn
+                # with, (1 / groups) x its share inside its group, replaces n_probs so the importance weights stay correct
+                eff = np.zeros(len(source), dtype=np.float64)
+                inner = []
+                for g in groups:
+                    q = (n_probs[g] / max(float(n_probs[g].sum()), 1e-12)) if n_probs is not None else np.full(len(g), 1.0 / len(g))
+                    inner.append(q)
+                    eff[g] = q / len(groups)
+                pick = np.random.randint(0, len(groups), size=n_normal)
+                n_idx = source[np.asarray([groups[p][np.random.choice(len(groups[p]), p=inner[p])] for p in pick], dtype=np.int64)]
+                n_probs = eff
+                _ls = getattr(self, "look_strata_stats", None)
+                if _ls is None:
+                    _ls = self.look_strata_stats = {"calls": 0, "windows": 0, "groups_live": 0}
+                _ls["calls"] += 1
+                _ls["windows"] += int(n_normal)
+                _ls["groups_live"] += len(groups)
+            elif n_normal > 0:
                 n_pick = np.random.choice(
                     len(source), size=n_normal, replace=True, p=n_probs
                 )
@@ -929,8 +1252,38 @@ class ReplayBuffer:
                 n_idx = np.array([], dtype=np.int64)
 
             indices = np.concatenate(
-                [a for a in (t_idx, r_idx, n_idx) if len(a) > 0]
+                [a for a in (t_idx, r_idx, rc_idx, ev_idx, n_idx) if len(a) > 0]
             )
+            # GOV-025 section 17: the margin's effect counter, only once set_seam_margin was called (off: no attribute, no work)
+            _ss = getattr(self, "seam_stats", None)
+            if _ss is not None and len(indices):
+                _ss["calls"] += 1
+                _ss["windows"] += int(len(indices))
+                if self.size == self.capacity:
+                    _age = (int(self.position) - indices.astype(np.int64)) % self.capacity
+                    _old = int(seq_len) + self._starts_refresh_after + self.DEFAULT_SEAM_MARGIN
+                    _ss["newer_than_default"] += int(((_age > 0) & (_age < _old)).sum())
+            # GOV-025 section 18: windows that overlap rows written since their scan (the tail splice), only while measuring
+            _ts = getattr(self, "tail_stats", None)
+            if _ts is not None and len(indices):
+                _ts["calls"] += 1
+                _ts["windows"] += int(len(indices))
+                _w = int(self._writes - getattr(self, "_last_scan_writes", self._writes))
+                if self.size == self.capacity and _w > 0:
+                    _w = min(_w, int(self.capacity))
+                    _p0 = (int(self.position) - _w) % self.capacity
+                    _rel = (indices.astype(np.int64) - _p0) % self.capacity
+                    # spliced = the window crosses the boundary between the newest row written and the oldest surviving row
+                    # (a window wholly inside the new rows, or running from the newest old rows into them, is contiguous)
+                    _ts["stale_spliced"] += int(((_rel < _w) & (_rel + int(seq_len) > _w)).sum())
+            # GOV-029 IP-2: sampled windows that touch the newest rows `fresh=` scores, only once set_heldout_reserve was called
+            _hs = getattr(self, "heldout_stats", None)
+            if _hs is not None and len(indices):
+                _hage = (int(self.position) - indices.astype(np.int64)) % self.capacity
+                _hs["calls"] += 1
+                _hs["windows"] += int(len(indices))
+                _hs["fresh_overlap"] += int(((_hage > 0) & (_hage < 2 * int(seq_len))).sum())
+                _hs["in_reserve"] += int(((_hage > 0) & (_hage < 2 * int(seq_len) + self._heldout_rows)).sum())
 
             # --- importance-sampling weights (only meaningful for PER) ---
             if prioritized:
@@ -948,9 +1301,13 @@ class ReplayBuffer:
                     strata.append((terminal_starts, t_probs, n_terminal))
                 if n_reward > 0:
                     strata.append((reward_starts, r_probs, n_reward))
-                if len(indices) > n_terminal + n_reward:
+                if n_recent > 0:                      # MEM-1: uniform within the newest window
+                    strata.append((rc_pool, None, n_recent))
+                if n_event > 0:                       # FL-3b: uniform within the anchored windows
+                    strata.append((ev_pool, None, n_event))
+                if len(indices) > n_terminal + n_reward + n_recent + n_event:
                     strata.append(
-                        (source, n_probs, len(indices) - n_terminal - n_reward))
+                        (source, n_probs, len(indices) - n_terminal - n_reward - n_recent - n_event))
                 mixture = {}
                 for st_starts, st_probs, st_n in strata:
                     frac = st_n / batch_n
@@ -984,6 +1341,16 @@ class ReplayBuffer:
 
         obs_seqs, act_seqs, rew_seqs, cont_seqs, pp_seqs = self._gather(
             indices, seq_len)
+        if cross_episode:
+            # MEM-1b's own counters: windows sampled, and how many hold an episode start (an evaluation reading only)
+            xs = getattr(self, "cross_episode_stats", None)
+            if xs is None:
+                xs = self.cross_episode_stats = {"calls": 0, "windows": 0, "crossing": 0, "starts": 0}
+            _d = np.asarray(cont_seqs)[:, :-1] < 0.5
+            xs["calls"] += 1
+            xs["windows"] += int(len(indices))
+            xs["crossing"] += int(_d.any(axis=1).sum())
+            xs["starts"] += int(_d.sum())
 
         batch = {
             "observations": torch.from_numpy(obs_seqs).to(device),
@@ -1021,10 +1388,16 @@ class ReplayBuffer:
     def newest_sequence(self, seq_len: int):
         """The most recent `seq_len` transitions, oldest-first, or None.
 
-        HELD-OUT BY CONSTRUCTION (2026-10-17, the autoscaler's fresh-data
-        signal): `sample_sequences` keeps every window clear of the write
-        head by seq_len + refresh_after + 4096 rows, so the newest window has
-        never been trained on. Its loss is generalisation, not memory.
+        HELD OUT ONLY ON A FULL RING, AND ONLY BY THE MARGIN IN FORCE (the
+        autoscaler's fresh-data signal, 2026-10-17; corrected 2026-11-10,
+        ASS-033 A-02 / A-11). On a full ring `sample_sequences` keeps every
+        window clear of the write head by seq_len + refresh_after + the seam
+        margin (4096 by default; `set_seam_margin` can lower it, and margin 0
+        leaves this window nearly in-sample). BEFORE the ring is full nothing
+        is reserved: the ordinary scan's newest start is seq_len + 1 rows old
+        (it shares up to seq_len - 1 rows with this window) and MEM-1's pool
+        (`_scan_recent_starts`) holds this window itself. `set_heldout_reserve`
+        (GOV-029 IP-2, default off) makes the reserve hold at any fill.
         Returns the `_gather` tuple (obs, act, rew, cont, proprio).
         """
         with self._lock:
@@ -1132,22 +1505,107 @@ class ReplayBuffer:
         if hit is not None:
             value, writes_at = hit
             if self._writes - writes_at <= self._starts_refresh_after:
+                if getattr(self, "tail_stats", None) is not None:     # GOV-025 section 18: measurement only
+                    self._last_scan_writes = writes_at
                 return value
         value = build()
         self._starts_cache[key] = (value, self._writes)
+        if getattr(self, "tail_stats", None) is not None:
+            self._last_scan_writes = self._writes
         return value
 
-    def _find_valid_starts(self, seq_len: int):
+    def _find_valid_starts(self, seq_len: int, cross_episode: bool = False):
+        # MEM-1b: the mode is part of the key ONLY when on, so the default path's cache is the one it always had
+        if not cross_episode:                # off: the call it always was (a test stubs the scan with one argument)
+            return self._cached_starts(
+                ("valid", int(seq_len)),
+                lambda: self._scan_valid_starts(seq_len))
         return self._cached_starts(
-            ("valid", int(seq_len)),
-            lambda: self._scan_valid_starts(seq_len))
+            ("valid", int(seq_len), "xep"), lambda: self._scan_valid_starts(seq_len, cross_episode=True))
 
-    def _find_reward_starts(self, seq_len: int, threshold: float = 1e-3):
+    def _find_reward_starts(self, seq_len: int, threshold: float = 1e-3, cross_episode: bool = False):
+        if not cross_episode:
+            return self._cached_starts(
+                ("reward", int(seq_len), float(threshold)),
+                lambda: self._scan_reward_starts(seq_len, threshold))
         return self._cached_starts(
-            ("reward", int(seq_len), float(threshold)),
-            lambda: self._scan_reward_starts(seq_len, threshold))
+            ("reward", int(seq_len), float(threshold), "xep"),
+            lambda: self._scan_reward_starts(seq_len, threshold, cross_episode=True))
 
-    def _scan_valid_starts(self, seq_len: int):
+    # ---- FIX-2, LOOK STRATA (world_model.look_strata) ------------------------------------------------------------------
+    LOOK_PATCHES, LOOK_RADIUS, LOOK_MAX_GROUPS = 16, 0.1, 32
+
+    def _look_sig(self, obs) -> np.ndarray:
+        """A coarse signature of a view: the mean of LOOK_PATCHES contiguous blocks of the stored observation vector."""
+        a = np.asarray(obs)
+        v = a.astype(np.float32).reshape(-1)
+        if a.dtype == np.uint8:              # stored pixels are 0..255; the radius is on the 0..1 scale (ASS-035 5a item 2)
+            v = v / 255.0
+        k = self.LOOK_PATCHES
+        e = (len(v) // k) * k
+        return v[:e].reshape(k, -1).mean(axis=1) if e else np.zeros(k, np.float32)
+
+    def _look_assign(self, obs) -> int:
+        """Online leader grouping: the nearest group within LOOK_RADIUS (RMS over the patches) takes the row and drifts toward
+        it slowly; else a new group, up to LOOK_MAX_GROUPS (then the nearest)."""
+        s = self._look_sig(obs)
+        C = self._look_centroids
+        if C:
+            d = np.sqrt(((np.asarray(C) - s) ** 2).mean(axis=1))
+            j = int(np.argmin(d))
+            if d[j] <= self.LOOK_RADIUS or len(C) >= self.LOOK_MAX_GROUPS:
+                C[j] = C[j] + 0.01 * (s - C[j])
+                return j
+        C.append(s.copy())
+        return len(C) - 1
+
+    def _look_fit(self) -> None:
+        """The group array follows the replay's capacity when it grows (ASS-035 5a item 1)."""
+        if self._look_id is not None and len(self._look_id) < int(self.capacity):
+            self._look_id = np.concatenate([self._look_id, np.zeros(int(self.capacity) - len(self._look_id), dtype=np.int16)])
+
+    def _look_ready(self) -> None:
+        """Built at the first look-strata draw, over the rows already held (so a resumed replay is grouped too)."""
+        if getattr(self, "_look_id", None) is not None:
+            self._look_fit()
+            return
+        self._look_centroids = []
+        ids = np.zeros(int(self.capacity), dtype=np.int16)
+        n, pos, cap = int(self.size), int(self.position), int(self.capacity)
+        order = [(pos - n + i) % cap for i in range(n)]               # oldest first, as they arrived
+        for i in order:
+            ids[i] = self._look_assign(self.observations[i])
+        self._look_id = ids
+
+    def _scan_recent_starts(self, seq_len: int, window: int, cross_episode: bool = False) -> np.ndarray:
+        """GOV-025 MEM-1: the usable window starts among the newest `window` rows, computed now (not from the start cache).
+
+        Age of a start = rows written since it, (position - start) mod capacity. The rules are `_scan_valid_starts`'s: no
+        episode end inside the window except on its last step, no restart row, and, once the ring has wrapped, nothing within
+        seq_len + refresh_after + seam_margin of the write head (so a live `window` must exceed that or the pool is empty).
+        Cost: window x seq_len, independent of the buffer's size."""
+        size, pos, cap = int(self.size), int(self.position), int(self.capacity)
+        if size < seq_len + 1 or window <= 0:
+            return np.array([], dtype=np.int64)
+        lo = seq_len + (self._starts_refresh_after + self._seam_margin if size == cap else 0)
+        if getattr(self, "_heldout_enforce", False):     # GOV-029 IP-2: the reserve holds at any fill (default off)
+            lo = max(lo, 2 * int(seq_len) + self._heldout_rows)
+        hi = min(int(window), size)
+        if hi < lo:
+            return np.array([], dtype=np.int64)
+        starts = (pos - np.arange(lo, hi + 1, dtype=np.int64)) % cap
+        idx = (starts[:, None] + np.arange(seq_len)[None, :]) % cap
+        done = np.asarray(self.dones[idx]) > 0.5
+        any_done = done.any(axis=1)
+        first = np.where(any_done, done.argmax(axis=1), -1)
+        ok = ~any_done | (first == seq_len - 1)
+        if cross_episode:                    # MEM-1b: an episode end inside the window no longer refuses it
+            ok = np.ones(len(starts), dtype=bool)
+        if self.restarts.any():
+            ok &= ~np.asarray(self.restarts[idx]).any(axis=1)
+        return starts[ok]
+
+    def _scan_valid_starts(self, seq_len: int, cross_episode: bool = False):
         """
         Find buffer positions where a sequence of seq_len can be sampled.
         Vectorized with numpy — replaces the old O(size * seq_len) Python loop.
@@ -1176,6 +1634,19 @@ class ReplayBuffer:
             _excl = seq_len + self._starts_refresh_after + self._seam_margin
             offset = (self.position - starts) % self.capacity
             starts = starts[~((offset > 0) & (offset < _excl))]
+            if getattr(self, "_tail_guard", False):     # GOV-025 section 18: the tail of the seam (default off)
+                _ahead = (starts - self.position) % self.capacity
+                _keep = _ahead >= self._starts_refresh_after + self.TAIL_GATHER_ROWS
+                self.tail_stats["guarded"] += int((~_keep).sum())
+                starts = starts[_keep]
+        if getattr(self, "_heldout_enforce", False):     # GOV-029 IP-2: the held-out reserve, at any fill (default off)
+            _age = (int(self.position) - starts) % self.capacity
+            _hk = ~((_age > 0) & (_age < 2 * int(seq_len) + self._heldout_rows))
+            # A cached start the next writes overwrite then BEGINS in the newest rows (the tail splice, GOV-025 section 18),
+            # so it is refused too, by the tail guard's rule (it only bites on a full ring or one about to wrap).
+            _hk &= ((starts - int(self.position)) % self.capacity) >= self._starts_refresh_after + self.TAIL_GATHER_ROWS
+            self.heldout_stats["refused"] += int((~_hk).sum())
+            starts = starts[_hk]
         idx = (starts[:, None] + np.arange(seq_len)[None, :]) % self.capacity
         done_window = self.dones[idx] > 0.5            # (n_starts, seq_len)
         any_done = done_window.any(axis=1)
@@ -1187,6 +1658,10 @@ class ReplayBuffer:
         # and observe_sequence would roll the GRU straight through the reset,
         # training a spurious done->reset "teleport" into the dynamics.
         terminal_mask = any_done & (first_done == seq_len - 1)
+        if cross_episode:
+            # GOV-025 MEM-1b: the "teleport" above is exactly what the world model's reset at the boundary removes, so with
+            # it on every window is ordinary experience; the terminal pool (windows ending on a done) is unchanged.
+            normal_mask = np.ones(len(starts), dtype=bool)
 
         # ---- A CLIENT REBUILD IS NOT A TERMINAL (2026-09-01) -------------
         # Windows containing a restart row are dropped from BOTH pools. The
@@ -1211,7 +1686,7 @@ class ReplayBuffer:
 
         return normal, terminal
 
-    def _scan_reward_starts(self, seq_len: int, threshold: float = 1e-3):
+    def _scan_reward_starts(self, seq_len: int, threshold: float = 1e-3, cross_episode: bool = False):
         """Buffer positions whose length-`seq_len` window contains a nonzero
         reward (|reward| > threshold) — the goal-prioritized-replay candidates."""
         n_starts = self.size - seq_len
@@ -1229,6 +1704,19 @@ class ReplayBuffer:
             _excl = seq_len + self._starts_refresh_after + self._seam_margin
             offset = (self.position - starts) % self.capacity
             starts = starts[~((offset > 0) & (offset < _excl))]
+            if getattr(self, "_tail_guard", False):     # GOV-025 section 18: the tail of the seam (default off)
+                _ahead = (starts - self.position) % self.capacity
+                _keep = _ahead >= self._starts_refresh_after + self.TAIL_GATHER_ROWS
+                self.tail_stats["guarded"] += int((~_keep).sum())
+                starts = starts[_keep]
+        if getattr(self, "_heldout_enforce", False):     # GOV-029 IP-2: the held-out reserve, at any fill (default off)
+            _age = (int(self.position) - starts) % self.capacity
+            _hk = ~((_age > 0) & (_age < 2 * int(seq_len) + self._heldout_rows))
+            # A cached start the next writes overwrite then BEGINS in the newest rows (the tail splice, GOV-025 section 18),
+            # so it is refused too, by the tail guard's rule (it only bites on a full ring or one about to wrap).
+            _hk &= ((starts - int(self.position)) % self.capacity) >= self._starts_refresh_after + self.TAIL_GATHER_ROWS
+            self.heldout_stats["refused"] += int((~_hk).sum())
+            starts = starts[_hk]
         idx = (starts[:, None] + np.arange(seq_len)[None, :]) % self.capacity
         has_reward = (np.abs(self.rewards[idx]) > threshold).any(axis=1)
         # Reward windows must not cross an episode boundary either: on
@@ -1241,6 +1729,8 @@ class ReplayBuffer:
         any_done = done_window.any(axis=1)
         first_done = np.where(any_done, done_window.argmax(axis=1), seq_len - 1)
         boundary_ok = ~any_done | (first_done == seq_len - 1)
+        if cross_episode:                    # GOV-025 MEM-1b: the model resets at the boundary
+            boundary_ok = np.ones(len(starts), dtype=bool)
         return starts[has_reward & boundary_ok]
 
     # ------------------------------------------------------------------
@@ -1310,7 +1800,7 @@ class ReplayBuffer:
     def _col_layout(col):
         # Plain ints: a numpy integer in the shape would be written into the
         # .npy header as `np.int64(512)` under numpy 2 and break readers.
-        if isinstance(col, BlockArray):
+        if isinstance(col, BlockArray) or hasattr(col, "row_shape"):   # BlockArray or CompressedRows (GOV-023 CP-7)
             return (np.dtype(col.dtype),
                     tuple(int(x) for x in col.row_shape))
         return col.dtype, tuple(int(x) for x in col.shape[1:])
@@ -1386,6 +1876,10 @@ class ReplayBuffer:
             }
             if self.action_semantics:
                 meta["action_semantics"] = str(self.action_semantics)
+            _ev_rows = None                                   # GOV-032 FL-3b: only when anchors exist (off: no file)
+            if getattr(self, "_ev_anchors", None):
+                _chron = {int(r): j for j, r in enumerate(order.tolist())}
+                _ev_rows = sorted({_chron[r] for r in self._event_live() if r in _chron})
         tmp = path + ".tmp"
         if os.path.isdir(tmp):
             shutil.rmtree(tmp, ignore_errors=True)
@@ -1406,6 +1900,9 @@ class ReplayBuffer:
             logger.info("replay buffer save: %d of %d oldest rows were "
                         "overwritten during the write and are marked "
                         "skipped (start=%d)", start, n, start)
+        if _ev_rows is not None:
+            with open(os.path.join(tmp, "event_anchors.json"), "w") as fh:
+                json.dump({"rows": _ev_rows}, fh)
         with open(os.path.join(tmp, _BUF_MANIFEST), "w") as fh:
             json.dump(meta, fh)                       # COMMIT
         if os.path.isdir(path):
@@ -1425,6 +1922,8 @@ class ReplayBuffer:
     def load(self, path: str) -> int:
         """Restore from `path`. Returns the number of transitions loaded.
 
+        FIX-2 (ASS-035 5a item 1): the look groups are rebuilt over the loaded rows at the next look-strata draw.
+
         PRE-FLIGHT BEFORE ANY MUTATION, the same discipline the world-model
         restore now uses: a payload whose shapes cannot fill this buffer is
         refused while the buffer is still pristine, rather than half-copied
@@ -1435,6 +1934,7 @@ class ReplayBuffer:
         the manifest's `start` (overwritten during a concurrent save) are
         skipped; an absent `start` (every save before 2026-10-07) is 0.
         """
+        self._look_id = None                 # FIX-2: regroup the loaded rows at the next look-strata draw (ASS-035 5a item 1)
         mpath = os.path.join(path, _BUF_MANIFEST)
         if not os.path.isfile(mpath):
             raise FileNotFoundError(
@@ -1594,6 +2094,26 @@ class ReplayBuffer:
             # Carrying stale indices would be worse than carrying none.
             self.episode_starts = []
             self._current_episode_start = self.position
+            # GOV-032 FL-3b: anchors saved beside the replay come back on the same rows (load writes the saved order from 0)
+            _evp = os.path.join(path, "event_anchors.json")
+            if getattr(self, "_ev_anchors", None):           # anchors of the replaced rows mean nothing now
+                self._ev_anchors.clear()
+                self._ev_version = getattr(self, "_ev_version", 0) + 1
+            if os.path.isfile(_evp):
+                try:
+                    _er = [int(j) - start for j in json.load(open(_evp)).get("rows", [])]
+                except (OSError, ValueError, TypeError, AttributeError):
+                    _er = []
+                _er = [k for k in _er if 0 <= k < n]
+                if _er:
+                    from collections import deque
+                    if getattr(self, "_ev_anchors", None) is None:
+                        self._ev_anchors = deque(maxlen=1024)
+                    self._ev_anchors.clear()
+                    self._ev_anchors.extend((k, int(self._n_added) - (n - 1 - k)) for k in _er)
+                    self._ev_version = getattr(self, "_ev_version", 0) + 1
+                    if getattr(self, "event_share_stats", None) is not None:
+                        self.event_share_stats["restored"] += len(_er)
         del cols
         return n
 
@@ -1706,6 +2226,9 @@ class MultiStreamReplayBuffer:
                                     float(_g.get("hard_max_gb", 0.0)))
             _row = bytes_per_row(obs_dim, action_dim, self.proprio_dim,
                                  obs_uint8, self.policy_cols) + (4 if self.store_timing else 0)
+            _cz = dict(_g.get("compress") or {})
+            if obs_uint8 and _cz.get("enabled"):     # GOV-023 CP-7: first blocks charged at the assumed compressed frame size
+                _row = _row - obs_dim + int(np.ceil(obs_dim / max(1.0, float(_cz.get("budget_ratio", 2.0)))))
             _blk = max(1000, int(_g.get("block_transitions", 25000)))
             _free = MEMORY_BUDGET.limit - MEMORY_BUDGET.reserved
             _fit = int(_free // max(1, num_streams * _row))
@@ -1755,7 +2278,7 @@ class MultiStreamReplayBuffer:
 
     def newest_sequences(self, seq_len: int,
                          device: torch.device = torch.device("cpu")):
-        """One newest (never-trained-on) window per stream that has one,
+        """One newest window per stream that has one (held out only as ReplayBuffer.newest_sequence says),
         as a batch shaped like sample_sequences', or None."""
         parts = [s.newest_sequence(seq_len) for s in self.streams]
         parts = [p for p in parts if p is not None]
@@ -1789,6 +2312,69 @@ class MultiStreamReplayBuffer:
 
     def set_last_policy_reward(self, stream: int, reward: float) -> None:
         self.streams[stream].set_last_policy_reward(reward)
+
+    def set_seam_margin(self, rows: int) -> None:
+        """GOV-025 section 17: the same write-seam margin on every stream (see ReplayBuffer.set_seam_margin)."""
+        for s in self.streams:
+            s.set_seam_margin(rows)
+
+    def set_stochastic_quota(self, on: bool) -> None:
+        """RF-0 AU-04: the same stochastic quota rounding on every stream (see ReplayBuffer.set_stochastic_quota)."""
+        for s in self.streams:
+            s.set_stochastic_quota(on)
+
+    def set_tail_guard(self, on: bool) -> None:
+        """GOV-025 section 18: the same tail guard (and its measurement) on every stream (see ReplayBuffer.set_tail_guard)."""
+        for s in self.streams:
+            s.set_tail_guard(on)
+
+    def set_event_share(self, fraction: float, keep: int = 1024) -> None:
+        """GOV-032 FL-3b: the same event rehearsal on every stream (see ReplayBuffer.set_event_share)."""
+        for s in self.streams:
+            s.set_event_share(fraction, keep)
+
+    def note_event(self, stream: int, salience: Optional[float] = None) -> None:
+        """GOV-032 FL-3b: anchor the newest row of `stream` (GOV-030 AF-20: with the record's salience beside it)."""
+        if 0 <= int(stream) < len(self.streams):
+            self.streams[int(stream)].note_event(salience)
+
+    def failure_candidates(self, m: int, seq_len: int, lead: int, device: torch.device = torch.device("cpu")):
+        """GOV-030 AF-20: up to `m` windows drawn uniformly from every stream's failure starts (ReplayBuffer.failure_starts),
+        gathered like sample_sequences' windows, with each window's `salience` (NaN = unknown) and `stream`. None when no
+        stream has one. Never called unless dream_training.failure_dreams is on."""
+        pool = []
+        for i, s in enumerate(self.streams):
+            st, z = s.failure_starts(seq_len, lead)
+            pool.extend((i, int(a), float(b)) for a, b in zip(st, z))
+        if not pool or int(m) <= 0:
+            return None
+        pick = np.random.choice(len(pool), size=min(int(m), len(pool)), replace=False)
+        chosen = [pool[k] for k in pick]
+        obs_l, act_l, pp_l, el_l = [], [], [], []
+        for i, a, _ in chosen:
+            s = self.streams[i]
+            idx = np.array([a], dtype=np.int64)
+            o, act, _r, _c, pp = s._gather(idx, int(seq_len))
+            obs_l.append(o)
+            act_l.append(act)
+            pp_l.append(pp)
+            if self.store_timing:
+                ix = (idx[:, None] + np.arange(int(seq_len))[None, :]) % s.capacity
+                el_l.append(np.asarray(s.elapsed[ix], dtype=np.float32))
+        out = {"observations": torch.from_numpy(np.concatenate(obs_l)).to(device),
+               "actions": torch.from_numpy(np.concatenate(act_l)).to(device),
+               "salience": np.asarray([z for _, _, z in chosen], dtype=np.float64),
+               "stream": np.asarray([i for i, _, _ in chosen], dtype=np.int64)}
+        if all(p is not None for p in pp_l):
+            out["proprio"] = torch.from_numpy(np.concatenate(pp_l)).to(device)
+        if self.store_timing:
+            out["elapsed"] = torch.from_numpy(np.concatenate(el_l)).to(device)
+        return out
+
+    def set_heldout_reserve(self, rows) -> None:
+        """GOV-029 IP-2: the same held-out reserve (and its counter) on every stream (see ReplayBuffer.set_heldout_reserve)."""
+        for s in self.streams:
+            s.set_heldout_reserve(rows)
 
     def save(self, path: str, max_transitions: Optional[int] = None) -> int:
         """Persist every stream under `path/stream_<i>`. Returns total written.
@@ -1942,6 +2528,10 @@ class MultiStreamReplayBuffer:
         beta: Optional[float] = None,
         reward_fraction: float = 0.0,
         reward_threshold: float = 1e-3,
+        recent_fraction: float = 0.0,
+        recent_window: int = 0,
+        cross_episode: bool = False,
+        look_strata: bool = False,
     ) -> Dict[str, torch.Tensor]:
         # Only sample from streams that have enough data for one sequence.
         ready = [i for i, s in enumerate(self.streams) if s.size >= seq_len + 1]
@@ -1977,6 +2567,10 @@ class MultiStreamReplayBuffer:
                 beta=beta,
                 reward_fraction=reward_fraction,
                 reward_threshold=reward_threshold,
+                recent_fraction=recent_fraction,   # GOV-025 MEM-1: per stream, by age within that stream
+                recent_window=recent_window,
+                cross_episode=cross_episode,       # GOV-025 MEM-1b (default off)
+                look_strata=look_strata,           # FIX-2 (default off)
             )
             if "elapsed" in sub:elapsed_l.append(sub["elapsed"])
             obs_l.append(sub["observations"])
@@ -2076,6 +2670,10 @@ class BackgroundSampler:
         max_prefetch: int = 2,
         reward_fraction: float = 0.0,
         reward_threshold: float = 1e-3,
+        recent_fraction: float = 0.0,      # GOV-025 MEM-1 (default off)
+        recent_window: int = 0,
+        cross_episode: bool = False,       # GOV-025 MEM-1b (default off)
+        look_strata: bool = False,         # GOV-031 FIX-2 (default off)
         # ---- ASSEMBLE ON THE CPU (2026-09-28) ---------------------------
         # The queue above holds whole batches. Built on the GPU, that parks
         # VRAM in a container doing nothing -- and `torch.cat` in the
@@ -2107,6 +2705,10 @@ class BackgroundSampler:
         self.terminal_fraction = terminal_fraction
         self.reward_fraction = reward_fraction
         self.reward_threshold = reward_threshold
+        self.recent_fraction = float(recent_fraction)
+        self.recent_window = int(recent_window)
+        self.cross_episode = bool(cross_episode)
+        self.look_strata = bool(look_strata)
         # Only meaningful when the target is CUDA; on CPU it is already true
         # and pinning would cost RAM for nothing.
         self._cpu_assembly = bool(cpu_assembly) and device.type == "cuda"
@@ -2134,6 +2736,10 @@ class BackgroundSampler:
                     prioritized=self.prioritized,
                     reward_fraction=self.reward_fraction,
                     reward_threshold=self.reward_threshold,
+                    recent_fraction=self.recent_fraction,
+                    recent_window=self.recent_window,
+                    cross_episode=self.cross_episode,
+                    look_strata=self.look_strata,
                 )
                 self._results.put(batch)
             except Exception as e:  # surface sampling errors to the consumer

@@ -256,6 +256,7 @@ With the real pay and no planted reward, the same three rows give gaps +0.58, +0
 - [ASS-010](ass-010-current-system-limitations.md): Current system limitations (baseline for the human-like learning program)
 - [ASS-015](ass-015-ab00-interim-analysis.md): AB-00 Doom A/A: interim analysis (16 of 20 runs)
 - [ASS-026](ass-026-rssm-experiment-implementation-findings.md): RSSM experiment implementation: findings and outstanding host evidence
+- [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
 - [GOV-005](../governance/gov-005-claims-evidence-register.md): Claims and evidence register
 - [GOV-008](../governance/gov-008-human-like-learning-motivation.md): Human-like learning program: motivation, scope and change record
 - [GOV-009](../governance/gov-009-implementation-plan.md): Implementation plan: human-like learning program

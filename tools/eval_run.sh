@@ -22,6 +22,10 @@
 set -u
 [ $# -ge 6 ] || { echo "usage: eval_run.sh <source|target> <run_id> <seed> <overlay|-> <games,csv> <minutes>"; exit 2; }
 PHASE=$1; RID=$2; SEED=$3; OVERLAY=$4; GAMES=$5; MIN=$6
+# GOV-027 (owner, 2026-11-09: "one long continuous run"): a phase named cont_<label> CONTINUES the same root on the SOURCE maps
+# (the composer only knows source | target), with its own results/<phase>/ folder. It never builds a root: no brain, no run.
+RUNPHASE=$PHASE
+case "$PHASE" in cont_*) RUNPHASE=source ;; esac
 EXP=${EVAL_EXP:-$HOME/eval_exp}; V=${EVAL_VENV:-/workspace/devai/venv_mc}; CODE=${EVAL_CODE:-$EXP/code}
 ROOT=$EXP/runs/$RID; M=$ROOT/devai; RES=$ROOT/results/$PHASE
 mkdir -p "$ROOT" "$RES"
@@ -72,7 +76,7 @@ PY
 }
 write_games() { printf '%s\n' $(echo "$GAMES" | tr ',' ' ') > "$M/runlogs/games.enabled"; }
 start() {
-  ( export SKYBOT_ROOT=$M SKYBOT_SEED=$SEED SKYBOT_EVAL_PHASE=$PHASE; cd "$M"; rm -f runlogs/STOP
+  ( export SKYBOT_ROOT=$M SKYBOT_SEED=$SEED SKYBOT_EVAL_PHASE=$RUNPHASE; cd "$M"; rm -f runlogs/STOP
     setsid nohup bash scripts/supervise_skybot.sh 4000000 > runlogs/supervisor.log 2>&1 < /dev/null & )
   for i in $(seq 1 24); do sleep 5; alive && return 0; done
   echo "agent never came up"; return 1
@@ -93,6 +97,7 @@ stop() {
 }
 crashed() { [ -f "$M/runlogs/CRASHLOOP" ] || [ -s "$M/runlogs/crash_history" ]; }
 
+case "$PHASE" in cont_*) [ -d "$M/brain_universal" ] || { echo "continuation phase $PHASE without a trained root at $M"; exit 2; } ;; esac
 if [ "$PHASE" = source ] || [ ! -d "$M" ]; then
   [ "$PHASE" = source ] || echo "no source phase for this run: building a fresh root (fresh control)"
   build_root
@@ -107,7 +112,9 @@ while [ "$(date +%s)" -lt "$END" ]; do
 done
 CR=0; crashed && CR=1
 stop
-cp "$M"/runlogs/minecraft_skybot_run.log* "$M/runlogs/learning.jsonl" "$M/runlogs/supervisor.log" "$RES/" 2>/dev/null
+cp "$M"/runlogs/minecraft_skybot_run.log* "$M/runlogs/learning.jsonl" "$M/runlogs/supervisor.log" "$M/runlogs/memory_census.jsonl" "$RES/" 2>/dev/null
+# GOV-025 rev 15 (2026-11-07): memory_census.jsonl is kept too; the GOV-023 compress check reads it and the campaign's prune
+# removed devai/ before the check ran (cmp_20261105_dryrun_check failed with 'no run log' on runs that had logs).
 [ -d "$M/runlogs" ] && cp "$M"/runlogs/crash_history "$M"/runlogs/CRASHLOOP "$RES/" 2>/dev/null
 cp "$M/runlogs/run_config.yaml" "$RES/run_config.yaml" 2>/dev/null || true
 # snapshot BETWEEN phases: the trained brain at source end (metrics/logs and the

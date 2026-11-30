@@ -1,0 +1,41 @@
+{
+ "revision": 15,
+ "activated_utc": "2026-11-07T23:00:37Z",
+ "owner_instruction": "Stage the next revision, just explain exact what is happening. Make sure to keep this well documented. / go ahead and activate it once the check passes.",
+ "snapshot": "mem_20261107b_code",
+ "manifest": "568d084481569bed03ba742183204971fbff49873a5e090deab4ccaf3fd1233e",
+ "files": 1041,
+ "parent": "mem_20261107_code",
+ "driver": "driver_mem_20261107b",
+ "previous_override": "mem_v2_previous_driver.conf",
+ "reattached": {
+  "stage": "pol_20261102_pain",
+  "pid": 61251,
+  "attempt": 1
+ },
+ "new_stages": [
+  "mem_20261107b_tests",
+  "mem_20261107b_relong_wave",
+  "mem_20261107b_replaymix_rereport",
+  "mem_20261107b_newshare_wave",
+  "mem_20261107b_newshare_report",
+  "gap_20261107_lpd_dryrun_check2",
+  "cmp_20261105_dryrun_check2"
+ ],
+ "restored_stages": [
+  "obj_20261107_tests",
+  "obj_20261107_bench",
+  "obj_20261107_pilot",
+  "obj_20261107_dryrun",
+  "obj_20261107_dryrun_check"
+ ],
+ "learning_change": "world_model.new_data_share (default off; harness arms only)",
+ "predictions": "GOV-025 section 11 (P-NS-1..7; P-NS-6 amended before the run)",
+ "records": [
+  "GOV-025 sections 10-12",
+  "ASS-013 sections 9 and 25",
+  "ASS-030 Result 5",
+  "GOV-024 7.8",
+  "GOV-023 section 6"
+ ]
+}

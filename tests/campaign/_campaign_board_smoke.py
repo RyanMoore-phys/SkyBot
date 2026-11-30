@@ -24,6 +24,9 @@ The owner's rules, and the contract that holds each:
      at 5 h with 26 of 87 jobs done, while the calendar showed the next task "starting now" at every refresh). A running
      task's own wave progress record gives a forecast end; the running block ends at the latest of its estimate, now and that
      forecast, and every queued task moves back with it. Without a record it is stretched to now, as before.
+  N. Every queued portability stage (revision 7c) has an estimate, a category, a task type, a system and a title, and each
+     wave writes the progress.txt the forecast reads (owner, 2026-11-05: "make sure ... they have the necessary components
+     for the dashboard").
 
 Run: PYTHONPATH=. python tests/campaign/_campaign_board_smoke.py
 """
@@ -231,12 +234,18 @@ def main():
     var = dash["templating"]["list"][0]
     assert isinstance(var["query"], str)
 
+    # OPS-012 section 7: the System section reads the Slurm tables, which tools/slurm_board_merge.py creates in the same history
+    # database (the deployment runs one merge before the dashboard goes up); its own contracts: _slurm_board_smoke.py
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import slurm_board_merge as SBM
+    SBM.ensure(con)
+
     def run_all():
         res = {}
         for p in dash["panels"]:
             if not p.get("targets"):                    # the control buttons and the help text query nothing
                 continue
-            res[p["title"]] = con.execute(p["targets"][0]["queryText"].replace("$stage", "port_run")).fetchall()
+            res[p["title"]] = con.execute(p["targets"][0]["queryText"].replace("$stage", "port_run").replace("$system", "main")).fetchall()
         con.execute(var["query"]).fetchall()
         return res
     con.execute("UPDATE meta SET generated = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')")
@@ -265,14 +274,17 @@ def contract_k():
         assert u["method"] == "POST" and u["url"].startswith("__CONTROL_URL__/control/") and u["confirm"] is True
         assert u["header"] == [{"name": "X-Campaign-Token", "value": "__CONTROL_TOKEN__"}]
         assert f["options"]["confirmModal"]["title"] and f["options"]["confirmModal"]["body"]
-        assert f["options"]["reset"]["variant"] == "hidden" and f["options"]["initial"]["method"] == "-" and f["options"]["elements"] == []
-        acts[u["url"].rsplit("/", 1)[1]] = f["options"]["submit"]["text"]
-    assert set(acts) == {"start", "pause", "stop"}, acts
+        assert f["options"]["reset"]["variant"] == "hidden" and f["options"]["initial"]["method"] == "-"
+        act = u["url"].rsplit("/", 1)[1]
+        # the three campaign buttons carry no fields; the owner's retire / restore forms (ASS-013 section 39) carry theirs
+        assert f["options"]["elements"] == [] if act in ("start", "pause", "stop") else [e["id"] for e in f["options"]["elements"]]
+        acts[act] = f["options"]["submit"]["text"]
+    assert set(acts) == {"start", "pause", "stop", "retire", "restore"}, acts
     sys.path.insert(0, os.path.join(ROOT, 'scripts'))
     import campaign_control as CC
-    assert set(acts) == set(CC.ACTIONS)
+    assert set(acts) == set(CC.ACTIONS) | set(CC.REGISTER_ACTIONS)
     txt = open(DASH.OUT).read()                       # the committed file carries placeholders only, never a token
-    assert txt.count("__CONTROL_TOKEN__") == 3 and "X-Campaign-Token" in txt
+    assert txt.count("__CONTROL_TOKEN__") == 5 and "X-Campaign-Token" in txt
     cells = set()
     for p in dash["panels"]:
         g = p["gridPos"]
@@ -280,7 +292,7 @@ def contract_k():
             for y in range(g["y"], g["y"] + g["h"]):
                 assert (x, y) not in cells, (p["title"], x, y)
                 cells.add((x, y))
-    ok("three buttons, each a confirmed POST to the control service's own action; placeholders only in the repo; no panel overlaps")
+    ok("three buttons and the retire / restore forms, each a confirmed POST to the control service's own action; placeholders only in the repo; no panel overlaps")
 
 
 def contract_l():
@@ -344,6 +356,29 @@ def contract_m():
        "ends at the latest of estimate, now and forecast, and every queued task moves back with it; no record -> stretched to now")
 
 
+def contract_n():
+    print("N. queued portability stages carry what the board needs")
+    import types
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import portability_program as PP
+    c = types.SimpleNamespace(root="/R", stages="/R/stages", py="/V/python")
+    st = PP.stages(c)
+    assert {"port_20261104_tests_v3", "port_20261104_rereport_v1", "port_20261104_replicate_v2", "port_20261104_forget_v2",
+            "port_20261104_report_v2"} <= {s["id"] for s in st}
+    for s in st:
+        assert float(s.get("est_hours") or 0) > 0, s["id"]                       # a window on the calendar
+        assert CB.category(s["id"]) != "Other", s["id"]                          # a category and its plain description
+        assert CB.task_type(s) != "command", (s["id"], CB.task_type(s))          # a task type
+        assert " CPU " in CB.system_of(s, "d"), s["id"]                          # the system it runs on
+        assert s.get("title"), s["id"]
+    wave_src = open(os.path.join(ROOT, "tools", "portability_wave.py")).read()
+    assert "progress.txt" in wave_src and "START {a.wave}: {len(js)} jobs, {a.par} at a time" in wave_src
+    waves = [s for s in st if s["id"].startswith(("port_20261104_replicate", "port_20261104_forget"))]
+    assert waves and all("--out" in s["cmd"] and s["cmd"][s["cmd"].index("--out") + 1].endswith("/wave") for s in waves)
+    ok(f"{len(st)} stages: an estimate, a category, a type, a system and a title each; every wave writes the progress.txt "
+       "that the forecast reads (contract M), in the stage folder the board looks in")
+
+
 def contract_j():
     print("J. the calendar cannot overlap")
     T = lambda h, m=0, s=0: (dt.datetime(2026, 11, 1, 4, 52, tzinfo=dt.timezone.utc) + dt.timedelta(hours=h, minutes=m, seconds=s)).strftime(CB.ISO)
@@ -374,6 +409,7 @@ if __name__ == "__main__":
         contract_k()
         contract_l()
         contract_m()
+        contract_n()
     finally:
         shutil.rmtree(TMP, ignore_errors=True)
     print("[_campaign_board_smoke] ALL PASS")

@@ -75,6 +75,9 @@ sensors:
 # the agent's own view in every stream of every game. Chosen by the user from
 # a graded comparison on real Doom play (docs/research/res-004-rssm-size-experiment.md).
 curiosity:
+  # GOV-023 CP-8a (2026-11-05), default OFF: the curiosity gradient step overlaps the rest of the acting step on a background
+  # thread (own CUDA stream); the next reward waits for it, so the reward sequence is unchanged (curiosity/train_overlap.py).
+  train_overlap: false
   coverage_weight: 0.0
   gaze_weight: 0.0
   episodic_weight: 0.07       # coverage's old weight: same scale, legal signal
@@ -111,6 +114,27 @@ curiosity:
   action_surprise:
     k_guard: 8                # steps ignored after a life boundary
   report_split: false         # book learning progress apart from episodic in the ledger
+  # RW-E3B (ASS-038; curiosity/e3b.py), BUILT, NOT RUN, OFF: elliptical episodic bonus (Henaff et al. 2022). phi = an MLP on the
+  # view key trained online by inverse dynamics; b = lam * phi^T C^-1 phi with C = lam I + this life's phi phi^T (per stream,
+  # reset at each life boundary). mode replace = E3B pays instead of episodic novelty; add = both pay.
+  e3b: {enabled: false, mode: replace, weight: 0.07, feat_dim: 32, hidden: 128, lam: 0.1, lr: 0.001, train_every: 4, batch: 64, buffer: 8192}
+  # RW-CTRL (ASS-038; curiosity/control_progress.py; owner approved Q3 2026-11-27), BUILT, NOT RUN, OFF: pays the RISE of the
+  # action's influence (KL of the action-conditioned prior to an action-free prior head) per learned kind of latent change,
+  # habituated per kind per life, weighted by confidence, capped per life. shift: K = the time-shifted falsifier.
+  control_progress: {enabled: false, weight: 0.1, window: 16, spawn: 3.0, max_kinds: 32, budget: 1.0, shift: 0, hidden: 128, lr: 0.001}
+
+# RF-0 (ASS-037 section 2.4; core/reward_fixes.py), BUILT, NOT RUN: the reward defects of the cold audit, each its own
+# default-OFF switch (off = byte-identical); rf0: true turns all seven on (the A/B arm). Universal: no per-game branch.
+reward_fixes:
+  rf0: false
+  episodic_scale: false        # AU-01: episodic novelty scaled by the stream's LIFETIME neighbour distance, not the last ~100 views
+  episodic_scale_horizon: 100000   # views per stream before the lifetime mean becomes an EMA of this length
+  imagination_outcome: false   # AU-02: imagination pays U_outcome (model spread, fixed actions) against a U_outcome baseline
+  lp_gate_l3: false            # GOV-024 7.10-7.12: learning-progress gate L3 (pays fast learning once the fall has finished)
+  rewind_boundary: false       # AU-05: a stuck-watch rewind ends the PPO trace (the last row before it is done)
+  lp_scale: false              # AU-06: a paid LP event / mean paid LP, clipped at 1 (was / std of mostly zeros, clip 5)
+  terminal_training: false     # AU-03/04: terminal + reward windows drawn at batch 1; heads trained on the death step
+  shaping_plain: false         # ASS-037 2.1: persistence and empowerment as plain differences, reset at life boundaries
 
 # WP-1 (GOV-011), BUILT UNTESTED, OFF: game-agnostic skill discovery (RES-005).
 # Trigger = world-model surprise that the agent's own action explains; effect
@@ -220,6 +244,9 @@ planning:
 # latents to the knowledge vector (policy input grows by out_dim when on).
 slots:
   enabled: false
+  # GOV-026 OC-2 (GOV-030 step 0.7): none = slots start free; mover = one slot seeded at the peak of the mover residual (what
+  # the agent's own action does not explain) at a window's first frame and at each episode start. A learning change: A/B only.
+  seed: none
   num_slots: 6
   slot_dim: 64
   iters: 3
@@ -530,6 +557,72 @@ world_model:
   experimental: null
   recon_reduction: sum
   inverse_input: embed
+  # NEW-DATA SHARE (owner, 2026-11-07, GOV-025 MEM-1; replay_buffer.sample_sequences). DEFAULT OFF: sampling byte-identical.
+  # On: up to `fraction` of every WORLD-MODEL batch comes from usable windows that start within the newest `window_rows`
+  # rows of each stream (age only, no game label); the rest is sampled as before. Dreams, planning and consolidation are
+  # untouched. On `main` the newest seq_len + 64 + 4096 rows of a FULL ring are never sampled (the write-seam margin), so a
+  # live window must be larger than that or the pool is empty and the share does nothing (GOV-025 section 10).
+  # CORRECTED 2026-11-10 (ASS-033 A-11, GOV-029 IP-5): every arm run so far used fraction 0.5, not this default; the
+  # quota is rounded stochastically (one window per stream per call live); a margin of 256 (replay_seam_margin) keeps
+  # the pool non-empty on a live ring; and BEFORE a ring is full nothing is held out, so the pool can hold the very
+  # window `fresh=` scores (A-02) unless heldout_reserve below is set.
+  new_data_share:
+    enabled: false
+    fraction: 0.25
+    window_rows: 8192
+  # WRITE-SEAM MARGIN (owner, 2026-11-08, GOV-025 section 17; ReplayBuffer.set_seam_margin). DEFAULT null = the replay's own
+  # 4096 rows, unchanged. Sized for a 1M-row ring, it keeps the newest seq_len + 64 + 4096 rows of a FULL ring out of every
+  # sample; a live Doom stream's ring is ~9,400 rows, so the newest ~13 minutes never train the world model. A number sets
+  # it on every stream; what it must cover is the rows written during one unlocked gather (a few at live rates).
+  replay_seam_margin: null
+  # TAIL GUARD (owner, 2026-11-08, GOV-025 section 18; ReplayBuffer.set_tail_guard). DEFAULT null = nothing. false = measure
+  # only (sampling unchanged): count sampled windows that overlap rows written since their cached scan (the tail splice).
+  # true = also refuse, on a full ring, cached starts within 64 + 64 rows ahead of the write head (the next writes' rows).
+  replay_tail_guard: null
+  # GOV-029 IP-2 (ASS-033 A-02), THE HELD-OUT RESERVE. DEFAULT null = nothing called, sampling byte-identical.
+  # false = MEASURE only: count sampled windows that touch the newest seq_len rows `fresh=` scores (an upper bound on
+  # the leak; printed as replay/heldout_reserve). An integer N >= 0 = also refuse, at ANY fill, every start whose
+  # window touches the newest seq_len + N rows. Covers the replay ring only, not the lifelong store.
+  # An integer also applies the tail guard's rule to the cached scans (on a full ring a stale start among the oldest rows
+  # is overwritten and then begins in the newest rows). A sampler-thread race can remain (the tail guard left 1 window
+  # in 57,431 live), so a check asks for a ratio against the unguarded arm, never zero.
+  heldout_reserve: null
+  # GOV-029 IP-1 (ASS-033 A-01). DEFAULT false. true = each segment also prints `infra/fresh_both:` (the held-out
+  # reading with and without a reset at episode starts, in ANY arm). Measurement only; turn it on in every arm.
+  fresh_both_ways: false
+  # GOV-029 IP-3 / GOV-030 step 0.5: path of a fixed probe bank (tools/probe_bank.py record, from ANOTHER run's kept replay).
+  # null = none. Set: scored every segment with fresh_both_ways (no grad, forked RNG), printed as infra/probe_bank. Measurement only.
+  probe_bank: null
+  # GOV-019 WP-24 / GOV-030 step 0.6: learned per-pixel precision (beta-NLL). DEFAULT OFF = plain MSE. On: a second decoder
+  # predicts each pixel's log-variance in [vmin, vmax]; the training term becomes the beta-NLL; losses["reconstruction"] stays
+  # the MSE. Purpose: errors on what the model knows to be noisy (static) count less (RES-018 section 3.3). A learning change.
+  precision:
+    enabled: false
+    beta: 0.5
+    vmin: -6.0
+    vmax: 2.0
+  # GOV-025 MEM-1b (owner decision M5, 2026-11-08; GOV-025 section 13). DEFAULT OFF. true: world-model training windows may
+  # hold an episode end; the state is reset where a new episode starts (read from the window's own done flags, no game label)
+  # and every term pairing two steps is masked across that start. Measured cause: a game whose episodes are shorter than the
+  # 32-step window (FrozenLake) was 0.7 % of world-model batches after a tour. Refuses slots, object dynamics, latent target,
+  # anchored cycle, confidence, representation, the PC core and experimental packages in the same arm (their cross-step
+  # losses are not masked).
+  cross_episode_windows: false
+  # GOV-030 AF-17 (owner 2026-11-18; ASS-034 Amendment 13), DEFAULT OFF: working memory across death. Acting keeps h, z at a death
+  # (an engine crash still resets) and the world model samples windows across deaths and trains THROUGH them (no reset, no
+  # mask). Refused together with cross_episode_windows (which resets at every episode start).
+  carry_across_death: false
+  # GOV-031 (owner 2026-11-16, "build fixes 1-6"; ASS-035), each DEFAULT OFF and measured on the gym tour first:
+  # recon_balance = each window's pixel error divided by its own pixel variance (busy and quiet scenes count alike);
+  # look_strata = batches drawn evenly over groups of rows that LOOK alike (no game label); slow_teacher = the prior pulled
+  # toward a slow moving average of the model; context_infer = a learned slow context state that modulates the GRU input.
+  recon_balance: false
+  look_strata: false
+  slow_teacher: {enabled: false, decay: 0.999, weight: 1.0}
+  context_infer: {enabled: false, dim: 16, rate: 0.2}
+  # GOV-032 FL-3b (owner 2026-11-17; ASS-036 Amendment 2), DEFAULT OFF: up to `fraction` of each world-model batch from
+  # replay windows holding a moment SkyBot's own appraisal recorded as an event (needs affect.appraisal and affect.events).
+  event_rehearsal: {enabled: false, fraction: 0.25, keep: 1024}
   # LIFELONG MEMORY (owner, 2026-11-04; GOV-022, ASS-030, RES-016; world_model/lifelong_memory.py). DEFAULT OFF: no thread,
   # no file, every batch from the RAM ring as before. The ring keeps ~45 min per stream on `main`; this keeps the whole life.
   # Five parts, each its own switch: (1) a lossless compressed store on disk, (2) tiers + a share of every batch from it,
@@ -646,9 +739,31 @@ world_model:
   buffer_growth:
     max_ram_frac: 0.35        # the fraction caps first (0.15 x 16 GB = 2.4)
     hard_max_gb: 5.5
+    # GOV-023 CP-7 (2026-11-05), default OFF: the frame column kept as time-delta + zlib chunks in RAM, lossless
+    # (world_model/compressed_rows.py). Real Doom frames measured 2.55x on main; the budget charges 1/budget_ratio per frame
+    # until 32 chunks are sealed, then the measured size x 1.15, so the same hard_max_gb holds a longer ring.
+    compress:
+      enabled: false
+      chunk_rows: 16          # rows per compressed chunk (a 32-step window spans 2-3 chunks)
+      level: 1                # zlib level (1: ~105 MB/s compress, ~330 MB/s decompress on main)
+      cache_chunks: 8         # decoded chunks kept per stream (~6 MB each stream at 16 rows)
+      background: true        # seal on a background thread, never on the acting thread
+      budget_ratio: 2.0       # assumed until measured (measured 2.55 on Doom)
   # one optimizer kernel per step instead of several per tensor: +11 % frames
   # trained per second on main at the same memory (rssm.py; CUDA only)
   fused_adam: true
+  # GOV-026 OC-1 (2026-11-07), default OFF: object-centric dynamics ALONGSIDE the RSSM latent (world_model/object_dynamics.py).
+  # Needs the top-level `slots.enabled` (and the flow head); refuses to build without it. probe = learns to predict the slots
+  # without changing anything else the world model learns; joint = also shapes the slots (a learning change, A/B only).
+  object_dynamics:
+    enabled: false
+    mode: probe
+    d_model: 128
+    layers: 2
+    heads: 4
+    ff: 256
+    weight: 1.0
+    flow_weight: 1.0
 
 # REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py). A real-time game
 # (Doom, any Player game) never waits: step(a_t) returned a frame made by
@@ -700,6 +815,12 @@ policy:
   logit_bound_valid_only: true   # the 5.0 logit range counts valid actions only
   kl_check: rollout              # trust region on the whole rollout, not 32 rows
   kl_check_every: 32             # minibatch steps between whole-rollout KL checks
+  # RES-015 IMP-49 (TA-GRPO adapted): the actor's advantage. gae = the critic (today); segment_group = segment scores against
+  # segments of the same life age, no critic in the actor's update (the critic still trains). BUILT, UNTESTED.
+  advantage: {source: gae, segment: 8, horizon: 32, min_group: 4, bins: 16, history: 64}
+  # ASS-037 3.6 (owner 2026-11-27): arch hybrid = the policy's own conv (trained by PPO) beside LayerNorm(latent, detached).
+  # Off: arch stays rssm (base config). Arm overlay: {policy: {arch: hybrid, hybrid: {latent: true}}}. BUILT, UNTESTED.
+  # hybrid: {latent: true, latent_dropout: 0.0}   # latent: false = conv only through the same path (ablation); conv_dim defaults to policy.enc_dim
   hold_intrinsic_without_extrinsic: true   # no anneal toward a reward never earned
   # every stream's PPO row paid by the same game-agnostic terms as stream 0
   # (view novelty, imagination, habituation, empowerment, farm damp), each
@@ -718,6 +839,8 @@ dream_training:
   trust_quantile: 0.5
   trust_window: 4096
   distill_measure_only: false
+  # GOV-030 AF-20: a share of every dream batch starts `lead` decisions before an event SkyBot recorded (needs affect.events).
+  failure_dreams: {enabled: false, fraction: 0.5, lead: 8, candidates: 4, context: 16}
 skill_bank:
   storage_dir: ./brain_universal/skill_bank
 infra:
@@ -780,3 +903,54 @@ async_wm:
   enabled: true
   inference_copy: true
   publish_every: 4
+
+# GOV-030 Phase 2 step 2 (AF-06): SkyBot's appraisal of each moment, MEASURED ONLY (developmental_ai/affect/appraisal.py).
+# S surprise, K control, C consequence (needs life_value running), N novelty, logged with the game's truth beside them
+# (`affect/appraisal:` every report_every decisions; `dump` = a JSON-lines path for every step). Pays nothing. DEFAULT OFF.
+affect:
+  appraisal: false
+  dump: null
+  report_every: 1024
+  # GOV-030 Phase 3 step 3.1 (AF-10, developmental_ai/affect/events.py): event records (context, cause, effect, feeling; never
+  # frames) at surprise spikes, with fading tags on the moments before. Needs `appraisal`. Measurement only. DEFAULT OFF.
+  events: false
+  event_tags: true
+  events_dump: null
+  # GOV-030 AF-13: where the event store is saved with the brain and loaded at start (carried across lives, relaunches and games;
+  # a file from a brain with another latent width is refused cleanly and moved aside). null = not kept (today).
+  events_store: null
+  # GOV-030 AF-16 (developmental_ai/affect/anticipation.py): channel R, what SkyBot's own event records say followed situations
+  # like this one (the similarity-weighted mean consequence C of the top-k records with cosine >= floor; 0 with no memory or no
+  # match). Needs `appraisal` and `events`. Measurement only: nothing pays or gates on it. DEFAULT OFF.
+  anticipation: {enabled: false, k: 8, floor: 0.3, min_records: 16}
+  # GOV-030 AF-17 B-1: the action taken on each appraisal dump row (`a`), to read whether a new life depends on how the last
+  # one ended. Dump only. DEFAULT OFF.
+  log_actions: false
+  # RW-EMO (ASS-038; affect/pay.py; ADR-012 clause 16, GOV-030 AF-06r), BUILT, NOT RUN, OFF: pay = sum of weight x appraisal
+  # channel. Only VALIDATED channels may pay (C, the change of log v; ASS-034 Results 4-5); any other nonzero weight is refused
+  # unless allow_unvalidated. Needs `appraisal` and life_value (for C). C is the same quantity as life_value's pain: pay one.
+  pay: {enabled: false, weights: {S: 0.0, K: 0.0, C: 0.5, N: 0.0, R: 0.0}, allow_unvalidated: false}
+# GOV-032 / ADR-014 (owner 2026-11-17): THE FAST LEARNER, an episodic controller that ACTS DIRECTLY and learns without gradients
+# (developmental_ai/memory/fast_learner.py). Values = the felt change of log v over `horizon` decisions (a death at once), so it
+# needs affect.appraisal and life_value.enabled. It acts only once its predictions beat the slow learner's (earned trust), and
+# hands its choice to the policy through the explore channel (PPO's importance weights stay correct). DEFAULT OFF.
+fast_learner:
+  enabled: false
+  horizon: 16
+  capacity: 50000
+  tau: 0.05
+  support: 0.5
+  eps: 0.1
+  min_scored: 20
+  trust_rate: 0.01
+  path: null
+  # GOV-032 FL-3a: consolidation, fast into slow: weight of an imitation term pulling the slow policy toward the fast learner's
+  # trusted choice on the PPO rows that carry one (a separate term, not PPO's). 0 = off, the loss exactly as before.
+  distill: 0.0
+  # GOV-032 FT-1/FT-2 (ASS-036 Result 1): trust "zero" = FL-1's rule, "situation" = must beat the situation's own average by its
+  # noise; key "h" = FL-1's, "frame" = encoder view re-keyed every `rekey_every` writes; act "random" is a falsifier only.
+  trust: zero
+  key: h
+  rekey_every: 512
+  act: best
+  local_alpha: 0.01

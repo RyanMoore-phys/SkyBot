@@ -709,6 +709,10 @@ class DevelopmentalAI:
             slot_dim=int(_slot_cfg.get("slot_dim", 64)),
             slot_iters=int(_slot_cfg.get("iters", 3)),
             slot_weight=float(_slot_cfg.get("weight", 1.0)),
+            slot_seed=str(_slot_cfg.get("seed", "none")),
+            # GOV-026 OC-1: object-centric dynamics alongside the latent (world_model/object_dynamics.py); default off
+            object_dynamics=wm_cfg.get("object_dynamics"),
+            precision=wm_cfg.get("precision"),
             # ---- WAVE 2 (2026-09-18) -------------------------------------
             # Every default below reproduces Wave 1 term for term, which is
             # what makes the "every switch reverts" contract assertable.
@@ -764,7 +768,16 @@ class DevelopmentalAI:
             # WP-28 (GOV-019 section 6, ADR-009 clause 9): confidence scores, outputs only; absent / mode off = the model before WP-28
             confidence=(dict(wm_cfg.get("confidence") or {}) or None),
             experimental=wm_cfg.get("experimental"),
+            # GOV-024 item 5: whole-model plasticity remedies; None / mode off = unchanged.
+            plasticity_keep=(dict(wm_cfg.get("plasticity_keep") or {}) or None),
+            # FIX-5: a learned context state; off unless world_model.context_infer.enabled
+            context_infer=(dict(wm_cfg["context_infer"]) if (wm_cfg.get("context_infer") or {}).get("enabled") else None),
         ).to(self.device)
+        # FIX-1 / FIX-3 (default off): per-window reconstruction balance; a slow teacher (copied at its first loss, after any resume)
+        self.world_model.recon_balance = bool(wm_cfg.get("recon_balance", False))
+        if (wm_cfg.get("slow_teacher") or {}).get("enabled"):
+            from developmental_ai.world_model.slow_teacher import SlowTeacher
+            self.world_model.slow_teacher = SlowTeacher(**{k: v for k, v in wm_cfg["slow_teacher"].items() if k != "enabled"})
         # Causal action alignment (ON by default since the July 2026 audit —
         # CODE_AUDIT_2026-07.md §A). When on, the WM learns true
         # action->next-state dynamics (state_t built from the action that
@@ -912,6 +925,102 @@ class DevelopmentalAI:
                 policy_cols=bool((self.config.get("consolidation", {}) or {})
                                  .get("store_policy_columns", False)),
             )
+        # GOV-025 MEM-1, THE NEW-DATA SHARE (2026-11-07, world_model.new_data_share; default off). Up to `fraction` of every
+        # WORLD-MODEL training batch comes from usable windows that start within the newest `window_rows` rows of their
+        # stream, by age only. Measured cause (GOV-025 section 10): after a tour the new game was 0.7 to 18 % of what the
+        # world model trained on. Only the two world-model training paths pass it (the direct loop and the BackgroundSampler);
+        # dreams, planning, skill consolidation and policy consolidation sample as before.
+        _nds = dict(wm_cfg.get("new_data_share") or {})
+        self._new_share = ((float(_nds.get("fraction", 0.25)), int(_nds.get("window_rows", 8192)))
+                           if _nds.get("enabled") else (0.0, 0))
+        if self._new_share[0] > 0.0:
+            logger.info("new-data share ON: %.2f of each world-model batch from the newest %d rows per stream",
+                        *self._new_share)
+        # GOV-025 MEM-1b, WINDOWS ACROSS EPISODE ENDS (owner decision M5, 2026-11-08; world_model.cross_episode_windows,
+        # default off). The world model resets its state where a new episode starts inside a training window, so windows with
+        # an episode end inside become usable. Measured cause (GOV-025 section 10): a game whose episodes are shorter than the
+        # 32-step window (FrozenLake) was 0.7 % of world-model batches after a tour. Like MEM-1, only the two world-model
+        # training paths pass it; every other consumer of the replay samples exactly as before.
+        self._cross_episode = bool(wm_cfg.get("cross_episode_windows", False))
+        # GOV-030 AF-17, WORKING MEMORY ACROSS DEATH (world_model.carry_across_death, default off). ONE switch for both sides:
+        # acting keeps a stream's h, z at a death (an engine crash still resets), and training samples windows across deaths
+        # and trains through them without a reset. A contract fails if one side carries and the other resets.
+        self._carry_death = bool(wm_cfg.get("carry_across_death", False))
+        self._carry_act = {"deaths_kept": 0, "crash_resets": 0, "reobserved": 0}
+        if self._carry_death and not bool((self.config.get("lifelong", {}) or {}).get("enabled", False)):
+            raise ValueError("world_model.carry_across_death needs the lifelong body (lifelong.enabled): the episodic body starts "
+                             "every episode from a fresh state, so acting would reset while training carries (GOV-030 AF-17)")
+        if self._carry_death:
+            self.world_model.set_carry_across_death(True)
+            logger.info("carry across death ON: h, z kept at a death in acting and trained through in the world model")
+        self._look_strata = bool(wm_cfg.get("look_strata", False))       # FIX-2 (default off)
+        _evr = dict(wm_cfg.get("event_rehearsal") or {})                # GOV-032 FL-3b (default null: nothing called)
+        self._event_share = float(_evr.get("fraction", 0.25)) if _evr.get("enabled") else 0.0
+        if self._event_share > 0.0:
+            self.replay_buffer.set_event_share(self._event_share, int(_evr.get("keep", 1024)))
+            logger.info("event rehearsal ON: %.2f of each world-model batch from windows holding an event SkyBot recorded",
+                        self._event_share)
+        # GOV-030 AF-20, DREAMS FROM IMPORTANT FAILURES (dream_training.failure_dreams, default null: nothing called). A share
+        # of every dream batch starts `lead` decisions before a moment SkyBot's own appraisal recorded (FL-3b's anchors), drawn
+        # by salience (the record's surprise) x relevance to now (cosine of the start's h with the nearest stream's acting h).
+        _fd = dict((self.config.get("dream_training", {}) or {}).get("failure_dreams") or {})
+        self._fail_dreams = None
+        if _fd.get("enabled"):
+            if not callable(getattr(self.replay_buffer, "failure_candidates", None)):
+                raise ValueError("dream_training.failure_dreams needs the multi-stream replay (GOV-030 AF-20)")
+            _aff = self.config.get("affect", {}) or {}
+            if not (_aff.get("events") and _aff.get("appraisal")):      # the anchor hook runs inside the appraisal step
+                raise ValueError("dream_training.failure_dreams needs affect.events and affect.appraisal: its dream starts are "
+                                 "the moments SkyBot's own appraisal recorded (GOV-030 AF-20)")
+            fd = {"fraction": float(_fd.get("fraction", 0.5)), "lead": int(_fd.get("lead", 8)),
+                  "candidates": int(_fd.get("candidates", 4)), "context": int(_fd.get("context", 16))}
+            if not (0.0 < fd["fraction"] <= 1.0 and fd["lead"] >= 0 and fd["candidates"] >= 1 and fd["context"] >= 1):
+                raise ValueError("dream_training.failure_dreams: fraction in (0, 1], lead >= 0, candidates >= 1, context >= 1")
+            self._fail_dreams = fd
+            self._fail_stats = {"batches": 0, "asked": 0, "drawn": 0, "candidates": 0, "no_pool": 0,
+                                "relevance_sum": 0.0, "salience_sum": 0.0}
+            if self._event_share <= 0.0:                              # anchors kept; fraction 0 = no world-model draw
+                self.replay_buffer.set_event_share(0.0, int(_fd.get("keep", 1024)))
+            logger.info("failure dreams ON: %.2f of each dream batch starts %d decisions before a recorded event",
+                        fd["fraction"], fd["lead"])
+        if self._cross_episode:
+            self.world_model.set_cross_episode(True)
+            logger.info("cross-episode windows ON: world-model windows may hold episode ends; the state resets at each start")
+        # GOV-025 section 17, THE WRITE-SEAM MARGIN (owner, 2026-11-08; world_model.replay_seam_margin, default null = the
+        # replay's own 4096). Sized for a 1M-row ring, it excludes the newest ~13 minutes of a live Doom stream's ~9,400-row
+        # ring from world-model training. Set, it applies to every consumer of the replay (the margin is a property of the
+        # ring, not of a caller), because a smaller one is only unsafe if a gather outlasts the rows written meanwhile.
+        _seam = wm_cfg.get("replay_seam_margin")
+        self._seam_margin_set = _seam is not None
+        if self._seam_margin_set:
+            self.replay_buffer.set_seam_margin(int(_seam))
+            logger.info("replay seam margin %d rows (default %d): newer rows become trainable on a full ring",
+                        int(_seam), 4096)
+        # GOV-025 section 18, THE TAIL GUARD (owner, 2026-11-08; world_model.replay_tail_guard, default null = nothing called).
+        # false = MEASURE only (sampling unchanged): count sampled windows that overlap rows written since their cached scan.
+        # true = also refuse, on a full ring, cached starts the next writes can overwrite (the tail of the seam).
+        _tail = wm_cfg.get("replay_tail_guard")
+        self._tail_guard_set = _tail is not None
+        if self._tail_guard_set:
+            self.replay_buffer.set_tail_guard(bool(_tail))
+            logger.info("replay tail guard %s (the splice counter runs either way)", "ON" if _tail else "off, measuring")
+        # GOV-029 IP-2 (ASS-033 A-02), THE HELD-OUT RESERVE (world_model.heldout_reserve, default null = nothing called).
+        # false = measure only; an integer >= 0 = also refuse starts whose window touches the newest seq_len + N rows.
+        _hres = wm_cfg.get("heldout_reserve")
+        self._heldout_reserve_set = _hres is not None and hasattr(self.replay_buffer, "set_heldout_reserve")
+        if self._heldout_reserve_set:
+            self.replay_buffer.set_heldout_reserve(_hres if isinstance(_hres, bool) else int(_hres))
+            logger.info("held-out reserve %s (the leak counter runs either way)",
+                        "off, measuring" if _hres is False else "ON, %d extra rows" % int(_hres))
+        # GOV-029 IP-1 (ASS-033 A-01): the held-out reading both ways each segment (measurement only, default off).
+        self._fresh_both_on = bool(wm_cfg.get("fresh_both_ways", False))
+        # GOV-029 IP-3 / GOV-030 step 0.5: a fixed probe bank from ANOTHER run's kept replay (never this run's), scored each
+        # segment with fresh_both_ways (measurement only). null = nothing loaded, nothing printed.
+        self._probe_bank, self._probe_bank_moved = None, False
+        _pbp = wm_cfg.get("probe_bank")
+        if _pbp:
+            from developmental_ai.world_model import probe_bank as _PB
+            self._probe_bank = _PB.load(str(_pbp))      # a missing or broken file raises at start-up: never a silent no-op
         # LIFELONG MEMORY (2026-11-04, world_model.lifelong_memory; GOV-022, ASS-030). Default off: None, no thread, no file.
         # On: a disk store beside the ring, fed by a tap in ReplayBuffer.add (so every stepping body feeds it), mixed into
         # every world-model batch, with an optional latent archive. Lifelong (parallel) streams only.
@@ -1180,6 +1289,21 @@ class DevelopmentalAI:
             _xc.pop("seed", None)
             self._explore = ExploreDrive(int(self.action_dim), seed=int(self.config.get("seed", 0) or 0), **_xc)
             logger.info("explore drive ON: mode=%s trigger=%s eps_max=%.2f (RES-015 IMP-41/42)", self._explore.mode, self._explore.trigger, self._explore.eps_max)
+        # GOV-032 / ADR-014, THE FAST LEARNER (fast_learner.enabled, default off): an episodic controller that acts directly,
+        # learning without gradients; its values are the felt change of log v, so it needs the appraisal and the life value
+        self._fast = None
+        self._fast_advice: Dict[int, Optional[int]] = {}
+        self._fast_distill = 0.0
+        _fc = dict(self.config.get("fast_learner") or {})
+        if _fc.pop("enabled", False):
+            if not ((self.config.get("affect") or {}).get("appraisal") and (self.config.get("life_value") or {}).get("enabled")):
+                raise ValueError("fast_learner needs affect.appraisal and life_value.enabled: its values are the felt change of log v")
+            if not self.is_discrete:
+                raise ValueError("fast_learner acts on discrete actions only")
+            from developmental_ai.memory.fast_learner import FastLearner
+            self._fast_distill = float(_fc.pop("distill", 0.0) or 0.0)   # GOV-032 FL-3a; set on the policy once it exists
+            self._fast = FastLearner(int(self._num_envs), int(self.action_dim), seed=int(self.config.get("seed", 0) or 0), **_fc)
+            logger.info("fast learner ON: %d memories loaded, horizon %d (GOV-032)", self._fast.size, self._fast.H)
         self._deaths_seen = 0
         # one construction for stream 0 and each scout's own instance
         self.imagination_curiosity = self._new_imagination_curiosity()
@@ -1248,6 +1372,12 @@ class DevelopmentalAI:
                 lp_sig_z=cur_cfg.get("lp_sig_z", 2.33),
                 lp_rho_max=cur_cfg.get("lp_rho_max", 0.9),
                 lp_visit_collapse=cur_cfg.get("lp_visit_collapse", True),
+                # IMP-21: detrended noise estimate in the significance test.
+                # False = off = byte-identical.
+                lp_detrend=bool(cur_cfg.get("lp_detrend", False)),
+                # RF-0 (ASS-037 2.4): gate L3 and the paid-mean LP scale; off = "l1" / False = byte-identical.
+                lp_gate=("l3" if self._rf("lp_gate_l3") else "l1"),
+                lp_paid_scale=self._rf("lp_scale"),
                 lp_history=cur_cfg.get("lp_history", 30),
                 lp_min_samples=cur_cfg.get("lp_min_samples", 4),
                 lp_bucket_round=cur_cfg.get("lp_bucket_round", 1),
@@ -1272,9 +1402,10 @@ class DevelopmentalAI:
                 flow_error_weight=float(
                     cur_cfg.get("flow_error_weight", 1.0)),
             ).to(self.device)
-            logger.info("LP gate: z=%s rho_max=%s visit_collapse=%s",
+            logger.info("LP gate: z=%s rho_max=%s visit_collapse=%s detrend=%s",
                         self.curiosity.lp_sig_z, self.curiosity.lp_rho_max,
-                        self.curiosity.lp_visit_collapse)
+                        self.curiosity.lp_visit_collapse,
+                        self.curiosity.lp_detrend)
             if cur_cfg.get("action_conditional", False):
                 logger.info(
                     "ACTION-CONDITIONAL CURIOSITY ACTIVE: intrinsic is scaled "
@@ -1317,6 +1448,15 @@ class DevelopmentalAI:
                 "train_every", 1)))
         self._cur_train_buf: List[Any] = []
         self._last_icm_metrics: Dict[str, float] = {}
+        # ---- CURIOSITY TRAINING OVERLAP (GOV-023 CP-8a, 2026-11-05; default OFF) ----
+        # curiosity.train_overlap: the gradient step runs on a background thread (own CUDA stream) while the acting thread
+        # finishes the step; the next read of the module's weights waits for it, so every reward is computed with the same
+        # weights as without it (curiosity/train_overlap.py). Off = None = the inline call below, byte-identical.
+        self._cur_overlap = None
+        if bool((self.config.get("curiosity", {}) or {}).get("train_overlap", False)):
+            from developmental_ai.curiosity.train_overlap import TrainOverlap
+            self._cur_overlap = TrainOverlap(self.curiosity, self.device)
+            logger.warning("curiosity train_overlap ON: gradient steps overlap the acting step, same reward sequence")
 
         # ---- A2: REUSE THE ENCODER FORWARD (2026-08-23) -------------------
         # arch='wm' means the policy encodes through world_model.encoder — the
@@ -1831,6 +1971,10 @@ class DevelopmentalAI:
         # pixel obs; anything else falls back to flat with a warning rather
         # than crashing a run on a config copied between environments.
         _arch = str(pol_cfg.get("arch", "flat"))
+        if _arch == "hybrid" and 3 * int(round((self.obs_dim / 3) ** 0.5)) ** 2 != int(self.obs_dim):
+            # ASS-037 3.6: the conv half needs pixels; the latent half alone is arch 'rssm'
+            logger.warning("policy.arch=hybrid needs 3*s*s pixel obs (obs_dim=%d) — falling back to rssm", self.obs_dim)
+            _arch = "rssm"
         if _arch in ("conv", "wm"):
             _side = int(round((self.obs_dim / 3) ** 0.5))
             if 3 * _side * _side != int(self.obs_dim):
@@ -1844,6 +1988,10 @@ class DevelopmentalAI:
         # to set inconsistently; attach_shared_encoder still verifies with a
         # real forward pass.
         _enc_dim = int(pol_cfg.get("enc_dim", 256))
+        # ASS-037 3.6: arch 'hybrid' = the policy's own conv (width policy.hybrid.conv_dim, default policy.enc_dim, as
+        # arch 'conv') beside the world model's latent; `enc_dim` below becomes the LATENT width, as for rssm
+        _hy_cfg = dict(pol_cfg.get("hybrid") or {})
+        _hy_cfg.setdefault("conv_dim", _enc_dim)
         if _arch == "wm":
             _wm_hidden = int(self.config.get("world_model", {}).get(
                 "encoder_hidden", 256))
@@ -1857,13 +2005,17 @@ class DevelopmentalAI:
                 logger.warning("policy.arch=wm needs pixel obs — the world "
                                "model encoder is a CNN. Falling back to flat.")
                 _arch = "flat"
-        elif _arch == "rssm":
+        elif _arch in ("rssm", "hybrid"):
             # ---- THE POLICY SEES THE RSSM (2026-09-01) -------------------
             # Width is the world model's LATENT, not a free parameter and not
             # the encoder's: h (deterministic) concatenated with the
             # flattened categorical z. Derived here so it cannot be set
             # inconsistently with the world model that produces it.
             _enc_dim = int(self.world_model.rssm.latent_dim)
+            if _arch == "hybrid":
+                logger.info("policy.arch=hybrid (ASS-037 3.6): own conv (%s wide, trained by PPO) beside "
+                            "LayerNorm(latent %d, detached); latent=%s latent_dropout=%s", _hy_cfg.get("conv_dim"),
+                            _enc_dim, _hy_cfg.get("latent", True), _hy_cfg.get("latent_dropout", 0.0))
             logger.info(
                 "policy.arch=rssm: the actor reads the world model's latent "
                 "(%d = deterministic + stochastic*classes), not encoder "
@@ -1921,9 +2073,11 @@ class DevelopmentalAI:
             diagnostic_random=bool((self.config.get("diagnostic") or {}).get("random_policy", False)),
             diagnostic_action_weights=(self.config.get("diagnostic") or {}).get("action_weights"),
             diagnostic_shuffle_advantages=bool((self.config.get("diagnostic") or {}).get("shuffle_advantages", False)),
+            diagnostic_shuffle_scope=str((self.config.get("diagnostic") or {}).get("shuffle_scope", "stream")),
             diagnostic_warmup_updates=int((self.config.get("diagnostic") or {}).get("warmup_updates", 0) or 0),
             kl_check=str(pol_cfg.get("kl_check", "minibatch")),
             kl_check_every=int(pol_cfg.get("kl_check_every", 32) or 32),
+            advantage=pol_cfg.get("advantage"),          # RES-015 IMP-49; absent / source gae = the critic, unchanged
             entropy_coef=float(pol_cfg.get("entropy_coef", 0.01)),
             value_coef=float(pol_cfg.get("value_coef", 0.5)),
             knowledge_dim=knowledge_dim,
@@ -1931,6 +2085,7 @@ class DevelopmentalAI:
             device=self.device,
             arch=_arch,
             enc_dim=_enc_dim,
+            hybrid=(_hy_cfg if _arch == "hybrid" else None),    # ASS-037 3.6
             # PROPRIOCEPTION: width comes from the ENV, so an env with no
             # body sense yields 0 and the policy is byte-identical to before.
             # +1 for the loop-computed REACH sense (see _reach_sense). The
@@ -1971,6 +2126,7 @@ class DevelopmentalAI:
                 and pol_cfg.get("rollout_uint8",
                                 wm_cfg.get("obs_uint8", True))),
         )
+        self.policy.distill_weight = float(getattr(self, "_fast_distill", 0.0))     # GOV-032 FL-3a (0 = off)
         # A CONFIG KEY THAT DOES NOTHING MUST SAY SO — second instance
         # (2026-09-01). `world_model.decoder_hidden` is read by nothing in the
         # tree, and CNNDecoder ignores the hidden_dim it is handed anyway.
@@ -2045,7 +2201,7 @@ class DevelopmentalAI:
                     # shared-perception width as absent, i.e. a diagnostic
                     # that lies about the thing it exists to show.
                     self.policy.enc_dim
-                    if self.policy.arch in ("conv", "wm", "rssm") else "-",
+                    if self.policy.arch in ("conv", "wm", "rssm", "hybrid") else "-",
                     _npar / 1e6, self.obs_dim, self.meta_action_dim)
 
         # PPO updates on accumulated rollouts (~n_steps), NOT one short episode.
@@ -2169,8 +2325,9 @@ class DevelopmentalAI:
                     gate_retry_after=self._frames_per(
                         int(opt_cfg.get("gate_retry_after", 3000)))),
                 gamma=pol_cfg.get("gamma", 0.99))
-            if self._explore is not None:
-                self.option_executor.explore_provider = self._explore.decide
+            if self._explore is not None or getattr(self, "_fast", None) is not None:      # GOV-032: one provider for both
+                self.option_executor.explore_provider = (self._act_provider if getattr(self, "_fast", None) is not None
+                                                         else self._explore.decide)
             logger.info("Skills-as-options ACTIVE: head %d = %d primitives "
                         "+ %d slots", self.meta_action_dim, self.action_dim,
                         _k_slots)
@@ -2691,6 +2848,8 @@ class DevelopmentalAI:
         except Exception as _e:
             logger.warning("infra: stack unavailable (%s) — running without",
                            _e)
+        self._rf0_setup()                       # RF-0 (ASS-037 section 2.4): all default off
+        self._rw_setup()                        # RW-E3B / RW-CTRL / RW-EMO (ASS-038): all default off
         # ---- COMPRESSION-PROGRESS CURIOSITY (infra #13, 2026-08-09) ------
         # The base intrinsic is ICM prediction ERROR — maximized by anything
         # visually dramatic, which funded five distinct reward farms. This
@@ -2863,9 +3022,13 @@ class DevelopmentalAI:
                     out[p] = _plain(v)
             return out
 
+        _cur_fp = _plain(cfg.get("curiosity", {}) or {})
+        for _k in ("e3b", "control_progress"):          # RW terms (ASS-038): hashed only while on, so today's fingerprint is unchanged
+            if not ((_cur_fp.get(_k) or {}).get("enabled", False)):
+                _cur_fp.pop(_k, None)
         payload = {
             "schema": 1,
-            "curiosity": _plain(cfg.get("curiosity", {}) or {}),
+            "curiosity": _cur_fp,
             "imagination_curiosity": _plain(cfg.get("imagination_curiosity", {}) or {}),
             "realtime_credit": _plain(cfg.get("realtime_credit", {}) or {}),
             "policy": {k: _plain(pol.get(k)) for k in self._FP_POLICY_KEYS},
@@ -2883,6 +3046,14 @@ class DevelopmentalAI:
             "action_dim": int(self.action_dim),
             "meta_action_dim": int(getattr(self, "meta_action_dim", self.action_dim)),
         }
+        # RF-0 (ASS-037 2.4): added only while a fix is on, so every fingerprint with them off is unchanged
+        from developmental_ai.core.reward_fixes import fingerprint_part, resolve as _rf_resolve
+        _rfp = fingerprint_part(_rf_resolve(cfg))
+        if _rfp is not None:
+            payload["reward_fixes"] = _rfp
+        _afp = dict(((cfg.get("affect", {}) or {}).get("pay")) or {})    # RW-EMO: only while on, so today's prints are unchanged
+        if _afp.get("enabled", False):
+            payload["affect_pay"] = _plain(_afp)
         blob = json.dumps(payload, sort_keys=True, default=str)
         return hashlib.sha256(blob.encode("utf-8")).hexdigest(), payload
 
@@ -3407,6 +3578,7 @@ class DevelopmentalAI:
                     "model, prefer restarting with that component removed "
                     "from loop.resume_components.",
                     _n, type(_e).__name__, _e)
+        self._resumed_ok = list(_ok)      # GOV-032 FL-3a: what this trainer restored, readable by the harness
         logger.info("RESUMED %s from %s%s", _ok or "nothing", checkpoint_dir,
                     f" | skipped: {', '.join(_skip)}" if _skip else "")
         if "world_model" in _ok:
@@ -3446,6 +3618,12 @@ class DevelopmentalAI:
             self._shadow.close()      # never raises; logs its summary
         if getattr(self, "_explore_tracker", None) is not None:
             self._explore_tracker.flush()   # position trace tail; never raises
+        if getattr(self, "_aff_store", None) is not None:      # GOV-030 AF-13: the event store is saved with the brain
+            try:
+                self._aff_store.save()
+                self._aff_store.close()
+            except Exception as exc:
+                logger.warning("event store save failed: %r", exc)
         if hasattr(self.knowledge_graph, "close"):
             self.knowledge_graph.close()
         if hasattr(self, "llm") and self.llm is not None:
@@ -3560,7 +3738,8 @@ class DevelopmentalAI:
                             self.policy.rollout_values,
                             self.policy.rollout_knowledge,
                             self.policy.rollout_taus,
-                            self.policy.rollout_masks):
+                            self.policy.rollout_masks,
+                            self.policy.rollout_advice):      # GOV-032 FL-3a
                     lst.clear()
             logger.info(
                 "Env swap detected: dream-augment warmup restarted, "
@@ -4395,7 +4574,7 @@ class DevelopmentalAI:
                 # arch='rssm' reads the world model's belief, which this path
                 # already carries in `rssm_state`. Computed BEFORE the step,
                 # so it is the state the decision is actually made from.
-                if self.policy.arch == "rssm":
+                if self._policy_reads_latent():
                     with torch.no_grad():
                         self._act_latent = self.world_model.rssm.get_latent(
                             rssm_state).detach()
@@ -4918,12 +5097,221 @@ class DevelopmentalAI:
         return [bool(mask[e]) and (e == 0 or bool(self._scouts_in_ppo))
                 for e in range(n)]
 
+    # ---- RW-E3B / RW-CTRL / RW-EMO: three reward terms for the quick A/B (ASS-038), every one default off ----
+    def _rw_setup(self) -> None:
+        """Read the three term blocks once. Nothing is built for a term that is off."""
+        cur = dict(self.config.get("curiosity", {}) or {})
+        e3 = dict(cur.get("e3b") or {})
+        self._e3b_cfg = e3 if e3.get("enabled", False) else None
+        if self._e3b_cfg is not None and str(e3.get("mode", "replace")) not in ("replace", "add"):
+            raise ValueError("curiosity.e3b.mode must be replace|add")
+        self._e3b_replace = bool(self._e3b_cfg is not None and str(e3.get("mode", "replace")) == "replace")
+        cp = dict(cur.get("control_progress") or {})
+        self._ctrl_cfg = cp if cp.get("enabled", False) else None
+        ap = dict((self.config.get("affect", {}) or {}).get("pay") or {})
+        self._emo_cfg = ap if ap.get("enabled", False) else None
+        if self._emo_cfg is not None:
+            from developmental_ai.affect.pay import AppraisalPay
+            self._emo = AppraisalPay(ap.get("weights"), allow_unvalidated=bool(ap.get("allow_unvalidated", False)))
+            if not (self.config.get("affect", {}) or {}).get("appraisal", False):
+                raise ValueError("affect.pay needs affect.appraisal: true (it pays the appraisal's own channels)")
+        self._rw_e3b = self._rw_ctrl = self._rw_afp = None
+        self._rw_tel = {"intrinsic_abs": 0.0, "e3b": 0.0, "ctrl": 0.0, "emo": 0.0}
+        on = [k for k, v in (("e3b", self._e3b_cfg), ("control_progress", self._ctrl_cfg), ("affect.pay", self._emo_cfg)) if v]
+        if on:
+            logger.info("RW reward terms ON: %s (ASS-038)", ", ".join(on))
+
+    def _reward_terms_step(self, latent, rssm_prev, act, obs_mi, next_obs_t, intrinsic, dones, restarted, step_infos) -> None:
+        """RW-E3B, RW-CTRL and RW-EMO for every stream, after the appraisal (so RW-EMO reads this step's channels). Each adds its
+        weighted pay to `intrinsic` in place. A life boundary (death, reset, rewind, rebuild) resets each term's per-life state
+        AFTER this step is paid. A failure idles that term (logged once) and pays 0."""
+        if not hasattr(self, "_e3b_cfg"):
+            self._rw_setup()
+        if self._e3b_cfg is None and self._ctrl_cfg is None and self._emo_cfg is None:
+            return
+        n = int(intrinsic.shape[0])
+        ended = [(i < len(dones) and bool(dones[i])) or (i < len(restarted) and bool(restarted[i]))
+                 or bool((step_infos[i] or {}).get("env_restarted")) or bool((step_infos[i] or {}).get("rewind"))
+                 for i in range(n)]
+        aid = act.argmax(-1).reshape(-1).tolist() if act is not None else [None] * n
+        if self._e3b_cfg is not None:
+            try:
+                c = self._e3b_cfg
+                if self._rw_e3b is None:
+                    from developmental_ai.curiosity.e3b import E3B
+                    self._rw_e3b = E3B(int(self.action_dim), feat_dim=int(c.get("feat_dim", 32)), hidden=int(c.get("hidden", 128)),
+                                       lam=float(c.get("lam", 0.1)), lr=float(c.get("lr", 1e-3)),
+                                       train_every=int(c.get("train_every", 4)), batch=int(c.get("batch", 64)),
+                                       buffer=int(c.get("buffer", 8192)), seed=int(self.config.get("seed", 0) or 0))
+                vk = getattr(self, "_vk_step", None)
+                keys = (vk[1] if vk is not None and vk[0] == int(self.total_timesteps) and len(vk[1]) == n
+                        else [self._view_key(next_obs_t[i]) for i in range(n)])
+                w = float(c.get("weight", 0.07))
+                for i in range(n):
+                    b = self._rw_e3b.bonus(i, keys[i], aid[i])
+                    if b:
+                        intrinsic[i] = intrinsic[i] + w * b
+                        self._rw_e3b.stats["paid_sum"] += w * b
+                        self._rw_tel["e3b"] += w * b
+                    if ended[i]:
+                        self._rw_e3b.reset(i)
+                self._rw_e3b.maybe_train()
+            except Exception as exc:
+                logger.warning("RW-E3B failed (idle): %r", exc, exc_info=True)
+                self._e3b_cfg, self._e3b_replace = None, False
+        if self._ctrl_cfg is not None:
+            try:
+                c = self._ctrl_cfg
+                rssm = self.world_model.rssm
+                S_, C_ = int(rssm.stochastic_size), int(rssm.stochastic_classes)
+                if rssm_prev is not None and obs_mi is not None and "prior_logits" in obs_mi:
+                    st = torch.cat([rssm_prev["h"].reshape(n, -1), rssm_prev["z"].reshape(n, -1)], -1).detach()
+                    pl = obs_mi["prior_logits"].reshape(n, -1).detach()
+                    if self._rw_ctrl is None:
+                        from developmental_ai.curiosity.control_progress import ActionFreePrior, ControlProgress
+                        self._rw_afp = ActionFreePrior(int(st.shape[-1]), int(pl.shape[-1]), hidden=int(c.get("hidden", 128)),
+                                                       lr=float(c.get("lr", 1e-3)),
+                                                       seed=int(self.config.get("seed", 0) or 0)).to(st.device)
+                        self._rw_ctrl = ControlProgress(n, window=int(c.get("window", 16)), spawn=float(c.get("spawn", 3.0)),
+                                                        max_kinds=int(c.get("max_kinds", 32)), budget=float(c.get("budget", 1.0)),
+                                                        shift=int(c.get("shift", 0)))
+                    infl = self._rw_afp.influence_and_learn(st, pl, S_, C_)
+                    from developmental_ai.affect.appraisal import latent_surprise
+                    sur = (latent_surprise(obs_mi, S_, C_) if "posterior_logits" in obs_mi else [None] * n)
+                    det = int(rssm.deterministic_size)
+                    dz = (latent[:, det:].reshape(n, -1) - rssm_prev["z"].reshape(n, -1)).detach().float().cpu().numpy()
+                    w = float(c.get("weight", 0.1))
+                    for i in range(n):
+                        if ended[i]:                     # the step spans a life boundary: no effect is read across it
+                            self._rw_ctrl.life_end(i)
+                            continue
+                        p = self._rw_ctrl.step(i, infl[i], dz[i], sur[i], aid[i])
+                        if p:
+                            intrinsic[i] = intrinsic[i] + w * p
+                            self._rw_tel["ctrl"] += w * p
+            except Exception as exc:
+                logger.warning("RW-CTRL failed (idle): %r", exc, exc_info=True)
+                self._ctrl_cfg = None
+        if self._emo_cfg is not None:
+            try:
+                vals = getattr(self, "_aff_last_vals", None)
+                _lvw = getattr(self, "_lv", None)
+                if vals is not None and _lvw not in (None, False) and not getattr(_lvw, "warm", True):
+                    vals = dict(vals, C=None)            # C reads the life-value head: unpaid before its warmup, as pain is
+                if vals is not None:
+                    self._aff_last_vals = None           # each step's channels are paid once
+                    for i, p in enumerate(self._emo.pay(vals, n)):
+                        if p:
+                            intrinsic[i] = intrinsic[i] + p
+                            self._rw_tel["emo"] += p
+            except Exception as exc:
+                logger.warning("RW-EMO failed (idle): %r", exc, exc_info=True)
+                self._emo_cfg = None
+        self._rw_tel["intrinsic_abs"] += float(intrinsic.detach().abs().sum()) if torch.is_tensor(intrinsic) else 0.0
+
+    def _rw_segment_lines(self) -> list:
+        """One line per RW term that is on (cumulative effect counters); [] when all are off."""
+        out = []
+        tel = getattr(self, "_rw_tel", None)
+        if not tel:
+            return out
+        tot = max(1e-12, tel["intrinsic_abs"])
+        if getattr(self, "_rw_e3b", None) is not None:
+            sm = self._rw_e3b.summary()
+            out.append("  rw/e3b: " + " ".join(f"{k}={v:.4g}" for k, v in sm.items())
+                       + f" income_share={tel['e3b'] / tot:.3f} replace={int(getattr(self, '_e3b_replace', False))}")
+        if getattr(self, "_rw_ctrl", None) is not None:
+            sm = self._rw_ctrl.summary()
+            out.append("  rw/control_progress: " + " ".join(f"{k}={v:.4g}" if not isinstance(v, str) else f"{k}=[{v}]"
+                                                           for k, v in sm.items())
+                       + f" income_share={tel['ctrl'] / tot:.3f} afp_loss={getattr(self._rw_afp, 'loss', 0.0):.4g}")
+        if getattr(self, "_emo", None) is not None and getattr(self, "_emo_cfg", None) is not None:
+            out.append("  rw/affect_pay: " + self._emo.summary_line() + f" income_share={tel['emo'] / tot:.3f}")
+        return out
+
+    # ---- RF-0: the reward defect fixes (ASS-037 section 2.4; core/reward_fixes.py), every switch default off ----
+    def _rf(self, name: str) -> bool:
+        """Is RF-0 fix `name` on (its own switch or the umbrella `reward_fixes.rf0`)? Resolved once, then cached."""
+        f = self.__dict__.get("_rf0_flags")
+        if f is None:
+            from developmental_ai.core.reward_fixes import resolve
+            f = self._rf0_flags = resolve(self.config)
+        return bool(f.get(name, False))
+
+    def _rf0_setup(self) -> None:
+        """Wire the RF-0 fixes whose state lives outside the loop. Called once from __init__, after the world model, the
+        replay, the curiosity modules and the infra stack exist. Every branch is skipped while its switch is off."""
+        from developmental_ai.core.reward_fixes import FIXES
+        on = [k for k in FIXES if self._rf(k)]
+        self._rf0_rewind_stats = {"rewinds": 0, "rows_cut": 0}
+        self._rf0_persist_stats = {"steps": 0, "nonzero": 0, "sum": 0.0}
+        self._rf0_emp_pending = set()
+        if not on:
+            return
+        if self._rf("terminal_training"):
+            if hasattr(self.replay_buffer, "set_stochastic_quota"):
+                self.replay_buffer.set_stochastic_quota(True)
+            if hasattr(self.world_model, "set_terminal_step"):
+                self.world_model.set_terminal_step(True)
+        if self._rf("shaping_plain") and getattr(self, "infra", None) is not None:
+            self.infra.empowerment_plain = True
+        if self._rf("lp_gate_l3") and not hasattr(self.curiosity, "lp_gate"):
+            logger.warning("RF-0 lp_gate_l3 is on but curiosity.mode is not learning_progress: nothing to gate")
+        logger.info("RF-0 reward fixes ON: %s (ASS-037 section 2.4)", ", ".join(on))
+
+    def _rf0_note_step(self, step_infos, dones, restarted, n: int) -> None:
+        """RF-0, once per environment step in BOTH stepping bodies, right after the step's results land.
+        shaping_plain: the empowerment potential of a stream whose life ended on the PREVIOUS step is re-adopted with no
+        delta now -- after that step's shaping was paid, before this step's is (a reset at the boundary step itself would
+        pay the first reading of the new life against the old life's potential, the defect this removes)."""
+        if not self._rf("shaping_plain"):
+            return
+        _inf = getattr(self, "infra", None)
+        if _inf is not None and hasattr(_inf, "empowerment_reset"):
+            for e in sorted(self.__dict__.get("_rf0_emp_pending") or ()):
+                _inf.empowerment_reset(e)
+        self._rf0_emp_pending = {
+            i for i in range(n)
+            if (i < len(dones) and bool(dones[i])) or (i < len(restarted) and bool(restarted[i]))
+            or bool((step_infos[i] or {}).get("env_restarted")) or bool((step_infos[i] or {}).get("rewind"))}
+
+    def _rf0_cut_rewinds(self, step_infos, n: int) -> None:
+        """RF-0 AU-05 (reward_fixes.rewind_boundary), once per step in BOTH bodies after every PPO row of the step is stored.
+        A stuck-watch rewind restores an EARLIER save state; the lifelong body stores `done = terminated or restart`, so the
+        last PPO row before the rewind was stored with done False and GAE bootstrapped it from the restored state: getting
+        stuck was partly paid with the value of where the rewind sends the agent. The adapter itself ends the life there
+        ("End this life here"), so the row is made a boundary of the same kind as a death: the last stored row of that
+        stream gets done True. In the real-time path that row is the one CreditDelay emitted for the interval before the
+        rewind (the rewind interval itself is never observed and is dropped). The episodic body already stores
+        terminated or truncated, so there the row is already a boundary and nothing changes."""
+        if not self._rf("rewind_boundary"):
+            return
+        pol = self.policy
+        for e in range(n):
+            if not bool((step_infos[e] or {}).get("rewind")):
+                continue
+            _rws = self.__dict__.setdefault("_rf0_rewind_stats", {"rewinds": 0, "rows_cut": 0})
+            _rws["rewinds"] += 1
+            ds, ss = getattr(pol, "rollout_dones", None), getattr(pol, "rollout_stream", None)
+            if not ds or not ss:
+                continue
+            for i in range(len(ss) - 1, -1, -1):
+                if int(ss[i]) == int(e):
+                    if not bool(ds[i]):
+                        ds[i] = True
+                        _rws["rows_cut"] += 1
+                    break
+            if hasattr(pol, "_ta_age"):
+                pol._ta_age[int(e)] = 0
+
     def _ppo_store(self, stream: int, row: Dict[str, Any]) -> None:
         """Every PPO row goes through here. A real-time stream's row is held
         until the interval its action drove has been observed (CreditDelay);
         everything else is stored exactly as before."""
         row = dict(row)
         row["stream"] = int(stream)
+        if getattr(self, "_fast_advice", None):           # GOV-032 FL-3a: used once, never carried to a later decision
+            row["advice"] = self._fast_advice.pop(int(stream), None)
         rs = self._rt_store_rows(max(int(stream) + 1, int(self._num_envs or 1)))
         if stream < len(rs) and rs[stream]:
             if self._rt_credit is None:
@@ -5057,7 +5445,7 @@ class DevelopmentalAI:
                                  else pp[e]) for e in rt},
                 masks=masks,
                 knowledge=self._current_knowledge_feature(),
-                use_feats=(getattr(self.policy, "arch", "") == "rssm"),
+                use_feats=(getattr(self.policy, "arch", "") in ("rssm", "hybrid")),
                 realtime_credit=self._rtc_on)
             # an option must not run on across the gap: its next steps are
             # played by the standby actor and could never be credited to it
@@ -5571,7 +5959,7 @@ class DevelopmentalAI:
                 # primary rows from the `else` branch below, and reading a
                 # latent set only inside the options branch would have handed
                 # the update last step's belief, silently.
-                if self.policy.arch == "rssm":
+                if self._policy_reads_latent():
                     with torch.no_grad():
                         # real-time streams: one prior step through the held
                         # action (core/realtime_credit.py); else the posterior
@@ -5648,7 +6036,7 @@ class DevelopmentalAI:
                             knowledge=primary_kv if e_i == 0 else None,
                             feats=(None if self._act_latent is None
                                    else self._act_latent[e_i:e_i + 1]),
-                            **({} if self._explore is None else {"explore": self._explore.decide(e_i)}))
+                            **self._act_kw(e_i))
                         env_actions.append(int(a) if self.is_discrete else a)
                         self._noopt_pol[e_i] = pinfo
                         if e_i == 0:
@@ -5756,6 +6144,7 @@ class DevelopmentalAI:
             _ex_actions, _ex_tensor = self._rt_exec(
                 env_actions, step_infos, n, action_tensor)
             self._env_parts_add(step_infos)
+            self._rf0_note_step(step_infos, dones, restarted, n)   # RF-0 (default off)
             _pt = self._phase_mark("env", _pt)
             # ---- SET HERE, NOT IN THE COVERAGE BLOCK (2026-09-01) ----
             # `_boring_view_factor()` reads `_last_world_info["pitch"]`, and
@@ -5975,6 +6364,7 @@ class DevelopmentalAI:
                     rssm_state, _ex_tensor, encoded_next
                 )
                 latent = self.world_model.rssm.get_latent(rssm_state)
+                self._fl_obs = (next_obs_t, encoded_next)   # GOV-032 FT-2: the fast learner's frame key (references only)
                 self._rt_check_h(rssm_state, step_infos)
             # LIFELONG carry fix: observe_step RETURNS A NEW dict, so the local
             # rssm_state diverges from self._ll.rssm_state (which otherwise stays
@@ -5989,7 +6379,7 @@ class DevelopmentalAI:
             # for the segment-end GAE bootstrap. Cheap (a reference), and it
             # has to be the post-observe latent — that is the state the next
             # segment resumes at, which is exactly what V(s_last) means.
-            if self.policy.arch == "rssm":
+            if self._policy_reads_latent():
                 self._bootstrap_latent = latent.detach()
             # INFORMATION GAIN (WP-5, GOV-011; off unless curiosity.info_gain
             # .weight > 0). ONE helper for both stepping bodies (CLAUDE.md 4.2).
@@ -6017,6 +6407,13 @@ class DevelopmentalAI:
             # LIFE VALUE (RES-015 IMP-44/45; off unless life_value.enabled): the agent's own prediction of its
             # remaining life, the pain of its falling and the fear of a fall foreseen. ONE helper for both bodies.
             self._life_value_step(latent, rssm_state, intrinsic, dones, restarted, step_infos)
+            # APPRAISAL (GOV-030 AF-06; off unless affect.appraisal): S, K, C, N measured beside the game's truth; pays nothing,
+            # draws no random number from the acting stream. ONE helper for both bodies.
+            self._appraisal_step(latent, _rssm_prev, _ex_tensor, _obs_mi, dones, restarted, step_infos)
+            # REWARD TERMS RW-E3B / RW-CTRL / RW-EMO (ASS-038; curiosity.e3b, curiosity.control_progress, affect.pay; all
+            # default off): pay into `intrinsic`, every stream. ONE helper for both bodies.
+            self._reward_terms_step(latent, _rssm_prev, _ex_tensor, _obs_mi, next_obs_t, intrinsic, dones, restarted,
+                                    step_infos)
 
             # pair fresh unlocks with the latent of the stream that earned
             # them (context provenance for skill minting / the brain graph)
@@ -6617,6 +7014,7 @@ class DevelopmentalAI:
             if not use_dream_actor and primary_pol is not None:
                 self._rt_credit_step(n, {0: float(mixed)}, dones, restarted,
                                      step_infos)
+            self._rf0_cut_rewinds(step_infos, n)       # RF-0 AU-05 (default off)
 
             _pt = self._phase_mark("store_ppo", _pt)
             # FOUNDATION SHADOW: action t, obs t+1 and the evidence linking
@@ -6864,7 +7262,7 @@ class DevelopmentalAI:
                 # primary rows from the `else` branch below, and reading a
                 # latent set only inside the options branch would have handed
                 # the update last step's belief, silently.
-                if self.policy.arch == "rssm":
+                if self._policy_reads_latent():
                     with torch.no_grad():
                         # real-time streams: one prior step through the held
                         # action (core/realtime_credit.py); else the posterior
@@ -6941,7 +7339,7 @@ class DevelopmentalAI:
                             knowledge=primary_kv if e_i == 0 else None,
                             feats=(None if self._act_latent is None
                                    else self._act_latent[e_i:e_i + 1]),
-                            **({} if self._explore is None else {"explore": self._explore.decide(e_i)}))
+                            **self._act_kw(e_i))
                         env_actions.append(int(a) if self.is_discrete else a)
                         self._noopt_pol[e_i] = pinfo
                         if e_i == 0:
@@ -7056,6 +7454,7 @@ class DevelopmentalAI:
             _ex_actions, _ex_tensor = self._rt_exec(
                 env_actions, step_infos, n, action_tensor)
             self._env_parts_add(step_infos)
+            self._rf0_note_step(step_infos, dones, restarted, n)   # RF-0 (default off)
             _pt = self._phase_mark("env", _pt)
             # ---- SET HERE, NOT IN THE COVERAGE BLOCK (2026-09-01) ----
             # `_boring_view_factor()` reads `_last_world_info["pitch"]`, and
@@ -7333,6 +7732,7 @@ class DevelopmentalAI:
                     rssm_state, _ex_tensor, encoded_next
                 )
                 latent = self.world_model.rssm.get_latent(rssm_state)
+                self._fl_obs = (next_obs_t, encoded_next)   # GOV-032 FT-2: the fast learner's frame key (references only)
                 self._rt_check_h(rssm_state, step_infos)
             # LIFELONG carry fix: observe_step RETURNS A NEW dict, so the local
             # rssm_state diverges from self._ll.rssm_state (which otherwise stays
@@ -7347,7 +7747,7 @@ class DevelopmentalAI:
             # for the segment-end GAE bootstrap. Cheap (a reference), and it
             # has to be the post-observe latent — that is the state the next
             # segment resumes at, which is exactly what V(s_last) means.
-            if self.policy.arch == "rssm":
+            if self._policy_reads_latent():
                 self._bootstrap_latent = latent.detach()
             # INFORMATION GAIN (WP-5, GOV-011; off unless curiosity.info_gain
             # .weight > 0). ONE helper for both stepping bodies (CLAUDE.md 4.2).
@@ -7375,6 +7775,13 @@ class DevelopmentalAI:
             # LIFE VALUE (RES-015 IMP-44/45; off unless life_value.enabled): the agent's own prediction of its
             # remaining life, the pain of its falling and the fear of a fall foreseen. ONE helper for both bodies.
             self._life_value_step(latent, rssm_state, intrinsic, dones, restarted, step_infos)
+            # APPRAISAL (GOV-030 AF-06; off unless affect.appraisal): S, K, C, N measured beside the game's truth; pays nothing,
+            # draws no random number from the acting stream. ONE helper for both bodies.
+            self._appraisal_step(latent, _rssm_prev, _ex_tensor, _obs_mi, dones, restarted, step_infos)
+            # REWARD TERMS RW-E3B / RW-CTRL / RW-EMO (ASS-038; curiosity.e3b, curiosity.control_progress, affect.pay; all
+            # default off): pay into `intrinsic`, every stream. ONE helper for both bodies.
+            self._reward_terms_step(latent, _rssm_prev, _ex_tensor, _obs_mi, next_obs_t, intrinsic, dones, restarted,
+                                    step_infos)
 
             # ---- IMAGINATION CURIOSITY (primary stream, INTRINSIC only) ----
             # Rolls the WM forward from the live latent: pays for reaching
@@ -7643,10 +8050,24 @@ class DevelopmentalAI:
             if _pw > 0.0 and step_infos:
                 _ar = float((getattr(self, "_last_env_info", None) or {})
                             .get("attack_run", 0.0))
+                if self._rf("shaping_plain"):
+                    # RF-0 (ASS-037 2.1): the adapter puts attack_run under info["world"] (minerl_env.py), so the top-level
+                    # read above is always 0 and the term was dead. Read where it is; no game emits it but MineRL, so in
+                    # Doom this still pays exactly 0 (no engine read is added: the key is the agent's own held-attack count).
+                    _ar = float(_ar or (getattr(self, "_last_world_info", None) or {}).get("attack_run", 0.0) or 0.0)
                 _phi = min(1.0, _ar / max(1.0, float(self._persist_ticks)))
                 _phi_prev = float(getattr(self, "_persist_phi", 0.0))
                 _g = float(self.config.get("policy", {}).get("gamma", 0.99))
+                if self._rf("shaping_plain"):
+                    # ...and as a PLAIN difference (gamma 1): fixing the key with gamma < 1 would make holding at the
+                    # saturated Phi = 1 pay -w(1-gamma) every step (CLAUDE.md 4.3). Any swing-then-stop cycle sums to 0.
+                    _g = 1.0
                 _f = _pw * (_g * _phi - _phi_prev)
+                if self._rf("shaping_plain"):
+                    _pst = self.__dict__.setdefault("_rf0_persist_stats", {"steps": 0, "nonzero": 0, "sum": 0.0})
+                    _pst["steps"] += 1
+                    _pst["nonzero"] += int(_f != 0.0)
+                    _pst["sum"] += float(_f)
                 self._persist_phi = _phi
                 intrinsic[0] = intrinsic[0] + _f
                 self._persist_sum = getattr(self, "_persist_sum", 0.0) + _f
@@ -8485,6 +8906,7 @@ class DevelopmentalAI:
                 if self._scouts_in_ppo and n > 1:
                     _rtm.update({_e: float(_sc_mixed[_e]) for _e in range(1, n)})
                 self._rt_credit_step(n, _rtm, dones, restarted, step_infos)
+            self._rf0_cut_rewinds(step_infos, n)       # RF-0 AU-05 (default off)
 
             # ---- 6. ADVANCE (lifelong: DEATH-ONLY reset; no episode) ----
             # A time-truncation carries on unbroken. Only a true terminal
@@ -8511,7 +8933,11 @@ class DevelopmentalAI:
                 _crashed = bool(step_infos[e_i]) and step_infos[e_i].get(
                     "env_restarted")
                 if dones[e_i] or _crashed:
-                    self._ll.death_reset(e_i)        # zero h/z row + mask row
+                    _keep = (bool(getattr(self, "_carry_death", False)) and not _crashed     # GOV-030 AF-17: a death is lived through;
+                             and not bool(restarted[e_i]))                                    # a crash or loop restart still resets
+                    self._ll.death_reset(e_i, keep_state=_keep)        # zero h/z row + mask row (AF-17: h, z kept at a death)
+                    if getattr(self, "_carry_death", False):
+                        self._carry_act["deaths_kept" if _keep else "crash_resets"] += 1
                     self._drop_curiosity_batch()
                     # A POTENTIAL MUST NOT CROSS A WORLD BOUNDARY. Every
                     # episode is a fresh world here, so a phi carried over
@@ -8591,6 +9017,24 @@ class DevelopmentalAI:
                     obs_list[e_i] = next_obs_list[e_i]  # (no truncation in LL)
 
             _pt = self._phase_mark("store_reset", _pt)
+            # GOV-030 AF-17 (cold review 2026-11-18): the replay stores the RESPAWN frame as the row after a death (the terminal
+            # frame is never stored), so the trainer builds the carried state from it. Acting re-observes that stream's step from
+            # its pre-step state with the respawn frame, so both sides build the carried state from the same frame.
+            if getattr(self, "_carry_death", False):
+                _af17 = [e for e in range(n) if dones[e] and not bool(restarted[e])
+                         and not (bool(step_infos[e]) and step_infos[e].get("env_restarted")) and obs_list[e] is not next_obs_list[e]]
+                if _af17:
+                    with self._wm_param_lock, torch.no_grad():
+                        _o = torch.from_numpy(np.stack([obs_list[e] for e in _af17])).to(self.device)
+                        _pp = self._wm_proprio_batch(step_infos, n)
+                        _enc = self.world_model.embed(_o, None if _pp is None else _pp[_af17])
+                        _prev = {k: v[_af17] for k, v in _rssm_prev.items() if torch.is_tensor(v) and v.shape[0] == n}
+                        _st, _ = self.world_model.rssm.observe_step(_prev, _ex_tensor[_af17], _enc)
+                        for k, v in _st.items():
+                            if k in rssm_state and torch.is_tensor(rssm_state[k]) and rssm_state[k].shape[0] == n:
+                                rssm_state[k][_af17] = v
+                        latent = self.world_model.rssm.get_latent(rssm_state)
+                    self._carry_act["reobserved"] += len(_af17)
             # A2: hand this step's encoder output to the next act(). MUST be
             # after the advance loop above — validity is decided by whether
             # obs_list[e] IS next_obs_list[e] (same object = the env kept
@@ -9109,6 +9553,10 @@ class DevelopmentalAI:
                         reward_fraction=self._goal_replay_fraction,
                         reward_threshold=self._goal_replay_threshold,
                         terminal_fraction=terminal_fraction,
+                        recent_fraction=getattr(self, "_new_share", (0.0, 0))[0],      # GOV-025 MEM-1 (0 = off)
+                        recent_window=getattr(self, "_new_share", (0.0, 0))[1],
+                        cross_episode=bool(getattr(self, "_cross_episode", False) or getattr(self, "_carry_death", False)),   # MEM-1b; AF-17
+                        look_strata=bool(getattr(self, "_look_strata", False)),       # FIX-2 (default off)
                     )
                     metrics = _do_train(batch)
                     self._maybe_publish_wm()
@@ -9223,6 +9671,10 @@ class DevelopmentalAI:
                 reward_threshold=self._goal_replay_threshold,
                 terminal_fraction=float(self.config.get(
                     "world_model", {}).get("terminal_fraction", 0.25)),
+                recent_fraction=getattr(self, "_new_share", (0.0, 0))[0],      # GOV-025 MEM-1 (0 = off)
+                recent_window=getattr(self, "_new_share", (0.0, 0))[1],
+                cross_episode=bool(getattr(self, "_cross_episode", False) or getattr(self, "_carry_death", False)),   # MEM-1b; AF-17
+                        look_strata=bool(getattr(self, "_look_strata", False)),       # FIX-2 (default off)
             )
         return self._bg_sampler
 
@@ -9660,7 +10112,8 @@ class DevelopmentalAI:
             # survived because the bind path can recover the value from the
             # state dict — a warning-logged fallback, not the intended route,
             # and exactly the "un-invocable skill" this comment warns about.
-            "enc_dim": (int(getattr(self.policy, "enc_dim", 0))
+            "enc_dim": (int(getattr(self.policy, "percept_dim", 0)) if _pa == "hybrid"   # ASS-037 3.6: conv + latent
+                        else int(getattr(self.policy, "enc_dim", 0))
                         if _pa in ("conv", "wm", "rssm") else 0),
             "head_dim": int(getattr(self, "meta_action_dim",
                                     self.action_dim)),
@@ -9717,7 +10170,10 @@ class DevelopmentalAI:
             baseline_samples=_imag.get("baseline_samples", 4),
             sampling=str((self.config.get("world_model", {}).get("imagination") or {}).get("sampling", "default")),
             report_uncertainty=bool(_imag.get("report_uncertainty", False)),
-            bonus_source=str(_imag.get("bonus_source", "action")),
+            # RF-0 AU-02 (reward_fixes.imagination_outcome): pay U_outcome against a U_outcome baseline (WP-36's source,
+            # plus the matched baseline it lacked); off = the configured source and the U_action baseline, unchanged.
+            bonus_source=("outcome" if self._rf("imagination_outcome") else str(_imag.get("bonus_source", "action"))),
+            baseline_source=("match" if self._rf("imagination_outcome") else "action"),
         )
 
     def _imagination_policy_fn(self, ikv, stream: int = 0):
@@ -9760,8 +10216,8 @@ class DevelopmentalAI:
             # conv: the MLP stack consumes ENCODER FEATURES, not
             # raw pixels (review HIGH — these three imagination/
             # prospection/distill sites bypassed the trunk).
-            _aug = self.policy._augment(
-                self.policy._encode(_obs), _k, self._cur_proprio_t(stream))
+            _aug = self.policy._augment(   # latent= read only by arch 'hybrid' (ASS-037 3.6)
+                self.policy._encode(_obs, latent=_lat), _k, self._cur_proprio_t(stream))
             _lg = self.policy.actor.action_head(
                 self.policy.actor.shared(_aug))
             _a = torch.distributions.Categorical(
@@ -9879,8 +10335,8 @@ class DevelopmentalAI:
                                         obs_hat = obs_hat.flatten(1)
                                     else:
                                         obs_hat = symexp(obs_hat)
-                                    aug = self.policy._augment(
-                                        self.policy._encode(obs_hat), _kvK,
+                                    aug = self.policy._augment(   # latent=: arch 'hybrid' only
+                                        self.policy._encode(obs_hat, latent=latent), _kvK,
                                         self._cur_proprio_t())
                                 feats = self.policy.actor.shared(aug)
                                 # options-aware: primitive slice only (the WM
@@ -11094,6 +11550,9 @@ class DevelopmentalAI:
                     "h": states["h"][torch.arange(batch_size), t_idx],
                     "z": states["z"][torch.arange(batch_size), t_idx],
                 }
+            self._dream_batches = int(getattr(self, "_dream_batches", 0)) + 1      # a counter only (every arm)
+            if getattr(self, "_fail_dreams", None) is not None:          # GOV-030 AF-20 (default off: not reached)
+                starting_states = self._failure_dream_starts(starting_states, batch_size)
 
             # 2. Imagine trajectories from these starting states
             #    Pass knowledge vector so dreams respect symbolic facts
@@ -11122,6 +11581,53 @@ class DevelopmentalAI:
             metrics = self.dream_actor.dream_training_step(imagined)
 
         return metrics
+
+    def _failure_dream_starts(self, starts: Dict[str, torch.Tensor], batch_size: int) -> Dict[str, torch.Tensor]:
+        """GOV-030 AF-20: replace up to fraction x batch_size of the dream starts (stochastic rounding) with states `lead`
+        decisions before recorded events. Candidates (`candidates` per slot) are `context`-step windows (a hazard life is
+        ~50 decisions, shorter than a world-model window) observed with the CURRENT world model (no stored latent drifts;
+        ordinary starts are drawn anywhere in a window, the first step included), then drawn without replacement with weight salience x relevance: salience = the record's own
+        surprise z (unknown -> the median of the known, else 1), relevance = max(0, cosine of the candidate's h with the
+        nearest stream's acting h). No candidate -> today's starts, counted as no_pool (never a latch: the next batch asks
+        again)."""
+        fd, st = self._fail_dreams, self._fail_stats
+        q = float(batch_size) * fd["fraction"]
+        k = int(q)
+        if q - k > 1e-9 and np.random.random() < q - k:
+            k += 1
+        st["batches"] += 1
+        st["asked"] += k
+        if k <= 0:
+            return starts
+        cand = self.replay_buffer.failure_candidates(k * fd["candidates"], fd["context"], fd["lead"], self.device)
+        if cand is None:
+            st["no_pool"] += 1
+            return starts
+        with torch.no_grad():
+            s, _ = self.world_model.observe_sequence(cand["observations"], cand["actions"], cand.get("proprio"),
+                                                     elapsed=cand.get("elapsed"))
+            h_c, z_c = s["h"][:, -1], s["z"][:, -1]
+            now = (self._ll.rssm_state.get("h") if getattr(self, "_ll", None) is not None else None)
+            if torch.is_tensor(now) and now.dim() == 2 and now.shape[-1] == h_c.shape[-1]:
+                now = now.detach().to(h_c.device, h_c.dtype)
+                rel = torch.nn.functional.cosine_similarity(h_c[:, None, :], now[None, :, :], dim=-1).max(dim=1).values.clamp_min(0.0)
+            else:
+                rel = torch.ones(h_c.shape[0], device=h_c.device)
+            sal = np.asarray(cand["salience"], dtype=np.float64)
+            fin = np.isfinite(sal)
+            sal = np.where(fin, sal, float(np.median(sal[fin])) if fin.any() else 1.0)
+            sal_t = torch.as_tensor(np.clip(sal, 0.0, None), dtype=rel.dtype, device=rel.device)
+            w = sal_t * rel + 1e-6
+            m = min(k, int(w.shape[0]))
+            pick = torch.multinomial(w, m, replacement=False)
+            h_new, z_new = starts["h"].clone(), starts["z"].clone()
+            h_new[:m] = h_c[pick].to(h_new.dtype)
+            z_new[:m] = z_c[pick].to(z_new.dtype)
+        st["drawn"] += m
+        st["candidates"] += int(w.shape[0])
+        st["relevance_sum"] += float(rel[pick].sum())
+        st["salience_sum"] += float(sal_t[pick].sum())
+        return {"h": h_new, "z": z_new}
 
     def _distill_valid_mask(self, ref: torch.Tensor) -> Optional[torch.Tensor]:
         """(1, P) bool: the primitive slots ANY stream can execute (the union
@@ -11203,7 +11709,7 @@ class DevelopmentalAI:
         # obs_flat would have handed the student a different one.
         aug = self.policy._augment(
             latent if self.policy.arch == "rssm"
-            else self.policy._encode(obs_flat),
+            else self.policy._encode(obs_flat, latent=latent),   # latent=: arch 'hybrid' only
             kv, self._cur_proprio_t()).detach()
         with torch.no_grad():
             v_real = self.policy.critic(aug).reshape(-1)                       # (N,)
@@ -11551,11 +12057,18 @@ class DevelopmentalAI:
         self._gaze_counts[bkt] = n + 1
         return float(self._gaze_weight) * (1.0 / ((1.0 + n) ** 0.5))
 
+    def _policy_reads_latent(self) -> bool:
+        """The policy's input includes the world model's latent [h, z]:
+        arch 'rssm' (the latent alone) and 'hybrid' (beside its own conv,
+        ASS-037 3.6). Every acting, storing and bootstrap site asks this."""
+        return getattr(getattr(self, "policy", None), "arch", "") in ("rssm", "hybrid")
+
     def _feats_row(self, e_i: int):
         """This env's decision features as a numpy row, or None.
 
-        Only arch='rssm' stores features with a transition — every other arch
-        recomputes them from the observation at update time. `_act_latent` is
+        Only arch='rssm' and arch='hybrid' (ASS-037 3.6) store features with a
+        transition — every other arch recomputes them from the observation at
+        update time (hybrid recomputes its conv half from the stored frame). `_act_latent` is
         the belief BEFORE this step's action, which is the state the decision
         was actually made from; using the post-step latent would score the
         choice against a world the choice itself produced.
@@ -11586,7 +12099,7 @@ class DevelopmentalAI:
         # with test doubles that carry only the carry-state fields (see
         # _throughput_wave_smoke::A2), and `self.policy` does not exist on
         # them. A missing policy means "not rssm", which is the old path.
-        if getattr(getattr(self, "policy", None), "arch", "") == "rssm":
+        if getattr(getattr(self, "policy", None), "arch", "") in ("rssm", "hybrid"):
             _lat = getattr(self, "_act_latent", None)
             if _lat is None or int(_lat.shape[0]) != int(n):
                 return None
@@ -11789,7 +12302,11 @@ class DevelopmentalAI:
         if len(obs_t) == 0:
             return self._last_icm_metrics
         _k = self._curiosity_train_every
+        _ov = getattr(self, "_cur_overlap", None)
         if _k <= 1:
+            if _ov is not None:      # GOV-023 CP-8a: same update, overlapped; returns the previous step's metrics (log only)
+                self._last_icm_metrics = _ov.submit(obs_t, action_t, next_obs_t)
+                return self._last_icm_metrics
             self._last_icm_metrics = self.curiosity.train_step(
                 obs_t, action_t, next_obs_t)
             return self._last_icm_metrics
@@ -11991,6 +12508,8 @@ class DevelopmentalAI:
             return intrinsic
         if getattr(self, "_episodic", None) is None:
             from developmental_ai.curiosity.episodic_novelty import EpisodicNovelty
+            from developmental_ai.core.reward_fixes import episodic_horizon as _rf_episodic_horizon
+            from developmental_ai.core.reward_fixes import resolve as _rf_resolve  # read from config: callers may build this without the loop object
             _ec = (self.config.get("curiosity", {}) or {}).get("episodic", {}) or {}
             _mem = str(_ec.get("memory", "life"))
             if _mem not in ("life", "persistent"):
@@ -11998,7 +12517,9 @@ class DevelopmentalAI:
             self._episodic = EpisodicNovelty(
                 k=int(_ec.get("k", 10)), capacity=int(_ec.get("capacity", 2000)),
                 cluster_distance=float(_ec.get("cluster_distance", 0.0)),
-                persistent=(_mem == "persistent"))
+                persistent=(_mem == "persistent"),
+                # RF-0 AU-01 (reward_fixes.episodic_scale): the lifetime distance scale; 0 = off = unchanged
+                scale_horizon=(_rf_episodic_horizon(self.config) if _rf_resolve(self.config).get("episodic_scale") else 0))
             _lc = dict((self.config.get("curiosity", {}) or {}).get("lifelong", {}) or {})
             if _lc.pop("enabled", False):
                 from developmental_ai.curiosity.lifelong_novelty import LifelongNovelty
@@ -12024,10 +12545,12 @@ class DevelopmentalAI:
             else:
                 _k = _keys[i]
             b = self._episodic.bonus(i, _k)
+            if getattr(self, "_aff", None):              # GOV-030 AF-06: the novelty channel, before any weight (measurement only)
+                self._aff_nov[i] = float(b or 0.0)
             if b and _alpha is not None:
                 b = b * _alpha[i]
             _paid = 0.0
-            if b:
+            if b and not getattr(self, "_e3b_replace", False):   # RW-E3B mode replace: E3B pays instead (bonus still computed)
                 _pay = w * b
                 _cap = getattr(self, "_episodic_cap", None)
                 if _cap is not None:     # WP-5 share cap (off unless set)
@@ -12444,10 +12967,13 @@ class DevelopmentalAI:
                                exc_info=True)
 
     @staticmethod
-    def _life_events(dones, restarted, step_infos, n):
+    def _life_events(dones, restarted, step_infos, n, death_without_flag="death"):
         """RES-015 IMP-44: (died, broke) per stream. A death is the game interface's own `world.died` on a finished episode; a game
         that reports no such flag follows the gymnasium convention, a terminated episode that is not a restart. Any other break
-        (a rewind, a level exit, a healed stream) is not a death. One rule for every game."""
+        (a rewind, a level exit, a healed stream) is not a death. One rule for every game.
+        `death_without_flag` (config `life_value.death_without_flag`, ASS-038 section 4.3): "death" (default, the rule above) or
+        "break" (a finished episode WITHOUT a `world.died` flag is a break, never a death: for a game with no death signal at all).
+        A flag, when the game interface reports one, is always read as it is."""
         died, broke = [], []
         for i in range(n):
             si = (step_infos[i] or {}) if i < len(step_infos) else {}
@@ -12455,10 +12981,23 @@ class DevelopmentalAI:
             end = bool(dones[i]) if i < len(dones) else False
             w = si.get("world") or {}
             d = (bool(w.get("died")) if "died" in w else not rst) if end else False
+            if end and "died" not in w and death_without_flag == "break":
+                d = False
             d = d and not rst
             died.append(d)
             broke.append((end or rst) and not d)
         return died, broke
+
+    def _death_without_flag(self):
+        """`life_value.death_without_flag` (ASS-038 section 4.3): "death" (default) or "break"; an unknown value is refused once,
+        loudly, and the default is used (a typo must not idle the life value inside its own try)."""
+        v = str(((self.config.get("life_value") or {}).get("death_without_flag", "death")) or "death").strip().lower()
+        if v in ("death", "break"):
+            return v
+        if not getattr(self, "_dwf_warned", False):
+            self._dwf_warned = True
+            logger.error("life_value.death_without_flag must be 'death' or 'break', got %r: using 'death'", v)
+        return "death"
 
     def _life_value_step(self, latent, rssm_state, intrinsic, dones, restarted, step_infos):
         """RES-015 IMP-44/45 (core/life_value.py): train the agent's prediction of its own remaining life on every stream, and add its
@@ -12474,6 +13013,7 @@ class DevelopmentalAI:
                 if not _c.pop("enabled", False):
                     self._lv = False
                     return
+                _c.pop("death_without_flag", None)          # the loop's death rule (_life_events), not a LifeValue argument
                 from developmental_ai.core.life_value import LifeValue
                 self._lv_every = max(1, int(_c.pop("report_every", 2048) or 2048))
                 lv = self._lv = LifeValue(int(latent.shape[1]), max(n, int(getattr(self, "_num_envs", 1) or 1)), self.device,
@@ -12481,10 +13021,10 @@ class DevelopmentalAI:
                                           path=os.path.join(self.skill_bank.storage_dir, "life_value.pt"), **_c)
                 logger.info("life value ON: gamma=%.4f pain_weight=%.3f fear_weight=%.3f shift=%d warmup=%d (RES-015 IMP-44/45)",
                             lv.g, lv.w, lv.wf, lv.shift, lv.warmup)
-            if lv.wants_fear() and self.policy.arch == "rssm":
+            if lv.wants_fear() and self._policy_reads_latent():
                 with self._wm_param_lock:
                     lv.fear_probe(self.world_model, rssm_state, self._life_policy_fn(n, lv.M))
-            died, broke = self._life_events(dones, restarted, step_infos, n)
+            died, broke = self._life_events(dones, restarted, step_infos, n, self._death_without_flag())
             pay = lv.observe(latent, died, broke)
             for i in range(n):
                 if pay[i]:
@@ -12499,6 +13039,172 @@ class DevelopmentalAI:
                 self._lv_warned = True
                 logger.warning("life value failed (idle): %r", exc, exc_info=True)
             self._lv = False
+
+    def _fast_encode(self, frames_u8, props):
+        """GOV-032 FT-2: the world model's CURRENT embedding of stored frames (+ bodies), for the fast learner's re-keying."""
+        with self._wm_param_lock, torch.no_grad():
+            dev = next(self.world_model.parameters()).device
+            x = torch.as_tensor(np.asarray(frames_u8), device=dev).float() / 255.0
+            p = None if props is None else torch.as_tensor(np.asarray(props), device=dev).float()
+            return self.world_model.embed(x, p).float().cpu().numpy()
+
+    def _act_provider(self, e_i: int):
+        """GOV-032: the decision channel the policy reads as `explore`. The fast learner first: when it acts, (1.0, its action),
+        so the policy takes that action with its own log-probability and importance weight min(1, pi(a)) (RES-015 IMP-41/42);
+        otherwise the explore drive's (eps, held), or None (the policy's own draw)."""
+        fl = getattr(self, "_fast", None)
+        if fl is not None:
+            a = fl.decide(int(e_i))
+            if getattr(self, "_fast_distill", 0.0) > 0.0:   # GOV-032 FL-3a: the trusted choice rides with this decision's PPO row
+                self._fast_advice[int(e_i)] = fl.last_advice[int(e_i)]
+            if a is not None:
+                return (1.0, int(a))
+        return self._explore.decide(e_i) if self._explore is not None else None
+
+    def _act_kw(self, e_i: int) -> Dict:
+        """The no-options path's kwarg: {} when neither the explore drive nor the fast learner is on (unchanged)."""
+        if self._explore is None and getattr(self, "_fast", None) is None:
+            return {}
+        return {"explore": self._act_provider(e_i)}
+
+    def _appraisal_step(self, latent, rssm_prev, act, obs_mi, dones, restarted, step_infos):
+        """GOV-030 AF-06 (developmental_ai/affect/appraisal.py): the appraisal channels S (surprise), K (control), C (consequence)
+        and N (novelty) of every stream, measured only, with the game's truth record beside them for AF-07's validation. Pays
+        nothing and changes no learning; K's imagined steps run on a forked random stream. Off unless affect.appraisal; a failure
+        idles it."""
+        ap = getattr(self, "_aff", None)
+        if ap is False:
+            return
+        try:
+            n = int(latent.shape[0])
+            if ap is None:
+                _c = dict(self.config.get("affect", {}) or {})
+                if not _c.get("appraisal", False):
+                    self._aff = False
+                    return
+                from developmental_ai.affect.appraisal import Appraisal
+                ap = self._aff = Appraisal(n, dump=_c.get("dump"), report_every=int(_c.get("report_every", 1024) or 1024))
+                self._aff_nov = [None] * n
+                logger.info("affect: appraisal ON, measurement only (GOV-030 AF-06)")
+            from developmental_ai.affect.appraisal import action_effect, latent_surprise
+            rssm = self.world_model.rssm
+            S = (latent_surprise(obs_mi, rssm.stochastic_size, rssm.stochastic_classes)
+                 if obs_mi is not None and "posterior_logits" in obs_mi else [None] * n)
+            K = [None] * n
+            idx = act.argmax(-1).reshape(-1).tolist()
+            alt_idx = []
+            for i, a in enumerate(idx):
+                ap.used_actions[i].add(int(a))
+                others = sorted(ap.used_actions[i] - {int(a)})
+                alt_idx.append(others[ap.calls % len(others)] if others else None)   # no random draw: a rotating choice
+            if rssm_prev is not None and any(x is not None for x in alt_idx):
+                alt = act.detach().clone()
+                for i, x in enumerate(alt_idx):
+                    if x is not None:
+                        alt[i].zero_()
+                        alt[i, x] = 1.0
+                with self._wm_param_lock:
+                    kk = action_effect(rssm, rssm_prev, act.detach(), alt)
+                K = [kk[i] if alt_idx[i] is not None else None for i in range(n)]
+            died, broke = self._life_events(dones, restarted, step_infos, n, self._death_without_flag())
+            C = [None] * n
+            lv = getattr(self, "_lv", None)
+            if lv is not None and lv is not False:
+                logv = lv.log_v(latent).reshape(-1).tolist()
+                _fl = math.log(float(getattr(lv, "v_min", 1e-3)))
+                C = [ap.consequence(i, logv[i], bool(broke[i]), bool(died[i]), _fl) for i in range(n)]
+            N = list(self._aff_nov)
+            self._aff_nov = [None] * n
+            events, tags = [], []
+            for i in range(n):
+                si = (step_infos[i] or {}) if i < len(step_infos) else {}
+                evd = si.get("evaluator") or {}                 # the game's truth: labels only, never a channel's input
+                e = str(evd.get("event_now") or "")
+                events.append("died" if died[i] else (e or ("stuck" if evd.get("stuck") else "")))
+                tags.append(str(si.get("game") or ""))
+            _vals = {"S": S, "K": K, "C": C, "N": N}
+            self._aff_last_vals = _vals            # RW-EMO (affect.pay) reads this step's channels; measurement unchanged
+            _anc = (self.config.get("affect", {}) or {}).get("anticipation") or {}
+            if _anc.get("enabled") and not (self.config.get("affect", {}) or {}).get("events", False) and not getattr(self, "_aff_ant_warned", False):
+                self._aff_ant_warned = True
+                logger.warning("affect.anticipation is on but affect.events is off: no memory, channel R is never computed")
+            if _anc.get("enabled") and getattr(self, "_aff_store", None) is not None:    # GOV-030 AF-16: channel R, measured only
+                if getattr(self, "_aff_ant", None) is None:
+                    from developmental_ai.affect.anticipation import Anticipator
+                    self._aff_ant = Anticipator(k=int(_anc.get("k", 8)), floor=float(_anc.get("floor", 0.3)),
+                                                min_records=int(_anc.get("min_records", 16)))
+                    self._aff_life0 = [0] * n
+                from developmental_ai.affect.events import latent_summary
+                # the store holds only records written BEFORE this step (this step's record is added below): R is causal; a
+                # stream's own records from its CURRENT life are not recalled (memory, not the last few seconds; AF-16 review)
+                _vals["R"] = self._aff_ant.values(self._aff_store, [latent_summary(latent[i].detach().float().cpu()) for i in range(n)],
+                                                  life_start=self._aff_life0)
+                for i in range(n):
+                    if died[i] or broke[i]:          # this step's record (written at ap.calls + 1) still belongs to the ending life
+                        self._aff_life0[i] = ap.calls + 2
+            line = ap.step(_vals, events, tags,
+                           actions=(idx if (self.config.get("affect", {}) or {}).get("log_actions", False) else None))   # AF-17 B-1
+            if line and getattr(self, "_aff_ant", None) is not None:
+                logger.info("affect/anticipation: %s", " ".join(f"{k}={v:.4g}" for k, v in sorted(self._aff_ant.summary().items())))
+            if line:
+                logger.info(line)
+            fl = getattr(self, "_fast", None)                          # GOV-032: the fast learner learns from what followed
+            if fl is not None:
+                _det = int(self.world_model.rssm.deterministic_size)          # the key: h, the belief without z's sampling noise
+                _lv2 = getattr(self, "_lv", None)
+                _lvs = (_lv2.log_v(latent).reshape(-1).tolist() if _lv2 is not None and _lv2 is not False else [None] * n)
+                _fo = getattr(self, "_fl_obs", None) if getattr(fl, "key_mode", "h") == "frame" else None
+                if _fo is not None:                                      # GOV-032 FT-2: key = the encoder's view, frame kept
+                    if fl.encode is None:
+                        fl.encode = self._fast_encode
+                    _fr = (_fo[0].detach().float().clamp(0, 1) * 255.0).round().to(torch.uint8).cpu().numpy()
+                    _ke = _fo[1].detach().float().cpu().numpy()
+                    _pb = self._wm_proprio_batch(step_infos, n)
+                    _pb = None if _pb is None else _pb.detach().float().cpu().numpy()
+                    for i in range(n):
+                        fl.observe(i, _ke[i], int(idx[i]), _lvs[i], bool(died[i]), bool(broke[i]),
+                                   frame=_fr[i], prop=None if _pb is None else _pb[i])
+                else:
+                    for i in range(n):
+                        fl.observe(i, latent[i, :_det].detach().float().cpu().numpy(), int(idx[i]), _lvs[i], bool(died[i]), bool(broke[i]))
+                if line:
+                    fl.save()
+                    logger.info("fast/learner: %s distill=%s", " ".join(f"{k}={v:.4g}" for k, v in sorted(fl.summary().items())),
+                                getattr(self.policy, "distill_stats", None))
+            ev_c = dict(self.config.get("affect", {}) or {})          # GOV-030 AF-10: event records, measurement only
+            if ev_c.get("events", False):
+                if getattr(self, "_aff_tag", None) is None:
+                    from developmental_ai.affect.events import EventTagger
+                    from developmental_ai.memory.event_store import EventStore
+                    self._aff_tag = EventTagger(n, tags=bool(ev_c.get("event_tags", True)))
+                    self._aff_store = EventStore(dump=ev_c.get("events_dump"), path=ev_c.get("events_store"),
+                                                 latent_dim=int(latent.shape[-1]))      # GOV-030 AF-13: carried with the brain
+                from developmental_ai.affect.events import latent_summary
+                for i in range(n):
+                    rec = self._aff_tag.observe(i, ap.calls, latent_summary(latent[i].detach().float().cpu()), int(idx[i]),
+                                                {"S": S[i], "K": K[i], "C": C[i], "N": N[i]}, tags[i], bool(died[i] or broke[i]))
+                    if rec is not None:
+                        if getattr(self, "_event_share", 0.0) > 0.0 or getattr(self, "_fail_dreams", None):   # FL-3b / AF-20
+                            _nrb = getattr(self.replay_buffer, "note_event", None)
+                            if _nrb is not None:
+                                try:
+                                    _nrb(i, salience=rec.get("z"))
+                                except TypeError:                # a single-stream replay: note_event() takes no stream
+                                    _nrb()
+                        try:
+                            self._aff_store.add(rec, truth={"ev": events[i]})
+                        except ValueError:                       # a refused record is counted, never idles the appraisal
+                            pass
+                if line:
+                    self._aff_store.flush()
+                    self._aff_store.save()
+                    logger.info("affect/events: records=%d stored=%d refused=%d loaded=%d load_refused=%d", self._aff_tag.records,
+                                len(self._aff_store), self._aff_store.refused, self._aff_store.loaded, self._aff_store.load_refused)
+        except Exception as exc:
+            if not getattr(self, "_aff_warned", False):
+                self._aff_warned = True
+                logger.warning("appraisal failed (idle): %r", exc, exc_info=True)
+            self._aff = False
 
     def _life_policy_fn(self, n: int, M: int):
         """The live actor for the fear probe's imagined futures: rows are stream-major, M per stream; each row gets its own stream's
@@ -12515,7 +13221,11 @@ class DevelopmentalAI:
             pp = torch.cat([p.reshape(1, -1) for p in pps], dim=0).repeat_interleave(M, 0)
 
         def _fn(_lat):
-            _aug = self.policy._augment(_lat, None if kn is None else kn.to(_lat.device), None if pp is None else pp.to(_lat.device))
+            _in = _lat
+            if self.policy.arch == "hybrid":                 # ASS-037 3.6: the conv half reads the imagined frame
+                _o = self.world_model.decoder(_lat)
+                _in = self.policy._encode(_o.flatten(1) if self.pixel_obs else symexp(_o), latent=_lat)
+            _aug = self.policy._augment(_in, None if kn is None else kn.to(_lat.device), None if pp is None else pp.to(_lat.device))
             _lg = self.policy.actor.action_head(self.policy.actor.shared(_aug))
             _a = torch.distributions.Categorical(logits=_lg[..., :_P]).sample()
             return torch.nn.functional.one_hot(_a, _P).float()
@@ -12938,7 +13648,7 @@ class DevelopmentalAI:
                 # reason the docstring gives.
                 enc = (getattr(self.policy, "_shared_encoder", None)
                        or (self.world_model.encoder
-                           if self.policy.arch == "rssm" else None))
+                           if self.policy.arch in ("rssm", "hybrid") else None))
                 # FROZEN SNAPSHOT (see _nov_enc_refresh at init): the live
                 # encoder trains every step, so its bucket map drifts and old
                 # sights re-key as new. Hash through a periodic snapshot so
@@ -13667,9 +14377,14 @@ class DevelopmentalAI:
     def _autoscale_signals(self, intrinsic_per_step=None):
         """Per-segment inputs for infra/autoscaler.py (recommendations only).
 
-        wm_fresh / z_info come from the NEWEST window of every stream, which
-        the training sampler has never drawn (replay_buffer.newest_sequence),
-        so the loss is generalisation, not memory. z_info is the unclamped
+        wm_fresh / z_info come from the NEWEST window of every stream. It is
+        held out only on a FULL ring and only by the margin in force
+        (ReplayBuffer.newest_sequence; corrected 2026-11-10, ASS-033 A-02):
+        before the ring fills, training can have drawn it unless
+        world_model.heldout_reserve is set. The reading also follows the
+        training flag (a MEM-1b arm resets at episode starts, a control does
+        not; A-01); world_model.fresh_both_ways prints it both ways.
+        Where held out, the loss is generalisation, not memory. z_info is the unclamped
         KL(post || prior) summed over latents: nats the posterior carries
         about a frame. 0.00-0.01 on main (2026-10-17) is what a collapsed
         latent looks like. Never raises: a missing signal reads None.
@@ -13697,6 +14412,44 @@ class DevelopmentalAI:
                     post = _lsm(infos["posterior_logits"].reshape(-1, S, C).float(), -1)
                     sig.z_info = float((post.exp() * (post - pri)).sum(-1).sum(-1).mean())
                 sig.wm_fresh = float(L["reconstruction"])
+            if getattr(self, "_fresh_both_on", False):    # GOV-029 IP-1: measurement only, own lock, own try
+                _fb = None
+                if nb is not None:
+                    try:
+                        with self._wm_param_lock:
+                            _fb = self.world_model.fresh_both_ways(
+                                nb["observations"], nb["actions"], nb["rewards"], nb["continues"],
+                                proprio=nb.get("proprio"), elapsed=nb.get("elapsed"))
+                    except Exception as _fexc:
+                        if not getattr(self, "_fresh_both_warned", False):
+                            self._fresh_both_warned = True
+                            logger.warning("fresh_both_ways unavailable: %r", _fexc)
+                if _fb is None:
+                    print("  infra/fresh_both: unavailable")
+                else:
+                    print(f"  infra/fresh_both: reset={_fb['reset']:.6f} roll={_fb['roll']:.6f} "
+                          f"z_reset={_fb['z_reset']:.4f} z_roll={_fb['z_roll']:.4f} "
+                          f"starts={_fb['starts']} windows={_fb['windows']}")
+            if getattr(self, "_probe_bank", None) is not None:    # GOV-029 IP-3: measurement only, own try
+                _pbs = None
+                try:
+                    from developmental_ai.world_model import probe_bank as _PB
+                    with self._wm_param_lock:
+                        if not self._probe_bank_moved:
+                            _dev = next(self.world_model.parameters()).device
+                            self._probe_bank = {k: v.to(_dev) for k, v in self._probe_bank.items()}
+                            self._probe_bank_moved = True
+                        _pbs = _PB.score(self.world_model, self._probe_bank)
+                except Exception as _pexc:
+                    if not getattr(self, "_probe_bank_warned", False):
+                        self._probe_bank_warned = True
+                        logger.warning("probe bank unavailable: %r", _pexc)
+                if _pbs is None:
+                    print("  infra/probe_bank: unavailable")
+                else:
+                    print(f"  infra/probe_bank: roll={_pbs['roll']:.6f} reset={_pbs['reset']:.6f} "
+                          f"z_roll={_pbs['z_roll']:.4f} z_reset={_pbs['z_reset']:.4f} "
+                          f"starts={_pbs['starts']} windows={_pbs['windows']}")
         except Exception as exc:                      # pragma: no cover
             if not getattr(self, "_autoscale_warned", False):
                 self._autoscale_warned = True
@@ -14464,10 +15217,14 @@ class DevelopmentalAI:
         # PERSISTENCE (telescoping: progress, so gamma applies)
         _pw = float(self._persist_weight)
         if _pw > 0.0:
-            _phi = min(1.0, float(info.get("attack_run", 0.0) or 0.0)
-                       / max(1.0, float(self._persist_ticks)))
+            _ar_s = float(info.get("attack_run", 0.0) or 0.0)
+            _gp = _g
+            if self._rf("shaping_plain"):        # RF-0: the key where the adapter puts it, and the plain difference
+                _ar_s = float(_ar_s or (info.get("world") or {}).get("attack_run", 0.0) or 0.0)
+                _gp = 1.0
+            _phi = min(1.0, _ar_s / max(1.0, float(self._persist_ticks)))
             _i0 = _int
-            _int += _pw * (_g * _phi - float(_st.get("persist", 0.0)))
+            _int += _pw * (_gp * _phi - float(_st.get("persist", 0.0)))
             _lpi["persistence"] = _int - _i0
             _st["persist"] = _phi
 
@@ -16082,6 +16839,80 @@ class DevelopmentalAI:
                 for _ln in _lines:
                     print(_ln)
                 self._maybe_scale_restart(_acts.get("autoscale"))
+                for _ln in self._rw_segment_lines():                         # RW terms' effect counters (ASS-038)
+                    print(_ln)
+                if any((self.__dict__.get("_rf0_flags") or {}).values()):     # RF-0's effect counters, cumulative
+                    from developmental_ai.core.reward_fixes import segment_lines as _rf0_lines
+                    for _ln in _rf0_lines(self):
+                        print(_ln)
+                # GOV-025 MEM-1 live telemetry (2026-11-08): MEM-1's own counters, summed over streams, cumulative for the run.
+                # Printed only when the share is on, so a run with it off logs exactly as before. Read by the live A/B's dry-run
+                # check (the share must DRAW rows, not only be configured) and report (`tools/mem1_live_report.py`).
+                if getattr(self, "_new_share", (0.0, 0))[0] > 0.0:
+                    _rb = getattr(self, "replay_buffer", None)
+                    _sts = [getattr(s, "new_share_stats", None)
+                            for s in (getattr(_rb, "streams", None) or ([_rb] if _rb is not None else []))]
+                    _sts = [x for x in _sts if x]
+                    _tot = {k: sum(int(x.get(k, 0)) for x in _sts) for k in ("calls", "asked", "drawn", "pool")}
+                    print(f"  replay/new_data_share: calls={_tot['calls']} asked={_tot['asked']} drawn={_tot['drawn']} "
+                          f"pool={_tot['pool']} drawn_over_asked="
+                          f"{(_tot['drawn'] / _tot['asked']) if _tot['asked'] else 0.0:.3f} "
+                          f"fraction={self._new_share[0]:.2f} window_rows={self._new_share[1]}")
+                if getattr(self, "_fail_dreams", None) is not None:     # GOV-030 AF-20's own counters, cumulative
+                    _fs = self._fail_stats
+                    print(f"  dream/failure_starts: batches={_fs['batches']} asked={_fs['asked']} drawn={_fs['drawn']} "
+                          f"candidates={_fs['candidates']} no_pool={_fs['no_pool']} "
+                          f"relevance={_fs['relevance_sum'] / max(1, _fs['drawn']):.3f} "
+                          f"salience={_fs['salience_sum'] / max(1, _fs['drawn']):.3f}")
+                if getattr(self, "_event_share", 0.0) > 0.0:       # GOV-032 FL-3b's own counters, cumulative
+                    _rb = getattr(self, "replay_buffer", None)
+                    _sts = [getattr(s, "event_share_stats", None)
+                            for s in (getattr(_rb, "streams", None) or ([_rb] if _rb is not None else []))]
+                    _sts = [x for x in _sts if x]
+                    _tot = {k: sum(int(x.get(k, 0)) for x in _sts) for k in ("calls", "asked", "drawn", "pool", "noted", "live", "restored")}
+                    print("  replay/event_rehearsal: " + " ".join(f"{k}={v}" for k, v in _tot.items())
+                          + f" fraction={self._event_share:.2f}")
+                if getattr(self, "_carry_death", False):             # GOV-030 AF-17's own counters, cumulative
+                    _cst = dict(getattr(self.world_model, "carry_stats", {}) or {})
+                    print(f"  world/carry_across_death: deaths_kept={self._carry_act['deaths_kept']} "
+                          f"crash_resets={self._carry_act['crash_resets']} reobserved={self._carry_act['reobserved']} "
+                          f"windows={_cst.get('windows', 0)} "
+                          f"crossing={_cst.get('crossing', 0)}")
+                # GOV-025 sections 15 and 17: MEM-1b's and the seam margin's own counters, cumulative, only when each is on
+                if (getattr(self, "_cross_episode", False) or getattr(self, "_seam_margin_set", False)
+                        or getattr(self, "_tail_guard_set", False)):
+                    _rb = getattr(self, "replay_buffer", None)
+                    _ss = list(getattr(_rb, "streams", None) or ([_rb] if _rb is not None else []))
+                    if getattr(self, "_cross_episode", False):
+                        _x = [getattr(s, "cross_episode_stats", None) for s in _ss]
+                        _x = [x for x in _x if x]
+                        _xt = {k: sum(int(x.get(k, 0)) for x in _x) for k in ("calls", "windows", "crossing", "starts")}
+                        print(f"  replay/cross_episode: calls={_xt['calls']} windows={_xt['windows']} "
+                              f"crossing={_xt['crossing']} starts={_xt['starts']}")
+                    if getattr(self, "_seam_margin_set", False):
+                        _m = [getattr(s, "seam_stats", None) for s in _ss]
+                        _m = [x for x in _m if x]
+                        _mt = {k: sum(int(x.get(k, 0)) for x in _m) for k in ("calls", "windows", "newer_than_default")}
+                        print(f"  replay/seam_margin: calls={_mt['calls']} windows={_mt['windows']} "
+                              f"newer_than_default={_mt['newer_than_default']} "
+                              f"margin={getattr(_ss[0], '_seam_margin', None) if _ss else None}")
+                    if getattr(self, "_tail_guard_set", False):
+                        _g = [getattr(s, "tail_stats", None) for s in _ss]
+                        _g = [x for x in _g if x]
+                        _gt = {k: sum(int(x.get(k, 0)) for x in _g) for k in ("calls", "windows", "stale_spliced", "guarded")}
+                        print(f"  replay/tail_guard: calls={_gt['calls']} windows={_gt['windows']} "
+                              f"stale_spliced={_gt['stale_spliced']} guarded={_gt['guarded']} "
+                              f"on={int(bool(getattr(_ss[0], '_tail_guard', False))) if _ss else 0}")
+                if getattr(self, "_heldout_reserve_set", False):    # GOV-029 IP-2: the leak counter, summed over streams
+                    _hrb = self.replay_buffer
+                    _hss = list(getattr(_hrb, "streams", None) or [_hrb])
+                    _hh = [x for x in (getattr(s, "heldout_stats", None) for s in _hss) if x]
+                    _ht = {k: sum(int(x.get(k, 0)) for x in _hh)
+                           for k in ("calls", "windows", "fresh_overlap", "in_reserve", "refused")}
+                    print(f"  replay/heldout_reserve: calls={_ht['calls']} windows={_ht['windows']} "
+                          f"fresh_overlap={_ht['fresh_overlap']} in_reserve={_ht['in_reserve']} "
+                          f"refused={_ht['refused']} rows={int(getattr(_hss[0], '_heldout_rows', 0))} "
+                          f"on={int(bool(getattr(_hss[0], '_heldout_enforce', False)))}")
                 self._seg_extrinsic_sum = 0.0
                 self._infra_fed = False
                 # ---- stuck-escalation ladder (infra #50/#16) -------------

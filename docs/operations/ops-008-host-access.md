@@ -80,4 +80,5 @@ When access changes, update `CLAUDE.local.md` and the runner `.env` (values), an
 - [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal
 - [OPS-002](ops-002-game-server.md): External Minecraft server mode — full setup (both sides)
 - [OPS-011](ops-011-owner-led-kubernetes-installation.md): Owner-led Kubernetes installation and verification companion
+- [OPS-012](ops-012-slurm-cluster.md): Slurm cluster for CPU harness waves
 <!-- backlinks:end -->

@@ -110,7 +110,13 @@ def main() -> int:
         ids = [s["id"] for s in camp.stages]
         check("ids unique", len(ids) == len(set(ids)))
         check("every requires exists", all(r in camp.by_id for s in camp.stages for r in s["requires"]))
-        check("ab00 is first", ids[0] == "ab00")
+        # The owner's priority order (2026-11-08, revision 16: "move the MEM-1 tests all 10 jobs up to first priority and push
+        # all of the other tests back"): MEM-1's three stages, then MEM-1b's, then the original program, ab00 first.
+        from memory_program import FIRST_PRIORITY
+        check("owner's priority first, then MEM-1b, then ab00",
+              tuple(ids[:len(FIRST_PRIORITY)]) == tuple(FIRST_PRIORITY)
+              and all(i.startswith("mem_20261108_") for i in ids[len(FIRST_PRIORITY):len(FIRST_PRIORITY) + 3])
+              and ids[len(FIRST_PRIORITY) + 3] == "ab00")
         for blocked in ("t1_wp1_skills", "t1_wp10_scaling", "t2_rw6_strategy", "cat_harness"):
             check(f"{blocked} is blocked", camp.classify(camp.by_id[blocked]) == "blocked")
         check("dependent analysis of a blocked stage is blocked", camp.classify(camp.by_id["an_t1_wp1_skills"]) == "blocked")

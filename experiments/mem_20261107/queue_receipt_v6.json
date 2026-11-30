@@ -1,0 +1,47 @@
+{
+ "revision": 19,
+ "program": "GOV-025 section 18: the replay tail guard joins the margin A/B",
+ "owner_instruction": "Build the tail guard and queue its A/B. Follow what you think is best",
+ "activated_utc": "2026-11-08T20:40:47Z",
+ "snapshot": "mem_20261108d_code",
+ "manifest_prefix": "b09b325f15e7",
+ "parent": "mem_20261108c_code",
+ "driver": "driver_mem_20261108e",
+ "previous_override": "mem_v7_previous_driver.conf",
+ "stages_added": [
+  "mem_20261108d_tests",
+  "mem_20261108d_dryrun",
+  "mem_20261108d_dryrun_check"
+ ],
+ "stages_redefined_never_started": [
+  "mem_20261108c_seam (4 arms, rev19 tree)",
+  "mem_20261108c_seam_report"
+ ],
+ "stages_superseded": [
+  "mem_20261108c_seam_dryrun",
+  "mem_20261108c_seam_dryrun_check"
+ ],
+ "arms": {
+  "mem_20261108c_seam": {
+   "seam_base": "seam_base.yaml",
+   "seam_m256": "seam_m256.yaml",
+   "seam_tail": "seam_tail.yaml",
+   "seam_base_aa": "seam_base.yaml"
+  }
+ },
+ "est_hours": {
+  "dryrun": 1.6,
+  "seam": 22.0
+ },
+ "plan_check": {
+  "before": 270,
+  "after": 273,
+  "missing": [],
+  "order_kept": true
+ },
+ "preflight_main": "11 of 11 suites ALL PASS",
+ "records": [
+  "GOV-025 section 18",
+  "ASS-013 section 29"
+ ]
+}

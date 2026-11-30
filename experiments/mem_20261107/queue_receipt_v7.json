@@ -1,0 +1,21 @@
+{
+ "revision": 20,
+ "program": "GOV-025 section 19: MEM-1 stochastic quota; MEM-1 live A/B behind a new dry run",
+ "cause": "ASS-013 section 30",
+ "activated_utc": "2026-11-08T21:43:34Z",
+ "snapshot": "mem_20261108e_code",
+ "manifest_prefix": "b1c7e9a8292f",
+ "parent": "mem_20261108d_code",
+ "driver": "driver_mem_20261108f",
+ "previous_override": "mem_v8_previous_driver.conf",
+ "stages_added": [
+  "mem_20261108e_tests",
+  "mem_20261108e_live_dryrun",
+  "mem_20261108e_live_dryrun_check"
+ ],
+ "stages_redefined_never_started": [
+  "mem_20261108b_live",
+  "mem_20261108b_live_report"
+ ],
+ "preflight_main": "10 of 10 suites ALL PASS"
+}

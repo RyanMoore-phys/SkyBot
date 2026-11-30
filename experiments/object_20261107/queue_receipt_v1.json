@@ -1,0 +1,59 @@
+{
+ "revision": "14",
+ "program": "GOV-026 OC-1 object-centric dynamics alongside the latent",
+ "owner_instruction": "Build the slot-alongside-latent option behind a switch. Lets try to expand towards both latent space and object-centric dynamics at the same time for what the model should look like once we are finished. To get there please draft documents, implement changes, create appropriate tests on main to verify functionality and the likely cost for the wm with this new structure. For research look upp object-centric latent dynamic models? Keep the goal of this whole project in mind? Explore the cost of this model as well as if it is aligned with the projects goal when implementing and suggesting. Do some research, report back your thoughts before implementing, then simply start",
+ "activated_utc": "2026-11-07T02:20:11Z",
+ "driver": "driver_obj_20261107",
+ "previous_driver": "driver_gap_20261107",
+ "previous_override_kept_as": "obj_v1_previous_driver.conf",
+ "snapshot": "obj_20261107_code",
+ "snapshot_parent": "gap_20261107_code",
+ "manifest": "d998faad0910d42465548f4ad02176880b44e5552f783fc0c91f1f160dba9db6",
+ "manifest_revision": 14,
+ "files": 1038,
+ "apple_files": 0,
+ "differs_from_parent": [
+  "configs/universal.yaml",
+  "developmental_ai/core/developmental_loop.py",
+  "developmental_ai/slots/attention.py",
+  "developmental_ai/world_model/object_dynamics.py",
+  "developmental_ai/world_model/rssm.py",
+  "tests/world_model/_object_dynamics_smoke.py",
+  "tools/campaign.py",
+  "tools/compute_bench.py",
+  "tools/object_program.py"
+ ],
+ "overlays": "obj_20261107_overlays (obj_dry.yaml)",
+ "reattached": {
+  "stage": "pol_20261102_understand_first",
+  "pid": 84829,
+  "attempt": 2
+ },
+ "new_pending": [
+  "obj_20261107_tests",
+  "obj_20261107_bench",
+  "obj_20261107_pilot",
+  "obj_20261107_dryrun",
+  "obj_20261107_dryrun_check"
+ ],
+ "position": "right after gap_20261107_pk_report (board plan order 207 to 211)",
+ "est_hours": {
+  "tests": 0.25,
+  "bench": 1.0,
+  "pilot": 1.5,
+  "dryrun": 0.23,
+  "dryrun_check": 0.01
+ },
+ "board": {
+  "observer_campaign_board_py_backup": "observer/campaign_board.py.bak_obj_20261107",
+  "category_added": "obj_20261107_ -> Object-centric world model",
+  "push_rc": 0
+ },
+ "preflight_on_main": {
+  "tree": "/workspace/experiments/obj_preflight_tree_v1",
+  "nice": 19,
+  "cpu_only": true,
+  "suites": "12 of 12 ALL PASS (object dynamics 22 s)"
+ },
+ "coordination": "the peer session's driver_gap_20261107 was copied, not edited; its stages and the cmp_20261105 stages keep their places; a later revision by that session must start from driver_obj_20261107 or the obj stages leave the plan"
+}

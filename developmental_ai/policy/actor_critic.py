@@ -464,6 +464,50 @@ class KnowledgeConditioner(nn.Module):
         return gate * knowledge
 
 
+class HybridEncoder(nn.Module):
+    """policy.arch='hybrid' (owner 2026-11-27: "do a, give the policy its own encoder beside or instead of the latent";
+    ASS-037 section 3.6). Features = [ CNNFeatureEncoder(frame) trained by the PPO loss, exactly as arch 'conv',
+    | LayerNorm(world-model latent [h, z]) ], the latent DETACHED here so no gradient can reach the world model from any
+    call site. The LayerNorm is policy-owned and learnable, on the latent part only, so the latent's scale cannot swamp
+    the conv features. ASS-037 3.2-3.5: every policy that read FIXED features failed ViZDoom basic (SB3 with a frozen
+    random CNN included); only a policy that trains its own encoder learned. h stays beside it as the memory across
+    frames a one-frame CNN lacks.
+
+    use_latent=False is the ablation: conv features only, through the same code path; the conv is built first and the
+    LayerNorm draws no random numbers, so under one seed its conv weights equal arch 'conv''s.
+    latent_dropout > 0 drops latent entries only in forwards that build a graph (the PPO update), never when acting."""
+
+    def __init__(self, image_size: int, conv_dim: int, latent_dim: int,
+                 use_latent: bool = True, latent_dropout: float = 0.0):
+        super().__init__()
+        from developmental_ai.curiosity.icm import CNNFeatureEncoder
+        self.conv = CNNFeatureEncoder(in_channels=3, image_size=int(image_size),
+                                      feature_dim=int(conv_dim))
+        self.conv_dim = int(conv_dim)
+        self.latent_dim = int(latent_dim)
+        self.use_latent = bool(use_latent)
+        self.latent_dropout = float(latent_dropout or 0.0)
+        self.norm = nn.LayerNorm(self.latent_dim) if self.use_latent else None
+        self.out_dim = self.conv_dim + (self.latent_dim if self.use_latent else 0)
+
+    def forward(self, obs: torch.Tensor, latent: Optional[torch.Tensor] = None) -> torch.Tensor:
+        f = self.conv(obs)
+        if not self.use_latent:
+            return f
+        if latent is None:
+            raise RuntimeError(
+                "arch='hybrid' needs the world model's latent beside the frame: h is recurrent and "
+                "cannot be recomputed from one observation. Pass feats= when acting and store it "
+                "with every transition.")
+        lat = torch.as_tensor(latent).detach().to(device=f.device, dtype=f.dtype).reshape(f.shape[0], -1)
+        if int(lat.shape[1]) != self.latent_dim:
+            raise ValueError(f"hybrid latent width {int(lat.shape[1])} != {self.latent_dim}")
+        lat = self.norm(lat)
+        if self.latent_dropout > 0.0 and torch.is_grad_enabled():
+            lat = F.dropout(lat, p=self.latent_dropout, training=True)
+        return torch.cat([f, lat], dim=-1)
+
+
 class StandaloneActorCritic:
     """
     A simple PPO-style actor-critic that works without SB3.
@@ -519,7 +563,7 @@ class StandaloneActorCritic:
     # Bound on the symlog-space value before symexp decodes it. See _value_of.
     _VALUE_SYMLOG_CLAMP = 20.0
 
-    ARCHS = ("flat", "conv", "wm", "rssm")
+    ARCHS = ("flat", "conv", "wm", "rssm", "hybrid")
 
     def __init__(
         self,
@@ -555,10 +599,19 @@ class StandaloneActorCritic:
         diagnostic_action_weights: Optional[Dict[Any, float]] = None,
         # IMP-03: PPO trains on real rows with advantages shuffled within each stream, its policy acting as usual: what does an update do with no signal?
         diagnostic_shuffle_advantages: bool = False,
+        # IMP-49 finding (2026-11-21): a within-stream shuffle keeps each stream's MEAN advantage, so a stream that chose the paid
+        # action more keeps more pay and the null still learns; "all" shuffles across every row of the rollout (default "stream")
+        diagnostic_shuffle_scope: str = "stream",
         # IMP-09: for this many updates act uniformly and discard the rollout, so the world model trains first and the policy starts untouched.
         diagnostic_warmup_updates: int = 0,
         kl_check: str = "minibatch",
         kl_check_every: int = 32,
+        # RES-015 IMP-49 (owner 2026-11-21; TA-GRPO, arXiv 2611.18397, adapted): where the ACTOR's advantage comes from.
+        # {"source": "gae"} (default) = the critic, today; "segment_group" = no critic in the actor's update (see
+        # _ta_segment_advantages). The critic is trained either way (the appraisal's V channel reads it).
+        advantage: Optional[Dict[str, Any]] = None,
+        # ASS-037 3.6: arch 'hybrid' options {latent: true, latent_dropout: 0.0, conv_dim: 256}; read only by arch 'hybrid'
+        hybrid: Optional[Dict[str, Any]] = None,
     ):
         assert arch in self.ARCHS, f"unknown policy arch {arch!r}"
         assert kl_check in ("minibatch", "rollout"), f"unknown kl_check {kl_check!r}"
@@ -581,6 +634,11 @@ class StandaloneActorCritic:
         # which the teacher is dropped. Off (None) by default.
         self._teacher = None
         self._ks_w0 = 0.0
+        # GOV-032 FL-3a: consolidation, fast into slow. Weight of the imitation term toward the fast learner's trusted choice on the
+        # rows that carry one (rollout_advice >= 0); 0 = off, and the loss is exactly the one without it.
+        self.distill_weight = 0.0
+        self.last_distill = {"rows": 0.0, "ce": 0.0, "agree": 0.0}
+        self.distill_stats = {"updates": 0, "rows": 0, "ce_sum": 0.0, "agree_sum": 0.0}
         self._ks_total = 0
         self._ks_left = 0
         self.value_coef = value_coef
@@ -649,8 +707,24 @@ class StandaloneActorCritic:
         self.diagnostic_random = bool(diagnostic_random)
         self.diagnostic_action_weights = {int(k): float(v) for k, v in (diagnostic_action_weights or {}).items()}
         self.diagnostic_shuffle_advantages = bool(diagnostic_shuffle_advantages)
+        self.diagnostic_shuffle_scope = str(diagnostic_shuffle_scope)
+        assert self.diagnostic_shuffle_scope in ("stream", "all"), f"unknown diagnostic.shuffle_scope {diagnostic_shuffle_scope!r}"
         self._diag_shuffle_rng = np.random.default_rng(20261102)     # its own stream, so nothing else's draws move
         self.diagnostic_warmup_left = int(diagnostic_warmup_updates)
+        _ta = dict(advantage or {})
+        self.ta_source = str(_ta.get("source", "gae"))
+        assert self.ta_source in ("gae", "segment_group"), f"unknown policy.advantage.source {self.ta_source!r}"
+        self.ta_segment = max(1, int(_ta.get("segment", 8)))          # decisions per segment
+        self.ta_horizon = max(self.ta_segment, int(_ta.get("horizon", 32)))   # decisions of own pay a segment is judged on
+        self.ta_min_group = max(2, int(_ta.get("min_group", 4)))      # fewer comparable segments = no advantage, never a fake one
+        self.ta_bins = max(1, int(_ta.get("bins", 16)))               # life-age groups; older segments share the last one
+        self.ta_history = max(0, int(_ta.get("history", 64)))         # earlier rollouts' returns kept per group
+        self._ta_hist: Dict[int, Any] = {}
+        self._ta_age: Dict[int, int] = {}                             # decisions since this stream's life began
+        self.last_ta: Dict[str, float] = {}
+        self.ta_stats = ({"updates": 0, "rows": 0, "rows_valid": 0, "segments": 0, "segments_scored": 0,
+                          "segments_flat": 0, "group_n_sum": 0.0, "shuffled": 0, "fallback": 0, "skipped": 0}
+                         if self.ta_source == "segment_group" else None)
         self.last_split_half: Dict[str, float] = {}
         # ---- WHERE THE TRUST REGION IS MEASURED (2026-10-18) -------------
         # "minibatch" (old): k3 KL of the 32 rows just stepped on, tested
@@ -752,8 +826,25 @@ class StandaloneActorCritic:
                 in_channels=3, image_size=side,
                 feature_dim=self.enc_dim).to(self.device)
             feat_dim = self.enc_dim
+        elif arch == "hybrid":
+            # ASS-037 3.6: the policy's OWN conv (trained by PPO, as 'conv') BESIDE the world model's latent (stored like
+            # 'rssm'). `enc_dim` is the LATENT width, as for rssm (select_action's feats check reads it); the conv width
+            # is hybrid.conv_dim.
+            side = int(round((obs_dim / 3) ** 0.5))
+            if 3 * side * side != int(obs_dim):
+                raise ValueError(
+                    f"arch='hybrid' needs flat CHW pixel obs (3*s*s); "
+                    f"obs_dim={obs_dim} is not.")
+            _hy = dict(hybrid or {})
+            self.encoder = HybridEncoder(
+                side, int(_hy.get("conv_dim", 256) or 256), self.enc_dim,
+                use_latent=bool(_hy.get("latent", True)),
+                latent_dropout=float(_hy.get("latent_dropout", 0.0) or 0.0)).to(self.device)
+            feat_dim = self.encoder.out_dim
         else:
             feat_dim = obs_dim
+        # perception width (what the knowledge gate reads; a skill's `enc_dim` for arch 'hybrid')
+        self.percept_dim = int(feat_dim)
         # ---- PROPRIOCEPTION (2026-07-27, rung 0) --------------------------
         # Self-state (hunger, health, depth, holding-something, in-a-menu,
         # just-hurt, carrying) concatenated UNGATED. Deliberately not routed
@@ -859,6 +950,10 @@ class StandaloneActorCritic:
         self.rollout_stream = []
         # RES-015 IMP-41/42: truncated importance weight min(1, pi(a)/mu(a)) of a row acted under the explore drive; 1.0 otherwise.
         self.rollout_is_w = []
+        # GOV-032 FL-3a: the fast learner's trusted choice at this decision (-1 = none); read only when distill_weight > 0
+        self.rollout_advice = []
+        # RES-015 IMP-49: decisions since this row's life began (its stream's own end-of-life flag); read only by segment_group
+        self.rollout_age = []
         # ---- arch='rssm': the FEATURES the decision was made on -----------
         # For flat/conv/wm the update recomputes features from the stored
         # observation. For rssm it cannot — h is recurrent — so the latent
@@ -906,7 +1001,8 @@ class StandaloneActorCritic:
                 f"world_model.encoder_hidden.")
         self._shared_encoder = encoder
 
-    def _encode(self, obs_tensor: torch.Tensor) -> torch.Tensor:
+    def _encode(self, obs_tensor: torch.Tensor,
+                latent: Optional[torch.Tensor] = None) -> torch.Tensor:
         """Perception hop: identity for flat, conv features for conv, and the
         WORLD MODEL's features for wm.
 
@@ -919,7 +1015,13 @@ class StandaloneActorCritic:
         call site — including the ones inside train_step that deliberately run
         with grad enabled. Detaching here rather than at each caller means a
         future call site cannot reintroduce the leak by forgetting.
+
+        `latent` is read only by arch='hybrid' (the world model's [h, z] for
+        the same rows, detached inside HybridEncoder); every other arch
+        ignores it.
         """
+        if self.arch == "hybrid":
+            return self.encoder(obs_tensor, latent)
         if self.arch == "rssm":
             # THERE IS NOTHING TO COMPUTE HERE, AND THAT IS THE POINT.
             # h is recurrent: it depends on the whole history, not on this
@@ -949,6 +1051,16 @@ class StandaloneActorCritic:
         if self.encoder is None:
             return obs_tensor
         return self.encoder(obs_tensor)
+
+    def _feats_of(self, obs: torch.Tensor,
+                  feats_t: Optional[torch.Tensor]) -> torch.Tensor:
+        """Policy features of rollout rows: the stored latent (rssm), the
+        policy's conv of the stored frame beside the stored latent (hybrid),
+        else the encoded frame. One place, so no update path can read the
+        hybrid latent as if it were the whole input."""
+        if self.arch == "hybrid":
+            return self._encode(obs, latent=feats_t)
+        return feats_t if feats_t is not None else self._encode(obs)
 
     def _value_of(self, aug: torch.Tensor) -> torch.Tensor:
         """V(s) in REWARD SPACE, whatever space the head is trained in.
@@ -1148,7 +1260,7 @@ class StandaloneActorCritic:
                         f"select_action got feats of shape {tuple(_f.shape)}, "
                         f"expected (1, {self.enc_dim}) — refusing to act on a "
                         f"feature vector that is not this observation's")
-                if verify_feats and self.arch != "rssm":
+                if verify_feats and self.arch not in ("rssm", "hybrid"):
                     # arch='rssm' EXEMPT, and not as a convenience: the check
                     # recomputes features from the observation, and h is
                     # recurrent, so there is nothing to recompute and
@@ -1174,7 +1286,9 @@ class StandaloneActorCritic:
                             f"(max|delta| {_d:.4f}) — far beyond one optimizer "
                             f"step of encoder drift. The frame or the env "
                             f"index is wrong. Refusing to act.")
-                _feat = _f
+                # arch='hybrid': the latent rides BESIDE this frame's conv
+                _feat = (self._encode(obs_tensor, latent=_f)
+                         if self.arch == "hybrid" else _f)
             if _feat is None:
                 _feat = self._encode(obs_tensor)
             aug = self._augment(_feat, knowledge_tensor,
@@ -1291,6 +1405,8 @@ class StandaloneActorCritic:
                 _f = torch.as_tensor(
                     np.asarray(feats, dtype=np.float32)
                 ).reshape(1, -1).to(self.device)
+                if self.arch == "hybrid":       # the frame's conv beside the latent
+                    _f = self._encode(torch.FloatTensor(obs).unsqueeze(0).to(self.device), latent=_f)
             else:
                 obs_tensor = torch.FloatTensor(obs).unsqueeze(0).to(self.device)
                 _f = self._encode(obs_tensor)   # raises for arch='rssm'
@@ -1313,6 +1429,7 @@ class StandaloneActorCritic:
         stream: int = 0,
         feats: Optional[np.ndarray] = None,
         is_weight: Optional[float] = None,
+        advice: Optional[int] = None,
     ) -> None:
         """Store a transition (tau = env steps this decision spanned).
 
@@ -1321,16 +1438,20 @@ class StandaloneActorCritic:
         them before running its recursion. Default 0 keeps every existing
         caller single-stream and byte-identical.
         """
-        if self.arch == "rssm":
+        if self.arch in ("rssm", "hybrid"):
             if feats is None:
                 raise ValueError(
-                    "arch='rssm' store_transition needs `feats` (the latent "
+                    f"arch='{self.arch}' store_transition needs `feats` (the latent "
                     "the decision was made on) — it cannot be recovered from "
                     "the observation at update time")
             self.rollout_feats.append(
                 np.asarray(feats, dtype=np.float32).reshape(-1))
         self.rollout_stream.append(int(stream))
         self.rollout_is_w.append(1.0 if is_weight is None else float(is_weight))
+        self.rollout_advice.append(-1 if advice is None else int(advice))
+        _age = self._ta_age.get(int(stream), 0)
+        self.rollout_age.append(_age)
+        self._ta_age[int(stream)] = 0 if done else _age + 1
         self.rollout_taus.append(int(tau))
         self.rollout_masks.append(
             None if action_mask is None
@@ -1386,7 +1507,7 @@ class StandaloneActorCritic:
                    self.rollout_log_probs, self.rollout_values,
                    self.rollout_knowledge, self.rollout_proprio,
                    self.rollout_taus, self.rollout_masks,
-                   self.rollout_stream, self.rollout_feats, self.rollout_is_w):
+                   self.rollout_stream, self.rollout_feats, self.rollout_is_w, self.rollout_advice, self.rollout_age):
             _c.clear()
 
     def should_update(self, env_step_target: int) -> bool:
@@ -1481,6 +1602,20 @@ class StandaloneActorCritic:
             return 0.0
         return self._ks_w0 * self._ks_left / self._ks_total
 
+    def _check_hybrid_layout(self, state_dict: Dict, what: str) -> None:
+        """arch 'hybrid' only: refuse, before any copy, a stored policy whose
+        latent switch or widths differ (a latent:false ablation is not a
+        latent:true policy, and the reverse)."""
+        if self.arch != "hybrid":
+            return
+        hy = state_dict.get("hybrid") or {}
+        live = {"conv_dim": int(self.encoder.conv_dim), "latent_dim": int(self.encoder.latent_dim),
+                "latent": bool(self.encoder.use_latent)}
+        stored = {"conv_dim": int(hy.get("conv_dim", -1)), "latent_dim": int(hy.get("latent_dim", -1)),
+                  "latent": bool(hy.get("latent", not live["latent"]))}
+        if stored != live:
+            raise ValueError(f"{what}: hybrid layout stored={stored} live={live} — refusing before any copy")
+
     def load_features(self, state_dict: Dict) -> Dict[str, str]:
         """Resume ONLY the representation: actor.shared.*, the knowledge
         conditioner, and a conv encoder if the policy owns one. The action
@@ -1491,6 +1626,7 @@ class StandaloneActorCritic:
         sd_arch = state_dict.get("arch", "conv" if "encoder" in state_dict else "flat")
         if sd_arch != self.arch:
             raise ValueError(f"policy features: arch stored={sd_arch} live={self.arch}")
+        self._check_hybrid_layout(state_dict, "policy features")
         actor_sd = {k: v for k, v in (state_dict.get("actor") or {}).items()
                     if k.startswith("shared.")}
         live = self.actor.state_dict()
@@ -1548,6 +1684,7 @@ class StandaloneActorCritic:
         sd_arch = state_dict.get("arch", "conv" if "encoder" in state_dict else "flat")
         if sd_arch != self.arch:
             raise ValueError(f"policy full: arch stored={sd_arch} live={self.arch}")
+        self._check_hybrid_layout(state_dict, "policy full")
         if state_dict.get("value_space") != self.value_space:
             raise ValueError(f"policy full: value_space stored="
                              f"{state_dict.get('value_space')} live={self.value_space}")
@@ -1714,7 +1851,7 @@ class StandaloneActorCritic:
         # every other arch need it; it just is not the policy's input here.
         feats_t = (torch.from_numpy(
             np.stack(self.rollout_feats).astype(np.float32, copy=False)
-        ).to(self.device) if self.arch == "rssm" else None)
+        ).to(self.device) if self.arch in ("rssm", "hybrid") else None)
         actions = (torch.LongTensor(self.rollout_actions) if not self.continuous
                    else torch.FloatTensor(self.rollout_actions)).to(self.device)
         old_log_probs = torch.FloatTensor(self.rollout_log_probs).to(self.device)
@@ -1750,6 +1887,14 @@ class StandaloneActorCritic:
                                           taus=taus_np, last_value=last_value,
                                           streams=streams_np)
         returns_np = advantages_np + old_values_np
+        # RES-015 IMP-49: the critic keeps training on the GAE returns above; only the ACTOR's advantage is replaced below
+        _ta_adv = _ta_valid = None
+        if self.ta_source == "segment_group" and streams_np is not None and len(self.rollout_age) == len(self.rollout_obs):
+            _ta_adv, _ta_valid = self._ta_segment_advantages(rewards, dones, streams_np, np.asarray(self.rollout_age, dtype=np.int64))
+        elif self.ta_source == "segment_group":       # review 2026-11-21: never fall back to the critic silently
+            self.ta_stats["fallback"] += 1
+            logger.warning("policy/ta_grpo: FALLBACK to the critic's advantage this update (streams %s, age column %d of %d rows)",
+                           streams_np is not None, len(self.rollout_age), len(self.rollout_obs))
 
         # ---- NEVER TRAIN ON NaN (2026-09-01) ----------------------------
         # A skipped update costs one rollout; a NaN gradient costs the run AND
@@ -1767,6 +1912,8 @@ class StandaloneActorCritic:
                 len(advantages_np),
                 int((~np.isfinite(advantages_np)).sum()),
                 int((~np.isfinite(returns_np)).sum()))
+            if self.ta_stats is not None:
+                self.ta_stats["skipped"] += 1            # so a null's shuffle count is read against the updates that ran
             self._clear_rollout()
             return {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0,
                     "n_updates": 0, "rows": int(len(advantages_np)),
@@ -1819,7 +1966,15 @@ class StandaloneActorCritic:
 
         # Normalize advantages
         _adv_clipped_frac = 0.0
-        if len(advantages) > 1:
+        if _ta_adv is not None:                      # RES-015 IMP-49: rows with no group score carry no actor gradient
+            _vt = torch.as_tensor(_ta_valid, device=self.device)
+            advantages = torch.zeros_like(advantages)
+            if int(_vt.sum()) > 1:
+                _a = torch.as_tensor(_ta_adv, device=self.device, dtype=advantages.dtype)[_vt]
+                _a = (_a - _a.mean()) / (_a.std() + 1e-8) if float(_a.std()) > 1e-8 else torch.zeros_like(_a)
+                _adv_clipped_frac = float((_a.abs() > 5.0).float().mean().item())
+                advantages[_vt] = _a.clamp(-5.0, 5.0)
+        elif len(advantages) > 1:
             advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
             # ---- WINSORIZE (2026-09-01) ---------------------------------
             # Z-normalization is computed over the batch, so ONE huge row
@@ -1839,10 +1994,15 @@ class StandaloneActorCritic:
 
         if self.diagnostic_shuffle_advantages and streams_np is not None:     # IMP-03
             _adv = advantages.detach().cpu().numpy().copy()
-            for _s in np.unique(streams_np):
-                _ix = np.flatnonzero(streams_np == _s)
+            _groups = [None] if self.diagnostic_shuffle_scope == "all" else np.unique(streams_np)
+            for _s in _groups:
+                # IMP-49's null: shuffled among the rows that HAVE a group score, so the null moves no row with none
+                _ix = np.flatnonzero(((streams_np == _s) if _s is not None else np.ones(len(streams_np), bool))
+                                     & (_ta_valid if _ta_valid is not None else True))
                 _adv[_ix] = _adv[self._diag_shuffle_rng.permutation(_ix)]
             advantages = torch.as_tensor(_adv, device=advantages.device, dtype=advantages.dtype)
+            if self.ta_stats is not None and _ta_valid is not None:
+                self.ta_stats["shuffled"] += 1           # IMP-49's null: the effect counter its dry-run check asks for
 
         if self.split_half and not self.continuous and streams_np is not None:
             try:
@@ -1908,6 +2068,14 @@ class StandaloneActorCritic:
         _isw_all = None
         if len(self.rollout_is_w) == len(self.rollout_obs) and any(w != 1.0 for w in self.rollout_is_w):
             _isw_all = torch.tensor(self.rollout_is_w, dtype=torch.float32, device=self.device)
+        # GOV-032 FL-3a: the fast learner's choices as imitation targets; None (the loss unchanged) when off, when no row carries
+        # one, or when the column is ragged
+        _adv_all = None
+        _ds_sum, _ds_agree, _ds_n, _ds_rows = 0.0, 0.0, 0, 0
+        if (self.distill_weight > 0.0 and not self.continuous and len(self.rollout_advice) == len(self.rollout_obs)
+                and any(a >= 0 for a in self.rollout_advice)):
+            _adv_all = torch.tensor(self.rollout_advice, dtype=torch.long, device=self.device)
+            _ds_rows = int((_adv_all >= 0).sum())
         self.last_explore_rows = {"rows_weighted": float(sum(w != 1.0 for w in self.rollout_is_w)), "is_w_mean": float(np.mean(self.rollout_is_w)) if self.rollout_is_w else 1.0}
         _collect = bool(COLLECT_STATS)
         _st_rows = []   # final-epoch per-minibatch stat tensors (on device)
@@ -1952,8 +2120,7 @@ class StandaloneActorCritic:
                 # from an observation, and the update must see exactly the
                 # input the action was sampled from or every importance ratio
                 # is against a different distribution.
-                aug = self._augment(
-                    _ft if _ft is not None else self._encode(_obs), _kn, _pro)
+                aug = self._augment(self._feats_of(_obs, _ft), _kn, _pro)
 
                 # For discrete actions, we need log_prob of the TAKEN action
                 features = self.actor.shared(aug)
@@ -1980,6 +2147,18 @@ class StandaloneActorCritic:
                         _ks_term = _ks_w * _ks_kl
                         _ks_sum += float(_ks_kl.detach())
                         _ks_n += 1
+                    if _adv_all is not None:
+                        _ta = _adv_all if _ix is None else _adv_all[_ix]
+                        _m = _ta >= 0
+                        if _msk is not None:     # advice the mask forbids in this row is dropped (its logit is -1e9)
+                            _m = _m & _msk.gather(-1, _ta.clamp(min=0).reshape(-1, 1)).reshape(-1)
+                        if bool(_m.any()):
+                            _slp = torch.log_softmax(logits, dim=-1)
+                            _ce = -_slp[_m].gather(-1, _ta[_m].reshape(-1, 1)).mean()
+                            _ks_term = _ks_term + self.distill_weight * _ce
+                            _ds_sum += float(_ce.detach())
+                            _ds_agree += float((logits[_m].argmax(-1) == _ta[_m]).float().mean())
+                            _ds_n += 1
                 else:
                     _ks_term = 0.0
                     mean = self.actor.mean_head(features)
@@ -2167,7 +2346,7 @@ class StandaloneActorCritic:
         try:
             with torch.no_grad():
                 _f = self.actor.shared(self._augment(
-                    feats_t if feats_t is not None else self._encode(obs),
+                    self._feats_of(obs, feats_t),
                     knowledge, proprio_t))
                 _lg = self._bound_logits(self.actor.action_head(_f), masks_t)
                 if masks_t is not None:
@@ -2188,6 +2367,13 @@ class StandaloneActorCritic:
             self._ks_left -= 1
             if self._ks_left <= 0:
                 self._teacher = None               # weaned: the teacher is dropped
+        self.last_distill = {"rows": float(_ds_rows), "ce": (_ds_sum / _ds_n) if _ds_n else 0.0,
+                             "agree": (_ds_agree / _ds_n) if _ds_n else 0.0}
+        if _ds_n:
+            self.distill_stats["updates"] += 1
+            self.distill_stats["rows"] += int(_ds_rows)
+            self.distill_stats["ce_sum"] += _ds_sum / _ds_n
+            self.distill_stats["agree_sum"] += _ds_agree / _ds_n
         return {
             "entropy_coef_eff": _ent_coef,
             "kickstart_weight": _ks_w,
@@ -2260,7 +2446,7 @@ class StandaloneActorCritic:
         def inputs(ix):
             ix = ix[:: max(1, len(ix) // cap)][:cap]
             with torch.no_grad():
-                f = feats_t[ix] if feats_t is not None else self._encode(obs[ix])
+                f = self._feats_of(obs[ix], None if feats_t is None else feats_t[ix])
                 a = self._augment(f, None if knowledge is None else knowledge[ix], None if proprio_t is None else proprio_t[ix])
             return ix, a.detach(), (None if masks_t is None else masks_t[ix])
 
@@ -2396,7 +2582,8 @@ class StandaloneActorCritic:
         with torch.no_grad():
             for i in range(0, n, chunk):
                 sl = slice(i, i + chunk)
-                _f = feats_t[sl] if feats_t is not None else self._encode(obs[sl])
+                _f = self._feats_of(None if obs is None else obs[sl],
+                                    None if feats_t is None else feats_t[sl])
                 a = self._augment(_f, None if knowledge is None else knowledge[sl],
                                   None if proprio_t is None else proprio_t[sl])
                 m = None if masks_t is None else masks_t[sl]
@@ -2459,11 +2646,11 @@ class StandaloneActorCritic:
         if self._probe is None and n > 0:
             # a latent row is ~KB; a raw pixel row is 196 KB, so a policy
             # that reads pixels keeps a smaller probe
-            cap = 1024 if feats_t is not None else 128
+            cap = 1024 if (feats_t is not None and self.arch != "hybrid") else 128
             k = max(1, n // cap)
             idx = torch.arange(0, n, k, device=lp.device)[:cap]
             self._probe = {
-                "obs": (obs[idx].detach().clone() if feats_t is None else None),
+                "obs": (obs[idx].detach().clone() if (feats_t is None or self.arch == "hybrid") else None),
                 "feats": (None if feats_t is None else feats_t[idx].detach().clone()),
                 "knowledge": (None if knowledge is None else knowledge[idx].detach().clone()),
                 "proprio": (None if proprio_t is None else proprio_t[idx].detach().clone()),
@@ -2544,6 +2731,86 @@ class StandaloneActorCritic:
         except Exception as e:
             logger.warning("PPO stats reduction failed: %s", e)
         return out
+
+    def _ta_segment_advantages(self, rewards: np.ndarray, dones: np.ndarray, streams: np.ndarray, ages: np.ndarray):
+        """RES-015 IMP-49, TA-GRPO adapted (arXiv 2611.18397, miHoYo 2026): the actor's advantage with NO critic.
+
+        Each stream's rows are cut into SEGMENTS of `ta_segment` decisions of one life (a segment starts where the life-age bin
+        age // segment changes, or a new life begins). A segment's score R is SkyBot's own pay summed from its first decision over
+        `ta_horizon` decisions, stopping at the life's end (the game's own end-of-life flag; nothing else is read). A segment whose
+        horizon runs past the rollout's last row of its stream, with the life still going, is NOT scored (no fake score).
+
+        GROUP = segments that began at the same LIFE AGE (bin age // segment, the last bin `ta_bins - 1` holding every older one),
+        pooled over every stream of this rollout plus up to `ta_history` earlier scores of that bin. The paper's groups start from
+        the same game state, reached by restarting a scenario; a lifelong body cannot restart, so age since birth is the universal
+        stand-in, and its group mean is an age-indexed Monte Carlo baseline, not a same-state one (stated in RES-015 IMP-49).
+        A segment's advantage is (R - group mean) / group std, given to each of its rows (uniform temporal weights, mean one). A
+        group with fewer than `ta_min_group` members, or no spread, scores nothing. Returns (advantage per row, valid per row)."""
+        n = len(rewards)
+        adv = np.zeros(n, dtype=np.float64)
+        valid = np.zeros(n, dtype=bool)
+        L, H = self.ta_segment, self.ta_horizon
+        segs = []                                    # (rows, bin, score or None)
+        for s in np.unique(streams):
+            ix = np.flatnonzero(streams == s)
+            start = 0
+            while start < len(ix):
+                a0 = int(ages[ix[start]])
+                end = start + 1
+                while (end < len(ix) and int(ages[ix[end]]) == int(ages[ix[end - 1]]) + 1
+                       and int(ages[ix[end]]) // L == a0 // L):
+                    end += 1
+                score, k = 0.0, start
+                while k < len(ix) and k - start < H:
+                    score += float(rewards[ix[k]])
+                    if dones[ix[k]] > 0.5:
+                        break
+                    k += 1
+                # review 2026-11-21: scored only when the WHOLE horizon window lies inside this rollout, so a segment near the
+                # rollout's end is never scored just because it died (that censoring biased scores toward dying, the measure)
+                complete = start + H <= len(ix)
+                segs.append((ix[start:end], min(a0 // L, self.ta_bins - 1), score if complete else None))
+                start = end
+        by_bin: Dict[int, list] = {}
+        for _, b, sc in segs:
+            if sc is not None:
+                by_bin.setdefault(b, []).append(sc)
+        scored = flat = 0
+        gsum = 0.0
+        for rows, b, sc in segs:
+            if sc is None:
+                continue
+            pool = by_bin[b] + list(self._ta_hist.get(b, ()))
+            if len(pool) < self.ta_min_group:
+                continue
+            mu, sd = float(np.mean(pool)), float(np.std(pool))
+            gsum += len(pool)
+            if sd > 1e-8:
+                valid[rows] = True
+                adv[rows] = (sc - mu) / sd
+                scored += 1
+            else:
+                flat += 1                                # a group with no spread teaches nothing: not counted as working
+        if self.ta_history > 0:
+            import collections
+            for b, v in by_bin.items():
+                h = self._ta_hist.setdefault(b, collections.deque(maxlen=self.ta_history))
+                h.extend(v)
+        n_seg = len(segs)
+        self.last_ta = {"rows": float(n), "rows_valid_frac": float(valid.mean()) if n else 0.0, "segments": float(n_seg),
+                        "segments_scored": float(scored), "segments_flat": float(flat),
+                        "group_n_mean": gsum / max(1, scored + flat), "adv_raw_std": float(adv[valid].std()) if valid.any() else 0.0}
+        if self.ta_stats is not None:
+            st = self.ta_stats
+            st["updates"] += 1
+            st["rows"] += int(n)
+            st["rows_valid"] += int(valid.sum())
+            st["segments"] += n_seg
+            st["segments_scored"] += scored
+            st["segments_flat"] += flat
+            st["group_n_sum"] += gsum
+        logger.info("policy/ta_grpo: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(self.last_ta.items())))
+        return adv, valid
 
     def _compute_gae(
         self,
@@ -2638,7 +2905,18 @@ class StandaloneActorCritic:
         }
         if self.conditioner is not None:
             sd["conditioner"] = self.conditioner.state_dict()
-        if self.encoder is not None:
+        if self.arch == "hybrid":
+            # ASS-037 3.6: the policy's own conv + latent LayerNorm (one module, `encoder`); a skill copy is
+            # self-contained for the frame half and reads the LIVE latent for the other, as an rssm skill does.
+            # enc_dim = PERCEPTION width (conv + latent), the meaning the skill registry and option binding use.
+            sd["encoder"] = self.encoder.state_dict()
+            sd["arch"] = "hybrid"
+            sd["enc_dim"] = int(self.percept_dim)
+            sd["hybrid"] = {"conv_dim": int(self.encoder.conv_dim),
+                            "latent_dim": int(self.encoder.latent_dim),
+                            "latent": bool(self.encoder.use_latent),
+                            "latent_dropout": float(self.encoder.latent_dropout)}
+        elif self.encoder is not None:
             sd["encoder"] = self.encoder.state_dict()
             sd["arch"] = "conv"
             sd["enc_dim"] = int(self.enc_dim)
@@ -2695,6 +2973,7 @@ class StandaloneActorCritic:
             raise ValueError(
                 f"policy arch mismatch: stored={sd_arch} live={self.arch} "
                 f"— refusing before any partial copy")
+        self._check_hybrid_layout(state_dict, "policy load")
         self.actor.load_state_dict(state_dict["actor"])
         # ---- VALUE-SPACE MIGRATION (2026-09-01) --------------------------
         # A checkpoint with no `value_space` marker holds a critic trained on

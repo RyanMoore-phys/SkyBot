@@ -7,36 +7,22 @@
 global:
   scrape_interval: 10s
 
-scrape_configs:
-  - job_name: node
-    static_configs:
-      - targets:
-          - node-exporter:9100      # node1 (this host, via compose DNS)
-          # node2 / paper-server resolve via extra_hosts in docker-compose.yml
-          # (NODE2_HOST / MC_HOST in the gitignored docker/monitor/.env).
-          - node2:9100           # node2
-          - paper-server:9100    # paper-server
-          # main, THE TRAINING HOST (added 2026-09-24). Nothing watched it
-          # until now: the node-exporter container above is pinned to
-          # `hostname: node1` with `/:/host:ro`, so it reports NODE1's
-          # CPU/RAM/disk, and `gpu-metrics` reads node1's INTEL iGPU. The one
-          # machine doing the work was the one machine with no graphs -- which
-          # is why a VLM holding 54% of RAM and four OOM-kills had to be found
-          # by hand over ssh.
-          # LAN ADDRESS, not tailnet, unlike the two above: main is on the same
-          # wire as node1, and the exporters are bound to this address only.
-          # `main` resolves via extra_hosts in docker-compose.yml, fed by
-          # MAIN_HOST in the gitignored docker/monitor/.env -- no address
-          # is committed (public repo).
-          - main:9100      # main (training host)
+# Infrastructure scrape jobs (the node exporter on every machine, the
+# gateway's GPU exporter) are generated from the homelab-infra inventory and
+# mounted here read-only (homelab-infra: prometheus_targets role, 2026-11-23).
+# Instance labels are the inventory names, e.g. "main:9100", which the
+# dashboards filter on. A machine added to that inventory is scraped after the
+# next homelab-infra deploy; nothing here needs editing.
+scrape_config_files:
+  - /etc/prometheus/homelab/scrape/*.yml
 
-  # GPU metrics for main's RTX 5050 -- VRAM used/total, utilisation, temp,
-  # power, per-process. SEPARATE JOB because it is a different exporter
-  # (nvidia_gpu_exporter, which wraps nvidia-smi) on a different port, and
-  # because only one target in this stack has an NVIDIA card. node1's Intel
-  # iGPU keeps its existing path: gpu_metrics.sh -> textfile collector ->
-  # the node job above.
-  - job_name: gpu
-    static_configs:
-      - targets:
-          - main:9835      # main RTX 5050
+# Alert rules are kept in homelab-infra with unit tests (alerting role) and
+# mounted here read-only. Alertmanager runs in its own compose project
+# (homelab-alerting) on this stack's network, and sends alerts to the owner's
+# phone through ntfy on the gateway.
+rule_files:
+  - /etc/prometheus/homelab/rules/*.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]

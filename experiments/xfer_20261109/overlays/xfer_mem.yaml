@@ -1,0 +1,25 @@
+# GOV-028 (owner, 2026-11-09): the TREATMENT of the simple-to-Doom transfer A/B: xfer_base.yaml (the replay fix and the portable
+# brain, shared by every arm) plus the ONE difference under test: MEM-1 (half of every world-model batch from each stream's
+# newest 8,192 rows) and MEM-1b (windows across episode ends, the state reset at each start), exactly as in mem1_pair.
+world_model:
+  replay_seam_margin: 256
+  replay_tail_guard: true
+  new_data_share:
+    enabled: true
+    fraction: 0.5
+    window_rows: 8192
+  cross_episode_windows: true
+loop:
+  portable_brain: true
+  resume_components:
+    - world_model
+    - symbolic_decoder
+    - glue_layer
+    - knowledge_graph
+    - perception
+    - familiarity
+    - magnet
+    - replay_buffer
+    - policy_full
+    - curiosity_full
+    - dream_actor_full

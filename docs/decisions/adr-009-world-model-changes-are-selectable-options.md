@@ -48,5 +48,6 @@ the recurrence. The program's rules are one difference at a time ([GOV-008](../g
 - [ASS-025](../assurance/ass-025-rssm-experiment-protocol.md): RSSM experiment program: preregistered comparison and adoption protocol
 - [ADR-010](adr-010-learning-evidence-is-read-bottom-up.md): Learning evidence is read bottom-up, and behaviour hours follow lower evidence
 - [GOV-021](../governance/gov-021-learning-loop-repair-plan.md): Implementation plan: repairing SkyBot's learning loop (WP-30 to WP-61)
+- [GOV-026](../governance/gov-026-object-centric-latent-dynamics-plan.md): Object-centric dynamics alongside the latent: plan and record
 - [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md): PPO investigation and the policy-learning improvement register
 <!-- backlinks:end -->

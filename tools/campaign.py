@@ -66,6 +66,30 @@ import campaign_arms as arms_mod  # noqa: E402
 
 TERMINAL = ("done", "done_with_failures", "failed", "skipped")
 OK = ("done", "done_with_failures")
+RETIRE_REGISTER = "retired_stages.json"   # the owner's retire register (tools/campaign_retire.py; ASS-013 section 39)
+_RETIRE_CACHE = {"key": None, "entries": []}
+
+
+def retired_reason(root: str, sid: str) -> Optional[str]:
+    """The owner's reason when `sid` is in the retire register (an exact id, or a prefix ending in *), else None. Re-read when the
+    file changes. An unreadable register retires nothing: it must never stop the queue."""
+    p = os.path.join(root, RETIRE_REGISTER)
+    try:
+        st = os.stat(p)
+        key = (st.st_mtime_ns, st.st_size)
+        if key != _RETIRE_CACHE["key"]:
+            d = json.load(open(p))
+            _RETIRE_CACHE.update(key=key, entries=list(d.get("entries", [])) if isinstance(d, dict) else [])
+    except FileNotFoundError:
+        _RETIRE_CACHE.update(key=None, entries=[])
+    except (OSError, ValueError):
+        _RETIRE_CACHE.update(key=None, entries=[])
+        return None
+    for e in _RETIRE_CACHE["entries"]:
+        pat = str(e.get("pattern", ""))
+        if pat and (sid.startswith(pat[:-1]) if pat.endswith("*") else sid == pat):
+            return f"retired by the owner: {e.get('reason') or 'no reason given'}"
+    return None
 TRAINER_PAT = "(run_minecraft|scripts/run)[.]py --config runlogs/run_config.yaml"
 POLL_S = 20
 IDLE_S = 300
@@ -574,6 +598,77 @@ def build_stages(c: "Cfg") -> List[Dict[str, Any]]:
     from portability_program import AFTER_STAGE as PORT_AFTER, stages as portability_stages
     position = next(i for i, stage in enumerate(S) if stage["id"] == PORT_AFTER) + 1
     S[position:position] = portability_stages(c)
+    # GOV-023 (owner, 2026-11-05): compute throughput; a few short stages right after the stage running when they were queued.
+    from compute_program import AFTER_STAGE as CMP_AFTER, stages as compute_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == CMP_AFTER) + 1
+    S[position:position] = compute_stages(c)
+    # GOV-024 D4 (owner, 2026-11-07: "Approve D1, D2, and D4"): the learning-progress detrend A/B and the plasticity-remedy tours,
+    # right after the compute stages.
+    from lifelong_gaps_program import AFTER_STAGE as GAP_AFTER, stages as gap_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == GAP_AFTER) + 1
+    S[position:position] = gap_stages(c)
+    # GOV-025 step 1 (owner, 2026-11-07: "Approve M1 and M2, build and queue step 1"): after the GOV-024 stages.
+    from memory_program import AFTER_STAGE as MEM_AFTER, stages as mem_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == MEM_AFTER) + 1
+    S[position:position] = mem_stages(c)
+    # GOV-026 OC-1 (owner, 2026-11-07): object-centric dynamics alongside the latent; its cost, function and a dry run, after GOV-024's.
+    from object_program import AFTER_STAGE as OBJ_AFTER, stages as object_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == OBJ_AFTER) + 1
+    S[position:position] = object_stages(c)
+    # GOV-025 revision 15 (owner, 2026-11-07: "Stage the next revision"): MEM-1 and the re-run of step 1's lost seeds, after step 1.
+    from memory_program import REV15_AFTER_STAGE, stages_b as mem_b_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == REV15_AFTER_STAGE) + 1
+    S[position:position] = mem_b_stages(c)
+    # GOV-025 revision 16 (owner, 2026-11-08: "Approve M5, build and queue it. Can you move the MEM-1 tests all 10 jobs up to
+    # first priority and push all of the other tests back?"): MEM-1's suite, wave and report go to the FRONT of the plan, MEM-1b's
+    # stages right behind them, and every other stage keeps its order behind those. A running stage is re-attached first
+    # (next_stage), so nothing running is interrupted.
+    from memory_program import FIRST_PRIORITY, stages_c as mem_c_stages
+    front = [stage for wanted in FIRST_PRIORITY for stage in S if stage["id"] == wanted]
+    S[:] = front + mem_c_stages(c) + [stage for stage in S if stage["id"] not in FIRST_PRIORITY]
+    # GOV-025 revision 17 (owner, 2026-11-08: "Queue a live A/B of MEM-1 on main", option 2): the live A/B of MEM-1, right after
+    # the paused Doom stage `pol_20261102_pain`, whose last seed re-enters before it.
+    from memory_program import LIVE_AFTER_STAGE, stages_d as mem_d_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == LIVE_AFTER_STAGE) + 1
+    S[position:position] = mem_d_stages(c)
+    # GOV-027 (owner, 2026-11-09: "please pursue option 1, one long continuous run with lots of checkpoints set up"): the
+    # continuous run's suites and dry run right after the MEM-1 live report; the promotion rule, the 7-day run and its report
+    # right after the replay A/B's report.
+    from continuous_program import EARLY_AFTER, LATE_AFTER, stages as cont_stages
+    early, late = cont_stages(c)
+    position = next(i for i, stage in enumerate(S) if stage["id"] == EARLY_AFTER) + 1
+    S[position:position] = early
+    position = next(i for i, stage in enumerate(S) if stage["id"] == LATE_AFTER) + 1
+    S[position:position] = late
+    # GOV-028 (owner, 2026-11-09: "Yes to all three, run it before the seam A/B. Also find a way to fix the replay skipping ...
+    # Turn both MEM-1 changes on for the 7 day run. Add a third arm, run these tests before the 7day run"): the simple-world-to-Doom
+    # transfer A/B, then the replay A/B with the fix, then the continuous run with MEM-1 + MEM-1b on, right after the continuous
+    # run's first dry-run check. The replay A/B and the 7-day run they replace never started and are marked superseded.
+    from xfer_program import AFTER_STAGE as XF_AFTER, SUPERSEDES as XF_SUPERSEDES, stages as xfer_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == XF_AFTER) + 1
+    S[position:position] = xfer_stages(c)
+    for stage in S:
+        if stage["id"] in XF_SUPERSEDES:
+            stage["blocked"] = "superseded by revision 23 (GOV-028): replaced by seam_20261109_* and cont_20261109b_*"
+    # GOV-030 Phase 0 (owner, 2026-11-11: "Please schedule the host checks to go before the 3-day run"): its suites, a Doom probe
+    # bank and the WP-24 / OC-2 world-model pilot, right after the replay A/B's report and before the continuous run's promotion.
+    from phase0_program import AFTER_STAGE as P0_AFTER, stages as p0_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == P0_AFTER) + 1
+    S[position:position] = p0_stages(c)
+    # GOV-030 Phase 1 (owner, 2026-11-11: "If there is nothing to improve upon, move onto Phase 1"): its suites, the world-model
+    # curriculum up the ladder on five seeds, and its report, right after the Phase 0 pilot.
+    from phase1_program import AFTER_STAGE as P1_AFTER, stages as p1_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == P1_AFTER) + 1
+    S[position:position] = p1_stages(c)
+    # GOV-030 Phase 2 step 1 (owner, 2026-11-15: "Please proceed with phase 2, or whatever the next steps might be"): the whole
+    # brain through the real trainer in the simplest worlds, right after the Phase 1 rerun's report.
+    from phase2_program import AFTER_STAGE as P2_AFTER, stages as p2_stages
+    position = next(i for i, stage in enumerate(S) if stage["id"] == P2_AFTER) + 1
+    S[position:position] = p2_stages(c)
+    from phase0_program import HOLD as P0_HOLD, HOLD_REASON as P0_HOLD_REASON
+    for stage in S:
+        if stage["id"] in P0_HOLD:
+            stage["blocked"] = P0_HOLD_REASON
     # ADR-010, ASS-028 3.4 (owner, 2026-11-01): `start` must be safe. The screens run; what follows them does not, until a new record
     # releases it: confirmations score a baseline WP-35 may replace, and everything else needs a first_exit that has never fired.
     for stage in S:
@@ -758,6 +853,10 @@ class Campaign:
         return os.path.exists(os.path.join(self.c.gates, name))
 
     def block_reason(self, s: Dict[str, Any]) -> Optional[str]:
+        if self.st(s["id"]).get("status") != "running":           # the owner's retire register; never a running task
+            rr = retired_reason(self.c.root, s["id"])
+            if rr:
+                return rr
         if s.get("blocked"):
             return s["blocked"]
         _pats = s["needs_glob"][0] if s.get("needs_glob") else ()      # one pattern, or one per test-tree layout (flat, or grouped by subsystem)

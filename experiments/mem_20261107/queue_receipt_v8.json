@@ -1,0 +1,25 @@
+{
+ "revision": 21,
+ "activated_utc": "2026-11-08T23:16:09Z",
+ "snapshot": "mem_20261108f_code",
+ "manifest_prefix": "13b1f03014cd",
+ "parent": "mem_20261108e_code",
+ "driver": "driver_mem_20261108g",
+ "previous_override": "mem_v9_previous_driver.conf",
+ "stages_added": [
+  "mem_20261108f_tests",
+  "mem_20261108d_dryrun_check2"
+ ],
+ "amendment": "GOV-025 section 18 Amendment 2 (section 20)",
+ "dryrun_reading": {
+  "unguarded": [
+   335,
+   47103
+  ],
+  "guarded": [
+   1,
+   57431
+  ],
+  "guarded_refused": 43968
+ }
+}

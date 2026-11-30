@@ -7,6 +7,8 @@ game:
   adapter: developmental_ai.environments.gym_pixels:GymPixelsAdapter
   gym_id: Taxi-v4
   max_episode_steps: 200
+  # game.death (ASS-038 section 4.3): Taxi-v4 terminates only on a successful drop-off (+20); an illegal pickup/drop-off costs -10 and does not end the episode.
+  death: never
   timing: synchronous
   streams: 2
   audio:

@@ -1,0 +1,5 @@
+# GOV-025 sections 17 and 18 (Amendment 1, owner 2026-11-08: "Build the tail guard and queue its A/B. Follow what you think is
+# best"): the control of the replay A/B and its A/A twin. configs/universal.yaml unchanged EXCEPT the splice MEASUREMENT, which
+# every arm carries and which changes no sample (tests/world_model/_tail_guard_smoke.py contract A).
+world_model:
+  replay_tail_guard: false

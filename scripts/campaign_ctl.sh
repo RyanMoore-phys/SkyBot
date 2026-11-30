@@ -6,6 +6,10 @@
 #                                its beginning when you start again; it is recorded as an interruption, not a crash.
 #   campaign_ctl.sh stop-after   let the current stage finish, then stop (this can take many hours)
 #   campaign_ctl.sh start        start again. A stop survives a reboot: nothing runs until this is called.
+#   campaign_ctl.sh retired      the owner's retire register (ASS-013 section 39)
+#   campaign_ctl.sh retire ID "reason"   deny a task (an id, or a prefix ending in *): it leaves the board and its counters, the
+#                                driver never starts it, and what can only follow it goes with it. Nothing is deleted.
+#   campaign_ctl.sh restore ID   undo a retire (give the exact pattern `retired` lists)
 #
 # Safe to repeat. Runs ON `main`. Never deletes a result.
 set -u
@@ -69,6 +73,18 @@ case "${1:-status}" in
     used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)
     [ "${used:-0}" -gt 1024 ] 2>/dev/null && echo "WARNING: ${used} MiB of GPU memory is already in use. A local model left running slows the real-time runs and changes their results."
     exit 0 ;;
+  retired)
+    "$V/bin/python" "$ROOT/observer/campaign_retire.py" --root "$ROOT" list; exit $? ;;
+  retire)
+    [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 'usage: campaign_ctl.sh retire ID_OR_PREFIX* "reason"'; exit 2; }
+    "$V/bin/python" "$ROOT/observer/campaign_retire.py" --root "$ROOT" --by "owner (campaign_ctl)" retire "$2" --reason "$3"; rc=$?
+    [ "$rc" = 0 ] && /usr/bin/flock -w 120 /tmp/campaign_board.lock /bin/bash "$ROOT/observer/campaign_board_push.sh" >/dev/null 2>&1
+    exit "$rc" ;;
+  restore)
+    [ -n "${2:-}" ] || { echo "usage: campaign_ctl.sh restore ID_OR_PREFIX*"; exit 2; }
+    "$V/bin/python" "$ROOT/observer/campaign_retire.py" --root "$ROOT" --by "owner (campaign_ctl)" restore "$2"; rc=$?
+    [ "$rc" = 0 ] && /usr/bin/flock -w 120 /tmp/campaign_board.lock /bin/bash "$ROOT/observer/campaign_board_push.sh" >/dev/null 2>&1
+    exit "$rc" ;;
   *)
-    echo "usage: campaign_ctl.sh status|stop|stop-after|start"; exit 2 ;;
+    echo "usage: campaign_ctl.sh status|stop|stop-after|start|retired|retire ID \"reason\"|restore ID"; exit 2 ;;
 esac

@@ -41,6 +41,41 @@
     "definition": "tasks",
     "current": {},
     "sort": 0
+   },
+   {
+    "name": "system",
+    "label": "System",
+    "type": "custom",
+    "query": "main,skybot,node1,node2",
+    "current": {
+     "text": "main",
+     "value": "main",
+     "selected": true
+    },
+    "includeAll": false,
+    "multi": false,
+    "options": [
+     {
+      "text": "main",
+      "value": "main",
+      "selected": true
+     },
+     {
+      "text": "skybot",
+      "value": "skybot",
+      "selected": false
+     },
+     {
+      "text": "node1",
+      "value": "node1",
+      "selected": false
+     },
+     {
+      "text": "node2",
+      "value": "node2",
+      "selected": false
+     }
+    ]
    }
   ]
  },
@@ -602,7 +637,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 9,
+    "y": 23,
     "w": 24,
     "h": 18
    },
@@ -718,7 +753,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 27,
+    "y": 41,
     "w": 24,
     "h": 11
    },
@@ -877,7 +912,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 38,
+    "y": 52,
     "w": 12,
     "h": 14
    },
@@ -939,7 +974,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 38,
+    "y": 52,
     "w": 12,
     "h": 14
    },
@@ -1044,7 +1079,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 52,
+    "y": 66,
     "w": 24,
     "h": 12
    },
@@ -1182,7 +1217,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 64,
+    "y": 78,
     "w": 12,
     "h": 11
    },
@@ -1295,7 +1330,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 64,
+    "y": 78,
     "w": 12,
     "h": 11
    },
@@ -1418,7 +1453,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 75,
+    "y": 89,
     "w": 12,
     "h": 10
    },
@@ -1541,7 +1576,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 75,
+    "y": 89,
     "w": 12,
     "h": 10
    },
@@ -1849,6 +1884,963 @@
   },
   {
    "id": 21,
+   "type": "volkovlabs-form-panel",
+   "title": "Retire a task",
+   "transparent": false,
+   "gridPos": {
+    "x": 0,
+    "y": 99,
+    "w": 12,
+    "h": 8
+   },
+   "description": "The task leaves the queue, the tables above and every counter, and the driver will never start it; tasks that can only follow it go with it. Nothing is deleted: its records stay and Restore brings it back. A running task cannot be retired.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "single",
+     "padding": 10,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#8F3BB8",
+     "foregroundColor": "#FFFFFF",
+     "icon": "trash-alt",
+     "text": "Retire"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/retire",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Retired. The board updates within a minute.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Retire a task?",
+     "body": "The task leaves the queue, the tables above and every counter, and the driver will never start it; tasks that can only follow it go with it. Nothing is deleted: its records stay and Restore brings it back. A running task cannot be retired.",
+     "confirm": "Yes, retire",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "all"
+    },
+    "elements": [
+     {
+      "uid": "el-stage",
+      "id": "stage",
+      "title": "Task",
+      "type": "string",
+      "value": "",
+      "section": "",
+      "labelWidth": 14,
+      "width": 60,
+      "tooltip": "A task id, or a prefix ending in * to retire a whole family (for example cat_*).",
+      "unit": "",
+      "hidden": false,
+      "disabled": false,
+      "showIf": ""
+     },
+     {
+      "uid": "el-reason",
+      "id": "reason",
+      "title": "Reason",
+      "type": "string",
+      "value": "",
+      "section": "",
+      "labelWidth": 14,
+      "width": 100,
+      "tooltip": "Why it is no longer relevant (kept in the register and the campaign log).",
+      "unit": "",
+      "hidden": false,
+      "disabled": false,
+      "showIf": ""
+     }
+    ],
+    "sync": false
+   }
+  },
+  {
+   "id": 22,
+   "type": "volkovlabs-form-panel",
+   "title": "Restore a retired task",
+   "transparent": false,
+   "gridPos": {
+    "x": 12,
+    "y": 99,
+    "w": 12,
+    "h": 8
+   },
+   "description": "Takes the pattern out of the register: the task returns to the board as the driver classifies it, and can run again.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "single",
+     "padding": 10,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#5794F2",
+     "foregroundColor": "#FFFFFF",
+     "icon": "history",
+     "text": "Restore"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/restore",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Restored. The board updates within a minute.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Restore a retired task?",
+     "body": "Takes the pattern out of the register: the task returns to the board as the driver classifies it, and can run again.",
+     "confirm": "Yes, restore",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "all"
+    },
+    "elements": [
+     {
+      "uid": "el-stage",
+      "id": "stage",
+      "title": "Pattern",
+      "type": "string",
+      "value": "",
+      "section": "",
+      "labelWidth": 14,
+      "width": 60,
+      "tooltip": "Exactly as it appears in the Retired tasks table's pattern column.",
+      "unit": "",
+      "hidden": false,
+      "disabled": false,
+      "showIf": ""
+     }
+    ],
+    "sync": false
+   }
+  },
+  {
+   "id": 23,
+   "type": "table",
+   "title": "Retired tasks",
+   "description": "Tasks the owner retired (and tasks that can only follow one). Not counted anywhere above; the driver never starts them.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 107,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT id AS task, why AS reason, driver_status AS driver_record, est_text AS estimate, category FROM stages WHERE status = 'retired' ORDER BY plan_order",
+     "rawQueryText": "SELECT id AS task, why AS reason, driver_status AS driver_record, est_text AS estimate, category FROM stages WHERE status = 'retired' ORDER BY plan_order",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 24,
+   "type": "stat",
+   "title": "Retired",
+   "description": "Tasks in the owner's retire register, with the tasks that can only follow them. Not in any other counter.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 117,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT retired_stages AS tasks FROM meta",
+     "rawQueryText": "SELECT retired_stages AS tasks FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 25,
+   "type": "stat",
+   "title": "$system in Slurm",
+   "description": "The machine's Slurm state (idle, mixed, allocated, drained, down). main shows 'not in Slurm' until it joins (OPS-012 section 5).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT COALESCE((SELECT state FROM slurm_nodes WHERE node = '$system'), 'not in Slurm') AS state",
+     "rawQueryText": "SELECT COALESCE((SELECT state FROM slurm_nodes WHERE node = '$system'), 'not in Slurm') AS state",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "idle": {
+         "color": "green",
+         "index": 0
+        },
+        "mixed": {
+         "color": "blue",
+         "index": 1
+        },
+        "allocated": {
+         "color": "blue",
+         "index": 2
+        },
+        "not in Slurm": {
+         "color": "text",
+         "index": 3
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 26,
+   "type": "stat",
+   "title": "CPUs in use",
+   "description": "CPUs Slurm has given to jobs on this machine, of its total.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT cpus_alloc || ' / ' || cpus AS cpus FROM slurm_nodes WHERE node = '$system'",
+     "rawQueryText": "SELECT cpus_alloc || ' / ' || cpus AS cpus FROM slurm_nodes WHERE node = '$system'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 27,
+   "type": "stat",
+   "title": "Free memory",
+   "description": "Memory free on the machine as Slurm last read it (everything on it, not only Slurm jobs).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT free_mem_mb AS mb FROM slurm_nodes WHERE node = '$system'",
+     "rawQueryText": "SELECT free_mem_mb AS mb FROM slurm_nodes WHERE node = '$system'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 28,
+   "type": "stat",
+   "title": "Slurm jobs running here",
+   "description": "",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'",
+     "rawQueryText": "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 29,
+   "type": "stat",
+   "title": "Waiting in Slurm (any system)",
+   "description": "Jobs Slurm has not placed yet (waiting for room or for a job they depend on).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT pending AS jobs FROM slurm_meta",
+     "rawQueryText": "SELECT pending AS jobs FROM slurm_meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 30,
+   "type": "stat",
+   "title": "Slurm data as of (UTC)",
+   "description": "The controller's last snapshot; it is taken every 2 minutes.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT generated AS at FROM slurm_meta",
+     "rawQueryText": "SELECT generated AS at FROM slurm_meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 31,
+   "type": "table",
+   "title": "Jobs on $system, newest first (Slurm jobs; on main also the campaign's tasks)",
+   "description": "Pick the machine in the System menu at the top. Slurm jobs are kept permanently on the monitor host; the campaign's tasks are the driver's runs on main.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 16,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT start, \"end\", 'Slurm' AS kind, name AS job, state, cpus, mem, elapsed, jobid FROM slurm_jobs WHERE node = '$system' UNION ALL SELECT start, \"end\", 'campaign' AS kind, stage AS job, outcome AS state, NULL, NULL, duration_text, NULL FROM runs WHERE '$system' = 'main' ORDER BY start DESC LIMIT 300",
+     "rawQueryText": "SELECT start, \"end\", 'Slurm' AS kind, name AS job, state, cpus, mem, elapsed, jobid FROM slurm_jobs WHERE node = '$system' UNION ALL SELECT start, \"end\", 'campaign' AS kind, stage AS job, outcome AS state, NULL, NULL, duration_text, NULL FROM runs WHERE '$system' = 'main' ORDER BY start DESC LIMIT 300",
+     "timeColumns": [
+      "start",
+      "end"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "state"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "RUNNING": {
+            "color": "blue",
+            "index": 0
+           },
+           "PENDING": {
+            "color": "text",
+            "index": 1
+           },
+           "COMPLETED": {
+            "color": "green",
+            "index": 2
+           },
+           "FAILED": {
+            "color": "red",
+            "index": 3
+           },
+           "CANCELLED": {
+            "color": "orange",
+            "index": 4
+           },
+           "TIMEOUT": {
+            "color": "red",
+            "index": 5
+           },
+           "OUT_OF_MEMORY": {
+            "color": "red",
+            "index": 6
+           },
+           "NODE_FAIL": {
+            "color": "red",
+            "index": 7
+           },
+           "ENDED (not seen)": {
+            "color": "text",
+            "index": 8
+           },
+           "done": {
+            "color": "green",
+            "index": 9
+           },
+           "failed": {
+            "color": "red",
+            "index": 10
+           },
+           "running": {
+            "color": "blue",
+            "index": 11
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "kind"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "jobid"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 32,
+   "type": "table",
+   "title": "Waiting in Slurm (any system)",
+   "description": "Not yet on any machine; reason (Dependency), (Resources) or (Priority).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 13,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT jobid, name AS job, cpus, mem, reason, submit FROM slurm_jobs WHERE state = 'PENDING' ORDER BY jobid",
+     "rawQueryText": "SELECT jobid, name AS job, cpus, mem, reason, submit FROM slurm_jobs WHERE state = 'PENDING' ORDER BY jobid",
+     "timeColumns": [
+      "submit"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 33,
    "type": "text",
    "title": "Campaign controls",
    "gridPos": {

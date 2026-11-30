@@ -44,7 +44,7 @@ SERVICE = "skybot-campaign"
 DROPIN = f"/etc/systemd/system/{SERVICE}.service.d/wmfix-driver.conf"
 DRIVER_FILES = [
     "tools/campaign.py", "tools/campaign_arms.py", "tools/learning_ladder_program.py", "tools/policy_bench.py",
-    "tools/policy_bench_program.py", "tools/portability_program.py", "tools/rssm_efficient_program.py",
+    "tools/policy_bench_program.py", "tools/portability_program.py", "tools/compute_program.py", "tools/object_program.py", "tools/lifelong_gaps_program.py", "tools/memory_program.py", "tools/rssm_efficient_program.py",
     "tools/rssm_experiment_program.py", "tools/wm_followup.py", "scripts/campaign_ctl.sh",
 ]
 DRIVER_DIRS = ["configs"]                      # read by the stage programs at import (e.g. campaign_arms: configs/games/doom.yaml)

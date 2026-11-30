@@ -1,0 +1,7 @@
+# GOV-025 section 17 (owner, 2026-11-08: "queue the margin A/B"): against seam_base, the ONE difference is the replay's write-seam
+# margin at 256 rows instead of 4096, so the newest ~13 minutes of a full live ring become trainable. 256 rows is about 50 s at a
+# live stream's ~5 rows/s, far more than the rows written during one unlocked gather. The splice measurement, as in every arm
+# (section 18, Amendment 1).
+world_model:
+  replay_seam_margin: 256
+  replay_tail_guard: false

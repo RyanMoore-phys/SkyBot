@@ -1,0 +1,21 @@
+{
+  "revision": "7d",
+  "activated_utc": "2026-11-05T19:56:00Z",
+  "driver": "driver_port_20261104d",
+  "previous_override_kept_as": "port_20261104c_previous_driver.conf",
+  "snapshot": "port_20261104_code_v4",
+  "snapshot_parent": "port_20261104_code_v3",
+  "manifest": "53c8071a4eaf460674c74d8ac56c0575d7d10d9766f0854704353a5b85769867",
+  "files": 1018,
+  "apple_files": 0,
+  "differs_from_parent": ["tools/brain_portability.py", "tools/portability_wave.py", "tools/portability_report.py",
+                          "tools/portability_program.py", "tests/environments/_portability_report_smoke.py"],
+  "reattached": {"stage": "pol_20261102_understand_first", "pid": 2165258, "attempt": 1},
+  "new_pending": {"port_20261104_tests_v4": 0.15, "port_20261104_replicate_v4": 6.0, "port_20261104_forget_v4": 2.5,
+                  "port_20261104_report_v4": 0.02},
+  "preflight_main": {"report_suite": "ALL PASS 1 s", "brain_portability_smoke": "ALL PASS 15 s",
+                     "tour_cartpole_acrobot": {"seconds": 341, "peak_rss_gb": 2.0, "cartpole": [1.1385, 0.0053], "acrobot": [0.0231, 0.0123]}},
+  "board_readback_utc": "2026-11-05T19:56:23Z",
+  "records": ["docs/assurance/ass-013-unattended-test-campaign.md section 19", "docs/assurance/ass-029-brain-portability-across-environments.md Result 5",
+              "docs/assurance/ass-030-lifelong-memory-protocol.md Result 3"]
+}

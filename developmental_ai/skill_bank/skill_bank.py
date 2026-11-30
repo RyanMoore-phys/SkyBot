@@ -808,7 +808,7 @@ class SkillBank:
         # state dict's own `arch` marker. Hardcoding "conv" here (as this did
         # until 2026-08-01) rejected every arch="wm" skill outright — nothing
         # could ever be minted under shared perception.
-        _ENC_ARCHS = ("conv", "wm")
+        _ENC_ARCHS = ("conv", "wm", "hybrid")     # hybrid: ASS-037 3.6 (own conv + live latent)
         _sd_conv = isinstance(policy_state_dict, dict) and \
             "encoder" in policy_state_dict
         _sd_arch = (policy_state_dict.get("arch")

@@ -1,0 +1,8 @@
+# GOV-025 section 15, the live A/B of MEM-1 (owner, 2026-11-08: "Queue a live A/B of MEM-1 on main", option 2: MEM-1 as it is).
+# The ONE difference from the control (configs/universal.yaml unchanged): the new-data share on, at the fraction that made the
+# harness claim (GOV-025 section 14, P-NS-1) and the configured live window (it must exceed the write-seam margin, 4,192 rows).
+world_model:
+  new_data_share:
+    enabled: true
+    fraction: 0.5
+    window_rows: 8192

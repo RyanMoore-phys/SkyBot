@@ -7,6 +7,8 @@ game:
   adapter: developmental_ai.environments.gym_pixels:GymPixelsAdapter
   gym_id: CartPole-v1
   max_episode_steps: 500
+  # game.death (ASS-038 section 4.3): every termination is a failure (pole past 12 degrees or cart off the track); the 500-step limit is a truncation, not a death.
+  death: terminal
   timing: synchronous
   streams: 2
   audio:

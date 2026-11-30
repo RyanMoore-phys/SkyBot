@@ -90,7 +90,10 @@ services:
     image: grafana/grafana:11.1.0
     container_name: skybot-grafana
     restart: unless-stopped
-    ports: ["3000:3000"]
+    # LOCALHOST ONLY (2026-11-21). Docker's published ports bypass ufw, so
+    # "3000:3000" was open to the whole lab and tailnet. Reached through
+    # `tailscale serve --https=8443` on node1 (tailnet-only HTTPS).
+    ports: ["127.0.0.1:3000:3000"]
     environment:
       # The SQLite datasource is a community plugin; without this Grafana
       # starts fine and every panel is empty, which reads like "no data" when
@@ -113,30 +116,8 @@ services:
   # These three ran on node1 for weeks and existed in NO repo. Everything
   # below this line is now version-controlled; `.env` (secrets) and the named
   # volumes (state) deliberately are not.
-  node-exporter:
-    image: prom/node-exporter:v1.8.2
-    container_name: node-exporter
-    # The hostname node-exporter reports. PARAMETERISED (was hardcoded
-    # `node1`): the whole point of committing this file is that it can be
-    # deployed somewhere else, and a second host silently reporting as "node1"
-    # would be worse than no metrics at all.
-    hostname: ${MONITOR_HOSTNAME:-node1}
-    restart: unless-stopped
-    pid: host                    # so metrics are the HOST's, not the container's
-    volumes:
-      - /:/host:ro,rslave
-      - /proc:/host/proc:ro
-      - /sys:/host/sys:ro
-      - node_textfile:/textfile
-    command:
-      - '--path.rootfs=/host'
-      - '--path.procfs=/host/proc'
-      - '--path.sysfs=/host/sys'
-      # picks up gpu.prom from the gpu-metrics container below
-      - '--collector.textfile.directory=/textfile'
-    deploy:
-      resources:
-        limits: {cpus: "0.25", memory: 128M}
+  # node-exporter: retired 2026-11-23. Every machine, node1 included, runs
+  # Ubuntu's packaged exporter on its lab address, managed by homelab-infra.
 
   # INTEL iGPU ONLY — this is node1's integrated graphics via /dev/dri. It has
   # never measured main's RTX 5050; that is nvidia_gpu_exporter on main:9835,
@@ -152,7 +133,8 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - node_textfile:/textfile
+      # The host's node exporter (homelab-infra) reads this directory
+      - /var/lib/prometheus/node-exporter:/textfile
     deploy:
       resources:
         limits: {cpus: "0.25", memory: 128M}
@@ -162,7 +144,9 @@ services:
     container_name: prometheus
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      # LOCALHOST ONLY (2026-11-21): it has no login. Grafana reaches it over
+      # the compose network (http://prometheus:9090), not this port.
+      - "127.0.0.1:9090:9090"
     # prometheus.yml scrapes `main`; the address comes from MAIN_HOST in the
     # gitignored ./.env (compose interpolation), so no LAN IP is committed.
     extra_hosts:
@@ -175,6 +159,10 @@ services:
       - "paper-server:${MC_HOST:-192.0.2.1}"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # Scrape targets generated from the homelab-infra inventory
+      - /srv/monitoring/scrape:/etc/prometheus/homelab/scrape:ro
+      # Alert rules from the homelab-infra repository (alerting role)
+      - /srv/monitoring/rules:/etc/prometheus/homelab/rules:ro
       - prometheus_data:/prometheus
     # RETENTION (2026-10-07). The image default is 15 d, which drops the host
     # history (memory, swap, PSI, GPU) of a slow-building incident before

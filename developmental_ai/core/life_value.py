@@ -11,7 +11,9 @@ in (0, 1]. A small MLP on the DETACHED post-observe latent. Lives end every minu
 label: when a life ends in a death, each of its transitions gets v = 1 - g^(decisions left), the exact discounted remainder. A
 transition whose life has not ended yet (or was overwritten first) learns by TD(0) with an EMA target instead:
     v(s_t) <- (1 - g) + g * (1 - died_{t+1}) * v_target(s_{t+1})
-A death ends the sum; any other break (a rewind, a level exit, a healed stream) is not a death, so the life goes on through it. The
+A death ends the sum; any other break (a rewind, a level exit, a healed stream) is not a death, so the life goes on through it.
+Which ends are deaths is the game interface's own signal (gym games: `game.death`; a game with none: the loop's
+`life_value.death_without_flag`, ASS-038 section 4.3); a success that ends an episode is not a death. The
 latent is detached, so this head changes neither the world model nor the policy: at zero weight it is a pure measurement of whether
 the agent can predict its own life.
 
@@ -117,6 +119,9 @@ class LifeValue:
         self._fear_now = [0.0] * self.n
         self._dev_mean: List[Optional[float]] = [None] * self.n
         self.tel = self._tel0()
+        # ASS-035 Result 1 (2026-11-19): `tel` is reset by every summary(), and the loop calls summary() at each report, so a
+        # reader at the end of a leg saw an empty window. These totals are never reset by a report.
+        self.totals = {"steps": 0, "deaths": 0, "pain_sum": 0.0, "fear_sum": 0.0, "pain_paid": 0, "summaries": 0}
         self._load()
 
     def _mlp(self, hidden: int) -> nn.Module:
@@ -146,6 +151,7 @@ class LifeValue:
         n = int(latent.shape[0])
         self.calls += 1
         self.tel["steps"] += 1
+        self.totals["steps"] += 1
         lv = self.log_v(latent).cpu().numpy()
         lat_cpu = latent.detach().float().cpu()
         out = [0.0] * n
@@ -161,6 +167,7 @@ class LifeValue:
                     x = float(lv[i]) - self._prev_logv[i]
             if died[i]:
                 self.tel["deaths"] += 1
+                self.totals["deaths"] += 1
                 self._close_life(i)
                 self._prev[i], self._prev_logv[i] = None, None   # the respawn is a new life; nothing is paid for being reborn
                 self._fear_now[i] = 0.0
@@ -178,8 +185,11 @@ class LifeValue:
             out[i] = p_paid + f_paid
             self.tel["pain_sum"] += p_paid
             self.tel["fear_sum"] += f_paid
+            self.totals["pain_sum"] += p_paid
+            self.totals["fear_sum"] += f_paid
             if out[i]:
                 self.tel["pain_paid"] += 1
+                self.totals["pain_paid"] += 1
         if self.calls % self.train_every == 0:
             self._train()
         return out
@@ -299,6 +309,11 @@ class LifeValue:
                "pain_weight": self.w, "fear_weight": self.wf, "shift": float(self.shift), "fear_shift": float(self.fear_shift),
                "labelled": float((self._y[:self._fill] >= 0).sum().item())}
         out["life_r"], out["death_auc"], out["scored"] = float("nan"), float("nan"), float(len(self._scored))
+        # leg totals, never reset by a report; `summaries_before` = how many summaries (report windows) came before this one
+        out.update({"steps_total": float(self.totals["steps"]), "deaths_total": float(self.totals["deaths"]),
+                    "pain_total": float(self.totals["pain_sum"]), "fear_total": float(self.totals["fear_sum"]),
+                    "pain_paid_total": float(self.totals["pain_paid"]), "summaries_before": float(self.totals["summaries"])})
+        self.totals["summaries"] += 1
         if len(self._scored) >= 50:
             a = np.asarray(self._scored, dtype=np.float64)
             if a[:, 0].std() > 0 and a[:, 1].std() > 0:

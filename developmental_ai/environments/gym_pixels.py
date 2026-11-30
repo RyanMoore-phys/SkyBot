@@ -9,19 +9,65 @@ What the brain gets is what a player gets:
       is already held (games such as CartPole have no idle input, so "press nothing new" is the closest a player has);
     - no reward (the template pays exactly 0.0) and no body sense (the state vector a gym game returns is the engine's
       own state, so it is never fed: proprio stays the template's neutral zeros).
-A life ends when the game terminates ("died") or is truncated by its time limit ("life_end"). The game's own return,
-length and episode count go on the evaluator (RED) channel for analysis only.
+A life ends when the game terminates or is truncated by its time limit ("life_end", never a death). Whether a
+termination is a DEATH is the game's own signal, read by this interface (WP-16: the game interface is the only per-game
+code), set by `game.death` (owner 2026-11-29, ASS-038 section 4.3):
+    terminal          every termination is a death (CartPole: the pole fell);
+    info              the env's own `info["died"]` on the finished step (the reference ViZDoom scenarios read
+                      `is_player_dead()`); a termination without the key counts as a death, with one warning;
+    never             no termination is a death (the episode ends only at the goal: Acrobot, MountainCar, Taxi, ...);
+    {reward_below: X} a termination whose step reward is below X is a death (FrozenLake: hole 0, goal 1).
+    absent            `terminal`, EXCEPT that an env whose finished step carries `info["died"]` is read by it (byte-identical
+                      to the old rule for every env that reports no such key).
+A termination that is not a death emits "exit": the loop reads it as a break (a life boundary), not a death. Before this
+setting existed every termination was "died", so a game whose SUCCESS ends the episode reported its success as a death
+(133 to 300 "deaths" per ViZDoom `basic` run, each a kill: ASS-038 section 4.2 finding 1). The game's own return, length and
+episode count go on the evaluator (RED) channel for analysis only.
 
-Game YAML keys (`game:`): `gym_id`, optional `gym_kwargs`, optional `max_episode_steps`, `controller` (slot 0 `{}` plus one
-entry per native action).
+Game YAML keys (`game:`): `gym_id`, optional `gym_kwargs`, optional `max_episode_steps`, optional `death`, `controller`
+(slot 0 `{}` plus one entry per native action).
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import logging
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
 from developmental_ai.game_template.adapter_template import GameAdapterTemplate
+
+logger = logging.getLogger(__name__)
+
+DEATH_MODES = ("terminal", "info", "never")
+
+
+def parse_death(spec: Any) -> Tuple[str, Optional[float]]:
+    """`game.death` -> (mode, threshold). Absent -> ("auto", None). Anything else unknown is refused at build time: a typo
+    must not silently fall back to "every termination is a death"."""
+    if spec is None:
+        return "auto", None
+    if isinstance(spec, dict):
+        if set(spec) != {"reward_below"}:
+            raise ValueError(f"game.death: a mapping takes only reward_below, got {sorted(spec)}")
+        return "reward_below", float(spec["reward_below"])
+    m = str(spec).strip().lower()
+    if m not in DEATH_MODES:
+        raise ValueError(f"game.death must be one of {DEATH_MODES} or {{reward_below: X}}, got {spec!r}")
+    return m, None
+
+
+def is_death(mode: str, threshold: Optional[float], reward: float, info: Optional[Dict[str, Any]]) -> Optional[bool]:
+    """Is a TERMINATED step a death? None = `info` mode without the key (the caller warns and counts it as a death)."""
+    info = info if isinstance(info, dict) else {}
+    if mode == "terminal":
+        return True
+    if mode == "never":
+        return False
+    if mode == "reward_below":
+        return float(reward) < float(threshold)
+    if mode == "info":
+        return bool(info["died"]) if "died" in info else None
+    return bool(info["died"]) if "died" in info else True          # auto: the env's own flag if it has one, else terminal
 
 
 class GymPixelsAdapter(GameAdapterTemplate):
@@ -34,6 +80,8 @@ class GymPixelsAdapter(GameAdapterTemplate):
         kw = dict(self.game_cfg.get("gym_kwargs") or {})
         if self.game_cfg.get("max_episode_steps"):
             kw["max_episode_steps"] = int(self.game_cfg["max_episode_steps"])
+        self.death_mode, self.death_below = parse_death(self.game_cfg.get("death"))
+        self._death_warned = False
         self.env = gym.make(str(self.game_cfg["gym_id"]), render_mode="rgb_array", **kw)
         self.native_n = int(self.env.action_space.n)
         if len(self.controller) != self.native_n + 1:
@@ -57,12 +105,22 @@ class GymPixelsAdapter(GameAdapterTemplate):
     def _engine_advance(self, slot: int) -> Dict[str, Any]:
         if slot >= 1:
             self._native = slot - 1
-        _, r, term, trunc, _ = self.env.step(self._native)
+        _, r, term, trunc, info = self.env.step(self._native)
         self.ep_return += float(r)
         self.ep_len += 1
         events = []
         if term or trunc:
-            events = ["died"] if term else ["life_end"]
+            if term:
+                d = is_death(self.death_mode, self.death_below, r, info)
+                if d is None:
+                    d = True
+                    if not self._death_warned:
+                        self._death_warned = True
+                        logger.warning("%s: game.death is 'info' but the env's finished step has no info['died']; "
+                                       "counting the termination as a death", self.GAME_NAME)
+                events = ["died"] if d else ["exit"]
+            else:
+                events = ["life_end"]
             self.episodes += 1
             self.last_return, self.last_len = self.ep_return, self.ep_len
             self.returns.append(self.ep_return)

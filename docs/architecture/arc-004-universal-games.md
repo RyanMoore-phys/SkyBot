@@ -433,4 +433,5 @@ Operating it: `docs/operations/ops-005-operations.md`, "Game depot". Contracts:
 - [GOV-005](../governance/gov-005-claims-evidence-register.md): Claims and evidence register
 - [ADR-003](../legacy/decisions/adr-003-preserve-legacy-brain-isolation.md): Preserve legacy brain isolation
 - [OPS-005](../operations/ops-005-operations.md): Operations
+- [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

@@ -549,6 +549,8 @@ class SkillOptionBank:
             "encoder_sd": ({k: v.to(self.dtype)
                             for k, v in sd["encoder"].items()}
                            if isinstance(sd.get("encoder"), dict) else None),
+            # arch 'hybrid' (ASS-037 3.6): conv width, latent width, latent switch; None otherwise
+            "hybrid": (dict(sd["hybrid"]) if isinstance(sd.get("hybrid"), dict) else None),
             "p_own": int(p_own),
             "head_dim": head_dim,
             "slot_map": slot_map,
@@ -708,14 +710,20 @@ class SkillOptionBank:
         # conditioner's input width follow enc_dim for all of them. Only
         # conv/wm own an encoder MODULE to rebuild; rssm's features arrive
         # from the live world model via `feats`, so it must not try.
-        is_conv = _arch in ("conv", "wm", "rssm")
-        has_encoder = _arch in ("conv", "wm")
+        is_conv = _arch in ("conv", "wm", "rssm", "hybrid")
+        has_encoder = _arch in ("conv", "wm", "hybrid")
         if has_encoder:
             # conv skills rebuild at their FULL stored head width — the slot
             # rows are the composition interface, sliced off only by MASKING
             # at sample time, never by truncation at build time.
             side = int(round((self.obs_dim / 3) ** 0.5))
-            if _arch == "wm":
+            if _arch == "hybrid":
+                # ASS-037 3.6: the skill's own conv snapshot + latent LayerNorm; the latent itself is the LIVE one (feats)
+                from developmental_ai.policy.actor_critic import HybridEncoder
+                _hy = b.get("hybrid") or {}
+                enc = HybridEncoder(side, int(_hy["conv_dim"]), int(_hy["latent_dim"]),
+                                    use_latent=bool(_hy.get("latent", True)))
+            elif _arch == "wm":
                 # the world model's own encoder class: a wm skill snapshotted
                 # WM weights, and CNNFeatureEncoder has a different layout
                 # (`head.*` vs `fc.*`), so loading one into the other raises.
@@ -889,10 +897,12 @@ class SkillOptionBank:
         # either raise or — if widths ever coincided — feed the skill noise
         # shaped like perception. Refuse loudly instead; a skill that cannot
         # see must not act.
-        if b.get("arch") == "rssm":
+        _hyb = b.get("arch") == "hybrid"
+        _hyb_lat = _hyb and bool((b.get("hybrid") or {}).get("latent", True))
+        if b.get("arch") == "rssm" or _hyb_lat:
             if feats is None:
                 raise SlotRefused(
-                    f"rssm skill in slot {slot} got no latent: skill_action "
+                    f"{b.get('arch')} skill in slot {slot} got no latent: skill_action "
                     f"needs feats= from the world model, and obs are pixels")
             # NEVER ROUTE A TENSOR THROUGH numpy HERE (fix 2026-09-03).
             # In production `feats` is the LIVE RSSM latent — a torch tensor
@@ -912,6 +922,10 @@ class SkillOptionBank:
                     np.asarray(feats, dtype=np.float32)
                 ).reshape(1, -1).to(self.device)
         else:
+            feats_t = None
+        if _hyb:      # ASS-037 3.6: own conv of the frame beside the normed live latent
+            feats_t = enc(obs_t, feats_t)
+        elif feats_t is None:
             feats_t = enc(obs_t) if enc is not None else obs_t
         feats = feats_t
         # ---- PROPRIOCEPTION (fix 2026-08-01, caught by the boot test) ----
@@ -979,7 +993,7 @@ class SkillOptionBank:
                 logits = logits.masked_fill(~m, -1e9)
             else:  # never crash a run on a stale mask; fall back to prims
                 logits = logits[:, :int(b.get("p_own") or self.P)]
-        elif b.get("arch") in ("conv", "wm", "rssm"):
+        elif b.get("arch") in ("conv", "wm", "rssm", "hybrid"):
             # no mask supplied (e.g. a caller predating nesting): an encoded-
             # family skill must still never emit a raw slot row.
             # "rssm" added 2026-09-02 — it keeps its full head like conv/wm,
@@ -1254,7 +1268,7 @@ class OptionExecutor:
             recomputes from the stored obs and gets None here, so nothing
             changes shape or cost for them.
             """
-            if getattr(policy, "arch", "") != "rssm":
+            if getattr(policy, "arch", "") not in ("rssm", "hybrid"):   # hybrid: ASS-037 3.6
                 return None
             _f = _feats(e)
             if _f is None:
@@ -1525,7 +1539,8 @@ class OptionExecutor:
             # out of act() — nothing on this path catches SlotRefused — and
             # kill the run over a missing optional argument. Degrading to the
             # meta-policy is recoverable; a crash mid-segment is not.
-            if b.get("arch") == "rssm" and feats is None:
+            if (b.get("arch") == "rssm" or (b.get("arch") == "hybrid" and bool(
+                    (b.get("hybrid") or {}).get("latent", True)))) and feats is None:
                 self.rssm_no_latent = getattr(self, "rssm_no_latent", 0) + 1
                 logger.warning(
                     "option slot %d (%s) is arch=rssm but no latent was "
@@ -1547,7 +1562,7 @@ class OptionExecutor:
             # conv/wm, so omitting it here would silently disable
             # skill-invokes-skill for every rssm skill, which is precisely
             # the failure this comment already records for "wm".
-            if b.get("arch") in ("conv", "wm", "rssm"):
+            if b.get("arch") in ("conv", "wm", "rssm", "hybrid"):
                 mask = self._child_mask(b, stack_ids, depth)
                 a = self.bank.skill_action(frame.slot, obs, head_mask=mask,
                                            env=e_i, proprio=proprio,
