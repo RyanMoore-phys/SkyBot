@@ -344,3 +344,16 @@ The following is the reviewer's general knowledge, not checked against sources f
 - [GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md), [GOV-025](../governance/gov-025-human-like-long-term-memory-plan.md), [GOV-030](../governance/gov-030-affective-learning-implementation-plan.md): the plans cited.
 - [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md), [RES-016](../research/res-016-forgetting-and-lifelong-memory.md): the research cited.
 - [ADR-010](../decisions/adr-010-learning-evidence-is-read-bottom-up.md): bottom-up evidence.
+
+## 10. Owner decisions and execution (2026-11-30)
+
+**Owner (verbatim):** "I will give access via a deploy key, the first commit should be a catchup commit, r-5 approved but do local quick tests on main (making sure that you are actively watching), I want this incase my laptop closes so quick test suites can continue for pre-flight. Go ahead with R-1 to R-6".
+
+| Proposal | Done | Where |
+|---|---|---|
+| R-2 commits | Deploy key with write access (SSH host `github-skybot`). Catch-up commit `6ac672e` on `Adjustments`: 272 files, scanned first for addresses, logins, keys and tokens; the host login was removed from OPS-012 and from a test fixture. Pushes only to the working branch, never forced, never to the default branch. | git history |
+| R-3 checks | `tools/stage_lint.py` rules `quota`, `pruned`, `keys`, `nochange` and subcommand `aa`; helper `tools/measure_guard.py`. Contracts H to L in `tests/campaign/_stage_lint_smoke.py`, each with a falsifier that passes the corrected form. | ASS-013 section 9 (pre-flight on `main`: ALL PASS) |
+| R-5 quick suites | `scripts/preflight_main.sh`: detached runs on `main` in an isolated tree, CPU, nice 19, a summary file watched until `DONE`. First use found one defect of the ship (missing imports), recorded before the fix. | ASS-013 section 9 |
+| R-1 positive control | `tools/reftest/posctl.sbatch` + `posctl_check.py` (copied to the cluster's `rw/`): paid `hybrid` on `basic`, one seed, 16,384 decisions, pass if the last tenth is above -50 and above the first tenth. Calibrated on the 2026-11-29 runs at that budget: 6 of 6 working runs pass (+73 to +76), 3 of 3 non-learning runs fail. First use: job 302 on `dl_20261129_code`, the tree of the running screen. | change-preflight skill section 9 |
+| R-4 scope | Written as a standing rule in the change-preflight skill and the new CLAUDE.md. | |
+| R-6 CLAUDE.md | Draft written (about 175 lines against 1,177); shown to the owner before it replaces the current file. The current file is kept word for word as `legacy/CLAUDE-2026-11-30.md`. | pending owner review |

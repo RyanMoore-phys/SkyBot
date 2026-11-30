@@ -12,6 +12,18 @@ Every check here is a defect that reached `main` or nearly did on 2026-11-08 (AS
   budget       a file adds more lines than declared for it                                     (revision 18)
   wmkwargs     the loop passes a keyword to WorldModel( that the shipped rssm.py does not take (revision 17: crash)
 
+Added 2026-11-30 (ASS-039 R-3, owner: "Go ahead with R-1 to R-6"), lessons that recurred after being written down:
+
+  quota        an added int(... * fraction) quota: it rounds to 0 at the live shape of one window per stream
+               (MEM-1 live, the terminal pool, the reward stratum: three times)          suppress: `# lint: quota-ok`
+  pruned       a shipped tool reads a .log/results file and never handles the pruned .gz copy (four checks)
+                                                                                         suppress: `# lint: plain-log-ok`
+  keys         a shipped check (tools|scripts/*check*|*dryrun*) reads a key no producer in the tree writes
+               (revision 33b: `pain_paid`, 11 stages held ~14 h)                          suppress: `# lint: key-ok`
+  nochange     a NEW tools/*report*.py with no unchanged-measure guard (tools/measure_guard.py; ASS-029 Result 5)
+  aa           (subcommand) an A/A twin sharing a seed with its control (revision 35: five waves, A/A SD 0)
+               python3 tools/stage_lint.py aa --arms ARMS.json      ARMS.json = {"arm": [seeds], "arm_aa": [seeds]}
+
     python3 tools/stage_lint.py --parent PARENT_DIR --ship SHIP_DIR [--foreign REGEX ...] [--budget PATH=N ...]
 
 PARENT_DIR is a copy of the parent snapshot's files (at least those the ship folder replaces, plus rssm.py if the loop ships).
@@ -29,6 +41,9 @@ import sys
 
 JUNK = re.compile(r"(^|/)(__pycache__|\._[^/]*|\.DS_Store)(/|$)")
 DEFAULT_FOREIGN = [r"object_dynamics", r"GOV-026", r"OC-1\b"]
+QUOTA_WORD = re.compile(r"frac|share|ratio|prob|pct|percent|portion")
+LOG_READ = re.compile(r"""(\.log\b|stage\.log|progress\.txt|results/|/results\b)""")
+KEY_READ = re.compile(r"""\.get\(\s*["']([A-Za-z_][A-Za-z0-9_]*)["']|\[\s*["']([A-Za-z_][A-Za-z0-9_]*)["']\s*\]""")
 
 
 def walk(root):
@@ -79,6 +94,60 @@ def wm_calls(loop_text):
     return out
 
 
+def quota_lines(added):
+    """Added lines that build an integer count from a fraction: int(x * share), math.floor(n * frac), ...
+    A quota of one window per stream is int(1 * 0.5) = 0 live (GOV-025 section 19)."""
+    out = []
+    for ln in added:
+        if "lint: quota-ok" in ln:
+            continue
+        code = ln.split("#", 1)[0]
+        for m in re.finditer(r"\b(?:int|math\.floor|floor)\(", code):
+            depth, j = 1, m.end()
+            while j < len(code) and depth:
+                depth += {"(": 1, ")": -1}.get(code[j], 0)
+                j += 1
+            inner = code[m.end():j - 1]
+            if "*" in inner and QUOTA_WORD.search(inner):
+                out.append(ln.strip()[:100])
+    return out
+
+
+def producer_text(roots, skip):
+    """All non-test source under developmental_ai/, tools/, scripts/ of the given roots (ship first), excluding `skip`."""
+    seen, chunks = set(), []
+    for root in roots:
+        for rel in walk(root):
+            if rel in seen or rel in skip or not rel.endswith((".py", ".sh", ".yaml")):
+                continue
+            if not rel.startswith(("developmental_ai/", "tools/", "scripts/")) or "/tests/" in rel or JUNK.search(rel):
+                continue
+            seen.add(rel)
+            try:
+                chunks.append(open(os.path.join(root, rel), encoding="utf-8").read())
+            except (UnicodeDecodeError, OSError):
+                pass
+    return "\n".join(chunks)
+
+
+def aa_seed_overlap(arm_seeds):
+    """{arm: [seeds]} -> errors for every A/A twin (`X_aa`, `X-aa`, `aa_X`) that shares a seed with its control X.
+    A CPU tour is deterministic, so such a twin is an exact copy and the A/A floor is 0 (ASS-013 section 38, revision 35)."""
+    errs = []
+    for arm, seeds in arm_seeds.items():
+        m = re.match(r"^(?:aa[_-](.+)|(.+?)[_-]aa)$", arm)
+        if not m:
+            continue
+        ctl = m.group(1) or m.group(2)
+        if ctl not in arm_seeds:
+            errs.append(f"aa: twin {arm} has no control arm {ctl!r} in the file")
+            continue
+        both = sorted(set(map(int, seeds)) & set(map(int, arm_seeds[ctl])))
+        if both:
+            errs.append(f"aa: twin {arm} shares seeds {both} with its control {ctl} (an exact copy: A/A SD 0)")
+    return errs
+
+
 def lint(parent, ship, foreign=(), budgets=None, allow=()):
     errors, report = [], []
     budgets = budgets or {}
@@ -118,6 +187,27 @@ def lint(parent, ship, foreign=(), budgets=None, allow=()):
                     errors.append(f"foreign: {rel}: added line matches /{p.pattern}/: {ln.strip()[:100]}")
         if rel in budgets and len(added) > budgets[rel]:
             errors.append(f"budget: {rel}: {len(added)} lines added, budget {budgets[rel]}")
+        in_tests = rel.startswith("tests/") or "/tests/" in rel
+        if rel.endswith(".py") and not in_tests:
+            errors += [f"quota: {rel}: integer quota from a fraction (0 at one window per stream): {q}" for q in quota_lines(added)]
+        tool = rel.endswith(".py") and rel.startswith(("tools/", "scripts/")) and not in_tests
+        if tool and any(LOG_READ.search(ln.split("#", 1)[0]) for ln in added) \
+                and not re.search(r"gzip|\.gz\b|\.pruned|lint: plain-log-ok", new):
+            errors.append(f"pruned: {rel}: reads a log/results file but never handles the pruned .gz copy")
+        base = os.path.basename(rel)
+        if tool and ("check" in base or "dryrun" in base):
+            keys = {a or b for ln in added if "lint: key-ok" not in ln for a, b in KEY_READ.findall(ln.split("#", 1)[0])}
+            if keys:
+                if not os.path.isdir(os.path.join(parent, "developmental_ai")):
+                    report.append(f"{rel}: keys not checked (the parent copy has no developmental_ai/; pass a full parent)")
+                else:
+                    prod = producer_text([ship, parent], {rel})
+                    for k in sorted(keys):
+                        if not re.search(r"\b" + re.escape(k) + r"\b", prod):
+                            errors.append(f"keys: {rel}: reads '{k}', which no producer in the tree writes")
+        if tool and rel.startswith("tools/") and "report" in base and not old \
+                and not re.search(r"measure_guard|unchanged_legs|assert_moved", new):
+            errors.append(f"nochange: {rel}: a new report with no unchanged-measure guard (tools/measure_guard.py)")
     loop_rel = "developmental_ai/core/developmental_loop.py"
     rssm_rel = "developmental_ai/world_model/rssm.py"
     if loop_rel in files:
@@ -167,10 +257,23 @@ def main_stages(argv):
     return 1 if gone else 0
 
 
+def main_aa(argv):
+    ap = argparse.ArgumentParser(prog="stage_lint.py aa", description="refuse an A/A twin that shares a seed with its control")
+    ap.add_argument("--arms", required=True, help='JSON {"arm": [seeds], "arm_aa": [seeds]}')
+    a = ap.parse_args(argv)
+    errs = aa_seed_overlap(json.load(open(a.arms, encoding="utf-8")))
+    for e in errs:
+        print("ERROR " + e)
+    print("AA SEEDS " + ("FAIL" if errs else "PASS") + f" ({len(errs)} errors)")
+    return 1 if errs else 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["stages"]:
         return main_stages(argv[1:])
+    if argv[:1] == ["aa"]:
+        return main_aa(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--parent", required=True)
     ap.add_argument("--ship", required=True)
