@@ -27,8 +27,9 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   `defend_the_center`. `my_way_home` is out of reach at 32,768 decisions.
 - **`defend_the_center` screen read** (ASS-038 4.5; control passed first): `paid` learns 3 of 3; the default reward does
   NOT pay dying here (P-D2 falsified); emotion pay makes lives shorter 3 of 3 although its death predictor works (AUC
-  0.94-0.96): futility stop. `rf0` leans favourably 2 of 3 (weak). **In flight:** seeds 4-5 for `rf0` and `base` (job
-  321) after the GPU throughput measurement (job 320).
+  0.94-0.96): futility stop. `rf0` leaned 2 of 3 but over 5 seeds it is 2 of 5, mean -5.8 length: futility stop.
+  `base` seeds alone spread as wide as the effects screened for: measure an A/A floor before the next screen here.
+  Nothing in flight on the cluster. GPU measured (ASS-039 10.2): 3 runs at once on `main` = +31 %, RAM-limited; awaits owner.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. `main` fits 2 runs at a time: memory
