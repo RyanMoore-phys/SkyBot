@@ -1,6 +1,6 @@
 # Does the world model's latent give the policy memory? The cue T-maze screen
 
-> **Document control:** [ASS-041](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-01; screen read: P-M3 not met (no memory from the latent at 4,096 decisions) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-041](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-01; screen read: P-M3 not met (no memory from the latent at 4,096 decisions); section 8.2: at 16,384 neither the score (P-M5) nor h (P-M6) shows the cue, and in 8 of 9 brains the cue never reaches h even when visible · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-11-30:
 - "go with the behaviour question, draft the screen";
@@ -214,3 +214,42 @@ The first local run's check read h and the sampled z at d = 0. It failed by desi
 **What this means for the wave:** h can carry the cue only if training sharpens the posterior on the 8-pixel cue row. The visible-maze control on each 16,384-decision brain is the test of that. A brain that fails it is read as "the cue never reaches h", not as "h forgets".
 
 **Positive control** `posctl` on `cue_20261201_code`: job 367. **Wave:** keep 369, probe 370, visible probe 371 (`aftercorr`, each probe after its own run).
+
+### 8.2 Result (2026-12-01; jobs 367, 369, 370, 371)
+
+All 27 jobs ended `rc=0`. The positive control 367 passed (-125.57 -> +52.17, an exact repeat of the earlier controls). Peaks
+4.92-5.00 GB per run at 16,384 decisions. Every probe's instrument checks held: `enc_acc` 1.0 at d = 0, 400 of 400 walks at
+the junction, 5 components restored in each trained brain.
+
+**P-M5 (longer budget): not met.** `cue_check.py score runs --prefix cuek` (last tenth; `_better` = first arm higher):
+
+| seed | `hid_lat` | `hid_nolat` | `hid_lat_aa` | lat - nolat | A/A - lat |
+|---|---|---|---|---|---|
+| 1 | +0.160 (goal 0.88, right 0.59) | -0.014 (0.81, 0.49) | +0.078 (0.83, 0.55) | +0.174 | -0.082 |
+| 2 | 0.000 (goal 0.00) | +0.062 (0.65, 0.55) | +0.016 (0.46, 0.52) | -0.062 | +0.016 |
+| 3 | 0.000 (goal 0.00) | 0.000 (0.22, 0.50) | 0.000 (goal 0.00) | 0.000 | 0.000 |
+
+- A/A spread 0.082. One seed beats it (+0.174), and its score (+0.16) is under P-M3's 0.3 bar: 0 of 3 qualify.
+- Three of nine runs (two `hid_lat`) ended reaching no end at all in their last tenth (every episode a timeout, score 0). With
+  the cue unread, both ends pay 0 on average, so a timeout costs nothing: avoiding the ends is as good as guessing.
+
+**P-M6 (does h hold the cue at the junction): not met.** `h_acc` at d = 5 against `h_floor`, hidden maze: `hid_lat` 0.50/0.51,
+0.50/0.54, 0.49/0.58; `hid_nolat` 0.51/0.52, 0.53/0.54, 0.46/0.49; A/A 0.47/0.54, 0.50/0.53, 0.46/0.52. No h at any delay
+d = 1..5 in any of the nine brains reads the cue above its floor; the untrained references read the same.
+
+**The visible-maze control (h takes up frame content): met in 1 of 9 brains.**
+- `hid_lat` seed 2: `h_acc` 0.52 at d = 1, then 0.92, 0.92, 0.98, 1.00 at d = 2..5 (floors 0.53-0.56). Its h does carry a cue
+  that stays on screen, from the second frame on.
+- The other eight: chance at every delay (d = 5: 0.46-0.53), although their posterior logits read the cue at 1.00 at every d.
+- So for eight brains the hidden-maze null is void as a memory test (section 8 rule): it says the cue never reaches h at all.
+  For the one brain where it can be read (`hid_lat` s2), a cue shown for one frame does not reach h (d = 1: 0.52; d = 5: 0.50),
+  while the same cue shown on every frame does by d = 2.
+
+**Reading** (section 8's rules): P-M6 not met, so the next work is the world model's objective, not the policy.
+- The dry run's diagnosis holds after 16x the training: the posterior keeps the cue in its probabilities but not sharply enough
+  to survive the categorical sample, so z, and through it h, see the cue at chance in 8 of 9 brains. The cue is 8 pixels of a
+  frame the world model is trained to reconstruct; nothing in its loss rewards sharpening on so small a region, and in the
+  hidden maze the cue is also unpredictable from the past, which the KL term penalises encoding.
+- This is a finding about the RSSM at this scale, not about memory: h cannot remember what it never receives.
+- Not tested here, and not claimed: whether h would hold a one-frame cue that DID reach z; whether a longer budget would sharpen
+  the posterior (16x did not, in 8 of 9).
