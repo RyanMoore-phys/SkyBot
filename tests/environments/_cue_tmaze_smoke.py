@@ -1,0 +1,150 @@
+"""Contracts for the cue T-maze (tools/reftest/cue_tmaze_env.py; ASS-041). Owner, 2026-11-30: "approve the T-maze design,
+build it". Each contract names its falsifier.
+  A  memory solves it: an agent that reads the cue on the first frame and REMEMBERS it scores +1 in every episode,
+     in both variants.
+  B  without memory it cannot be solved: an agent that decides from the CURRENT frame only (red -> left, blue -> right,
+     no cue -> left) averages about 0 on `hidden` (|mean| < 0.15 over 400 episodes). Falsifier: the SAME agent scores +1 on
+     `visible`, so B is not passing because the agent is broken.
+  C the cue does not leak: on `hidden` the frame at the junction is pixel-identical for red and blue episodes; on `visible`
+     the two differ, and only in the bottom (cue) row.
+  D the end of an episode: a timeout is truncated with score 0; a goal is terminated with +1 or -1; `died` is always
+     False; the reached end is drawn green (right) or red (wrong) on the last frame; the cue is not in `info` before the end.
+  E a random policy scores about 0 on `hidden` (no free score) and reaches an end in 15 to 35 % of episodes (enough
+     early rewards for PPO; the first layout reached 2 %).
+  F  the scorer's signs (the owner's ASS-040 recheck): planted runs where hid_lat scores +0.9 and hid_nolat 0.0 must read
+     hid_lat_vs_hid_nolat_better > 0; the falsifier swaps them and must read < 0.
+
+Run:
+    PYTHONPATH=.:tools/reftest python tests/environments/_cue_tmaze_smoke.py
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "reftest"))
+import numpy as np  # noqa: E402
+import cue_tmaze_env as CT  # noqa: E402
+
+FAILS = []
+
+
+def check(name, cond, msg):
+    print(f"[{name}] {'PASS' if cond else 'FAIL'}: {msg}")
+    if not cond:
+        FAILS.append(name)
+
+
+def cue_in(frame):
+    """The colour of the bottom (cue) row in this frame: 'red', 'blue' or None."""
+    px = tuple(int(v) for v in frame[(CT.GRID - 1) * CT.CELL + 1, 1])
+    return {CT.COLOR["red"]: "red", CT.COLOR["blue"]: "blue"}.get(px)
+
+
+def episode(env, policy, seed):
+    obs, _ = env.reset(seed=seed)
+    mem = {"first": obs}
+    total, steps = 0.0, 0
+    while True:
+        obs, r, te, tr, info = env.step(policy(obs, mem, steps))
+        total += r
+        steps += 1
+        if te or tr:
+            return total, info, obs
+
+
+def plan(direction):
+    """5 ups, then 3 moves toward the chosen end."""
+    def act(steps):
+        return 1 if steps < 5 else (3 if direction == "left" else 4)
+    return act
+
+
+def oracle(obs, mem, steps):                       # remembers the first frame's cue
+    side = "left" if cue_in(mem["first"]) == "red" else "right"
+    return plan(side)(steps)
+
+
+def memoryless(obs, mem, steps):                   # the current frame only
+    c = cue_in(obs)
+    side = "left" if c in ("red", None) else "right"
+    return plan(side)(steps)
+
+
+def main():
+    for v in CT.VARIANTS:
+        env = CT.CueTMazeEnv(v)
+        scores = [episode(env, oracle, s)[0] for s in range(200)]
+        check("A", min(scores) == 1.0, f"{v}: the remembering agent scores {np.mean(scores):+.2f} (min {min(scores)})")
+
+    hid = [episode(CT.CueTMazeEnv("hidden"), memoryless, s)[0] for s in range(400)]
+    vis = [episode(CT.CueTMazeEnv("visible"), memoryless, s)[0] for s in range(400)]
+    check("B", abs(np.mean(hid)) < 0.15 and min(vis) == 1.0,
+          f"current-frame agent: hidden {np.mean(hid):+.3f} over 400; falsifier visible {np.mean(vis):+.2f} (min {min(vis)})")
+
+    def junction(v, want):
+        env = CT.CueTMazeEnv(v)
+        for s in range(200):
+            obs, _ = env.reset(seed=s)
+            if env.cue == want:
+                for _ in range(5):
+                    obs, *_ = env.step(1)
+                return obs
+    hr, hb = junction("hidden", "red"), junction("hidden", "blue")
+    vr, vb = junction("visible", "red"), junction("visible", "blue")
+    rows = np.where((vr != vb).any(axis=(1, 2)))[0]
+    check("C", np.array_equal(hr, hb) and len(rows) > 0 and rows.min() >= (CT.GRID - 1) * CT.CELL,
+          f"hidden junction frames identical {np.array_equal(hr, hb)}; visible differ only in rows {rows.min()}-{rows.max()}")
+
+    env = CT.CueTMazeEnv("hidden")
+    env.reset(seed=1)
+    infos = []
+    for _ in range(CT.MAX_STEPS):
+        obs, r, te, tr, info = env.step(0)
+        infos.append(info)
+    t_ok = tr and not te and r == 0.0 and info.get("died") is False and info.get("correct") is None
+    early_clean = all(i == {} for i in infos[:-1])
+    env.reset(seed=2)
+    right = "left" if env.cue == "red" else "right"
+    tot, inf, last = episode(env, lambda o, m, s: plan(right)(s), 2)
+    end = CT.LEFT if right == "left" else CT.RIGHT
+    px = tuple(int(v) for v in last[end[1] * CT.CELL + 1, end[0] * CT.CELL + 1])
+    env.reset(seed=2)
+    wrong = "right" if right == "left" else "left"
+    tot2, inf2, last2 = episode(env, lambda o, m, s: plan(wrong)(s), 2)
+    end2 = CT.LEFT if wrong == "left" else CT.RIGHT
+    px2 = tuple(int(v) for v in last2[end2[1] * CT.CELL + 1, end2[0] * CT.CELL + 1])
+    check("D", t_ok and early_clean and tot == 1.0 and tot2 == -1.0 and inf["died"] is False and inf2["died"] is False
+          and px == CT.COLOR["right"] and px2 == CT.COLOR["wrong"],
+          f"timeout truncated/0 {t_ok}; no info before the end {early_clean}; goal +1 {tot} (green {px == CT.COLOR['right']}), "
+          f"wrong -1 {tot2} (red {px2 == CT.COLOR['wrong']})")
+
+    rng = np.random.default_rng(0)
+    rand = [episode(CT.CueTMazeEnv("hidden"), lambda o, m, s: int(rng.integers(5)), s)[0] for s in range(400)]
+    check("E", abs(np.mean(rand)) < 0.15 and 0.15 <= np.mean([x != 0 for x in rand]) <= 0.35, f"random policy on hidden {np.mean(rand):+.3f} over 400 "
+          f"(goal reached in {np.mean([x != 0 for x in rand]):.0%})")
+    import io, json, tempfile, contextlib
+    import cue_check as CC
+
+    def planted(good, bad):
+        root = tempfile.mkdtemp()
+        for a in CC.ARMS:
+            for sd in CC.SEEDS[a]:
+                d = os.path.join(root, f"cue_{a}_s{sd}")
+                os.makedirs(d)
+                val = 0.9 if a == good else (0.0 if a == bad else 0.5)
+                with open(os.path.join(d, "returns.jsonl"), "w") as f:
+                    for e in range(100):
+                        f.write(json.dumps({"return": val if e >= 50 else 0.0, "steps": e * 10, "len": 5}) + "\n")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            CC.score(root)
+        return json.loads(buf.getvalue())["hid_lat_vs_hid_nolat_better"]
+    up, down = planted("hid_lat", "hid_nolat"), planted("hid_nolat", "hid_lat")
+    check("F", all(v > 0 for v in up.values()) and all(v < 0 for v in down.values()) and len(up) == 3,
+          f"planted better reads {up}; swapped reads {down}")
+    print(f"[cue-tmaze] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

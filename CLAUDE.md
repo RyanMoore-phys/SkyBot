@@ -35,7 +35,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   is MEM-1's share, not the learning. Further IMP-50 work needs IMP-52 first (owner's call). **Its harness does not
   repeat per seed on the GPU** (seed 1 A/A -0.18 then +0.66; the positive control does repeat exactly; cause not
   established, ASS-040 section 5 recheck): seeds are independent draws; a rerun is not a check.
-  Nothing in flight on the cluster.
+  Nothing else in flight.
+- **Latent memory screen** (owner 2026-11-30: "approve the T-maze design, build it"; [ASS-041](docs/assurance/ass-041-latent-memory-cue-tmaze.md)):
+  the cue T-maze (`tools/reftest/cue_tmaze_env.py`), tree `cue_20261130_code`, `hybrid` latent on/off x cue visible/hidden
+  + A/A. **In flight:** dry run (job 335), positive control (336), calibration (337, sets the budget); then the screen.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner

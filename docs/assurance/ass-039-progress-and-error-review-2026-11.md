@@ -399,4 +399,5 @@ Job 304 on `dl_20261129_code` passed: first tenth -125.6, last tenth +52.2, 8,19
 ## Referenced by
 
 - [ASS-040](ass-040-learned-replay-mix-screen.md): Learned replay mix (IMP-50, smallest version): build, pre-flight and screen
+- [ASS-041](ass-041-latent-memory-cue-tmaze.md): Does the world model's latent give the policy memory? The cue T-maze screen
 <!-- backlinks:end -->
