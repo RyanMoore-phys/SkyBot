@@ -1,6 +1,6 @@
 # Does the world model's latent give the policy memory? The cue T-maze screen
 
-> **Document control:** [ASS-041](../README.md#assurance) · Assurance / protocol · **State:** Protocol, 2026-12-01; built, pre-flight passed; dry run, control and calibration running · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-041](../README.md#assurance) · Assurance / protocol · **State:** Protocol, 2026-12-01; dry run, control and calibration passed; screen running (job 342, 4,096 decisions) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-11-30:
 - "go with the behaviour question, draft the screen";
@@ -92,7 +92,30 @@
 
 ## 6. Results
 
-(none yet)
+**Dry run (job 335, the 5 arms at seed 1, 1,024 decisions each): `cue_check.py dry` PASS.**
+- Every arm's run log shows the latent setting it needs.
+- Outcomes -1, 0 and +1 were all seen.
+- The A/A twin is not a copy.
+- Peak RSS was 3.52 to 3.54 GB.
+
+**Positive control (job 336, `posctl` on `cue_20261130_code`): PASS.**
+- First tenth -125.57, last tenth +52.17, identical to jobs 304 and 326.
+- Peak RSS was 4.14 GB.
+
+**Calibration (job 337, `vis_lat` seed 1, 16,384 decisions, 1,452 episodes).** Last-tenth score at each eighth of the run:
+
+| Decisions | 2,047 | 4,095 | 6,143 | 8,191 | 10,238 | 12,286 | 14,334 | 16,382 |
+|---|---|---|---|---|---|---|---|---|
+| Last tenth | +0.63 | +1.00 | +0.78 | +0.90 | +0.86 | +0.86 | +1.00 | +1.00 |
+| Goal rate | 0.63 | 1.00 | 0.93 | 0.97 | 1.00 | 0.99 | 1.00 | 1.00 |
+
+- The score first passes +0.5 at 2,047 decisions. By the rule of section 3 (x 2, cap 16,384), the **screen budget is 4,096 decisions (16 segments)**.
+- **Stated now, before the screen's results:** this is short. If P-M3 fails at 4,096, a longer budget is a separate, new question, not a rescue of this screen.
+- **Memory.** Peak RSS was **4.97 GB** under a 4,300 MB request: Slurm does not enforce `--mem`.
+  - At 4,096 decisions, the expected peak is about 3.8 GB (3.5 GB at 1,024, 4.1 GB at 8,192), so 3 at a time fits.
+  - The positive control (4.14 GB) goes back to 5,000 MB (CLAUDE.md section 1).
+
+**Screen.** Job 342, 15 runs at 4,096 decisions, 3 at a time on `main`, queued 06:59 UTC.
 
 ## 7. Related records
 

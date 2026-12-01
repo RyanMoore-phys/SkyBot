@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=posctl
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=4300
+#SBATCH --mem=5000
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=7-00:00:00
@@ -14,8 +14,10 @@
 # default -165 to -188 (3 of 3); at 4,096 they do NOT separate (hybrid -115 to -200), so 8,192 is the smallest safe budget.
 # A 1-minute run (~500 decisions) can only show the tree RUNS, never that it learns. Threshold -50 (posctl_check.py).
 # `skybot` runs these jobs ~6-7x slower than `main` (6,120 decisions in 115 min, 2026-11-30): it is excluded.
-# Memory 4,300 MB so 3 jobs share `main` (owner 2026-11-30: "approve 3 at a time"; Slurm leaves 12,952 MB there, MemSpecLimit
-# 2 GB). Measured peak at 2,048 decisions 3.57 GB (ASS-039 10.2); the peak of THIS run is written to peak_rss.txt.
+# Memory 5,000 MB: this control's measured peak is 4.10 to 4.14 GB (jobs 326, 336), over the 3.9 GB line in CLAUDE.md, so it
+# takes a bigger slot and shares `main` with at most one 4,300 MB job. Slurm does NOT enforce the request (a 16,384-decision
+# cue run peaked at 4.97 GB under a 4,300 MB request, job 337): what matters is that the peaks on `main` sum under 12,952 MB.
+# The peak of THIS run is written to peak_rss.txt.
 # A FAIL means the tree's learner, harness or instrument is broken: read nothing from that tree until it is found.
 # The score is a DIAGNOSTIC reward (ADR-011): it tests the learner, it never teaches SkyBot the game.
 #

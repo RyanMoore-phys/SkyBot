@@ -38,13 +38,15 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   Nothing else in flight.
 - **Latent memory screen** (owner 2026-11-30: "approve the T-maze design, build it"; [ASS-041](docs/assurance/ass-041-latent-memory-cue-tmaze.md)):
   the cue T-maze (`tools/reftest/cue_tmaze_env.py`), tree `cue_20261130_code`, `hybrid` latent on/off x cue visible/hidden
-  + A/A. **In flight:** dry run (job 335), positive control (336), calibration (337, sets the budget); then the screen.
+  + A/A. Dry run, control, calibration passed; budget 4,096 decisions. **In flight:** the screen (job 342, 15 runs).
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
   2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
   1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
-  whose peak is over about 3.9 GB keeps 5,000 MB (2 at a time). `posctl.sbatch` does this already.
+  whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm does not enforce `--mem`**
+  (a cue run peaked at 4.97 GB under 4,300, job 337): size by measured peaks, which grow with run length (3.5 GB at
+  1,024 decisions, 4.97 GB at 16,384), so three runs fit only when their peaks sum under 12,952 MB.
 - **Firm November findings** (claims, gym): MEM-1 (new-data share) on CliffWalking; MEM-1b (cross-episode windows) on
   FrozenLake; a toured brain learns new games worse because of the old replay, not the weights (GOV-025, ASS-030).
 - **Deferred:** IMP-50 to IMP-53 (GOV-033) until the reward work is read; the 3-day continuous run (owner: leave it out of
