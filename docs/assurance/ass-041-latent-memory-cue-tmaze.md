@@ -1,6 +1,6 @@
 # Does the world model's latent give the policy memory? The cue T-maze screen
 
-> **Document control:** [ASS-041](../README.md#assurance) · Assurance / protocol · **State:** Protocol, 2026-12-01; dry run, control and calibration passed; screen running (job 342, 4,096 decisions) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-041](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-01; screen read: P-M3 not met (no memory from the latent at 4,096 decisions) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-11-30:
 - "go with the behaviour question, draft the screen";
@@ -116,6 +116,41 @@
   - The positive control (4.14 GB) goes back to 5,000 MB (CLAUDE.md section 1).
 
 **Screen.** Job 342, 15 runs at 4,096 decisions, 3 at a time on `main`, queued 06:59 UTC.
+- 15 of 15 exited with rc 0, reaching 4,044 to 4,096 decisions (146 to 282 episodes).
+- The highest peak RSS was 4.07 GB.
+- Scored by `cue_check.py score`; every comparison is positive = better.
+
+Last-tenth score (+1 right end, -1 wrong end, 0 timeout), with the last tenth's goal rate in brackets:
+
+| Arm | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| `vis_lat` | +1.00 (1.00) | +1.00 (1.00) | -0.13 (0.13) |
+| `vis_nolat` | +0.82 (0.89) | +0.81 (1.00) | +0.58 (0.90) |
+| `hid_lat` | 0.00 (0.00) | -0.07 (0.07) | 0.00 (0.00) |
+| `hid_nolat` | -0.22 (0.44) | 0.00 (0.27) | -0.06 (0.29) |
+| `hid_lat_aa` (seeds 1001-1003) | -0.25 (0.75) | 0.00 (0.00) | 0.00 (0.00) |
+
+**Predictions, scored as written:**
+- **P-M1 met.** Both visible arms are above +0.5 in at least 2 of 3 seeds. `vis_lat` seed 3 did not learn (-0.13, 13 % goals), although the calibration seed learned at this budget.
+- **P-M2 met.** `hid_nolat` stays within +/-0.3 of 0 (-0.22, 0.00, -0.06). The env does not leak the cue.
+- **P-M3 NOT met.** `hid_lat` against `hid_nolat`: +0.22, -0.07, +0.06, against an A/A spread of 0.25. `hid_lat`'s own last tenth is 0.00, -0.07, 0.00, never above +0.3.
+  - **At 4,096 decisions the latent gives the policy no usable memory of the cue.**
+- **P-M4 is "met" by the scorer (interaction +0.04, -0.26, +0.77), but it is moot.**
+  - Its positive seed 3 comes from `vis_lat` seed 3 failing, not from any hidden-cue gain.
+  - With P-M3 failed, there is no memory effect for P-M4 to qualify.
+
+**An observation, not explained.** With the cue hidden, the latent arms stopped going to either end: their last-tenth goal rate is 0 % in 4 of 6 runs (including the A/A twin), against 27 to 44 % for `hid_nolat`.
+- A guess scores 0 on average, and so does a timeout.
+- Why the latent arms settled on timeouts while the no-latent arm kept guessing is not established. It is recorded as seen.
+
+**What this does and does not show:**
+- **Shown, at this budget:** a policy that reads the world model's latent does not use it to remember a cue it saw 4 or more frames earlier.
+- **Not shown:**
+  - whether h HOLDS the cue (the world model may carry it while the policy cannot use it, or may not carry it at all);
+  - whether a longer budget changes this. As written in section 6 before the screen, a longer budget is a new question.
+- **Next, per section 4:** the linear probe from h to the cue.
+  - The screen's runs did not keep their brains (the job's work folder is deleted), so the probe needs new runs that save them.
+  - It is the owner's decision.
 
 ## 7. Related records
 

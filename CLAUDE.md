@@ -38,7 +38,9 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   Nothing else in flight.
 - **Latent memory screen** (owner 2026-11-30: "approve the T-maze design, build it"; [ASS-041](docs/assurance/ass-041-latent-memory-cue-tmaze.md)):
   the cue T-maze (`tools/reftest/cue_tmaze_env.py`), tree `cue_20261130_code`, `hybrid` latent on/off x cue visible/hidden
-  + A/A. Dry run, control, calibration passed; budget 4,096 decisions. **In flight:** the screen (job 342, 15 runs).
+  + A/A, 4,096 decisions. **Read: the latent gives the policy NO usable memory** (hidden cue: latent 0.00/-0.07/0.00,
+  no-latent -0.22/0.00/-0.06; the visible cue is learned). Open: does h hold the cue (probe), and does a longer budget
+  change it. Nothing in flight on the cluster.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
