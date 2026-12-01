@@ -52,7 +52,7 @@ services:
 
   # 2. Independent server-side truth. Thin on purpose — see server_poll.py.
   server_poll:
-    image: python:3.11-alpine
+    image: python:3.11-alpine@sha256:0d55920083f1ce1e38ac292e2772f924b4f8bb4188d336c79bf66963039e6146
     container_name: skybot-server-poll
     restart: unless-stopped
     env_file: [.env]
@@ -69,7 +69,7 @@ services:
   # 3. JSONL -> SQLite. Idempotent on `seq`, so re-running over the whole file
   #    is safe and is how you rebuild after a bad ingest.
   ingest:
-    image: python:3.11-alpine
+    image: python:3.11-alpine@sha256:0d55920083f1ce1e38ac292e2772f924b4f8bb4188d336c79bf66963039e6146
     container_name: skybot-ingest
     restart: unless-stopped
     command: python /opt/ingest.py
@@ -87,7 +87,7 @@ services:
         limits: {cpus: "0.5", memory: 256M}
 
   grafana:
-    image: grafana/grafana:11.1.0
+    image: grafana/grafana:11.1.0@sha256:079600c9517b678c10cda6006b4487d3174512fd4c6cface37df7822756ed7a5
     container_name: skybot-grafana
     restart: unless-stopped
     # LOCALHOST ONLY (2026-11-21). Docker's published ports bypass ufw, so
@@ -140,8 +140,9 @@ services:
         limits: {cpus: "0.25", memory: 128M}
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v2.54.1@sha256:f6639335d34a77d9d9db382b92eeb7fc00934be8eae81dbc03b31cfe90411a94
     container_name: prometheus
+    stop_grace_period: 2m  # its database needs longer than Docker's default 10 s to close (outage 2026-11-29)
     restart: unless-stopped
     ports:
       # LOCALHOST ONLY (2026-11-21): it has no login. Grafana reaches it over
