@@ -155,3 +155,62 @@ Last-tenth score (+1 right end, -1 wrong end, 0 timeout), with the last tenth's 
 ## 7. Related records
 
 [ASS-037](ass-037-default-path-audit-and-reference-test.md) (hybrid; section 3.6) · [ASS-039](ass-039-progress-and-error-review-2026-11.md) (positive control, three at a time) · [ASS-040](ass-040-learned-replay-mix-screen.md) (the sign lesson, repeatability) · [ASS-007](ass-007-adaptability-evaluation-protocol.md) (claim rule).
+
+## 8. The h-probe and the 16,384-decision wave (owner 2026-12-01: "go ahead with the 16k wave and the probe")
+
+Written before any run of this section. One wave answers two questions: does a longer budget change P-M3, and does h hold the cue?
+
+**Wave** (`cue_wave.sbatch MODE=keep`, tree `cue_20261201_code` = `cue_20261130_code` + `tools/reftest/cue_hprobe.py`, evaluation only):
+- the hidden-cue arms only: `hid_lat`, `hid_nolat`, `hid_lat_aa` (seed + 1000), 3 seeds each, 16,384 decisions, into `runs/cuek_*`;
+- each run keeps its trained brain (`tour/brain`, replay dropped);
+- `main` only, 2 at a time (peaks reach ~5 GB at this length; `--mem=6000`).
+
+**Probe** (`tools/reftest/cue_hprobe.py`; `MODE=probe`):
+- loads the kept brain through the run's own harness, then walks the shortest path to the junction (5 "up" moves, the same for both cues) 400 times;
+- at each delay d = 0..5 fits a linear probe (L2 logistic regression, 5-fold cross-validated) to the cue from the encoder's output, the posterior logits and h;
+- h_d is computed before frame d is seen, so h_1 is the first h that can hold the cue, and h_5 (the junction) holds it only by memory;
+- chance is measured, not assumed: the 95th percentile of the h probe on 20 label shuffles (`h_floor`);
+- the same architecture untrained is probed as a reference (`hprobe_untrained.json`).
+
+**Instrument checks** (each must hold, or the probe's reading of that brain is void):
+- the encoder reads the cue on the cue frame: `enc_acc` at d = 0 >= 0.9;
+- all 400 walks reach the junction with the episode still open;
+- the brain was restored (`world_model` in `restored`);
+- contract G (planted data: 0.882 when one unit of 64 carries the cue; 0.470 against a 0.559 floor when none does);
+- **h takes up frame content at all** (added 2026-12-01 after the dry run, before any wave brain was probed).
+  - The dry brain (4 segments) read the cue perfectly in the posterior at d = 0, yet h_1 was at chance. If h ignores the frame altogether, "h does not hold the cue" says nothing about memory.
+  - So every kept `hid_lat` brain is also probed on the VISIBLE maze (`PROBE_VAR=visible`, `hprobe_visible.json`), where the cue is on every frame.
+  - There `h_acc` at d = 5 must reach 0.9. A brain that fails this has an h that does not carry what the frame shows, and its hidden-maze reading is void as a memory test (it is then a finding about h itself).
+
+Local pre-flight, untrained brain, 200 walks:
+- `enc_acc` 1.0 at d = 0, chance (0.455) from d = 1, so the frames do not leak the cue;
+- `h_acc` at chance at every delay.
+
+The first local run's check read h and the sampled z at d = 0. It failed by design (h_0 comes before the frame; z is a sample), so the check was moved to the encoder before any wave.
+
+**Predictions:**
+- **P-M5 (longer budget).** P-M3's rule at 16,384 decisions. Low confidence: section 6 saw no lean at 4,096.
+- **P-M6 (does h hold the cue at the junction).** In the `hid_lat` brains, `h_acc` at d = 5 exceeds `h_floor` by 0.10 in at least 2 of 3 seeds. Moderate-to-low confidence: only the reached end's colour, 6+ frames later, rewards carrying it.
+- **Reading:**
+  - **P-M6 met and P-M5 not:** the world model carries the cue and the policy does not use it. The next work is policy-side (how the hybrid policy reads the latent).
+  - **P-M6 not met:** the world model does not carry the cue that far. Look at the decay: `h_acc` at d = 1 says whether it ever enters h. The next work is the world model's objective, not the policy.
+- `hid_nolat` brains are probed too. Their world model trains the same way, so this checks whether the policy's use of the latent changes what h holds.
+
+### 8.1 Dry run and the probe's instrument (2026-12-01; jobs 365, 366, 368)
+
+**Dry run** (`hid_lat` seed 1, 4 segments = 1,024 decisions, `runs/cuekdry_hid_lat_s1`):
+- Peak 3.5 GB; kept brain 82 MB.
+- The world model and policy were restored by the probe; all 400 walks reached the junction.
+- `enc_acc` was 1.0 at d = 0 and chance after it, both hidden and visible as designed.
+
+**`h_acc` was at chance at every delay, even on the VISIBLE maze** (d = 5: 0.48 against a 0.553 floor), although the posterior logits read the cue at 1.0 there.
+- So the h-takes-up-frame-content control (section 8) fails on a 1,024-decision brain.
+
+**Why, measured on an untrained brain** (local, 2,000 visible-maze walks, nearest-centroid and logistic probes):
+- the posterior's probabilities differ by at most 0.003 between red and blue (read perfectly by a probe, since they are deterministic);
+- the z the GRU receives is a sample from them, and z is at chance (0.49 / 0.52), so h is at chance too (0.51 / 0.53);
+- the probe has power here; the cue is lost at the stochastic sample.
+
+**What this means for the wave:** h can carry the cue only if training sharpens the posterior on the 8-pixel cue row. The visible-maze control on each 16,384-decision brain is the test of that. A brain that fails it is read as "the cue never reaches h", not as "h forgets".
+
+**Positive control** `posctl` on `cue_20261201_code`: job 367. **Wave:** keep 369, probe 370, visible probe 371 (`aftercorr`, each probe after its own run).

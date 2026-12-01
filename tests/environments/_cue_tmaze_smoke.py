@@ -13,6 +13,9 @@ build it". Each contract names its falsifier.
      early rewards for PPO; the first layout reached 2 %).
   F  the scorer's signs (the owner's ASS-040 recheck): planted runs where hid_lat scores +0.9 and hid_nolat 0.0 must read
      hid_lat_vs_hid_nolat_better > 0; the falsifier swaps them and must read < 0.
+  G  the h-probe's statistics (tools/reftest/cue_hprobe.py): one unit of 64 carrying the cue under noise reads >= 0.85
+     cross-validated; the falsifier (no unit carries it) reads at chance, at or under its own label-shuffle floor; the
+     maze is found two wrappers deep.
 
 Run:
     PYTHONPATH=.:tools/reftest python tests/environments/_cue_tmaze_smoke.py
@@ -142,6 +145,23 @@ def main():
     up, down = planted("hid_lat", "hid_nolat"), planted("hid_nolat", "hid_lat")
     check("F", all(v > 0 for v in up.values()) and all(v < 0 for v in down.values()) and len(up) == 3,
           f"planted better reads {up}; swapped reads {down}")
+
+    import cue_hprobe as HP
+    g = np.random.default_rng(7)
+    y = g.integers(0, 2, 400)
+    held = g.normal(size=(400, 64))
+    held[:, 5] += 1.5 * (2 * y - 1)                       # one unit of 64 carries the cue, under noise
+    blind = g.normal(size=(400, 64))                       # the falsifier: nothing carries it
+    acc_h, acc_b, fl_b = HP.cv_acc(held, y), HP.cv_acc(blind, y), HP.floor(blind, y)
+
+    class _W:                                              # the maze two wrappers deep, as the trainer holds it
+        def __init__(self, inner):
+            self.inner = [inner]
+    found = HP.find_maze(_W(_W(CT.CueTMazeEnv("hidden"))))
+    check("G", acc_h >= 0.85 and acc_b < 0.62 and acc_b <= fl_b + 0.02 and 0.5 <= fl_b < 0.62
+          and isinstance(found, CT.CueTMazeEnv),
+          f"probe: cue carried {acc_h:.3f}; falsifier (not carried) {acc_b:.3f} against its shuffle floor {fl_b:.3f}; "
+          f"maze found through wrappers {isinstance(found, CT.CueTMazeEnv)}")
     print(f"[cue-tmaze] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

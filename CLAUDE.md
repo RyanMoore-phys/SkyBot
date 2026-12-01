@@ -40,7 +40,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   the cue T-maze (`tools/reftest/cue_tmaze_env.py`), tree `cue_20261130_code`, `hybrid` latent on/off x cue visible/hidden
   + A/A, 4,096 decisions. **Read: the latent gives the policy NO usable memory** (hidden cue: latent 0.00/-0.07/0.00,
   no-latent -0.22/0.00/-0.06; the visible cue is learned). Open: does h hold the cue (probe), and does a longer budget
-  change it. Nothing in flight on the cluster.
+  change it. **Follow-up in flight** (owner 2026-12-01: "go ahead with the 16k wave and the probe"; ASS-041 section 8):
+  hidden-cue arms at 16,384 decisions with brains kept (job 369), then `tools/reftest/cue_hprobe.py` on each (370, 371).
+  Dry run found the cue lost at the posterior SAMPLE in a young brain (probabilities differ by 0.003; z and h at chance
+  even on the visible maze): the visible-maze probe is the control that decides whether a hidden-maze null means anything.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
