@@ -30,6 +30,10 @@
 #   PROBE_VAR=visible: the same kept brain probed on the VISIBLE maze (cue on every frame), trained brain only, written as
 #   hprobe_visible.json: the positive control that h takes up frame content at all (ASS-041 section 8). Run it AFTER the
 #   plain probe of the same run (both write hprobe.json first).
+# FEED=add|replace (ASS-042; owner 2026-12-01: "go ahead with the posterior-probabilities screen"): adds
+#   world_model.feed_probs to the arm's overlay and names the arm <arm>_fp<FEED> (e.g. runs/cuek_hid_lat_fpadd_s1). Needs a
+#   tree holding the switch (CODE=fp_20261201_code). Probe mode reads the run's own overlay, so the probe builds the same RSSM.
+#   sbatch --array=6-8 --mem=6000 --export=ALL,MODE=keep,FEED=replace,CODE=fp_20261201_code rw/cue_wave.sbatch
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:-cue_20261201_code}   # cue_20261130_code + tools/reftest/cue_hprobe.py (evaluation only)
@@ -38,6 +42,11 @@ LATS=(true false true false true); OFFS=(0 0 0 0 1000)
 i=$SLURM_ARRAY_TASK_ID; a=$(( i / 3 )); s=$(( i % 3 + 1 ))
 ARM=${ARMS[$a]}; VAR=${VARS[$a]}; LAT=${LATS[$a]}; seed=$(( s + ${OFFS[$a]} ))
 PROBE_VAR=${PROBE_VAR:-}; [ -n "$PROBE_VAR" ] && VAR=$PROBE_VAR
+FEED=${FEED:-}; WMO=""
+if [ -n "$FEED" ]; then
+  case $FEED in add|replace) ;; *) echo "FEED must be add or replace"; exit 2;; esac
+  ARM=${ARM}_fp${FEED}; WMO=',"world_model":{"feed_probs":"'$FEED'"}'
+fi
 MODE=${MODE:-full}
 case $MODE in
   calib) SEGS=${SEGS:-64}; P=cuecal;;
@@ -85,8 +94,8 @@ game:
 $RETLOG
 primary: {}
 EOG
-OVL='{"diagnostic":{"enabled":true,"label":"cue_'$ARM'"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":'$LAT',"latent_dropout":0.0}}}'
-echo "cue host $(hostname) code $CODE arm $ARM variant $VAR latent $LAT seed $seed mode $MODE segs $SEGS"
+OVL='{"diagnostic":{"enabled":true,"label":"cue_'$ARM'"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":'$LAT',"latent_dropout":0.0}}'"$WMO"'}'
+echo "cue host $(hostname) code $CODE arm $ARM variant $VAR latent $LAT seed $seed mode $MODE segs $SEGS feed ${FEED:-off}"
 cd $W/code
 rc=0
 if [ $MODE = probe ]; then

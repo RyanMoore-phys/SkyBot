@@ -147,6 +147,7 @@ CONTRACT = [
     "tests/infra/_cluster_fixes_smoke.py",
     # 2026-10-17: the world model's latent must carry information.
     "tests/world_model/_posterior_collapse_smoke.py",
+    "tests/world_model/_feed_probs_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
     # 2026-10-17: PPO warm start — features resume, action head fresh, explore.

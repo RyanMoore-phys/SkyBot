@@ -299,6 +299,8 @@ class RSSM(nn.Module):
         self.gru = nn.GRUCell(hidden_size, deterministic_size)
         self.gru_norm = nn.LayerNorm(deterministic_size)
         self.ctx_proj = None                 # FIX-5 (world_model.context_infer, default off): built by enable_context
+        self.probs_proj = None               # ASS-042 (world_model.feed_probs, default off): built by enable_feed_probs
+        self.feed_probs_mode = None          # ASS-042: None (off) | "add" | "replace"
 
         # Knowledge conditioning projection (initialized lazily on first use)
         self._knowledge_proj: Optional[nn.Module] = None
@@ -355,12 +357,64 @@ class RSSM(nn.Module):
             c = h.new_zeros(h.shape[0], self.ctx_dim)
         out["c"] = (1.0 - self.ctx_rate) * c + self.ctx_rate * torch.tanh(self.ctx_proj(h))
 
+    def enable_feed_probs(self, mode: str = "add") -> None:
+        """ASS-042 (world_model.feed_probs, default off; owner 2026-12-01: "go ahead with the posterior-probabilities screen").
+        ASS-041 8.2 found a one-frame cue kept in the posterior's probabilities but lost at the categorical sample, so z and h
+        never saw it. The previous step's PROBABILITIES are carried as state key "zp" (posterior in observe_step, prior in
+        imagine_step) and given to the next h:
+          "add"     as well as the sample: a second linear map, added to gru_input_proj's linear layer before its LayerNorm;
+          "replace" instead of the sample: the GRU input is built from zp where it was built from z (the sample still goes
+                    to the decoder, the KL, the policy and every other reader of z).
+        Off: no module, no key, every line as before."""
+        if mode not in ("add", "replace"):
+            raise ValueError(f"world_model.feed_probs must be off|add|replace, got {mode!r}")
+        self.feed_probs_mode = mode
+        if mode == "add":
+            hid = self.gru_input_proj[0].out_features
+            with torch.random.fork_rng(devices=[]):      # the modules built after this one start from the same random stream
+                self.probs_proj = nn.Linear(self.stoch_dim, hid)
+        self.feed_probs_stats = {"observe_fed": 0, "observe_fallback": 0, "imagine_fed": 0, "imagine_fallback": 0}
+
+    def _zp_of(self, prev_state: Dict[str, torch.Tensor], where: str) -> torch.Tensor:
+        """The carried probabilities. Missing (a state built from h and z only): z itself (a one-hot is a distribution),
+        counted. Zeroed on rows whose z is all zeros, i.e. at every episode start or reset, whoever zeroed the row."""
+        z = prev_state["z"]
+        zp = prev_state.get("zp")
+        if zp is None or zp.shape != z.shape:
+            zp = z
+            self.feed_probs_stats[where + "_fallback"] += 1
+        else:
+            self.feed_probs_stats[where + "_fed"] += 1
+        return zp * (z.detach().abs().sum(-1, keepdim=True) > 0).to(zp.dtype)
+
+    def _z_in(self, prev_state: Dict[str, torch.Tensor], where: str) -> torch.Tensor:
+        """What the GRU input is built from: z (off, add) or the carried probabilities (replace)."""
+        if self.feed_probs_mode != "replace":
+            return prev_state["z"]
+        return self._zp_of(prev_state, where).to(prev_state["z"].dtype)
+
+    def _probs_of(self, logits: torch.Tensor, like: torch.Tensor) -> torch.Tensor:
+        b = logits.shape[0]
+        return self.categorical.mixed_probs(logits.view(b, self.stochastic_size, self.stochastic_classes)).reshape(b, -1).to(like.dtype)
+
+    def _gru_in(self, base_input: torch.Tensor, prev_state: Dict[str, torch.Tensor], proj: nn.Module, where: str) -> torch.Tensor:
+        """proj(base_input) exactly, unless feed_probs is "add": then proj's layers with probs_proj(zp) added after its linear layer."""
+        if self.probs_proj is None:
+            return proj(base_input)
+        zp = self._zp_of(prev_state, where)
+        x = proj[0](base_input) + self.probs_proj(zp.to(base_input.dtype))
+        for layer in list(proj)[1:]:
+            x = layer(x)
+        return x
+
     def initial_state(self, batch_size: int, device: torch.device) -> Dict[str, torch.Tensor]:
         """Create a blank initial state (all zeros) for the start of an episode."""
         state = {
             "h": torch.zeros(batch_size, self.deterministic_size, device=device),
             "z": torch.zeros(batch_size, self.stoch_dim, device=device),
         }
+        if self.feed_probs_mode is not None:                  # ASS-042 feed_probs (off: no key)
+            state["zp"] = torch.zeros(batch_size, self.stoch_dim, device=device)
         if self.experiment is not None and self.experiment.name=="elapsed_time":
             import time
             state['_observed_at']=torch.full((batch_size,),time.monotonic(),device=device,dtype=torch.float64)
@@ -393,9 +447,11 @@ class RSSM(nn.Module):
         # With FiLM: action multiplicatively modulates z, then z feeds the GRU.
         # Without FiLM: original concatenation [z, action] feeds the GRU.
         if self.film is not None:
-            gru_input = self.gru_input_proj(self.film(action, prev_state["z"]))
+            gru_input = self._gru_in(self.film(action, self._z_in(prev_state, "observe")), prev_state, self.gru_input_proj,
+                                     "observe")
         else:
-            gru_input = self.gru_input_proj(torch.cat([prev_state["z"], action], dim=-1))
+            gru_input = self._gru_in(torch.cat([self._z_in(prev_state, "observe"), action], dim=-1), prev_state,
+                                     self.gru_input_proj, "observe")
         gru_input = self._ctx_in(gru_input, prev_state)          # FIX-5 (identity when off)
         h = self.gru_norm(self.gru(gru_input, prev_state["h"]))
         if self.experiment is not None:
@@ -422,6 +478,8 @@ class RSSM(nn.Module):
                 self.experiment.probe_h=h.detach()[:64]
 
         posterior_state = {"h": h, "z": posterior_z}
+        if self.feed_probs_mode is not None:                  # ASS-042 feed_probs (off: no key)
+            posterior_state["zp"] = self._probs_of(posterior_logits, posterior_z)
         self._ctx_next(h, prev_state, posterior_state)            # FIX-5 (nothing when off)
         if _observed_at is not None:
             posterior_state['_observed_at']=torch.full((len(action),),_observed_at,device=action.device,dtype=torch.float64)
@@ -483,18 +541,18 @@ class RSSM(nn.Module):
                        letting the world model use learned facts during dreaming.
         """
         if self.film is not None:
-            base_input = self.film(action, prev_state["z"])
+            base_input = self.film(action, self._z_in(prev_state, "imagine"))
         else:
-            base_input = torch.cat([prev_state["z"], action], dim=-1)
+            base_input = torch.cat([self._z_in(prev_state, "imagine"), action], dim=-1)
 
         if knowledge is not None:
             self._ensure_knowledge_proj(
                 knowledge.shape[-1], base_input.device
             )
             full_input = torch.cat([base_input, knowledge], dim=-1)
-            gru_input = self._knowledge_proj(full_input)
+            gru_input = self._gru_in(full_input, prev_state, self._knowledge_proj, "imagine")
         else:
-            gru_input = self.gru_input_proj(base_input)
+            gru_input = self._gru_in(base_input, prev_state, self.gru_input_proj, "imagine")
         gru_input = self._ctx_in(gru_input, prev_state)          # FIX-5 (identity when off)
 
         h = self.gru_norm(self.gru(gru_input, prev_state["h"]))
@@ -509,6 +567,8 @@ class RSSM(nn.Module):
             prior_z = self.categorical(prior_logits)
 
         result={"h": h, "z": prior_z}
+        if self.feed_probs_mode is not None:                  # ASS-042 feed_probs (off: no key)
+            result["zp"] = self._probs_of(prior_logits, prior_z)
         self._ctx_next(h, prev_state, result)                     # FIX-5 (nothing when off)
         if self.experiment is not None and self.experiment.name=="elapsed_time" and 'elapsed' in prev_state:
             result['elapsed']=prev_state['elapsed']  # explicitly planned equal-duration continuation
@@ -1685,6 +1745,9 @@ class WorldModel(nn.Module):
         plasticity_keep: Optional[dict] = None,
         # FIX-5 (world_model.context_infer): {"dim": 16, "rate": 0.2}; None = off
         context_infer: Optional[dict] = None,
+        # ASS-042 (world_model.feed_probs): the next h gets the categorical probabilities, "add" (as well as the sample) or
+        # "replace" (instead of it); "off" / False / None = off
+        feed_probs=False,
     ):
         super().__init__()
         # EVERY CONSTRUCTOR ARGUMENT, as given (2026-10-17, stage D). The
@@ -2043,6 +2106,10 @@ class WorldModel(nn.Module):
 
         if context_infer:                                   # FIX-5: built BEFORE the optimizer, so its weights train
             self.rssm.enable_context(int(context_infer.get("dim", 16)), float(context_infer.get("rate", 0.2)))
+        if feed_probs not in (None, False, "off"):          # ASS-042: built BEFORE the optimizer, so its weights train
+            if core != "rssm":
+                raise ValueError("world_model.feed_probs needs core: rssm")
+            self.rssm.enable_feed_probs("add" if feed_probs is True else str(feed_probs))
         # FIX-1 and FIX-3 (world_model.recon_balance, world_model.slow_teacher): attributes the loop sets; off here
         self.recon_balance = False
         self.slow_teacher = None
@@ -2440,6 +2507,7 @@ class WorldModel(nn.Module):
         if self.rssm.experiment is not None and self.rssm.experiment.name=='masked_observations':
             self.rssm.experiment._mask_run = None
         all_h, all_z = [], []
+        all_zp = []                                      # ASS-042 feed_probs (off: stays empty)
         all_prior_logits, all_posterior_logits = [], []
 
         for t in range(seq_len):
@@ -2460,6 +2528,8 @@ class WorldModel(nn.Module):
             state, info = self.rssm.observe_step(state, a_t, encoded[:, t])
             all_h.append(state["h"])
             all_z.append(state["z"])
+            if "zp" in state:                            # ASS-042 feed_probs (off: never present)
+                all_zp.append(state["zp"])
             all_prior_logits.append(info["prior_logits"])
             all_posterior_logits.append(info["posterior_logits"])
 
@@ -2470,6 +2540,8 @@ class WorldModel(nn.Module):
             "h": torch.stack(all_h, dim=1),
             "z": torch.stack(all_z, dim=1),
         }
+        if all_zp:                                       # ASS-042: dream starts sliced from these keep their probabilities
+            states["zp"] = torch.stack(all_zp, dim=1)
         infos = {
             "prior_logits": torch.stack(all_prior_logits, dim=1),
             "posterior_logits": torch.stack(all_posterior_logits, dim=1),

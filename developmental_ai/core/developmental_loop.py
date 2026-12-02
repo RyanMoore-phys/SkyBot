@@ -772,6 +772,7 @@ class DevelopmentalAI:
             plasticity_keep=(dict(wm_cfg.get("plasticity_keep") or {}) or None),
             # FIX-5: a learned context state; off unless world_model.context_infer.enabled
             context_infer=(dict(wm_cfg["context_infer"]) if (wm_cfg.get("context_infer") or {}).get("enabled") else None),
+            feed_probs=wm_cfg.get("feed_probs", "off"),     # ASS-042: off (default) | add | replace
         ).to(self.device)
         # FIX-1 / FIX-3 (default off): per-window reconstruction balance; a slow teacher (copied at its first loss, after any resume)
         self.world_model.recon_balance = bool(wm_cfg.get("recon_balance", False))
@@ -9961,6 +9962,8 @@ class DevelopmentalAI:
             t_idx = torch.randint(0, states["h"].shape[1], (n_roll,))
             start = {"h": states["h"][torch.arange(n_roll), t_idx],
                      "z": states["z"][torch.arange(n_roll), t_idx]}
+            if "zp" in states:                                       # ASS-042 feed_probs (off: never present)
+                start["zp"] = states["zp"][torch.arange(n_roll), t_idx]
 
         P = int(self.action_dim)
         kdim = int(b.get("kdim") or 0)
@@ -11609,6 +11612,8 @@ class DevelopmentalAI:
                     "h": states["h"][torch.arange(batch_size), t_idx],
                     "z": states["z"][torch.arange(batch_size), t_idx],
                 }
+                if "zp" in states:                                   # ASS-042 feed_probs (off: never present)
+                    starting_states["zp"] = states["zp"][torch.arange(batch_size), t_idx]
             self._dream_batches = int(getattr(self, "_dream_batches", 0)) + 1      # a counter only (every arm)
             if getattr(self, "_fail_dreams", None) is not None:          # GOV-030 AF-20 (default off: not reached)
                 starting_states = self._failure_dream_starts(starting_states, batch_size)
@@ -16917,6 +16922,9 @@ class DevelopmentalAI:
                           f"pool={_tot['pool']} drawn_over_asked="
                           f"{(_tot['drawn'] / _tot['asked']) if _tot['asked'] else 0.0:.3f} "
                           f"fraction={self._new_share[0]:.2f} window_rows={self._new_share[1]}")
+                _fps = getattr(getattr(self.world_model, "rssm", None), "feed_probs_stats", None)
+                if _fps is not None:                                   # ASS-042 feed_probs' effect counter, cumulative
+                    print("  wm/feed_probs: " + " ".join(f"{k}={v}" for k, v in _fps.items()))
                 if getattr(self, "_replay_mix", None) is not None:    # GOV-033 IMP-50's effect counter, cumulative
                     _rb = getattr(self, "replay_buffer", None)
                     _sts = [getattr(s, "new_share_stats", None)

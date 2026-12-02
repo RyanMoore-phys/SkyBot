@@ -652,6 +652,8 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             "pk_events": getattr(getattr(ai.world_model, "plasticity_keep", None), "events", None),
             "replay_mix": replay_mix, "cross_episode": bool(getattr(ai.world_model, "cross_episode", False)),
             "mix_bandit": (ai._replay_mix.stats() if getattr(ai, "_replay_mix", None) is not None else None),   # IMP-50
+            "feed_probs": (dict(ai.world_model.rssm.feed_probs_stats, mode=ai.world_model.rssm.feed_probs_mode)   # ASS-042
+                           if getattr(getattr(ai.world_model, "rssm", None), "feed_probs_mode", None) else None),
             # GOV-029 IP-2's leak counter, summed over streams (None when no reserve is set): `in_reserve` > 0 means training
             # drew the held-out window anyway (the sampler's "every start" fallback), which IMP-50's dry-run check refuses
             "heldout_reserve": _heldout_sum(ai),

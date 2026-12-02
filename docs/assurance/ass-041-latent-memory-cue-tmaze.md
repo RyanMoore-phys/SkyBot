@@ -253,3 +253,5 @@ d = 1..5 in any of the nine brains reads the cue above its floor; the untrained 
 - This is a finding about the RSSM at this scale, not about memory: h cannot remember what it never receives.
 - Not tested here, and not claimed: whether h would hold a one-frame cue that DID reach z; whether a longer budget would sharpen
   the posterior (16x did not, in 8 of 9).
+
+**Follow-up:** the screen this recommends is [ASS-042](ass-042-posterior-probabilities-screen.md) (owner 2026-12-01: "go ahead with the posterior-probabilities screen").
