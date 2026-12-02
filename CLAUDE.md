@@ -45,6 +45,13 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   posterior keeps it in its probabilities but too faintly to survive the categorical SAMPLE, so z and h read it at chance
   even on the VISIBLE maze in 8 of 9 brains (the 9th carries a visible cue from the 2nd frame, a one-frame cue not at all).
   Next work, if any, is the world model's objective (small, unpredictable cues), not the policy.
+- **Posterior-probabilities screen** (owner 2026-12-01: "go ahead with the posterior-probabilities screen";
+  [ASS-042](docs/assurance/ass-042-posterior-probabilities-screen.md)): `world_model.feed_probs` (`off` default | `add` |
+  `replace`), tree `fp_20261201_code`. **Read: P-F3 not met in either arm, futility stop as a screen**, but 1 of 3 seeds in
+  each arm learns the hidden maze (+0.78 `replace`, +0.71 `add`), the first runs ever to (0 of 18 before). `replace` puts
+  the cue in h in every brain (also untrained: by construction); `add` does not hold it to the junction. `add` seed 3
+  scores with no cue in h on the fixed-walk probe: likely writes it into h through its own actions (untested). Next, if
+  any: probe h along the agent's OWN trajectories (owner's call). Nothing in flight.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner

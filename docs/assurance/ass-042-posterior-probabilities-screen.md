@@ -1,6 +1,6 @@
 # Does the cue reach h if the GRU is given the posterior's probabilities? The feed_probs screen
 
-> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol, 2026-12-01; predictions written before any run · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-12-01: "go ahead with the posterior-probabilities screen". This answers the recommendation in [ASS-041](ass-041-latent-memory-cue-tmaze.md) section 8.2.
 
@@ -95,6 +95,46 @@ Each prediction is read per arm.
   - **Left as counted fallback:** the other imagine entry points (planning, prospection, anchored cycle, latent target, standby). The dry check prints `imagine_fallback` beside `imagine_fed`, so its share is read, not assumed.
   - **Out of scope (low):** a real-time standby handoff rewrites h and z but not `zp`. This wave is synchronous; recorded for any later real-time use.
 
+- **Dry run** (jobs 396-401, 4 segments, seed 1, kept and probed): `fp_check.py dry` FPDRY PASS.
+  - Peaks were 3.53 GB (`add`) and 3.54 GB (`replace`).
+  - Both modes: `observe_fed` 18,367 with 0 fallbacks; `imagine_fed` 11,094 with 1,230 fallbacks (10 % of imagine calls start from a state without `zp`, the counted entry points of section 5).
+  - Probes at 1,024 decisions:
+    - `add`: h at chance at every delay, on both the hidden and the visible maze. This is what contract C predicted for an untrained side input.
+    - `replace`: h reads the cue at 1.00 from d = 1 to d = 5 on the hidden maze, and untrained too. The one-frame cue now reaches h and stays there through the junction. The posterior logits also read it at 1.00 at every delay, since they are computed from h.
+- **Positive control** on `fp_20261201_code` (job 402): PASS, -125.57 -> +52.17, an exact repeat. So the switched-off path is unchanged on the GPU, and the ASS-041 section 8 runs stand as the control.
+- **Screen:** keep 403 (`add`) and 406 (`replace`); probes 404/413; visible probes 405/414.
+
 ## 6. Results
 
-(appended when read)
+### 6.1 Screen (2026-12-02; jobs 403-406, 413, 414)
+
+All 18 jobs ended `rc=0`; peaks 4.41-5.01 GB. Every probe passed its instrument checks.
+Scored with `fp_check.py score runs`. Last-tenth score; positive differences mean the arm beat the control (`_better`). The control is ASS-041 section 8's `hid_lat` (+0.16, 0.00, 0.00); the A/A spread is 0.082.
+
+| seed | `add` last (goal rate) | `add` - control | `replace` last (goal rate) | `replace` - control |
+|---|---|---|---|---|
+| 1 | -0.091 (0.24) | -0.251 | 0.000 (0.51) | -0.160 |
+| 2 | 0.000 (0.00) | 0.000 | **+0.782** (0.94) | **+0.782** |
+| 3 | **+0.707** (1.00) | **+0.707** | -0.068 (0.39) | -0.068 |
+
+- **P-F3 (the policy uses it): not met in either arm** (1 of 3 seeds each beyond the spread; the rule needs 2).
+- These are the first hidden-maze runs to learn the task. Before this screen, 0 of 9 runs passed +0.16 (ASS-041 section 8), and 0 of 9 at 4,096 decisions (ASS-041 section 6). Here, one seed in each arm ends above +0.7, with a goal rate of 0.94 to 1.00.
+  - That is 2 of 6 against 0 of 9. It is not a claim (the screen's rule is per arm), but it is not nothing.
+
+**Probes** (`h_acc` at the junction, d = 5, against its floor; the walk is the fixed 5-up path):
+- **`replace`:** P-F1 met (visible 0.998, 1.000, 1.000) and P-F2 met (hidden 0.998, 1.000, 1.000 against floors 0.54-0.58).
+  - The untrained reading is also 1.00 in all three: the deterministic path carries the cue by construction. h HOLDS it; whether the model LEARNED anything is not shown.
+  - So in every `replace` brain the cue sits in h at the junction. One seed in three uses it.
+- **`add`:** P-F1 not met (visible 0.48, 0.815, 0.98: 1 of 3 at 0.9) and P-F2 not met (hidden 0.48, 0.53, 0.55, all under their floors).
+  - Seed 2's h reads the cue at d = 1 (1.00) and loses it by d = 5. So training did amplify the side input in some brains, but not enough to hold the cue to the junction.
+
+**The open puzzle: `add` seed 3.** It scores +0.707 and reaches an end in every last-tenth episode, yet its h at the junction does not hold the cue on the fixed walk (0.545).
+- The `hybrid` policy reads only the current frame (its own CNN) and the latent [h, z], so its memory must pass through the latent.
+- Its last-tenth episodes take 9 to 20 steps (the shortest is 8). That fits a policy that writes the cue into h through its own actions (a cue-dependent detour or wall bump), which h integrates and a fixed-walk probe never sees.
+- Not tested; recorded as a hypothesis. It would also explain why `replace` seed 2 takes 14 to 24 steps.
+
+**Reading** (section 4's rules), per arm:
+- **`replace`:** P-F2 met and P-F3 not. The cue is in h and the policy mostly does not use it, so the next work is policy-side.
+- **`add`:** P-F1 not met. The side input is not reliably amplified.
+- Under the testing-economy rule, neither arm leans favourably (2 of 3 needed), so there are no seeds 4 and 5. Futility stop as a screen.
+- The two learning seeds are the most informative runs this program has, and they point at a measurement gap: h should be probed along the agent's OWN trajectories, not a fixed walk.
