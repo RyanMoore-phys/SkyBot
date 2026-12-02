@@ -53,6 +53,12 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm does not enforce `--mem`**
   (a cue run peaked at 4.97 GB under 4,300, job 337): size by measured peaks, which grow with run length (3.5 GB at
   1,024 decisions, 4.97 GB at 16,384), so three runs fit only when their peaks sum under 12,952 MB.
+- **Gaming mode can pause `main`** (homelab-infra ADR-0012, 2026-12-01): the owner lends `main`'s GPU to games from
+  Grafana's Gaming dashboard. It drains `main`, SUSPENDS its running Slurm jobs (requeues `gpubench`, and the newest job
+  while memory is short) and resumes them when play ends; it refuses while a campaign stage or `sw_*` job runs. A resumed
+  run can have one episode cut short (`step hung/failed` in its run.log, the 120 s step timeout firing on waking): read
+  such a seed's timing and repeatability with that in mind. Every job it touched: `sudo homelab-gaming status` and
+  `/var/log/homelab-gaming.log` on `main` (OPS-012 section 10).
 - **Firm November findings** (claims, gym): MEM-1 (new-data share) on CliffWalking; MEM-1b (cross-episode windows) on
   FrozenLake; a toured brain learns new games worse because of the old replay, not the weights (GOV-025, ASS-030).
 - **Deferred:** IMP-50 to IMP-53 (GOV-033) until the reward work is read; the 3-day continuous run (owner: leave it out of
