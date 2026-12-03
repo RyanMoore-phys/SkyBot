@@ -173,13 +173,13 @@ environment:
   # aside). TRUE ONLY SINCE 2026-10-03: until then stream 0's dwell term sat
   # inside the vision-scaffold block, and `llm.vision.enabled: false` below
   # meant stream 0 — the one PPO trains on — paid NO dwell cost while the
-  # scouts did (docs/foundation/BASELINE_AUDIT.md §3). It now runs on every
-  # waking step, scaffold or not; tests/_gui_farm_smoke.py contract D.
+  # scouts did (docs/foundation/fnd-003-baseline-audit.md §3). It now runs on every
+  # waking step, scaffold or not; tests/curiosity/_gui_farm_smoke.py contract D.
   #
   # This is the macro-6 lesson verbatim: "Removing the capability was the
   # blunt fix. The right fix was already in place... The agent is taught the
   # difference by the gradient instead of having the action taken away."
-  # tests/_gui_farm_smoke.py pins the invariant: no GUI-opening action may
+  # tests/curiosity/_gui_farm_smoke.py pins the invariant: no GUI-opening action may
   # be offered without the GUI-closing one.
   disable_macros: []
   # ---- LOG ECONOMICS (2026-08-03) --------------------------------------
@@ -323,7 +323,7 @@ sensors:
     # IT CANNOT REACH THE WORLD MODEL. SensorBus.read_policy does not visit
     # RED sensors — there is no filter to forget — and RED readings travel
     # in info["oracle"], a separate dict the replay buffer never carries.
-    # tests/_oracle_isolation_smoke.py asserts the barrier three ways.
+    # tests/perception/_oracle_isolation_smoke.py asserts the barrier three ways.
     #
     # Enabling it costs nothing the agent can spend: it buys drift
     # measurement for `dead_reckon` and, once a ray handler exists, depth
@@ -579,7 +579,7 @@ world_model:
   # THE CLAIM: depth is what your own movement reveals, and objectness is
   # what moves together when you move. A monocular agent that never learns
   # to predict how the scene sweeps past it has no reason to represent
-  # depth at all, and SkyBot never had one. See docs/PERSPECTIVE_LEARNING.md
+  # depth at all, and SkyBot never had one. See docs/research/res-002-perspective-learning.md
   # for the argument and the citations; world_model/rssm.py's FlowHead block
   # for the mechanism.
   #
@@ -977,6 +977,16 @@ world_model:
     # until then this keeps the number in `hard_max_gb` close to honest, and
     # this coupling is why block_transitions must be revisited whenever
     # hard_max_gb moves.
+    #
+    # ---- FIXED 2026-10-18: THE BUDGET NOW COUNTS EVERY BYTE --------------
+    # Found by the mock deploy on `main`: 8 Doom streams held 5.6 GB of
+    # replay under a "2.0 GB" budget (agent RSS 9.5 GB, 11.2 GB peak). Two
+    # gaps: the first block above, and the proprio column (5170 float32 =
+    # 30 % of a row) missing from every grow request. Both are counted now
+    # (replay_buffer.py MEMORY_BUDGET.charge / bytes_per_row), and N streams'
+    # first blocks are shrunk to fit the budget. `hard_max_gb` is the real
+    # ceiling: this legacy brain's replay drops from ~2.5-3.5 GB actual to
+    # 2.0. tests/world_model/_replay_budget_smoke.py.
     block_transitions: 5000
     # Grow at 85% full, not at 100%: the new block has to be in place BEFORE
     # the write position reaches the end, or transitions get overwritten in
@@ -1103,6 +1113,9 @@ curiosity:
   lp_sig_z: 2.33
   lp_rho_max: 0.9
   lp_visit_collapse: true
+  # IMP-21 (RES-015): detrend the LP significance test's noise estimate;
+  # off = byte-identical. tools/lp_gate_power.py, _lp_gate_power_smoke.
+  lp_detrend: false
 
   # ---- PERSPECTIVE FROM MOTION joins the DRIVE (2026-09-18) ------------
   # Weight of the world model's flow residual — how much of the change
@@ -2409,7 +2422,7 @@ llm:
     clip: 1.0
     interval: 25
 # ---- GENERAL INFRASTRUCTURE (2026-08-08) -----------------------------------
-# The domain-agnostic monitor stack (docs/GENERAL_INFRASTRUCTURE.md): gates
+# The domain-agnostic monitor stack (docs/architecture/arc-003-general-infrastructure.md): gates
 # with declared reopen budgets, proof-of-life heartbeats, the reward ledger +
 # farm detector, signal-informativeness monitoring, behaviour-drift alarms,
 # stuck escalation ending in structured HELP REQUESTS
@@ -2709,7 +2722,7 @@ skills_as_options:
   # is what a 20-42 tick dirt break IS. The sustained-attack barrier this
   # existed to vault is lower than the height the agent already clears.
   #
-  # tests/_no_scripted_skills_smoke.py FAILS if this list is ever non-empty.
+  # tests/policy/_no_scripted_skills_smoke.py FAILS if this list is ever non-empty.
   scripted_options: []
   # ---- SKILLS AS MEMORIES (2026-08-01) ----------------------------------
   # A skill used to mint ONCE, at its first unlock (when the policy could
@@ -2978,7 +2991,7 @@ goals:
   # reward spike could mint a skill). A spike must RECUR before it becomes a
   # goal/skill; without it the bank fills with junk goals (48/48 ungrounded
   # slots, 0/51 mastered, was the measured outcome). Enforced by
-  # tests/_repeatability_gate_smoke.py.
+  # tests/loop/_repeatability_gate_smoke.py.
   mint_min_repeats: 3
   mint_window_eps: 12
   mode: discovered
@@ -3068,7 +3081,7 @@ metrics:
 # / curiosity / replay stats, phase timing and health counters. Written at
 # the single metrics emission site with metrics_sink durability (fsync, seq
 # never rewinds, rotation). FILES ONLY: nothing here reaches reward, actions,
-# replay or training (tests/_learning_telemetry_smoke.py). Set enabled: false
+# replay or training (tests/infra/_learning_telemetry_smoke.py). Set enabled: false
 # to switch all of it off.
 telemetry:
   enabled: true
@@ -3100,7 +3113,7 @@ telemetry:
 # segment at most), so the effective cadence is max(this, one segment).
 # On demand: `touch runlogs/MEMCENSUS` (write "deep" into it for the slow gc
 # tensor pass). Read with tools/memory_report.py or
-# scripts/host_memory_report.sh. Remove memory_census_path to switch it off.
+# scripts/host_checks/host_memory_report.sh. Remove memory_census_path to switch it off.
 diagnostics:
   memory_census_every_s: 1800
   memory_census_path: runlogs/memory_census.jsonl
@@ -3139,7 +3152,7 @@ prospection:
 # executed action with its real dispatch/complete times, the world model's
 # one-step prediction logged BEFORE env.step, and how each episode ended.
 # It reads only and draws no random numbers, so it cannot change actions,
-# rewards, replay, normalisation or RNG (tests/_foundation_shadow_smoke.py C).
+# rewards, replay, normalisation or RNG (tests/foundation/_foundation_shadow_smoke.py C).
 # It never raises into the loop: an error or a budget overrun disables it for
 # the rest of the run with ONE warning; relaunch to re-enable.
 #   max_bytes          on-disk cap; oldest evidence is evicted first. 1 GiB on

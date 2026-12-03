@@ -4,7 +4,7 @@
 # Every action runs through scripts/host_exec.sh, which defaults to plain SSH
 # using the key already on the runner host. Set DEPLOY_TRANSPORT=tailscale in
 # the runner .env to switch to Tailscale SSH (needs a tailnet ACL rule —
-# optional, see docs/CI_SETUP.md).
+# optional, see docs/operations/ops-001-ci-setup.md).
 #
 #   status     read-only health report. Safe. Start here.
 #   connect    tailscale + socat bridge to the Paper server.
@@ -77,7 +77,7 @@ jobs:
         if: ${{ github.event.inputs.action == 'status' }}
         run: |
           # Patterns are SPLIT so this command line cannot match itself:
-          # `pgrep -f run_minecraft` matches the shell running the pgrep.
+          # `pgrep -f scripts/run` matches the shell running the pgrep.
           bash scripts/host_exec.sh '
             cd /workspace/devai 2>/dev/null || { echo "no /workspace/devai"; exit 0; }
             R="run_min""ecraft"; S="supervise""_skybot"
@@ -85,8 +85,19 @@ jobs:
             pgrep -f "$R[.]py" >/dev/null && echo "training LIVE (pid $(cat runlogs/skybot_run.pid 2>/dev/null))" || echo "training not running"
             echo "supervisor: $(pgrep -f "$S" | wc -l) proc"
             echo "STOP file:  $(test -f runlogs/STOP && echo PRESENT || echo absent)"
+            # WHICH GAMES (2026-10-18). A Doom-only universal brain needs no
+            # bridge and no java clients; the mock deploy showed this report
+            # printing "socat bridge DOWN" and "(want 2)" as if both had failed.
+            MC=1
+            if [ -f runlogs/games.enabled ]; then
+              sed "s/#.*//" runlogs/games.enabled | grep -qiw minecraft || MC=0
+              echo "games:      $(sed "s/#.*//" runlogs/games.enabled | tr -s " \n" " ")"
+            else
+              echo "games:      NONE (no runlogs/games.enabled; launch refuses until a game is enabled)"
+            fi
+            [ "$MC" = 1 ] && NEED="" || NEED=" (not needed: minecraft not enabled)"
             echo "== bridge =="
-            ss -tln 2>/dev/null | grep -q "127.0.0.1:25565" && echo "socat bridge UP" || echo "socat bridge DOWN"
+            ss -tln 2>/dev/null | grep -q "127.0.0.1:25565" && echo "socat bridge UP" || echo "socat bridge DOWN$NEED"
             pgrep -x tailscaled >/dev/null && echo "tailscaled up" || echo "tailscaled DOWN"
             echo "== gpu =="
             nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu --format=csv,noheader 2>/dev/null || echo "no nvidia-smi"
@@ -97,7 +108,7 @@ jobs:
             # whole diagnosis for "a client died and could not come back".
             free -m | awk "/^Mem:/{printf \"    RAM  %s used / %s total, %s avail\\n\",\$3,\$2,\$7} /^Swap:/{printf \"    SWAP %s / %s\\n\",\$3,\$2}"
             df -h /workspace/devai | tail -1 | awk "{printf \"    DISK %s used of %s (%s)\\n\",\$3,\$2,\$5}"
-            echo "    java clients: $(pgrep -cx java)  (want 2)"
+            echo "    java clients: $(pgrep -cx java)  (want $([ "$MC" = 1 ] && echo 2 || echo 0))"
             echo "== stream health =="
             # THE SILENT FAILURE: a stream whose rebuild is exhausted is
             # ZERO-FILLED and the run continues -- steps accumulate, the
@@ -121,13 +132,18 @@ jobs:
             # APOSTROPHES ANYWHERE IN THIS BODY: it is single-quoted at the
             # ssh boundary, and one apostrophe silently runs the REST of these
             # commands on the RUNNER instead of the training host (it did).
-            tail -12 runlogs/crashes.log 2>/dev/null | sed "s/^/    /" \
-              || echo "    (no crashes.log)"
+            # A pipeline exits with its LAST command, so `tail | sed || echo`
+            # never printed the fallback: an absent log showed as nothing.
+            if [ -s runlogs/crashes.log ]; then
+              tail -12 runlogs/crashes.log | sed "s/^/    /"
+            else
+              echo "    (no crashes.log: no abnormal exit recorded)"
+            fi
             echo "== was it the OOM killer =="
             # THE decisive test. 676 MB free with 1.3 GB of swap in use is a
             # box about to kill something; this says whether it already has.
-            sudo dmesg -T 2>/dev/null | grep -iE "out of memory|oom-kill|killed process" \
-              | tail -5 | sed "s/^/    /" || echo "    (dmesg unreadable or clean)"
+            OOM=$(sudo -n dmesg -T 2>/dev/null | grep -iE "out of memory|oom-kill|killed process" | tail -5)
+            [ -n "$OOM" ] && echo "$OOM" | sed "s/^/    /" || echo "    (none in dmesg, or dmesg unreadable)"
             echo "== top RSS consumers =="
             ps -eo rss,comm --sort=-rss | head -8 \
               | awk "NR==1{next}{printf \"    %8.1f MB  %s\\n\", \$1/1024, \$2}"
@@ -140,8 +156,10 @@ jobs:
             # which made a loop look identical to an idle box.
             echo "== supervisor (last 25) =="
             tail -25 runlogs/supervisor.log 2>/dev/null || echo "no supervisor log"
-            echo "== restart count =="
-            grep -ciE "launch|restart|relaunch" runlogs/supervisor.log 2>/dev/null || echo 0
+            # Launches by THIS supervisor session (one per `launching` line).
+            # The old pattern also matched the LAUNCHED line: 2 per launch.
+            echo "== launches this supervisor session =="
+            grep -c "^\[supervisor\] launching" runlogs/supervisor.log 2>/dev/null || true
             echo "== python/java tracebacks seen =="
             grep -iE "Traceback|Error|Exception|FAILED" runlogs/supervisor.log 2>/dev/null | tail -8 || echo "none"'
 
@@ -223,12 +241,12 @@ jobs:
             [ -w /workspace/devai ] || { echo "NOT WRITABLE by $(whoami)"; exit 1; }
             df -h /workspace/devai | tail -1'
           rsync -rlptz -e "$SSH" \
-            developmental_ai configs scripts tests tools experiments run_minecraft.py requirements.txt \
+            developmental_ai configs scripts tests tools experiments requirements.txt \
             "${MAIN_USER:-root}@$MAIN_HOST:/workspace/devai/"
           # TS_AUTHKEY (optional, runner .env) lets stage 1c join the tailnet
           # non-interactively so the training host comes out already reachable.
           $SSH "${MAIN_USER:-root}@$MAIN_HOST" "cd /workspace/devai && TS_AUTHKEY='${TS_AUTHKEY:-}' \
-            nohup bash scripts/provision_host.sh > runlogs/provision.log 2>&1 < /dev/null &
+            nohup bash scripts/provisioning/provision_host.sh > runlogs/provision.log 2>&1 < /dev/null &
             echo started"
           echo "provisioning started; polling stage markers"
           for i in $(seq 1 110); do

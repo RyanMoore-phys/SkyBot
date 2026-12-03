@@ -1,0 +1,14 @@
+{
+  "run_id": "canary-one",
+  "image": "example.invalid/skybot-platform@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "commit": "0000000000000000000000000000000000000000",
+  "config_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "seed": 0,
+  "environment": "canary",
+  "priority": "normal",
+  "mode": "finite",
+  "steps": 1,
+  "segment_seconds": 1,
+  "brain": "canary-one",
+  "world": null
+}

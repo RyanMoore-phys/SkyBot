@@ -6,7 +6,7 @@
 #     -> starts tailscaled in USERSPACE mode and prints an approval URL.
 #        Open it in a browser signed into YOUR tailnet, approve "devai-training host",
 #        then (recommended) tag it tag:devai in the admin console so the ACL
-#        cages it to only the game port. See docs/SERVER_CONNECTION.md.
+#        cages it to only the game port. See docs/operations/ops-002-game-server.md.
 #
 #   Phase 1, NON-INTERACTIVE (CI):
 #        bash scripts/connect_server.sh login --authkey tskey-auth-...
@@ -136,7 +136,7 @@ case "${1:-}" in
     sleep 2
     ss -tln 2>/dev/null | grep -q "127.0.0.1:25565" || { echo "bridge FAILED"; cat runlogs/socat_mc.log; exit 1; }
     echo "bridge up ($MODE): 127.0.0.1:25565 -> $IP:25565"
-    if timeout 12 python3 scripts/mc_ping.py 127.0.0.1 25565 754 2>/dev/null | grep -E "version|players"; then
+    if timeout 12 python3 scripts/game_server/mc_ping.py 127.0.0.1 25565 754 2>/dev/null | grep -E "version|players"; then
       echo "SERVER REACHABLE — ready. Launch: bash scripts/launch_skybot.sh 1000000"
     else
       echo "WARN: bridge up but server did not answer the MC ping."

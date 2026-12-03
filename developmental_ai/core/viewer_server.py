@@ -194,6 +194,7 @@ def _make_handler(srv):
         def log_message(self, *a): pass
 
         def do_GET(self):
+            srv._last_request = time.time()       # someone is watching
             if self.path.startswith("/cmd"):
                 srv.command(self.path.split("c=")[-1] if "c=" in self.path else "")
                 self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); return
@@ -246,6 +247,19 @@ class ViewerServer:
         self._errs = deque(maxlen=80)          # recent 1-step prediction errors
         self.paused = False
         self._n, self._last, self._fps = 0, time.time(), 0.0
+        # ---- COMPOSE AT A DISPLAY RATE, NOT THE STEP RATE (2026-10-17) -----
+        # Profiled on the real Doom loop: the viewer was 9 % of every acting
+        # step — the whole panel (24 font renders), a JPEG and a JSON dump per
+        # step, whether or not anyone had the page open. A screen needs ~10
+        # frames a second; nobody watching needs one every couple of seconds
+        # (so the first page load is still fresh). Game playback (/game) is
+        # separate and unaffected: it is fed frame by frame on its own thread.
+        self.max_hz_watched = 10.0
+        self.idle_interval_s = 2.0
+        self.watch_timeout_s = 10.0
+        self._last_compose = 0.0
+        self._last_request = 0.0
+        self.composes = 0
         # ---- GAME PLAYBACK (2026-10-11) -----------------------------------
         # The training loop is synchronous: the game only advances when the
         # agent steps, and it used to hand this server ONE frame per step,
@@ -419,11 +433,17 @@ class ViewerServer:
         self._decision_times.append(now)
         if now - self._last >= 1.0:
             self._fps = self._n / (now - self._last); self._n = 0; self._last = now
-        recon_img, err = None, None
+        err = recon.get("err") if recon else None
+        if err is not None:
+            self._errs.append(float(err))          # the error history stays complete
+        watched = now - self._last_request < self.watch_timeout_s
+        interval = (1.0 / self.max_hz_watched) if watched else self.idle_interval_s
+        if now - self._last_compose < interval:
+            return
+        self._last_compose = now
+        self.composes += 1
+        recon_img = None
         if recon:
-            err = recon.get("err")
-            if err is not None:
-                self._errs.append(float(err))
             recon_img = render_recon(recon.get("env_name", ""),
                                      recon.get("real", []), recon.get("pred", []))
         img = compose(env_rgb, title, lines, self.paused, self._fps, z, ret_hist,

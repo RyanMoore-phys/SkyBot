@@ -1,6 +1,6 @@
 """SkyBot's controller and the brain contract every game must satisfy.
 
-Born 2026-10-11 (docs/UNIVERSAL_GAMES.md §3). ONE brain plays every game at
+Born 2026-10-11 (docs/architecture/arc-004-universal-games.md §3). ONE brain plays every game at
 once, as concurrent streams. The loop sizes that brain from stream 0
 (obs_dim, action_dim, PROPRIO_DIM, sensor layout), so every stream must
 present the identical shape. This module is where that is enforced:
@@ -69,7 +69,7 @@ class UniversalControllerWrapper(gym.Wrapper):
                 f"universal controller: {game} needs {self.native_n} actions "
                 f"but the brain has {self.action_slots} slots. Raising "
                 f"universal.action_slots changes the brain's shapes — decide "
-                f"that deliberately (docs/UNIVERSAL_GAMES.md §3.1).")
+                f"that deliberately (docs/architecture/arc-004-universal-games.md §3.1).")
         want = (int(channels) * int(image_size) * int(image_size),)
         got = tuple(int(x) for x in env.observation_space.shape)
         if int(np.prod(got)) != want[0]:

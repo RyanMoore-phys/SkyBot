@@ -1,5 +1,5 @@
-# Sync code to the training host. Runs automatically after `ci` succeeds, and can be run
-# by hand at any time from any branch.
+# Sync code to the training host. MANUAL ONLY since 2026-10-28 (it used to run after `ci` succeeded);
+# run by hand at any time from any branch.
 #
 # NO BRANCH PROTECTION IS ASSUMED (2026-09-02). This is a single-maintainer
 # private repo; requiring review-before-merge would be ceremony with nobody to
@@ -14,7 +14,7 @@
 # the maintainer's own machine: it already holds ~/.ssh/skybot_ed25519 and can
 # reach the host's public endpoint, so nothing extra needs configuring. Set
 # DEPLOY_TRANSPORT=tailscale in the runner's .env to switch — that path needs a
-# tailnet ACL rule (docs/CI_SETUP.md) and is strictly optional.
+# tailnet ACL rule (docs/operations/ops-001-ci-setup.md) and is strictly optional.
 #
 # SAFETY PRECONDITION: a self-hosted runner must only ever serve a PRIVATE
 # repo. On a public repo any fork could open a PR and run arbitrary code as
@@ -34,10 +34,9 @@ run-name: >-
                 github.event.workflow_run.head_sha) }}
 
 on:
-  workflow_run:
-    workflows: ["ci"]
-    types: [completed]
-    # No `branches:` filter — deploy follows whatever branch you work on.
+  # AUTOMATIC DEPLOY OFF (owner, 2026-10-28): the `workflow_run` trigger (after `ci` succeeds) is removed
+  # while many untested changes are pushed for the record. Deploy is by hand only (Actions -> deploy -> Run workflow).
+  # To restore it, add back:  workflow_run: {workflows: ["ci"], types: [completed]}
   workflow_dispatch:
     inputs:
       launch:
@@ -103,7 +102,7 @@ jobs:
             # If this HANGS rather than fails, the tailnet ACL ssh rule is
             # action "check" (interactive re-auth) instead of "accept".
             tailscale ssh "${MAIN_USER:-root}@${MAIN_HOST}" 'echo "training host: $(hostname)"' \
-              || { echo "::error::Tailscale SSH to the training host (MAIN_HOST) failed — see docs/CI_SETUP.md"; exit 1; }
+              || { echo "::error::Tailscale SSH to the training host (MAIN_HOST) failed — see docs/operations/ops-001-ci-setup.md"; exit 1; }
           else
             : "${MAIN_HOST:?MAIN_HOST not set in the runner .env (training-host IP for ssh transport)}"
             : "${MAIN_SSH_PORT:?MAIN_SSH_PORT not set in the runner .env}"

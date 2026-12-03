@@ -1,0 +1,6 @@
+WARNING:developmental_ai.knowledge_graph.graph_embeddings:PyKEEN not available (ModuleNotFoundError). Using fallback embeddings.
+WARNING:developmental_ai.knowledge_graph.graph_embeddings:PyTorch Geometric not installed. GNN features disabled.
+WARNING:developmental_ai.llm.llm_module:Ollama SDK not installed. LLM features disabled. pip install ollama
+WARNING:developmental_ai.foundation.runtime.shadow:foundation.shadow DISABLED for the rest of this run: one step cost 2102.8 ms > max_ms_single_step 2000.0. The live learner is unaffected (shadow only reads). To re-enable, fix the cause and relaunch with foundation.shadow.enabled: true.
+WARNING:developmental_ai.core.developmental_loop:world model: acting on an inference copy; the trainer publishes every 4 gradient steps
+WARNING:developmental_ai.core.developmental_loop:async WM trainer started (acting-while-learning)

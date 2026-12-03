@@ -1,0 +1,19 @@
+{
+  "revision": "7c",
+  "activated_utc": "2026-11-05T08:43:17Z",
+  "driver": "driver_port_20261104c",
+  "previous_override_kept_as": "port_20261104b_previous_driver.conf",
+  "previous_active_driver": "driver_port_20261104",
+  "snapshot": "port_20261104_code_v3",
+  "snapshot_parent": "port_20261104_code_v2",
+  "manifest": "9eddff0834671af70c4560d0cd964d0f67dd6b8b070b68f446703632caff23b7",
+  "files": 1018,
+  "apple_files": 0,
+  "differs_from_parent": ["tools/portability_report.py", "tools/portability_program.py", "tests/environments/_portability_report_smoke.py"],
+  "reattached": {"stage": "pol_20261102_bench_floor", "pid": 2091950, "attempt": 1},
+  "new_pending": {"port_20261104_tests_v3": 0.01, "port_20261104_rereport_v1": 0.01, "port_20261104_tests_v2": 0.15,
+                  "port_20261104_replicate_v2": 8.6, "port_20261104_forget_v2": 3.9, "port_20261104_report_v2": 0.02},
+  "board_readback_utc": "2026-11-05T08:43:49Z",
+  "records": ["docs/assurance/ass-013-unattended-test-campaign.md section 19", "docs/assurance/ass-029-brain-portability-across-environments.md Result 4",
+              "docs/assurance/ass-030-lifelong-memory-protocol.md Result 2"]
+}

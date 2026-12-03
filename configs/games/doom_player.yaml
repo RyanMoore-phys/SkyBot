@@ -1,6 +1,6 @@
 # Doom through the PLAYER ADAPTER — the real Chocolate Doom engine, played
 # through a screen, speakers, keyboard and mouse like a person
-# (docs/UNIVERSAL_GAMES.md §11). Stage P1: the first game proven on the
+# (docs/architecture/arc-004-universal-games.md §11). Stage P1: the first game proven on the
 # universal adapter, with the ViZDoom stream (configs/games/doom.yaml) as the
 # known-good baseline to compare frame rate, latency and sound against.
 #

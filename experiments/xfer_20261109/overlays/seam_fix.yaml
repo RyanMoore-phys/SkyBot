@@ -1,0 +1,7 @@
+# GOV-028 section 4 (owner, 2026-11-09: "find a way to fix the replay skipping"), Amendment 3 to GOV-025 sections 17 and 18:
+# against seam_base, the ONE difference is the replay fix: the write-seam margin 256 instead of 4096 (rows already written can
+# never be reached by later writes; 256 rows, about 1.4 minutes with the scan's own 96, stay out of training as a measurement
+# reserve so `fresh=` stays held out, GOV-028 section 8 R-2) plus the tail guard (the side the writes DO reach).
+world_model:
+  replay_seam_margin: 256
+  replay_tail_guard: true

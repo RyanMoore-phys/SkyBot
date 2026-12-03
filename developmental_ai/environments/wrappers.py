@@ -554,7 +554,7 @@ def make_env(
         wrapped = DevelopmentalEnvWrapper(env, normalize_obs=False)
         return wrapped, curriculum_wrapper
 
-    # UNIVERSAL BRAIN (2026-10-11, docs/UNIVERSAL_GAMES.md). `universal` is
+    # UNIVERSAL BRAIN (2026-10-11, docs/architecture/arc-004-universal-games.md). `universal` is
     # the run's universal: block; when present, the stream's adapter is
     # wrapped in SkyBot's fixed-width controller, which also refuses to start
     # unless the observation is the brain's canonical shape. None = every
@@ -568,7 +568,7 @@ def make_env(
             env, action_slots=int(universal["action_slots"]),
             image_size=image_size, channels=1 if grayscale else 3, game=game)
 
-    # THE PLAYER ADAPTER (docs/UNIVERSAL_GAMES.md §11): ANY game, unmodified,
+    # THE PLAYER ADAPTER (docs/architecture/arc-004-universal-games.md §11): ANY game, unmodified,
     # through a screen, speakers, keyboard and mouse. Universal-brain only.
     if env_name.startswith("Player") or (game_cfg or {}).get("backend") == "player":
         if not (universal and universal.get("enabled")):
@@ -579,6 +579,29 @@ def make_env(
                             sensors_cfg=sensors_cfg, stream_index=stream_index,
                             seed=seed, action_slots=int(universal["action_slots"]))
         env = _universal_wrap(env, (game_cfg or {}).get("name", "player"))
+        curriculum_wrapper = None
+        if curriculum:
+            curriculum_wrapper = CurriculumWrapper(env)
+            env = curriculum_wrapper
+        wrapped = DevelopmentalEnvWrapper(env, normalize_obs=False)
+        return wrapped, curriculum_wrapper
+
+    # PLUGIN GAMES (WP-16, ARC-005): a game that names its own adapter class in
+    # its YAML (`backend: plugin`, `adapter: "pkg.module:Class"`) is added by
+    # files only; this is the one generic hook, nothing game-specific here.
+    # Off unless a game's YAML asks for it.
+    if (game_cfg or {}).get("backend") == "plugin":
+        if not (universal and universal.get("enabled")):
+            raise ValueError("plugin games run only on the universal brain")
+        import importlib
+        _mod, _, _cls = str(game_cfg.get("adapter", "")).partition(":")
+        if not _mod or not _cls:
+            raise ValueError("backend plugin needs adapter: 'pkg.module:Class'")
+        env = getattr(importlib.import_module(_mod), _cls)(
+            game=game_cfg, image_size=image_size, sensors_cfg=sensors_cfg,
+            stream_index=stream_index, seed=seed,
+            action_slots=int(universal["action_slots"]))
+        env = _universal_wrap(env, game_cfg.get("name", "plugin"))
         curriculum_wrapper = None
         if curriculum:
             curriculum_wrapper = CurriculumWrapper(env)

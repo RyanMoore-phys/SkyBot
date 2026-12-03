@@ -1,4 +1,4 @@
-"""Profile before porting (plan Stage 12 item 4; NATIVE_RUNTIME.md).
+"""Profile before porting (plan Stage 12 item 4; fnd-007-native-runtime.md).
 
 profile_callable(fn, iterations, top) runs `fn` under cProfile and returns
     hotspots    the top functions by OWN time (tottime), with call counts

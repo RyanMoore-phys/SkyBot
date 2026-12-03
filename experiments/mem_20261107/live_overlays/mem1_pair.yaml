@@ -1,0 +1,9 @@
+# GOV-025 section 15, Amendment 1 (owner, 2026-11-08: "Do all of them"): the pair arm of the live MEM-1 A/B. Against the shared
+# control (configs/universal.yaml unchanged): MEM-1 exactly as mem1_nds50, plus MEM-1b (windows across episode ends, the state
+# reset at each start; GOV-025 section 16 made the harness claim).
+world_model:
+  new_data_share:
+    enabled: true
+    fraction: 0.5
+    window_rows: 8192
+  cross_episode_windows: true

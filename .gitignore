@@ -31,7 +31,7 @@ Thumbs.db
 # history rewrite, and the cost of these nine lines is nothing.
 #
 # The CI runner's secrets live OUTSIDE the repo on purpose — in the self-hosted
-# runner's own .env, never in a tracked file. See docs/CI_SETUP.md.
+# runner's own .env, never in a tracked file. See docs/operations/ops-001-ci-setup.md.
 .env
 .env.*
 *.pem
@@ -97,7 +97,7 @@ outputs/
 # The repo is PUBLIC. Game files never enter it. Everything lives under
 # roms/<game>/, populated by scripts/fetch_roms.sh (free games) or by hand
 # (your own dumps of commercial games); only roms/README.md is tracked.
-# Guarded by tests/_no_secrets_smoke.py (contract C), so a later edit that
+# Guarded by tests/ops/_no_secrets_smoke.py (contract C), so a later edit that
 # re-includes a ROM fails CI instead of publishing it.
 /roms/*
 !/roms/README.md
@@ -111,7 +111,7 @@ outputs/
 *.[nN][eE][sS]
 *.[sS][fF][cC]
 *.[sS][mM][cC]
-# The universal brain (docs/UNIVERSAL_GAMES.md). Anchored: a slash-less
+# The universal brain (docs/architecture/arc-004-universal-games.md). Anchored: a slash-less
 # pattern matches at every depth (see the skill_bank note above). Holds the
 # emulator save-state ring too (brain_universal/snapshots/), so no generic
 # save-state extension needs ignoring repo-wide.

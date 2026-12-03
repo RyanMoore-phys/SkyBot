@@ -1,0 +1,52 @@
+{
+ "revision": 17,
+ "program": "GOV-025 section 15, the live A/B of MEM-1",
+ "owner_instruction": [
+  "Queue a live A/B of MEM-1 on main",
+  "2"
+ ],
+ "activated_utc": "2026-11-08T18:17:25Z",
+ "snapshot": "mem_20261108b_code",
+ "manifest": "557acfeec60b62e415d14fe0ce56e593cc0700646ff4bf9c02bb676fa13709f9",
+ "parent": "mem_20261108_code",
+ "driver": "driver_mem_20261108b",
+ "previous_override": "mem_v4_previous_driver.conf",
+ "stages": [
+  "mem_20261108b_tests",
+  "mem_20261108b_live_dryrun",
+  "mem_20261108b_live_dryrun_check",
+  "mem_20261108b_live",
+  "mem_20261108b_live_report"
+ ],
+ "after_stage": "pol_20261102_pain",
+ "arms": {
+  "mem1_base": "-",
+  "mem1_nds50": "experiments/mem_20261107/live_overlays/mem1_nds50.yaml",
+  "mem1_base_aa": "-"
+ },
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "minutes_per_seed": 60,
+ "source_frac": 0.5,
+ "est_hours": {
+  "live": 16.5,
+  "dryrun": 0.45
+ },
+ "plan_check": {
+  "stages_before": 257,
+  "stages_after": 262,
+  "missing": [],
+  "order_kept": true,
+  "states_unchanged": true
+ },
+ "preflight_main": "7 of 7 suites ALL PASS",
+ "records": [
+  "GOV-025 section 15",
+  "ASS-013 section 27"
+ ]
+}

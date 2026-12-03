@@ -1,0 +1,6 @@
+08:47:46 START 9 jobs base={'PORT_SEG': '128', 'PORT_SEGS': '2', 'PORT_TRAIN_ITERS': '16'} par=9
+08:56:29 portable/tourgrow_s2 gpu rc=1 523s
+08:56:37 portable/tour_s2 gpu rc=1 531s
+08:56:49 portable/transfer_acrobot_s1 gpu rc=0 543s
+08:56:55 default/tourgrow_s2 gpu rc=1 549s
+08:57:54 portable/transfer_frozenlake_s1 gpu rc=0 607s

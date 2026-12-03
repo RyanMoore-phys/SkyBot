@@ -1,6 +1,6 @@
 """Unit cases for the sensor bus and every registered sensor.
 
-CONTRACTS vs UNITS. tests/_sensor_bus_smoke.py argues the DESIGN — that RED
+CONTRACTS vs UNITS. tests/perception/_sensor_bus_smoke.py argues the DESIGN — that RED
 cannot reach the policy, that a native crop recovers what downsampling
 destroys. This file checks the PARTS: every sensor's width, range, neutral
 value, and behaviour on the malformed inputs a live client actually produces
@@ -293,6 +293,31 @@ def dead_reckoner_respects_the_convention_it_was_given():
     close(mc.z, 1.0, 1e-9, "minecraft yaw 0 walks +z")
     close(st.x, 1.0, 1e-9, "standard yaw 0 walks +x")
     assert abs(mc.x) < 1e-9 and abs(st.z) < 1e-9
+
+
+@case
+def body_components_round_trip_through_dead_reckoning():
+    # 2026-10-17: the adapters' lateral was LEFT-positive while DeadReckoner
+    # integrates RIGHT-positive; every test above moved straight ahead
+    # (lat = 0), so the sign was never exercised. Any displacement, at any
+    # heading, projected and then integrated must come back unchanged.
+    import random
+    from developmental_ai.sensors import DeadReckoner
+    from developmental_ai.sensors.heading import body_components
+    rnd = random.Random(0)
+    for conv in ("minecraft", "standard"):
+        for _ in range(200):
+            dx, dz = rnd.uniform(-2, 2), rnd.uniform(-2, 2)
+            yaw = rnd.uniform(-180, 180)
+            f, l = body_components(dx, dz, yaw, conv)
+            dr = DeadReckoner(conv)
+            dr.step(f, l, yaw)
+            close(dr.x, dx, 1e-9, f"{conv}: x round trip at yaw {yaw:.0f}")
+            close(dr.z, dz, 1e-9, f"{conv}: z round trip at yaw {yaw:.0f}")
+    # and the sign the occupancy map relies on: facing south (+z) in
+    # Minecraft, the body's right is WEST (-x), so moving -x is +right
+    f, l = body_components(-1.0, 0.0, 0.0, "minecraft")
+    close(l, 1.0, 1e-9, "minecraft: facing +z, a step to -x is a step RIGHT")
 
 
 @case

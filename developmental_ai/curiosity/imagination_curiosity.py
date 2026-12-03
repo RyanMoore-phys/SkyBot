@@ -41,6 +41,7 @@ and the agent can learn to hallucinate its own reward.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections import deque
 from typing import Dict, Optional, Tuple
@@ -70,7 +71,32 @@ class ImaginationCuriosity:
         past_states: int = 32,       # ring buffer of remembered latents
         baseline_every: int = 10,    # recompute the baseline every N probes
         baseline_samples: int = 4,   # past states imagined per recompute
+        # WP-36 (GOV-021, RES-012 FIX-02, FIX-03). sampling: how z is drawn in these rollouts; "default" is today's eval-mode argmax, so the K
+        # rollouts differ only through the policy's sampled actions and "disagreement" is U_action, not uncertainty. report_uncertainty: also
+        # measure U_outcome, the spread under ONE fixed action sequence with sampled latents. bonus_source: which of the two pays.
+        sampling: str = "default",
+        report_uncertainty: bool = False,
+        bonus_source: str = "action",
+        # RF-0 AU-02 (ASS-037 section 2.4; reward_fixes.imagination_outcome, default off = "action" = unchanged). The WP-36
+        # outcome source alone is NOT adequate: the past-state baseline below is still U_action (the policy's indecision at
+        # remembered states, argmax latents), so with bonus_source "outcome" the bonus compared model uncertainty HERE with
+        # the policy's indecision THERE -- (U_outcome - U_action_past) / U_action_past -- and a policy that sharpens drives
+        # the baseline to 0 and the bonus to its clip whatever the model knows. "match" measures the baseline with the same
+        # source as the bonus (U_outcome at remembered states: their own first rollout's actions replayed K times with
+        # sampled latents), so the comparison is uncertainty against uncertainty and no longer reads the policy.
+        baseline_source: str = "action",
     ):
+        if bonus_source not in ("action", "outcome"):
+            raise ValueError("imagination_curiosity.bonus_source must be action|outcome")
+        if baseline_source not in ("action", "match"):
+            raise ValueError("imagination_curiosity.baseline_source must be action|match")
+        self.baseline_source = baseline_source
+        # effect counter (RF-0): probes, and the summed U_outcome (paid) and U_action (what the old source would have read)
+        self.rf_stats = {"probes": 0, "sum_outcome": 0.0, "sum_action": 0.0, "baselines_matched": 0}
+        self.sampling = str(sampling)
+        self.report_uncertainty = bool(report_uncertainty) or bonus_source == "outcome"
+        self.bonus_source = bonus_source
+        self.last_uncertainty: Dict[str, float] = {}
         self.enabled = bool(enabled)
         self.every = max(1, int(every))
         self.rollouts = max(2, int(rollouts))     # need >=2 to disagree
@@ -115,6 +141,11 @@ class ImaginationCuriosity:
             "disagreement": 0.0, "imagined": 0.0,
             "boredom": 0.0, "bonus": 0.0}
         self._probes = 0
+        # RES-015 IMP-42: this probe's uncertainty against the usual one, UNCLIPPED (dis_raw / baseline), for the explore drive only; None
+        # when there was no probe or no baseline yet. The bonus clips the same ratio to [0, 1], so an 8x surprise reads like a 2x one, and
+        # before the baseline it is raw / running max, crowded under the cap; read by the drive, it fired on 0 of about 1,000 probes
+        # (nov_dryrun_v4, ASS-013 section 18).
+        self.last_surprise: Optional[float] = None
 
     # ---- helpers ---------------------------------------------------------
     def wants_step(self, step: int) -> bool:
@@ -128,13 +159,15 @@ class ImaginationCuriosity:
         """Halflife decay — the daydream bonus must shrink over a life."""
         return float(0.5 ** (timestep / self.imagined_reward_halflife))
 
-    def _imagine(self, world_model, rssm_state, policy_fn, knowledge):
+    def _imagine(self, world_model, rssm_state, policy_fn, knowledge, sampling=None):
         """K rollouts from ONE state. train() is restored even on failure."""
         K = self.rollouts
         was_training = world_model.training
         world_model.eval()
         try:
-            with torch.no_grad():
+            rssm = getattr(world_model, "rssm", None)
+            scope = rssm.sampling(sampling or self.sampling) if hasattr(rssm, "sampling") else contextlib.nullcontext()
+            with torch.no_grad(), scope:
                 s0 = {k: rssm_state[k][0:1].detach().clone().repeat(K, 1)
                       for k in ("h", "z")}
                 kn = (knowledge.unsqueeze(0).expand(K, -1)
@@ -145,6 +178,37 @@ class ImaginationCuriosity:
                     knowledge=kn)
         finally:
             world_model.train(was_training)
+
+    def _measure_uncertainty(self, world_model, rssm_state, policy_fn, knowledge, imagined) -> Dict[str, float]:
+        """WP-36. U_action = today's spread; U_outcome = spread under the FIRST rollout's actions, replayed K times with sampled latents;
+        U_mode = the same replay taking the argmax, which must read 0 (the falsifier that the actions are really shared)."""
+        K = self.rollouts
+        acts = imagined["actions"][0:1].detach()                       # (1, H, A)
+        step = {"t": 0}
+
+        def replay(_lat):
+            a = acts[:, min(step["t"], acts.shape[1] - 1)].expand(K, -1)
+            step["t"] += 1
+            return a
+        out = {"U_action": self._spread(imagined)}
+        out["U_outcome"] = self._spread(self._imagine(world_model, rssm_state, replay, knowledge, sampling="stochastic"))
+        step["t"] = 0
+        out["U_mode"] = self._spread(self._imagine(world_model, rssm_state, replay, knowledge, sampling="mode"))
+        return out
+
+    def _u_outcome(self, world_model, rssm_state, policy_fn, knowledge) -> float:
+        """RF-0 AU-02: U_outcome at `rssm_state` -- the spread of K rollouts that share ONE action sequence (the first of a
+        policy rollout from that state) and differ only in the sampled latents. The same quantity _measure_uncertainty pays."""
+        imagined = self._imagine(world_model, rssm_state, policy_fn, knowledge)
+        K = self.rollouts
+        acts = imagined["actions"][0:1].detach()
+        step = {"t": 0}
+
+        def replay(_lat):
+            a = acts[:, min(step["t"], acts.shape[1] - 1)].expand(K, -1)
+            step["t"] += 1
+            return a
+        return self._spread(self._imagine(world_model, rssm_state, replay, knowledge, sampling="stochastic"))
 
     @staticmethod
     def _spread(imagined) -> float:
@@ -193,9 +257,14 @@ class ImaginationCuriosity:
             # are the most likely to be the very place we are comparing
             # against, which would drive the baseline toward `here`.
             idx = np.linspace(0, len(self._past) - 1, n).astype(int)
-            vals = [self._spread(self._imagine(world_model, self._past[i],
-                                               policy_fn, knowledge))
-                    for i in idx]
+            if self.baseline_source == "match" and self.bonus_source == "outcome":
+                # RF-0 AU-02: the baseline in the bonus's own units (see __init__)
+                vals = [self._u_outcome(world_model, self._past[i], policy_fn, knowledge) for i in idx]
+                self.rf_stats["baselines_matched"] += 1
+            else:
+                vals = [self._spread(self._imagine(world_model, self._past[i],
+                                                   policy_fn, knowledge))
+                        for i in idx]
             if vals:
                 self._dis_baseline = float(np.mean(vals))
         except Exception:
@@ -210,6 +279,7 @@ class ImaginationCuriosity:
         untrained, bored=0, or on any failure (never breaks a run)."""
         if not self.enabled:
             return 0.0
+        self.last_surprise = None
         boredom = self._boredom(global_lp)
         if boredom <= 0.0:
             self._last.update(boredom=0.0, bonus=0.0)
@@ -218,6 +288,14 @@ class ImaginationCuriosity:
             imagined = self._imagine(world_model, rssm_state, policy_fn,
                                      knowledge)
             dis_raw = self._spread(imagined)
+            if self.report_uncertainty:
+                self.last_uncertainty = self._measure_uncertainty(world_model, rssm_state, policy_fn, knowledge, imagined)
+                if self.bonus_source == "outcome":
+                    dis_raw = self.last_uncertainty["U_outcome"]
+                    if self.baseline_source == "match":      # RF-0 effect counter
+                        self.rf_stats["probes"] += 1
+                        self.rf_stats["sum_outcome"] += float(self.last_uncertainty["U_outcome"])
+                        self.rf_stats["sum_action"] += float(self.last_uncertainty["U_action"])
 
             # --- 1. DISAGREEMENT, RELATIVE TO THE AGENT'S OWN HISTORY -----
             # WHAT WAS HERE, and why it failed (2026-09-25):
@@ -255,6 +333,7 @@ class ImaginationCuriosity:
                 base = self._dis_baseline
                 dis = float(np.clip((dis_raw - base) / (base + 1e-8),
                                     0.0, 1.0))
+                self.last_surprise = float(dis_raw / (base + 1e-8))
 
             # --- 2. IMAGINED REWARD (small, decaying) ---
             rew = imagined.get("rewards")

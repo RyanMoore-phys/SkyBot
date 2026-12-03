@@ -16,8 +16,8 @@ WHY A CONTENT HASH AND NOT ONLY A GIT SHA
     trees hash identically on either machine. The git revision is recorded
     alongside when available, never instead.
 
-"RESOLVED CONFIG" IS WHAT run_minecraft.py BUILDS
-    run_minecraft.py does `yaml.safe_load(open(path))`, then
+"RESOLVED CONFIG" IS WHAT scripts/run.py BUILDS
+    scripts/run.py does `yaml.safe_load(open(path))`, then
     `cfg["seed"] = --seed`, then (with --forever) sets lifelong.enabled and
     lifelong.forever. There is NO defaults merging anywhere: absent keys take
     in-code `.get(key, default)` values inside the loop, which are not
@@ -47,7 +47,7 @@ ABSENT = "absent"
 
 # What counts as "source". Data, weights, logs and venvs are not source.
 SOURCE_ROOTS = ("developmental_ai", "configs", "scripts", "tools", "tests",
-                "run_minecraft.py", "requirements.txt")
+                "requirements.txt")
 SOURCE_SUFFIXES = (".py", ".yaml", ".yml", ".sh", ".toml", ".cfg", ".ini",
                    ".txt")
 _SKIP_DIRS = {"__pycache__", ".git", "venv", ".venv", "venv_mc", "runlogs",
@@ -160,7 +160,7 @@ def source_identity(root: str) -> Dict[str, Any]:
 
 def resolve_config(config_path: str, seed: Optional[int] = 0,
                    forever: bool = False) -> Dict[str, Any]:
-    """Build the config dict exactly as run_minecraft.py main() does."""
+    """Build the config dict exactly as scripts/run.py main() does."""
     import yaml
     with open(config_path) as f:
         cfg = yaml.safe_load(f)
@@ -186,7 +186,7 @@ def config_section(config_path: str, cfg: Dict[str, Any],
         "resolved_sha256": hashlib.sha256(
             canonical_json(cfg).encode()).hexdigest(),
         "cli": dict(cli),
-        "defaults_note": ("no defaults merging exists: run_minecraft.py "
+        "defaults_note": ("no defaults merging exists: scripts/run.py "
                           "loads the YAML and overrides seed (and lifelong "
                           "with --forever); absent keys take in-code "
                           ".get() defaults that are not statically "

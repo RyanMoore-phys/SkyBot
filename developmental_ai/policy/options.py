@@ -482,7 +482,7 @@ class SkillOptionBank:
         in_dim = int(actor_sd["shared.0.weight"].shape[1])
         hidden = int(actor_sd["shared.0.weight"].shape[0])
         # KDIM FROM THE CONDITIONER ITSELF, NOT BY SUBTRACTION (fix
-        # 2026-08-01, caught by tests/_skybot_boot_smoke.py).
+        # 2026-08-01, caught by tests/loop/_skybot_boot_smoke.py).
         # The actor input is [features, PROPRIO, gated_knowledge], so
         #     in_dim - enc_dim  ==  proprio_dim + kdim
         # and inferring kdim by subtraction over-counts it by exactly the
@@ -549,6 +549,8 @@ class SkillOptionBank:
             "encoder_sd": ({k: v.to(self.dtype)
                             for k, v in sd["encoder"].items()}
                            if isinstance(sd.get("encoder"), dict) else None),
+            # arch 'hybrid' (ASS-037 3.6): conv width, latent width, latent switch; None otherwise
+            "hybrid": (dict(sd["hybrid"]) if isinstance(sd.get("hybrid"), dict) else None),
             "p_own": int(p_own),
             "head_dim": head_dim,
             "slot_map": slot_map,
@@ -576,6 +578,20 @@ class SkillOptionBank:
                 sk.policy_path)
         except (OSError, AttributeError, TypeError):
             self._refused_mtime.pop(sk.skill_id, None)
+
+    def release_skill(self, skill_id: str) -> Optional[int]:
+        """WP-1 (GOV-011): free the slot bound to a skill that failed
+        probation. The caller guarantees no runtime is using it. Returns the
+        freed slot, or None. The skill is also marked refused so a refresh
+        cannot rebind it before the bank forgets it."""
+        v = self.slot_of_skill(skill_id)
+        if v is None:
+            return None
+        self._bound_ids.discard(skill_id)
+        self._resident.pop(v, None)
+        self.slots[v] = None
+        self.refused[skill_id] = "retired by probation"
+        return v
 
     def slot_of_skill(self, skill_id: str) -> Optional[int]:
         """Current slot binding a skill_id, or None. Identity->position
@@ -694,14 +710,20 @@ class SkillOptionBank:
         # conditioner's input width follow enc_dim for all of them. Only
         # conv/wm own an encoder MODULE to rebuild; rssm's features arrive
         # from the live world model via `feats`, so it must not try.
-        is_conv = _arch in ("conv", "wm", "rssm")
-        has_encoder = _arch in ("conv", "wm")
+        is_conv = _arch in ("conv", "wm", "rssm", "hybrid")
+        has_encoder = _arch in ("conv", "wm", "hybrid")
         if has_encoder:
             # conv skills rebuild at their FULL stored head width — the slot
             # rows are the composition interface, sliced off only by MASKING
             # at sample time, never by truncation at build time.
             side = int(round((self.obs_dim / 3) ** 0.5))
-            if _arch == "wm":
+            if _arch == "hybrid":
+                # ASS-037 3.6: the skill's own conv snapshot + latent LayerNorm; the latent itself is the LIVE one (feats)
+                from developmental_ai.policy.actor_critic import HybridEncoder
+                _hy = b.get("hybrid") or {}
+                enc = HybridEncoder(side, int(_hy["conv_dim"]), int(_hy["latent_dim"]),
+                                    use_latent=bool(_hy.get("latent", True)))
+            elif _arch == "wm":
                 # the world model's own encoder class: a wm skill snapshotted
                 # WM weights, and CNNFeatureEncoder has a different layout
                 # (`head.*` vs `fc.*`), so loading one into the other raises.
@@ -875,10 +897,12 @@ class SkillOptionBank:
         # either raise or — if widths ever coincided — feed the skill noise
         # shaped like perception. Refuse loudly instead; a skill that cannot
         # see must not act.
-        if b.get("arch") == "rssm":
+        _hyb = b.get("arch") == "hybrid"
+        _hyb_lat = _hyb and bool((b.get("hybrid") or {}).get("latent", True))
+        if b.get("arch") == "rssm" or _hyb_lat:
             if feats is None:
                 raise SlotRefused(
-                    f"rssm skill in slot {slot} got no latent: skill_action "
+                    f"{b.get('arch')} skill in slot {slot} got no latent: skill_action "
                     f"needs feats= from the world model, and obs are pixels")
             # NEVER ROUTE A TENSOR THROUGH numpy HERE (fix 2026-09-03).
             # In production `feats` is the LIVE RSSM latent — a torch tensor
@@ -898,6 +922,10 @@ class SkillOptionBank:
                     np.asarray(feats, dtype=np.float32)
                 ).reshape(1, -1).to(self.device)
         else:
+            feats_t = None
+        if _hyb:      # ASS-037 3.6: own conv of the frame beside the normed live latent
+            feats_t = enc(obs_t, feats_t)
+        elif feats_t is None:
             feats_t = enc(obs_t) if enc is not None else obs_t
         feats = feats_t
         # ---- PROPRIOCEPTION (fix 2026-08-01, caught by the boot test) ----
@@ -965,7 +993,7 @@ class SkillOptionBank:
                 logits = logits.masked_fill(~m, -1e9)
             else:  # never crash a run on a stale mask; fall back to prims
                 logits = logits[:, :int(b.get("p_own") or self.P)]
-        elif b.get("arch") in ("conv", "wm", "rssm"):
+        elif b.get("arch") in ("conv", "wm", "rssm", "hybrid"):
             # no mask supplied (e.g. a caller predating nesting): an encoded-
             # family skill must still never emit a raw slot row.
             # "rssm" added 2026-09-02 — it keeps its full head like conv/wm,
@@ -1046,6 +1074,9 @@ class OptionExecutor:
         # every slot / not a universal run). Installed by the loop once the
         # fleet exists; see _and_stream.
         self.stream_masks: Optional[List[Optional[np.ndarray]]] = None
+        # RES-015 IMP-41/42: the loop's explore drive, `stream -> (eps, held)`, asked once per decision. None (the default) = no kwarg
+        # is passed and every record is as before.
+        self.explore_provider = None
         self.max_option_steps = int(cfg.get("max_option_steps", 25))
         self.terminate_on_spike = bool(cfg.get("terminate_on_spike", True))
         self.spike_threshold = float(cfg.get("spike_threshold", 0.9))
@@ -1237,7 +1268,7 @@ class OptionExecutor:
             recomputes from the stored obs and gets None here, so nothing
             changes shape or cost for them.
             """
-            if getattr(policy, "arch", "") != "rssm":
+            if getattr(policy, "arch", "") not in ("rssm", "hybrid"):   # hybrid: ASS-037 3.6
                 return None
             _f = _feats(e)
             if _f is None:
@@ -1275,7 +1306,7 @@ class OptionExecutor:
                             getattr(self.bank, "K", 0) or 0)), e_i)
                     a, _info = policy.select_action(
                         obs_list[e_i], feats=_feats(e_i),
-                        verify_feats=verify_feats, **_pk)
+                        verify_feats=verify_feats, **_pk, **self._explore_kw(e_i))
                     # RECORD IT (2026-09-01): this decision was made by the
                     # shared policy under a known mask, so it is on-policy
                     # experience and belongs in the rollout. See
@@ -1288,7 +1319,7 @@ class OptionExecutor:
                                  if "action_mask" in _pk else None),
                         "proprio": (None if _pro(e_i) is None
                                     else np.asarray(_pro(e_i)).copy()),
-                        "feats": _feats_np(e_i)}
+                        "feats": _feats_np(e_i), **self._isw(_info)}
                     actions.append(int(a) if int(a) < P else 0)
                     continue
                 kv = primary_kv if e_i == 0 else None
@@ -1329,11 +1360,15 @@ class OptionExecutor:
                 # competence gate — so that ratio reads 100% forever even if
                 # every learned skill is gated, and cannot show the gate
                 # working. This is the number that can.
-                if self._learned_idx is None:
-                    self._learned_idx = np.array(
-                        [P + s for s, b in enumerate(self.bank.slots)
-                         if b is not None and not b.get("scripted")],
-                        dtype=int)
+                # RECOMPUTED EVERY DECISION (2026-10-17). This was cached on the
+                # first act() and never invalidated, so a bank that was empty at
+                # that moment counted ZERO learned offers forever — every skill
+                # bound later (mint, evict-for-mint, paging) was invisible, and
+                # rebinding left stale indices. A <=48-slot scan is negligible.
+                self._learned_idx = np.array(
+                    [P + s for s, b in enumerate(self.bank.slots)
+                     if b is not None and not b.get("scripted")],
+                    dtype=int)
                 if self._learned_idx.size:
                     _nl = int(mask[self._learned_idx].sum())
                     self.learned_offered_sum += _nl
@@ -1344,7 +1379,7 @@ class OptionExecutor:
                 _pk = {"proprio": _pro(e_i)} if _pro(e_i) is not None else {}
                 a, info = policy.select_action(
                     obs_list[e_i], knowledge=kv, action_mask=mask,
-                    feats=_feats(e_i), verify_feats=verify_feats, **_pk)
+                    feats=_feats(e_i), verify_feats=verify_feats, **_pk, **self._explore_kw(e_i))
                 if int(a) >= P:
                     self.option_picks += 1
                 if a < P:
@@ -1357,7 +1392,7 @@ class OptionExecutor:
                         # Captured HERE, at the decision, because the update
                         # cannot recompute it and by close time the belief
                         # has moved on. None for every other arch.
-                        "feats": _feats_np(e_i)}
+                        "feats": _feats_np(e_i), **self._isw(info)}
                     if e_i == 0:
                         # primitive decision: recorded by the caller's store
                         # block exactly as before (tau=1)
@@ -1387,7 +1422,7 @@ class OptionExecutor:
                            else np.asarray(primary_kv).copy()),
                     "proprio": (None if _pro(e_i) is None
                                 else np.asarray(_pro(e_i)).copy()),
-                    "mask": mask.copy()}
+                    "mask": mask.copy(), **self._isw(info)}
                 if e_i == 0:
                     self._primary_primitive = None
                 else:
@@ -1504,7 +1539,8 @@ class OptionExecutor:
             # out of act() — nothing on this path catches SlotRefused — and
             # kill the run over a missing optional argument. Degrading to the
             # meta-policy is recoverable; a crash mid-segment is not.
-            if b.get("arch") == "rssm" and feats is None:
+            if (b.get("arch") == "rssm" or (b.get("arch") == "hybrid" and bool(
+                    (b.get("hybrid") or {}).get("latent", True)))) and feats is None:
                 self.rssm_no_latent = getattr(self, "rssm_no_latent", 0) + 1
                 logger.warning(
                     "option slot %d (%s) is arch=rssm but no latent was "
@@ -1526,7 +1562,7 @@ class OptionExecutor:
             # conv/wm, so omitting it here would silently disable
             # skill-invokes-skill for every rssm skill, which is precisely
             # the failure this comment already records for "wm".
-            if b.get("arch") in ("conv", "wm", "rssm"):
+            if b.get("arch") in ("conv", "wm", "rssm", "hybrid"):
                 mask = self._child_mask(b, stack_ids, depth)
                 a = self.bank.skill_action(frame.slot, obs, head_mask=mask,
                                            env=e_i, proprio=proprio,
@@ -1791,10 +1827,19 @@ class OptionExecutor:
                         "mask": _d["mask"], "tau": rt.steps_done,
                         "outcome": outcome, "skill_id": rt.skill_id,
                         "proprio": _d.get("proprio"),
-                        "wm_err_mean": None,
+                        "wm_err_mean": None, "is_weight": _d.get("is_weight"),
                     }
                 self._close(e_i, rt, timestep, outcome)
         return closed_by_stream
+
+    def _explore_kw(self, e_i: int) -> Dict:
+        """RES-015 IMP-41/42: the drive's (eps, held) for this decision, or nothing when there is no drive (call is then as before)."""
+        return {} if self.explore_provider is None else {"explore": self.explore_provider(int(e_i))}
+
+    @staticmethod
+    def _isw(info: Dict) -> Dict:
+        """The row's importance weight, carried only when the decision was taken under the explore drive."""
+        return {"is_weight": info["is_weight"]} if "is_weight" in info else {}
 
     def observe_primary(self, reward_raw: float, done: bool,
                         mixed_reward: float, timestep: int,
@@ -1829,6 +1874,7 @@ class OptionExecutor:
             "tau": rt.steps_done, "outcome": outcome,
             "skill_id": rt.skill_id, "proprio": dec.get("proprio"),
             "wm_err_mean": (rt.err_sum / rt.err_n) if rt.err_n else None,
+            "is_weight": dec.get("is_weight"),
         }
         self._close(0, rt, timestep, outcome)
         return closed

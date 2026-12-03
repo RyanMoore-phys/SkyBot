@@ -1,6 +1,6 @@
 """Unit cases for foundation.perception (plan Stage 8) — the PARTS.
 
-tests/_foundation_perception_smoke.py argues the design claims (occlusion,
+tests/foundation/_foundation_perception_smoke.py argues the design claims (occlusion,
 swaps, ego-motion, scale, downstream gate, families, revision). This file
 checks each piece in isolation: validation raises the RIGHT error class,
 track-state transitions happen on the documented frame, identities are

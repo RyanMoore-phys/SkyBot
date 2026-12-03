@@ -1,6 +1,6 @@
 """Held keyboard/mouse input for the Player Adapter.
 
-docs/UNIVERSAL_GAMES.md §11. SkyBot's decision is a controller SLOT that it
+docs/architecture/arc-004-universal-games.md §11. SkyBot's decision is a controller SLOT that it
 HOLDS until its next decision. `HeldInputs` turns slot changes into exactly
 the press/release events a person's hands would make (release what is no
 longer held, press what newly is), and a 60 Hz `InputPump` integrates the

@@ -1,4 +1,4 @@
-# EXAMPLE — a Steam game through the Player Adapter (docs/UNIVERSAL_GAMES.md
+# EXAMPLE — a Steam game through the Player Adapter (docs/architecture/arc-004-universal-games.md
 # §11.1). Not enabled anywhere: copy to configs/games/<name>.yaml, set
 # game.name and launcher.appid, then install + enable it like any other game.
 #

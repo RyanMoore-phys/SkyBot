@@ -236,6 +236,11 @@ _COLUMNS = ("observations", "proprio", "actions", "rewards", "dones",
 
 def _column_info(col) -> Dict[str, Any]:
     from developmental_ai.world_model.replay_buffer import BlockArray
+    if hasattr(col, "bytes_per_row_estimate"):
+        # GOV-023 CP-7: the compressed frame column; `bytes` is what it holds now (sealed + raw + cache), not rows x row size
+        return {"kind": "CompressedRows", "bytes": int(col.nbytes), "rows": int(len(col)),
+                "block_rows": int(col.block), "chunk_rows": int(col.chunk), "ratio": col.ratio(),
+                "dtype": str(np.dtype(col.dtype)), "row_shape": list(col.row_shape)}
     if isinstance(col, BlockArray):
         blocks = list(col._blocks)
         return {"kind": "BlockArray", "bytes": int(sum(b.nbytes for b in blocks)),
@@ -273,13 +278,16 @@ def _stream_info(s, idx: int) -> Dict[str, Any]:
     growable = bool(d.get("_growable", False))
     block = int(d.get("_block", 0) or 0)
     obs_b = 1 if d.get("_obs_uint8") else 4
-    # EXACTLY what maybe_grow() passes to MEMORY_BUDGET.request() per grow
-    # (replay_buffer.py maybe_grow: obs + actions + 13 B of rew/done/pri/restart).
+    # What the code counts per block, re-derived HERE from the dims (not by
+    # calling replay_buffer.bytes_per_row, so a regression there shows up as
+    # unexplained bytes): obs + actions + 13 B of rew/done/pri/restart +
+    # proprio. Since 2026-10-18 the FIRST block is charged too and the
+    # proprio column is in every grow request, so both former undercounts
+    # are 0; the keys stay so old census lines and memory_report still read.
     need = (block * int(d.get("obs_dim", 0)) * obs_b
             + block * int(d.get("action_dim", 0)) * 4
-            + block * (4 + 4 + 4 + 1)) if growable else 0
-    proprio_block = (block * int(d.get("proprio_dim", 0) or 0) * 4
-                     if growable else 0)
+            + block * (4 + 4 + 4 + 1)
+            + block * int(d.get("proprio_dim", 0) or 0) * 4) if growable else 0
     grows = int(d.get("_grow_events", 0) or 0)
     initial = (sum(ci.get("first_block_bytes", 0) for ci in cols.values())
                if growable else 0)
@@ -300,9 +308,10 @@ def _stream_info(s, idx: int) -> Dict[str, Any]:
         "episode_starts_len": len(d.get("episode_starts") or []),
         # code-derived budget accounting for THIS stream
         "budget_request_per_grow": need,
-        "reserved_from_code": grows * need,
-        "unbudgeted_initial_bytes": initial,
-        "unbudgeted_proprio_in_grows": grows * proprio_block,
+        "reserved_from_code": (grows + 1) * need,     # first block + grows
+        "first_block_bytes": initial,
+        "unbudgeted_initial_bytes": 0,
+        "unbudgeted_proprio_in_grows": 0,
     }
 
 
@@ -350,7 +359,8 @@ def _replay_section(agent) -> Dict[str, Any]:
             if growable else None,
             "actual_over_limit": (round(actual / lim, 3) if lim else None),
             "note": ("actual = sum of .nbytes over every column block; the "
-                     "budget only ever sees maybe_grow() requests"),
+                     "budget counts each stream's first block (charge) and "
+                     "every maybe_grow() request"),
         }
     except Exception as exc:
         sec["budget_error"] = repr(exc)

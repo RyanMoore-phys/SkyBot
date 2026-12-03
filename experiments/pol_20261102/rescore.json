@@ -1,0 +1,2010 @@
+{
+ "aa_noise": {
+  "MAP29:deaths": {
+   "level": 42.8,
+   "pairs": 10,
+   "sd_paired_diff": 9.09761873605762
+  },
+  "MAP29:items": {
+   "level": 41.4,
+   "pairs": 10,
+   "sd_paired_diff": 7.846442930823283
+  },
+  "MAP29:kills": {
+   "level": 2.7,
+   "pairs": 10,
+   "sd_paired_diff": 3.5213633723318023
+  },
+  "MAP30:deaths": {
+   "level": 24.7,
+   "pairs": 10,
+   "sd_paired_diff": 9.569047322835575
+  },
+  "MAP30:items": {
+   "level": 37.1,
+   "pairs": 10,
+   "sd_paired_diff": 14.493293468206442
+  },
+  "MAP30:kills": {
+   "level": 13.1,
+   "pairs": 10,
+   "sd_paired_diff": 10.485969461883606
+  },
+  "MAP31:deaths": {
+   "level": 227.1,
+   "pairs": 10,
+   "sd_paired_diff": 42.71299568047177
+  },
+  "MAP31:items": {
+   "level": 0.0,
+   "pairs": 10,
+   "sd_paired_diff": 0.0
+  },
+  "MAP31:kills": {
+   "level": 1.7,
+   "pairs": 10,
+   "sd_paired_diff": 2.9078437983419185
+  },
+  "MAP32:deaths": {
+   "level": 164.4,
+   "pairs": 10,
+   "sd_paired_diff": 13.73398056727263
+  },
+  "MAP32:items": {
+   "level": 5.2,
+   "pairs": 10,
+   "sd_paired_diff": 4.3728963196286985
+  },
+  "MAP32:kills": {
+   "level": 251.9,
+   "pairs": 10,
+   "sd_paired_diff": 88.35943010731162
+  },
+  "no_MAP32:deaths": {
+   "level": 294.6,
+   "pairs": 10,
+   "sd_paired_diff": 44.06359041203973
+  },
+  "no_MAP32:items": {
+   "level": 78.5,
+   "pairs": 10,
+   "sd_paired_diff": 13.546627296530717
+  },
+  "no_MAP32:kills": {
+   "level": 17.5,
+   "pairs": 10,
+   "sd_paired_diff": 11.096045341572024
+  },
+  "pooled:deaths": {
+   "level": 459.0,
+   "pairs": 10,
+   "sd_paired_diff": 51.29609038600202
+  },
+  "pooled:items": {
+   "level": 83.7,
+   "pairs": 10,
+   "sd_paired_diff": 13.436682791688002
+  },
+  "pooled:kills": {
+   "level": 269.4,
+   "pairs": 10,
+   "sd_paired_diff": 92.54524419019175
+  }
+ },
+ "comparisons": {
+  "t1_wp11_risk": {
+   "MAP29:deaths": {
+    "mean_diff": -2.4,
+    "n": 5,
+    "z_vs_aa": -0.5898865738052518
+   },
+   "MAP29:items": {
+    "mean_diff": -1.4,
+    "n": 5,
+    "z_vs_aa": -0.39896997863861866
+   },
+   "MAP29:kills": {
+    "mean_diff": -1.6,
+    "n": 5,
+    "z_vs_aa": -1.016001016001524
+   },
+   "MAP30:deaths": {
+    "mean_diff": 2.2,
+    "n": 5,
+    "z_vs_aa": 0.5140897922784855
+   },
+   "MAP30:items": {
+    "mean_diff": 6.2,
+    "n": 5,
+    "z_vs_aa": 0.95655424979222
+   },
+   "MAP30:kills": {
+    "mean_diff": 11.4,
+    "n": 5,
+    "z_vs_aa": 2.4309793230046846
+   },
+   "MAP31:deaths": {
+    "mean_diff": 16.8,
+    "n": 5,
+    "z_vs_aa": 0.8794967766489741
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.6,
+    "n": 5,
+    "z_vs_aa": 0.4613868142659144
+   },
+   "MAP32:deaths": {
+    "mean_diff": 11.4,
+    "n": 5,
+    "z_vs_aa": 1.8560660413516068
+   },
+   "MAP32:items": {
+    "mean_diff": 4.0,
+    "n": 5,
+    "z_vs_aa": 2.045388515124597
+   },
+   "MAP32:kills": {
+    "mean_diff": 55.4,
+    "n": 5,
+    "z_vs_aa": 1.4019801372987533
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 16.6,
+    "n": 5,
+    "z_vs_aa": 0.8423900113313136
+   },
+   "no_MAP32:items": {
+    "mean_diff": 4.8,
+    "n": 5,
+    "z_vs_aa": 0.7923098537410663
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 10.4,
+    "n": 5,
+    "z_vs_aa": 2.0958013643717828
+   },
+   "pooled:deaths": {
+    "mean_diff": 28.0,
+    "n": 5,
+    "z_vs_aa": 1.2205589724061987
+   },
+   "pooled:items": {
+    "mean_diff": 8.8,
+    "n": 5,
+    "z_vs_aa": 1.4644535788379769
+   },
+   "pooled:kills": {
+    "mean_diff": 65.8,
+    "n": 5,
+    "z_vs_aa": 1.589852338788035
+   }
+  },
+  "t1_wp12_peers": {
+   "MAP29:deaths": {
+    "mean_diff": -1.5,
+    "n": 4,
+    "z_vs_aa": -0.3297566195107475
+   },
+   "MAP29:items": {
+    "mean_diff": -1.25,
+    "n": 4,
+    "z_vs_aa": -0.31861571186342513
+   },
+   "MAP29:kills": {
+    "mean_diff": -0.25,
+    "n": 4,
+    "z_vs_aa": -0.14199045856176618
+   },
+   "MAP30:deaths": {
+    "mean_diff": -0.75,
+    "n": 4,
+    "z_vs_aa": -0.15675541664637815
+   },
+   "MAP30:items": {
+    "mean_diff": 2.25,
+    "n": 4,
+    "z_vs_aa": 0.31048843452121716
+   },
+   "MAP30:kills": {
+    "mean_diff": 2.0,
+    "n": 4,
+    "z_vs_aa": 0.38146210653578194
+   },
+   "MAP31:deaths": {
+    "mean_diff": 32.0,
+    "n": 4,
+    "z_vs_aa": 1.4983730122507088
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 4,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 5.25,
+    "n": 4,
+    "z_vs_aa": 3.61092298217229
+   },
+   "MAP32:deaths": {
+    "mean_diff": 11.75,
+    "n": 4,
+    "z_vs_aa": 1.711084407385816
+   },
+   "MAP32:items": {
+    "mean_diff": 2.0,
+    "n": 4,
+    "z_vs_aa": 0.9147255520431912
+   },
+   "MAP32:kills": {
+    "mean_diff": 20.0,
+    "n": 4,
+    "z_vs_aa": 0.45269644622447663
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 29.75,
+    "n": 4,
+    "z_vs_aa": 1.3503211936116422
+   },
+   "no_MAP32:items": {
+    "mean_diff": 1.0,
+    "n": 4,
+    "z_vs_aa": 0.1476382243506617
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 7.0,
+    "n": 4,
+    "z_vs_aa": 1.2617107779424916
+   },
+   "pooled:deaths": {
+    "mean_diff": 41.5,
+    "n": 4,
+    "z_vs_aa": 1.618057036616762
+   },
+   "pooled:items": {
+    "mean_diff": 3.0,
+    "n": 4,
+    "z_vs_aa": 0.44653878438744043
+   },
+   "pooled:kills": {
+    "mean_diff": 27.0,
+    "n": 4,
+    "z_vs_aa": 0.5834983793335011
+   }
+  },
+  "t1_wp13_meta": {
+   "MAP29:deaths": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.14747164345131294
+   },
+   "MAP29:items": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.22798284493635354
+   },
+   "MAP29:kills": {
+    "mean_diff": 0.4,
+    "n": 5,
+    "z_vs_aa": 0.254000254000381
+   },
+   "MAP30:deaths": {
+    "mean_diff": 3.6,
+    "n": 5,
+    "z_vs_aa": 0.841237841910249
+   },
+   "MAP30:items": {
+    "mean_diff": 3.4,
+    "n": 5,
+    "z_vs_aa": 0.5245620079505723
+   },
+   "MAP30:kills": {
+    "mean_diff": -0.2,
+    "n": 5,
+    "z_vs_aa": -0.042648760052713765
+   },
+   "MAP31:deaths": {
+    "mean_diff": 15.4,
+    "n": 5,
+    "z_vs_aa": 0.8062053785948928
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 1.2,
+    "n": 5,
+    "z_vs_aa": 0.9227736285318288
+   },
+   "MAP32:deaths": {
+    "mean_diff": 13.0,
+    "n": 5,
+    "z_vs_aa": 2.1165665383834114
+   },
+   "MAP32:items": {
+    "mean_diff": 3.6,
+    "n": 5,
+    "z_vs_aa": 1.8408496636121374
+   },
+   "MAP32:kills": {
+    "mean_diff": -21.6,
+    "n": 5,
+    "z_vs_aa": -0.5466204145424742
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 18.4,
+    "n": 5,
+    "z_vs_aa": 0.9337335065359138
+   },
+   "no_MAP32:items": {
+    "mean_diff": 4.2,
+    "n": 5,
+    "z_vs_aa": 0.6932711220234331
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 1.4,
+    "n": 5,
+    "z_vs_aa": 0.28212710674235536
+   },
+   "pooled:deaths": {
+    "mean_diff": 31.4,
+    "n": 5,
+    "z_vs_aa": 1.3687697047698086
+   },
+   "pooled:items": {
+    "mean_diff": 7.8,
+    "n": 5,
+    "z_vs_aa": 1.2980383994245703
+   },
+   "pooled:kills": {
+    "mean_diff": -20.2,
+    "n": 5,
+    "z_vs_aa": -0.4880701708741384
+   }
+  },
+  "t1_wp18_memory": {
+   "MAP29:deaths": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "MAP29:items": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.22798284493635354
+   },
+   "MAP29:kills": {
+    "mean_diff": -1.4,
+    "n": 5,
+    "z_vs_aa": -0.8890008890013334
+   },
+   "MAP30:deaths": {
+    "mean_diff": 7.0,
+    "n": 5,
+    "z_vs_aa": 1.6357402481588175
+   },
+   "MAP30:items": {
+    "mean_diff": 10.0,
+    "n": 5,
+    "z_vs_aa": 1.542829435148742
+   },
+   "MAP30:kills": {
+    "mean_diff": 1.8,
+    "n": 5,
+    "z_vs_aa": 0.3838388404744239
+   },
+   "MAP31:deaths": {
+    "mean_diff": 25.2,
+    "n": 5,
+    "z_vs_aa": 1.319245164973461
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 1.2,
+    "n": 5,
+    "z_vs_aa": 0.9227736285318288
+   },
+   "MAP32:deaths": {
+    "mean_diff": 8.2,
+    "n": 5,
+    "z_vs_aa": 1.3350650472879977
+   },
+   "MAP32:items": {
+    "mean_diff": 6.6,
+    "n": 5,
+    "z_vs_aa": 3.374891049955585
+   },
+   "MAP32:kills": {
+    "mean_diff": 75.0,
+    "n": 5,
+    "z_vs_aa": 1.8979875504947021
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 32.2,
+    "n": 5,
+    "z_vs_aa": 1.6340336364378494
+   },
+   "no_MAP32:items": {
+    "mean_diff": 10.8,
+    "n": 5,
+    "z_vs_aa": 1.7826971709173995
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 1.6,
+    "n": 5,
+    "z_vs_aa": 0.32243097913412044
+   },
+   "pooled:deaths": {
+    "mean_diff": 40.4,
+    "n": 5,
+    "z_vs_aa": 1.7610922316146582
+   },
+   "pooled:items": {
+    "mean_diff": 17.4,
+    "n": 5,
+    "z_vs_aa": 2.895624121793272
+   },
+   "pooled:kills": {
+    "mean_diff": 76.6,
+    "n": 5,
+    "z_vs_aa": 1.8508007469781682
+   }
+  },
+  "t1_wp19_representation": {
+   "MAP29:deaths": {
+    "mean_diff": -1.0,
+    "n": 5,
+    "z_vs_aa": -0.2457860724188549
+   },
+   "MAP29:items": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.17098713370226515
+   },
+   "MAP29:kills": {
+    "mean_diff": 1.2,
+    "n": 5,
+    "z_vs_aa": 0.762000762001143
+   },
+   "MAP30:deaths": {
+    "mean_diff": 3.6,
+    "n": 5,
+    "z_vs_aa": 0.841237841910249
+   },
+   "MAP30:items": {
+    "mean_diff": 5.0,
+    "n": 5,
+    "z_vs_aa": 0.771414717574371
+   },
+   "MAP30:kills": {
+    "mean_diff": -1.8,
+    "n": 5,
+    "z_vs_aa": -0.3838388404744239
+   },
+   "MAP31:deaths": {
+    "mean_diff": 15.0,
+    "n": 5,
+    "z_vs_aa": 0.7852649791508697
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 1.2,
+    "n": 5,
+    "z_vs_aa": 0.9227736285318288
+   },
+   "MAP32:deaths": {
+    "mean_diff": 2.6,
+    "n": 5,
+    "z_vs_aa": 0.42331330767668224
+   },
+   "MAP32:items": {
+    "mean_diff": 4.6,
+    "n": 5,
+    "z_vs_aa": 2.3521967923932863
+   },
+   "MAP32:kills": {
+    "mean_diff": 11.4,
+    "n": 5,
+    "z_vs_aa": 0.28849410767519473
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 17.6,
+    "n": 5,
+    "z_vs_aa": 0.8931363975560915
+   },
+   "no_MAP32:items": {
+    "mean_diff": 4.4,
+    "n": 5,
+    "z_vs_aa": 0.7262840325959776
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 0.6,
+    "n": 5,
+    "z_vs_aa": 0.12091161717529515
+   },
+   "pooled:deaths": {
+    "mean_diff": 20.2,
+    "n": 5,
+    "z_vs_aa": 0.8805461158073291
+   },
+   "pooled:items": {
+    "mean_diff": 9.0,
+    "n": 5,
+    "z_vs_aa": 1.497736614720658
+   },
+   "pooled:kills": {
+    "mean_diff": 12.0,
+    "n": 5,
+    "z_vs_aa": 0.2899426757668149
+   }
+  },
+  "t1_wp2_consolidation": {
+   "MAP29:deaths": {
+    "mean_diff": -2.0,
+    "n": 5,
+    "z_vs_aa": -0.4915721448377098
+   },
+   "MAP29:items": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -0.7979399572772373
+   },
+   "MAP29:kills": {
+    "mean_diff": -1.2,
+    "n": 5,
+    "z_vs_aa": -0.762000762001143
+   },
+   "MAP30:deaths": {
+    "mean_diff": -0.2,
+    "n": 5,
+    "z_vs_aa": -0.0467354356616805
+   },
+   "MAP30:items": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.09256976610892452
+   },
+   "MAP30:kills": {
+    "mean_diff": -4.8,
+    "n": 5,
+    "z_vs_aa": -1.0235702412651302
+   },
+   "MAP31:deaths": {
+    "mean_diff": 31.8,
+    "n": 5,
+    "z_vs_aa": 1.6647617557998438
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 1.2,
+    "n": 5,
+    "z_vs_aa": 0.9227736285318288
+   },
+   "MAP32:deaths": {
+    "mean_diff": 16.6,
+    "n": 5,
+    "z_vs_aa": 2.7026926567049716
+   },
+   "MAP32:items": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.5113471287811493
+   },
+   "MAP32:kills": {
+    "mean_diff": 11.6,
+    "n": 5,
+    "z_vs_aa": 0.29355540780984724
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 29.6,
+    "n": 5,
+    "z_vs_aa": 1.5020930322534267
+   },
+   "no_MAP32:items": {
+    "mean_diff": -3.4,
+    "n": 5,
+    "z_vs_aa": -0.5612194797332554
+   },
+   "no_MAP32:kills": {
+    "mean_diff": -4.8,
+    "n": 5,
+    "z_vs_aa": -0.9672929374023612
+   },
+   "pooled:deaths": {
+    "mean_diff": 46.2,
+    "n": 5,
+    "z_vs_aa": 2.013922304470228
+   },
+   "pooled:items": {
+    "mean_diff": -2.4,
+    "n": 5,
+    "z_vs_aa": -0.39939643059217544
+   },
+   "pooled:kills": {
+    "mean_diff": 6.8,
+    "n": 5,
+    "z_vs_aa": 0.1643008496011951
+   }
+  },
+  "t1_wp3_curriculum": {
+   "MAP29:deaths": {
+    "mean_diff": -6.2,
+    "n": 5,
+    "z_vs_aa": -1.5238736489969005
+   },
+   "MAP29:items": {
+    "mean_diff": -5.2,
+    "n": 5,
+    "z_vs_aa": -1.481888492086298
+   },
+   "MAP29:kills": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "MAP30:deaths": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.186941742646722
+   },
+   "MAP30:items": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.09256976610892452
+   },
+   "MAP30:kills": {
+    "mean_diff": 7.6,
+    "n": 5,
+    "z_vs_aa": 1.620652882003123
+   },
+   "MAP31:deaths": {
+    "mean_diff": -5.2,
+    "n": 5,
+    "z_vs_aa": -0.2722251927723015
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.6151824190212193
+   },
+   "MAP32:deaths": {
+    "mean_diff": 10.6,
+    "n": 5,
+    "z_vs_aa": 1.7258157928357045
+   },
+   "MAP32:items": {
+    "mean_diff": 3.6,
+    "n": 5,
+    "z_vs_aa": 1.8408496636121374
+   },
+   "MAP32:kills": {
+    "mean_diff": 27.8,
+    "n": 5,
+    "z_vs_aa": 0.703520718716703
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": -10.6,
+    "n": 5,
+    "z_vs_aa": -0.537911693982646
+   },
+   "no_MAP32:items": {
+    "mean_diff": -5.8,
+    "n": 5,
+    "z_vs_aa": -0.9573744066037886
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 8.4,
+    "n": 5,
+    "z_vs_aa": 1.6927626404541323
+   },
+   "pooled:deaths": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "pooled:items": {
+    "mean_diff": -2.2,
+    "n": 5,
+    "z_vs_aa": -0.3661133947094942
+   },
+   "pooled:kills": {
+    "mean_diff": 36.2,
+    "n": 5,
+    "z_vs_aa": 0.8746604052298916
+   }
+  },
+  "t1_wp4_planning": {
+   "MAP29:deaths": {
+    "mean_diff": -4.2,
+    "n": 5,
+    "z_vs_aa": -1.0323015041591905
+   },
+   "MAP29:items": {
+    "mean_diff": -2.6,
+    "n": 5,
+    "z_vs_aa": -0.740944246043149
+   },
+   "MAP29:kills": {
+    "mean_diff": 1.6,
+    "n": 5,
+    "z_vs_aa": 1.016001016001524
+   },
+   "MAP30:deaths": {
+    "mean_diff": 2.8,
+    "n": 5,
+    "z_vs_aa": 0.6542960992635269
+   },
+   "MAP30:items": {
+    "mean_diff": 4.8,
+    "n": 5,
+    "z_vs_aa": 0.7405581288713962
+   },
+   "MAP30:kills": {
+    "mean_diff": -4.2,
+    "n": 5,
+    "z_vs_aa": -0.895623961106989
+   },
+   "MAP31:deaths": {
+    "mean_diff": 46.2,
+    "n": 5,
+    "z_vs_aa": 2.4186161357846787
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 3.2,
+    "n": 5,
+    "z_vs_aa": 2.460729676084877
+   },
+   "MAP32:deaths": {
+    "mean_diff": 27.0,
+    "n": 5,
+    "z_vs_aa": 4.3959458874117
+   },
+   "MAP32:items": {
+    "mean_diff": 2.4,
+    "n": 5,
+    "z_vs_aa": 1.2272331090747581
+   },
+   "MAP32:kills": {
+    "mean_diff": 19.8,
+    "n": 5,
+    "z_vs_aa": 0.5010687133306014
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 44.8,
+    "n": 5,
+    "z_vs_aa": 2.2734381028700508
+   },
+   "no_MAP32:items": {
+    "mean_diff": 2.2,
+    "n": 5,
+    "z_vs_aa": 0.3631420162979888
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 0.6,
+    "n": 5,
+    "z_vs_aa": 0.12091161717529515
+   },
+   "pooled:deaths": {
+    "mean_diff": 71.8,
+    "n": 5,
+    "z_vs_aa": 3.129861936384467
+   },
+   "pooled:items": {
+    "mean_diff": 4.6,
+    "n": 5,
+    "z_vs_aa": 0.7655098253016696
+   },
+   "pooled:kills": {
+    "mean_diff": 20.4,
+    "n": 5,
+    "z_vs_aa": 0.4929025488035853
+   }
+  },
+  "t1_wp5_info_gain": {
+   "MAP29:deaths": {
+    "mean_diff": -3.8,
+    "n": 5,
+    "z_vs_aa": -0.9339870751916486
+   },
+   "MAP29:items": {
+    "mean_diff": -2.2,
+    "n": 5,
+    "z_vs_aa": -0.6269528235749723
+   },
+   "MAP29:kills": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.6350006350009525
+   },
+   "MAP30:deaths": {
+    "mean_diff": 6.0,
+    "n": 5,
+    "z_vs_aa": 1.4020630698504148
+   },
+   "MAP30:items": {
+    "mean_diff": 7.0,
+    "n": 5,
+    "z_vs_aa": 1.0799806046041194
+   },
+   "MAP30:kills": {
+    "mean_diff": -2.6,
+    "n": 5,
+    "z_vs_aa": -0.554433880685279
+   },
+   "MAP31:deaths": {
+    "mean_diff": 78.6,
+    "n": 5,
+    "z_vs_aa": 4.1147884907505565
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.768978023776524
+   },
+   "MAP32:deaths": {
+    "mean_diff": 19.4,
+    "n": 5,
+    "z_vs_aa": 3.1585685265106287
+   },
+   "MAP32:items": {
+    "mean_diff": 2.2,
+    "n": 5,
+    "z_vs_aa": 1.1249636833185284
+   },
+   "MAP32:kills": {
+    "mean_diff": 6.4,
+    "n": 5,
+    "z_vs_aa": 0.16196160430888126
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 80.8,
+    "n": 5,
+    "z_vs_aa": 4.100308006962056
+   },
+   "no_MAP32:items": {
+    "mean_diff": 4.8,
+    "n": 5,
+    "z_vs_aa": 0.7923098537410663
+   },
+   "no_MAP32:kills": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.12091161717529515
+   },
+   "pooled:deaths": {
+    "mean_diff": 100.2,
+    "n": 5,
+    "z_vs_aa": 4.367857465539325
+   },
+   "pooled:items": {
+    "mean_diff": 7.0,
+    "n": 5,
+    "z_vs_aa": 1.1649062558938452
+   },
+   "pooled:kills": {
+    "mean_diff": 5.8,
+    "n": 5,
+    "z_vs_aa": 0.14013895995396053
+   }
+  },
+  "t1_wp5_threshold": {
+   "MAP29:deaths": {
+    "mean_diff": -3.6,
+    "n": 5,
+    "z_vs_aa": -0.8848298607078776
+   },
+   "MAP29:items": {
+    "mean_diff": -4.0,
+    "n": 5,
+    "z_vs_aa": -1.1399142246817677
+   },
+   "MAP29:kills": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "MAP30:deaths": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.23367717830840248
+   },
+   "MAP30:items": {
+    "mean_diff": 2.0,
+    "n": 5,
+    "z_vs_aa": 0.3085658870297484
+   },
+   "MAP30:kills": {
+    "mean_diff": -0.2,
+    "n": 5,
+    "z_vs_aa": -0.042648760052713765
+   },
+   "MAP31:deaths": {
+    "mean_diff": 3.8,
+    "n": 5,
+    "z_vs_aa": 0.19893379471822029
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.6151824190212193
+   },
+   "MAP32:deaths": {
+    "mean_diff": 13.2,
+    "n": 5,
+    "z_vs_aa": 2.1491291005123867
+   },
+   "MAP32:items": {
+    "mean_diff": 2.0,
+    "n": 5,
+    "z_vs_aa": 1.0226942575622986
+   },
+   "MAP32:kills": {
+    "mean_diff": -16.6,
+    "n": 5,
+    "z_vs_aa": -0.4200879111761608
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 1.2,
+    "n": 5,
+    "z_vs_aa": 0.06089566346973351
+   },
+   "no_MAP32:items": {
+    "mean_diff": -2.0,
+    "n": 5,
+    "z_vs_aa": -0.33012910572544435
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 0.6,
+    "n": 5,
+    "z_vs_aa": 0.12091161717529515
+   },
+   "pooled:deaths": {
+    "mean_diff": 14.4,
+    "n": 5,
+    "z_vs_aa": 0.6277160429517594
+   },
+   "pooled:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "pooled:kills": {
+    "mean_diff": -16.0,
+    "n": 5,
+    "z_vs_aa": -0.3865902343557532
+   }
+  },
+  "t1_wp6_diversity": {
+   "MAP29:deaths": {
+    "mean_diff": -8.4,
+    "n": 5,
+    "z_vs_aa": -2.064603008318381
+   },
+   "MAP29:items": {
+    "mean_diff": -7.4,
+    "n": 5,
+    "z_vs_aa": -2.1088413156612704
+   },
+   "MAP29:kills": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.508000508000762
+   },
+   "MAP30:deaths": {
+    "mean_diff": -2.0,
+    "n": 5,
+    "z_vs_aa": -0.46735435661680497
+   },
+   "MAP30:items": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.1542829435148742
+   },
+   "MAP30:kills": {
+    "mean_diff": 6.0,
+    "n": 5,
+    "z_vs_aa": 1.279462801581413
+   },
+   "MAP31:deaths": {
+    "mean_diff": -19.6,
+    "n": 5,
+    "z_vs_aa": -1.0260795727571363
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 2.6,
+    "n": 5,
+    "z_vs_aa": 1.9993428618189626
+   },
+   "MAP32:deaths": {
+    "mean_diff": 10.0,
+    "n": 5,
+    "z_vs_aa": 1.6281281064487778
+   },
+   "MAP32:items": {
+    "mean_diff": 3.4,
+    "n": 5,
+    "z_vs_aa": 1.7385802378559074
+   },
+   "MAP32:kills": {
+    "mean_diff": 34.4,
+    "n": 5,
+    "z_vs_aa": 0.8705436231602367
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": -30.0,
+    "n": 5,
+    "z_vs_aa": -1.5223915867433377
+   },
+   "no_MAP32:items": {
+    "mean_diff": -6.4,
+    "n": 5,
+    "z_vs_aa": -1.056413138321422
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 9.4,
+    "n": 5,
+    "z_vs_aa": 1.8942820024129576
+   },
+   "pooled:deaths": {
+    "mean_diff": -20.0,
+    "n": 5,
+    "z_vs_aa": -0.8718278374329991
+   },
+   "pooled:items": {
+    "mean_diff": -3.0,
+    "n": 5,
+    "z_vs_aa": -0.49924553824021933
+   },
+   "pooled:kills": {
+    "mean_diff": 43.8,
+    "n": 5,
+    "z_vs_aa": 1.0582907665488743
+   }
+  },
+  "t1_wp7_attention": {
+   "MAP29:deaths": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.14747164345131294
+   },
+   "MAP29:items": {
+    "mean_diff": -1.0,
+    "n": 5,
+    "z_vs_aa": -0.28497855617044193
+   },
+   "MAP29:kills": {
+    "mean_diff": -1.8,
+    "n": 5,
+    "z_vs_aa": -1.1430011430017144
+   },
+   "MAP30:deaths": {
+    "mean_diff": -4.0,
+    "n": 5,
+    "z_vs_aa": -0.9347087132336099
+   },
+   "MAP30:items": {
+    "mean_diff": -7.0,
+    "n": 5,
+    "z_vs_aa": -1.0799806046041194
+   },
+   "MAP30:kills": {
+    "mean_diff": -6.2,
+    "n": 5,
+    "z_vs_aa": -1.3221115616341268
+   },
+   "MAP31:deaths": {
+    "mean_diff": 7.0,
+    "n": 5,
+    "z_vs_aa": 0.36645699027040585
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 2.0,
+    "n": 5,
+    "z_vs_aa": 1.537956047553048
+   },
+   "MAP32:deaths": {
+    "mean_diff": 9.4,
+    "n": 5,
+    "z_vs_aa": 1.5304404200618513
+   },
+   "MAP32:items": {
+    "mean_diff": 1.4,
+    "n": 5,
+    "z_vs_aa": 0.715885980293609
+   },
+   "MAP32:kills": {
+    "mean_diff": 29.8,
+    "n": 5,
+    "z_vs_aa": 0.7541337200632283
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 2.4,
+    "n": 5,
+    "z_vs_aa": 0.12179132693946702
+   },
+   "no_MAP32:items": {
+    "mean_diff": -8.0,
+    "n": 5,
+    "z_vs_aa": -1.3205164229017774
+   },
+   "no_MAP32:kills": {
+    "mean_diff": -6.0,
+    "n": 5,
+    "z_vs_aa": -1.2091161717529517
+   },
+   "pooled:deaths": {
+    "mean_diff": 11.8,
+    "n": 5,
+    "z_vs_aa": 0.5143784240854695
+   },
+   "pooled:items": {
+    "mean_diff": -6.6,
+    "n": 5,
+    "z_vs_aa": -1.0983401841284826
+   },
+   "pooled:kills": {
+    "mean_diff": 23.8,
+    "n": 5,
+    "z_vs_aa": 0.575052973604183
+   }
+  },
+  "t1_wp8_competence": {
+   "MAP29:deaths": {
+    "mean_diff": -3.4,
+    "n": 5,
+    "z_vs_aa": -0.8356726462241066
+   },
+   "MAP29:items": {
+    "mean_diff": -1.0,
+    "n": 5,
+    "z_vs_aa": -0.28497855617044193
+   },
+   "MAP29:kills": {
+    "mean_diff": -1.6,
+    "n": 5,
+    "z_vs_aa": -1.016001016001524
+   },
+   "MAP30:deaths": {
+    "mean_diff": 4.2,
+    "n": 5,
+    "z_vs_aa": 0.9814441488952904
+   },
+   "MAP30:items": {
+    "mean_diff": 6.0,
+    "n": 5,
+    "z_vs_aa": 0.9256976610892452
+   },
+   "MAP30:kills": {
+    "mean_diff": 15.0,
+    "n": 5,
+    "z_vs_aa": 3.1986570039535325
+   },
+   "MAP31:deaths": {
+    "mean_diff": 29.0,
+    "n": 5,
+    "z_vs_aa": 1.5181789596916813
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.2,
+    "n": 5,
+    "z_vs_aa": 0.15379560475530482
+   },
+   "MAP32:deaths": {
+    "mean_diff": 16.0,
+    "n": 5,
+    "z_vs_aa": 2.6050049703180447
+   },
+   "MAP32:items": {
+    "mean_diff": 5.6,
+    "n": 5,
+    "z_vs_aa": 2.863543921174436
+   },
+   "MAP32:kills": {
+    "mean_diff": 34.8,
+    "n": 5,
+    "z_vs_aa": 0.8806662234295417
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 29.8,
+    "n": 5,
+    "z_vs_aa": 1.5122423094983821
+   },
+   "no_MAP32:items": {
+    "mean_diff": 5.0,
+    "n": 5,
+    "z_vs_aa": 0.8253227643136108
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 13.6,
+    "n": 5,
+    "z_vs_aa": 2.7406633226400237
+   },
+   "pooled:deaths": {
+    "mean_diff": 45.8,
+    "n": 5,
+    "z_vs_aa": 1.9964857477215678
+   },
+   "pooled:items": {
+    "mean_diff": 10.6,
+    "n": 5,
+    "z_vs_aa": 1.7640009017821083
+   },
+   "pooled:kills": {
+    "mean_diff": 48.4,
+    "n": 5,
+    "z_vs_aa": 1.1694354589261533
+   }
+  },
+  "t1_wp9_adaptive_optim": {
+   "MAP29:deaths": {
+    "mean_diff": -0.8,
+    "n": 5,
+    "z_vs_aa": -0.19662885793508394
+   },
+   "MAP29:items": {
+    "mean_diff": -1.0,
+    "n": 5,
+    "z_vs_aa": -0.28497855617044193
+   },
+   "MAP29:kills": {
+    "mean_diff": -0.8,
+    "n": 5,
+    "z_vs_aa": -0.508000508000762
+   },
+   "MAP30:deaths": {
+    "mean_diff": 6.4,
+    "n": 5,
+    "z_vs_aa": 1.495533941173776
+   },
+   "MAP30:items": {
+    "mean_diff": 6.4,
+    "n": 5,
+    "z_vs_aa": 0.987410838495195
+   },
+   "MAP30:kills": {
+    "mean_diff": -2.4,
+    "n": 5,
+    "z_vs_aa": -0.5117851206325651
+   },
+   "MAP31:deaths": {
+    "mean_diff": 18.2,
+    "n": 5,
+    "z_vs_aa": 0.9527881747030551
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.768978023776524
+   },
+   "MAP32:deaths": {
+    "mean_diff": 14.4,
+    "n": 5,
+    "z_vs_aa": 2.34450447328624
+   },
+   "MAP32:items": {
+    "mean_diff": 0.8,
+    "n": 5,
+    "z_vs_aa": 0.4090777030249194
+   },
+   "MAP32:kills": {
+    "mean_diff": 5.4,
+    "n": 5,
+    "z_vs_aa": 0.13665510363561856
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 23.8,
+    "n": 5,
+    "z_vs_aa": 1.2077639921497147
+   },
+   "no_MAP32:items": {
+    "mean_diff": 5.4,
+    "n": 5,
+    "z_vs_aa": 0.8913485854586998
+   },
+   "no_MAP32:kills": {
+    "mean_diff": -2.2,
+    "n": 5,
+    "z_vs_aa": -0.44334259630941564
+   },
+   "pooled:deaths": {
+    "mean_diff": 38.2,
+    "n": 5,
+    "z_vs_aa": 1.6651911694970285
+   },
+   "pooled:items": {
+    "mean_diff": 6.2,
+    "n": 5,
+    "z_vs_aa": 1.0317741123631199
+   },
+   "pooled:kills": {
+    "mean_diff": 3.2,
+    "n": 5,
+    "z_vs_aa": 0.07731804687115064
+   }
+  },
+  "t2_rw1_modulation": {
+   "MAP29:deaths": {
+    "mean_diff": 5.2,
+    "n": 5,
+    "z_vs_aa": 1.2780875765780455
+   },
+   "MAP29:items": {
+    "mean_diff": 4.2,
+    "n": 5,
+    "z_vs_aa": 1.1969099359158561
+   },
+   "MAP29:kills": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -1.778001778002667
+   },
+   "MAP30:deaths": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -0.6542960992635269
+   },
+   "MAP30:items": {
+    "mean_diff": -4.2,
+    "n": 5,
+    "z_vs_aa": -0.6479883627624716
+   },
+   "MAP30:kills": {
+    "mean_diff": 5.6,
+    "n": 5,
+    "z_vs_aa": 1.1941652814759853
+   },
+   "MAP31:deaths": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -0.14658279610816233
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.4,
+    "n": 5,
+    "z_vs_aa": 0.30759120951060964
+   },
+   "MAP32:deaths": {
+    "mean_diff": -2.4,
+    "n": 5,
+    "z_vs_aa": -0.39075074554770667
+   },
+   "MAP32:items": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.30680827726868953
+   },
+   "MAP32:kills": {
+    "mean_diff": 3.4,
+    "n": 5,
+    "z_vs_aa": 0.08604210228909316
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": -0.4,
+    "n": 5,
+    "z_vs_aa": -0.02029855448991117
+   },
+   "no_MAP32:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 3.2,
+    "n": 5,
+    "z_vs_aa": 0.6448619582682409
+   },
+   "pooled:deaths": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -0.12205589724061987
+   },
+   "pooled:items": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.09984910764804386
+   },
+   "pooled:kills": {
+    "mean_diff": 6.6,
+    "n": 5,
+    "z_vs_aa": 0.15946847167174819
+   }
+  },
+  "t2_rw2_attention": {
+   "MAP29:deaths": {
+    "mean_diff": 0.4,
+    "n": 5,
+    "z_vs_aa": 0.09831442896754197
+   },
+   "MAP29:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "MAP29:kills": {
+    "mean_diff": 3.8,
+    "n": 5,
+    "z_vs_aa": 2.4130024130036194
+   },
+   "MAP30:deaths": {
+    "mean_diff": -5.6,
+    "n": 5,
+    "z_vs_aa": -1.3085921985270539
+   },
+   "MAP30:items": {
+    "mean_diff": -4.0,
+    "n": 5,
+    "z_vs_aa": -0.6171317740594968
+   },
+   "MAP30:kills": {
+    "mean_diff": 10.6,
+    "n": 5,
+    "z_vs_aa": 2.2603842827938294
+   },
+   "MAP31:deaths": {
+    "mean_diff": 0.2,
+    "n": 5,
+    "z_vs_aa": 0.010470199722011596
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": -0.6,
+    "n": 5,
+    "z_vs_aa": -0.4613868142659144
+   },
+   "MAP32:deaths": {
+    "mean_diff": -7.0,
+    "n": 5,
+    "z_vs_aa": -1.1396896745141445
+   },
+   "MAP32:items": {
+    "mean_diff": 3.0,
+    "n": 5,
+    "z_vs_aa": 1.5340413863434477
+   },
+   "MAP32:kills": {
+    "mean_diff": 81.6,
+    "n": 5,
+    "z_vs_aa": 2.065010454938236
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": -5.0,
+    "n": 5,
+    "z_vs_aa": -0.25373193112388964
+   },
+   "no_MAP32:items": {
+    "mean_diff": -4.0,
+    "n": 5,
+    "z_vs_aa": -0.6602582114508887
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 13.8,
+    "n": 5,
+    "z_vs_aa": 2.780967195031789
+   },
+   "pooled:deaths": {
+    "mean_diff": -12.0,
+    "n": 5,
+    "z_vs_aa": -0.5230967024597994
+   },
+   "pooled:items": {
+    "mean_diff": -1.0,
+    "n": 5,
+    "z_vs_aa": -0.16641517941340644
+   },
+   "pooled:kills": {
+    "mean_diff": 95.4,
+    "n": 5,
+    "z_vs_aa": 2.3050442723461786
+   }
+  },
+  "t2_rw3_consolidation": {
+   "MAP29:deaths": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -0.6882010027727937
+   },
+   "MAP29:items": {
+    "mean_diff": -2.6,
+    "n": 5,
+    "z_vs_aa": -0.740944246043149
+   },
+   "MAP29:kills": {
+    "mean_diff": 4.2,
+    "n": 5,
+    "z_vs_aa": 2.6670026670040006
+   },
+   "MAP30:deaths": {
+    "mean_diff": 5.0,
+    "n": 5,
+    "z_vs_aa": 1.1683858915420124
+   },
+   "MAP30:items": {
+    "mean_diff": 8.6,
+    "n": 5,
+    "z_vs_aa": 1.326833314227918
+   },
+   "MAP30:kills": {
+    "mean_diff": 1.0,
+    "n": 5,
+    "z_vs_aa": 0.21324380026356882
+   },
+   "MAP31:deaths": {
+    "mean_diff": 13.6,
+    "n": 5,
+    "z_vs_aa": 0.7119735810967884
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "MAP32:deaths": {
+    "mean_diff": 0.4,
+    "n": 5,
+    "z_vs_aa": 0.06512512425795111
+   },
+   "MAP32:items": {
+    "mean_diff": 4.0,
+    "n": 5,
+    "z_vs_aa": 2.045388515124597
+   },
+   "MAP32:kills": {
+    "mean_diff": 60.6,
+    "n": 5,
+    "z_vs_aa": 1.5335739407997193
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 15.8,
+    "n": 5,
+    "z_vs_aa": 0.8017929023514913
+   },
+   "no_MAP32:items": {
+    "mean_diff": 6.0,
+    "n": 5,
+    "z_vs_aa": 0.990387317176333
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 5.2,
+    "n": 5,
+    "z_vs_aa": 1.0479006821858914
+   },
+   "pooled:deaths": {
+    "mean_diff": 16.2,
+    "n": 5,
+    "z_vs_aa": 0.7061805483207293
+   },
+   "pooled:items": {
+    "mean_diff": 10.0,
+    "n": 5,
+    "z_vs_aa": 1.6641517941340644
+   },
+   "pooled:kills": {
+    "mean_diff": 65.8,
+    "n": 5,
+    "z_vs_aa": 1.589852338788035
+   }
+  },
+  "t2_rw4_semantic": {
+   "MAP29:deaths": {
+    "mean_diff": -1.8,
+    "n": 5,
+    "z_vs_aa": -0.4424149303539388
+   },
+   "MAP29:items": {
+    "mean_diff": -3.8,
+    "n": 5,
+    "z_vs_aa": -1.082918513447679
+   },
+   "MAP29:kills": {
+    "mean_diff": -1.2,
+    "n": 5,
+    "z_vs_aa": -0.762000762001143
+   },
+   "MAP30:deaths": {
+    "mean_diff": 0.2,
+    "n": 5,
+    "z_vs_aa": 0.0467354356616805
+   },
+   "MAP30:items": {
+    "mean_diff": -2.2,
+    "n": 5,
+    "z_vs_aa": -0.33942247573272327
+   },
+   "MAP30:kills": {
+    "mean_diff": -4.6,
+    "n": 5,
+    "z_vs_aa": -0.9809214812124165
+   },
+   "MAP31:deaths": {
+    "mean_diff": 39.8,
+    "n": 5,
+    "z_vs_aa": 2.0835697446803074
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": -0.8,
+    "n": 5,
+    "z_vs_aa": -0.6151824190212193
+   },
+   "MAP32:deaths": {
+    "mean_diff": -9.4,
+    "n": 5,
+    "z_vs_aa": -1.5304404200618513
+   },
+   "MAP32:items": {
+    "mean_diff": 2.4,
+    "n": 5,
+    "z_vs_aa": 1.2272331090747581
+   },
+   "MAP32:kills": {
+    "mean_diff": 70.6,
+    "n": 5,
+    "z_vs_aa": 1.786638947532346
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": 38.2,
+    "n": 5,
+    "z_vs_aa": 1.938511953786517
+   },
+   "no_MAP32:items": {
+    "mean_diff": -6.0,
+    "n": 5,
+    "z_vs_aa": -0.990387317176333
+   },
+   "no_MAP32:kills": {
+    "mean_diff": -6.6,
+    "n": 5,
+    "z_vs_aa": -1.3300277889282468
+   },
+   "pooled:deaths": {
+    "mean_diff": 28.8,
+    "n": 5,
+    "z_vs_aa": 1.2554320859035188
+   },
+   "pooled:items": {
+    "mean_diff": -3.6,
+    "n": 5,
+    "z_vs_aa": -0.5990946458882632
+   },
+   "pooled:kills": {
+    "mean_diff": 64.0,
+    "n": 5,
+    "z_vs_aa": 1.5463609374230127
+   }
+  },
+  "t2_rw5_executive": {
+   "MAP29:deaths": {
+    "mean_diff": 3.6,
+    "n": 5,
+    "z_vs_aa": 0.8848298607078776
+   },
+   "MAP29:items": {
+    "mean_diff": 3.4,
+    "n": 5,
+    "z_vs_aa": 0.9689270909795025
+   },
+   "MAP29:kills": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": 0.0
+   },
+   "MAP30:deaths": {
+    "mean_diff": 2.2,
+    "n": 5,
+    "z_vs_aa": 0.5140897922784855
+   },
+   "MAP30:items": {
+    "mean_diff": 5.4,
+    "n": 5,
+    "z_vs_aa": 0.8331278949803207
+   },
+   "MAP30:kills": {
+    "mean_diff": -3.6,
+    "n": 5,
+    "z_vs_aa": -0.7676776809488478
+   },
+   "MAP31:deaths": {
+    "mean_diff": -15.0,
+    "n": 5,
+    "z_vs_aa": -0.7852649791508697
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": -0.2,
+    "n": 5,
+    "z_vs_aa": -0.15379560475530482
+   },
+   "MAP32:deaths": {
+    "mean_diff": -1.4,
+    "n": 5,
+    "z_vs_aa": -0.22793793490282888
+   },
+   "MAP32:items": {
+    "mean_diff": -1.2,
+    "n": 5,
+    "z_vs_aa": -0.6136165545373791
+   },
+   "MAP32:kills": {
+    "mean_diff": -2.8,
+    "n": 5,
+    "z_vs_aa": -0.07085820188513554
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": -9.2,
+    "n": 5,
+    "z_vs_aa": -0.4668667532679569
+   },
+   "no_MAP32:items": {
+    "mean_diff": 8.8,
+    "n": 5,
+    "z_vs_aa": 1.4525680651919552
+   },
+   "no_MAP32:kills": {
+    "mean_diff": -3.8,
+    "n": 5,
+    "z_vs_aa": -0.765773575443536
+   },
+   "pooled:deaths": {
+    "mean_diff": -10.6,
+    "n": 5,
+    "z_vs_aa": -0.46206875383948953
+   },
+   "pooled:items": {
+    "mean_diff": 7.6,
+    "n": 5,
+    "z_vs_aa": 1.2647553635418889
+   },
+   "pooled:kills": {
+    "mean_diff": -6.6,
+    "n": 5,
+    "z_vs_aa": -0.15946847167174819
+   }
+  },
+  "t2_rw7_motivation": {
+   "MAP29:deaths": {
+    "mean_diff": 2.2,
+    "n": 5,
+    "z_vs_aa": 0.5407293593214808
+   },
+   "MAP29:items": {
+    "mean_diff": 3.0,
+    "n": 5,
+    "z_vs_aa": 0.8549356685113257
+   },
+   "MAP29:kills": {
+    "mean_diff": 0.2,
+    "n": 5,
+    "z_vs_aa": 0.1270001270001905
+   },
+   "MAP30:deaths": {
+    "mean_diff": -0.8,
+    "n": 5,
+    "z_vs_aa": -0.186941742646722
+   },
+   "MAP30:items": {
+    "mean_diff": -1.4,
+    "n": 5,
+    "z_vs_aa": -0.21599612092082388
+   },
+   "MAP30:kills": {
+    "mean_diff": 3.2,
+    "n": 5,
+    "z_vs_aa": 0.6823801608434202
+   },
+   "MAP31:deaths": {
+    "mean_diff": -23.2,
+    "n": 5,
+    "z_vs_aa": -1.214543167753345
+   },
+   "MAP31:items": {
+    "mean_diff": 0.0,
+    "n": 5,
+    "z_vs_aa": NaN
+   },
+   "MAP31:kills": {
+    "mean_diff": 0.6,
+    "n": 5,
+    "z_vs_aa": 0.4613868142659144
+   },
+   "MAP32:deaths": {
+    "mean_diff": 5.8,
+    "n": 5,
+    "z_vs_aa": 0.9443143017402912
+   },
+   "MAP32:items": {
+    "mean_diff": 3.0,
+    "n": 5,
+    "z_vs_aa": 1.5340413863434477
+   },
+   "MAP32:kills": {
+    "mean_diff": -16.8,
+    "n": 5,
+    "z_vs_aa": -0.4251492113108133
+   },
+   "no_MAP32:deaths": {
+    "mean_diff": -21.8,
+    "n": 5,
+    "z_vs_aa": -1.1062712197001587
+   },
+   "no_MAP32:items": {
+    "mean_diff": 1.6,
+    "n": 5,
+    "z_vs_aa": 0.2641032845803555
+   },
+   "no_MAP32:kills": {
+    "mean_diff": 4.0,
+    "n": 5,
+    "z_vs_aa": 0.8060774478353011
+   },
+   "pooled:deaths": {
+    "mean_diff": -16.0,
+    "n": 5,
+    "z_vs_aa": -0.6974622699463993
+   },
+   "pooled:items": {
+    "mean_diff": 4.6,
+    "n": 5,
+    "z_vs_aa": 0.7655098253016696
+   },
+   "pooled:kills": {
+    "mean_diff": -12.8,
+    "n": 5,
+    "z_vs_aa": -0.30927218748460256
+   }
+  }
+ },
+ "z_above_2": {
+  "MAP29:deaths": {
+   "count": 1,
+   "of": 20
+  },
+  "MAP29:items": {
+   "count": 1,
+   "of": 20
+  },
+  "MAP29:kills": {
+   "count": 2,
+   "of": 20
+  },
+  "MAP30:deaths": {
+   "count": 0,
+   "of": 20
+  },
+  "MAP30:items": {
+   "count": 0,
+   "of": 20
+  },
+  "MAP30:kills": {
+   "count": 3,
+   "of": 20
+  },
+  "MAP31:deaths": {
+   "count": 3,
+   "of": 20
+  },
+  "MAP31:items": {
+   "count": 0,
+   "of": 20
+  },
+  "MAP31:kills": {
+   "count": 2,
+   "of": 20
+  },
+  "MAP32:deaths": {
+   "count": 7,
+   "of": 20
+  },
+  "MAP32:items": {
+   "count": 5,
+   "of": 20
+  },
+  "MAP32:kills": {
+   "count": 1,
+   "of": 20
+  },
+  "no_MAP32:deaths": {
+   "count": 2,
+   "of": 20
+  },
+  "no_MAP32:items": {
+   "count": 0,
+   "of": 20
+  },
+  "no_MAP32:kills": {
+   "count": 3,
+   "of": 20
+  },
+  "pooled:deaths": {
+   "count": 3,
+   "of": 20
+  },
+  "pooled:items": {
+   "count": 1,
+   "of": 20
+  },
+  "pooled:kills": {
+   "count": 1,
+   "of": 20
+  }
+ }
+}

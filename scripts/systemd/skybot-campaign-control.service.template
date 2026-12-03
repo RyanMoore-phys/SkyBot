@@ -1,0 +1,19 @@
+# Campaign control API for the Start / Pause / Stop buttons of the "SkyBot Tests" dashboard (ASS-013 section 20).
+# Install on main: replace __USER__ with the campaign's login (CLAUDE.local.md), then
+#   sudo cp skybot-campaign-control.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now skybot-campaign-control
+# It only runs campaign_ctl.sh; it never touches a run, a brain or the code. Stop it to disable the buttons.
+[Unit]
+Description=SkyBot campaign control API (dashboard buttons)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+ExecStart=/usr/bin/python3 /workspace/experiments/campaign_20261022/observer/campaign_control.py --env /workspace/experiments/campaign_20261022/observer/control.env
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 """The Player Adapter: SkyBot plays any game the way a person does.
 
-docs/UNIVERSAL_GAMES.md §11; plan ~/.claude/plans/typed-petting-nautilus.md.
+docs/architecture/arc-004-universal-games.md §11; plan ~/.claude/plans/typed-petting-nautilus.md.
 One unmodified game per seat (seat.py); SkyBot gets its screen (screen.py),
 its sound (audio.py), and a keyboard + mouse (inputs.py) — nothing else.
 
@@ -37,6 +37,7 @@ from typing import Any, Callable, Dict, Optional
 import gymnasium as gym
 import numpy as np
 
+from developmental_ai.environments.held_tags import majority_slot
 from developmental_ai.environments.minerl_env import MineRLEnvAdapter as _MC
 from developmental_ai.environments.player.controller import validate
 from developmental_ai.environments.player.inputs import (HeldInputs, InputPump)
@@ -176,6 +177,11 @@ class PlayerAdapter(gym.Env):
         self._pump = FramePump(b.make_screen(self._seat), fps=self.fps)
         self._pump.sink = self._sink
         self._held = HeldInputs(b.make_input(self._seat), self.slots)
+        # real-time credit: tag every frame with the slot held at grab time
+        _held = self._held
+        self._pump.tag_fn = lambda: _held.slot
+        self._pump.tag_delay = max(0, int(self.game_cfg.get(
+            "input_latency_frames", 0) or 0))
         self._inpump = InputPump(self._held)
         self._audio = b.make_audio(self._seat) if self.audio_enabled else None
         self._pump.start()
@@ -247,6 +253,7 @@ class PlayerAdapter(gym.Env):
         self._last_t = now
         audio = self._audio.read() if self._audio is not None else None
         self.decision_tics_last = frames
+        self._last_tags = self._pump.drain_tags()
         return frame, audio, seconds, frames
 
     # ------------------------------------------------------------ health
@@ -279,7 +286,8 @@ class PlayerAdapter(gym.Env):
         if self._held is not None:
             self._held.release_all()
         info = {"game": self.game_cfg.get("name", "player"), "env_restarted": True,
-                "rewind": self._pending == REWIND, "gui_open": False, "why": why}
+                "rewind": self._pending == REWIND, "gui_open": False, "why": why,
+                "held_action": 0}
         return self._last_obs, 0.0, False, True, info
 
     def step(self, action):
@@ -297,6 +305,7 @@ class PlayerAdapter(gym.Env):
                 self._pending = RESTART
                 return self._boundary(bad)
             self.refused_restarts += 1
+        prev = int(self._held.slot)
         self._held.set_slot(int(action))
         if self._quicksave and (self._last_save is None
                                 or time.monotonic() - self._last_save >= self._save_every):
@@ -305,6 +314,18 @@ class PlayerAdapter(gym.Env):
         frame, audio, seconds, frames = self._collect()
         self.steps += 1
         obs, info = self._compose(frame, audio, seconds, frames)
+        # REAL-TIME CREDIT (2026-10-18): the frames just collected were
+        # grabbed while the PREVIOUS slot was held (set_slot happened a moment
+        # ago); report what actually drove them.
+        ex, pur = majority_slot(getattr(self, "_last_tags", []), prev)
+        info["executed_action"] = int(ex)
+        info["executed_purity"] = float(pur)
+        info["held_action"] = int(self._held.slot)
+        # measurement only (RES-001): frames in this interval and how many of
+        # them were grabbed while the executed action was held
+        _tags = getattr(self, "_last_tags", [])
+        info["interval_tics"] = int(len(_tags))
+        info["executed_tics"] = int(round(pur * len(_tags)))
         return obs, 0.0, False, False, info
 
     def reset(self, *, seed=None, options=None):
@@ -324,10 +345,17 @@ class PlayerAdapter(gym.Env):
                 self.restarts += 1
             # nothing from before the boundary is handed back
             self._seen = self._pump.count
+            self._pump.drain_tags()            # pre-boundary frames' tags
             self._last_t = None
             if self._audio is not None:
                 self._audio.read()
         frame, audio, seconds, frames = self._collect()
         obs, info = self._compose(frame, audio, seconds, frames)
         info["rewind"] = pending == REWIND
+        info["held_action"] = int(self._held.slot) if self._held is not None else 0
         return obs, info
+
+    @property
+    def held_action(self) -> int:
+        """The slot held right now (the loop's policy lookahead reads it)."""
+        return int(self._held.slot) if self._held is not None else 0

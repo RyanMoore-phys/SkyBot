@@ -166,7 +166,7 @@ TREECHOP_MACROS: list = [
     # still turn fast when it wants to.
     #
     # APPEND ONLY, like the 10->12 widening before it. Indices 0-12 keep
-    # their exact meaning; tests/_action_widening_smoke.py pins the five
+    # their exact meaning; tests/policy/_action_widening_smoke.py pins the five
     # conditions that make a stored narrower head safe to load.
     #
     # NOTHING HERE IS A SKILL. These are finer versions of buttons the agent
@@ -210,7 +210,7 @@ TREECHOP_MACROS: list = [
     # EVIDENCE. Hotbar keys are the player's actual mechanism, and they are
     # real — Stage 0 measured hotbar.1-9 inside MineRL's 24-key space.
     #
-    # THE CASE AGAINST, WHICH WON. tests/_action_widening_smoke.py already
+    # THE CASE AGAINST, WHICH WON. tests/policy/_action_widening_smoke.py already
     # carried `# still no hotbar keys (deliberate: minimal exploration
     # burden)` — a decision someone made and pinned in a test. Nine more
     # macros is a 32% larger action space, and MEASUREMENT MADE THE TRADE
@@ -1190,11 +1190,13 @@ class MineRLEnvAdapter(gym.Env):
                 # unit vector is therefore (-sin, +cos) in (x, z), and
                 # lateral is that rotated a quarter turn. Getting this sign
                 # wrong is the episodic-bearing bug this repo already shipped
-                # once, so tests/_sensor_bus_smoke.py pins it by cases.
-                _r = float(np.radians(float(_yw)))
-                _fx, _fz = -float(np.sin(_r)), float(np.cos(_r))
-                out["move_fwd"] = _dxz[0] * _fx + _dxz[1] * _fz
-                out["move_lat"] = _dxz[0] * _fz - _dxz[1] * _fx
+                # once, so tests/perception/_sensor_bus_smoke.py pins it by cases.
+                # forward / RIGHT from the one shared projection. This was
+                # `lat = dx*fz - dz*fx`, LEFT-positive, while dead reckoning
+                # and the occupancy map read right-positive (2026-10-17).
+                from developmental_ai.sensors.heading import body_components
+                out["move_fwd"], out["move_lat"] = body_components(
+                    _dxz[0], _dxz[1], float(_yw), "minecraft")
             # ---- DEAD RECKONING (roadmap G3) ----------------------------
             # Integrated from the body-relative components ABOVE, never from
             # the engine's absolute position. Origin is wherever the episode
@@ -2410,7 +2412,7 @@ class MineRLEnvAdapter(gym.Env):
         # action, and `fovea_delta` differenced t-1 against t-2. The one
         # sensor whose entire purpose is "did THIS swing land" structurally
         # could not see this swing. Found 2026-09-21 while sub-phasing `env`;
-        # pinned by test_sensors_see_this_step in tests/_sensor_bus_smoke.py.
+        # pinned by test_sensors_see_this_step in tests/perception/_sensor_bus_smoke.py.
         #
         # Safe to hoist: nothing between here and the return reads or mutates
         # `obs["pov"]`, and `_pov_to_obs` reads nothing else.
@@ -2442,7 +2444,7 @@ class MineRLEnvAdapter(gym.Env):
             # the swing streak lives on the adapter, not in `world` — fold it
             # in so the agent can FEEL sustained effort (see PROPRIO_KEYS)
             _w["attack_run"] = float(self._attack_run)
-            # TEMPO (2026-10-11, docs/UNIVERSAL_GAMES.md §10): the game time
+            # TEMPO (2026-10-11, docs/architecture/arc-004-universal-games.md §10): the game time
             # this decision covered. MineRL is synchronous, so it is always
             # action_repeat client ticks at Minecraft's 20 ticks/s -- reported
             # anyway so the one brain's `tempo` sense means the same thing in

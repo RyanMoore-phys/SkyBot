@@ -1,0 +1,27 @@
+{
+ "revision": 22,
+ "program": "GOV-027 continuous run",
+ "activated_utc": "2026-11-09T02:32:27Z",
+ "snapshot": "cont_20261109_code",
+ "manifest_prefix": "eafdc527e00b",
+ "parent": "mem_20261108f_code",
+ "driver": "driver_cont_20261109",
+ "previous_override": "cont_v1_previous_driver.conf",
+ "stages_added": [
+  "cont_20261109_tests",
+  "cont_20261109_dryrun",
+  "cont_20261109_dryrun_check",
+  "cont_20261109_promote",
+  "cont_20261109_run",
+  "cont_20261109_report"
+ ],
+ "est_hours": {
+  "dryrun": 1.4,
+  "run": 172.7
+ },
+ "owner_choices": [
+  "pre-registered promotion rule",
+  "daily held-out probe",
+  "node2 for CPU tests"
+ ]
+}

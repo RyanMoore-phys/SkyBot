@@ -1,0 +1,30 @@
+{
+ "activated_utc": "2026-11-01T11:24:07Z",
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_lrn_20261101c",
+ "driver_campaign_sha256_prefix": "bc3f2f79453e0186",
+ "driver_ladder_program_sha256_prefix": "119b43876ed2c079",
+ "files": 988,
+ "files_changed_from_revision_1": [
+  "tests/_ppo_fixes_smoke.py",
+  "tests/policy/_split_half_smoke.py",
+  "tests/world_model/_learning_ladder_smoke.py",
+  "tests/world_model/_truthful_imagination_smoke.py",
+  "tools/learning_ladder_program.py"
+ ],
+ "manifest": "6a2a1f77fa166ebabca52b03fb1953c1572910da2942c93efc469cf3fc668789",
+ "parent": "lrn_20261101_code",
+ "parent_manifest": "c936a5637abee4054ecad65305b9fd4b645bfb6f34a2f1f0033ba7743d02f287",
+ "previous_override_copy": "lrn_20261101b_previous_driver.conf",
+ "reason": "ASS-013 section 17: lrn_20261101_tests failed on three test defects",
+ "revision": 2,
+ "runnable_or_queued_hours": 39.5,
+ "running_after_activation": {
+  "rssmfast_20261031_w1_screen": {
+   "attempts": 1,
+   "pid": 1181703
+  }
+ },
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/lrn_20261101_code_v2",
+ "stage_added": "lrn_20261101_tests2",
+ "stage_retired_with_record_kept": "lrn_20261101_tests"
+}

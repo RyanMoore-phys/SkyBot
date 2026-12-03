@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Populate roms/<game>/ with the game files SkyBot plays — FREE GAMES ONLY.
 #
-# Born 2026-10-11 with the universal-games work (docs/UNIVERSAL_GAMES.md).
+# Born 2026-10-11 with the universal-games work (docs/architecture/arc-004-universal-games.md).
 # roms/ is gitignored (the repo is public), so every machine that runs a game
 # stream — the Mac for local tests, `main` for training — runs this once.
 #

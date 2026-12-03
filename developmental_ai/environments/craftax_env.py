@@ -1,4 +1,4 @@
-"""Craftax → Gymnasium adapter (NEXT_OBJECTIVES.md — the deeper env).
+"""Craftax → Gymnasium adapter (gov-002-next-objectives.md — the deeper env).
 
 Craftax (Matthews et al., 2024): a JAX reimplementation and EXPANSION of
 Crafter — 9 procedurally-generated dungeon floors, 60+ achievements, 43

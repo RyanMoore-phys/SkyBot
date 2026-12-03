@@ -1,4 +1,4 @@
-# EXAMPLE — a browser game through the Player Adapter (docs/UNIVERSAL_GAMES.md
+# EXAMPLE — a browser game through the Player Adapter (docs/architecture/arc-004-universal-games.md
 # §11.1). Not enabled anywhere: copy to configs/games/<name>.yaml, set
 # game.name to <name>, then install + enable it like any other game.
 #

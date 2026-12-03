@@ -1,0 +1,49 @@
+{
+ "held": "acrobot",
+ "seed": 1,
+ "toured": {
+  "game": "acrobot",
+  "size": "tiny",
+  "segs": 2,
+  "curve": [
+   0.08350081741809845,
+   0.022770628333091736
+  ],
+  "finite": true,
+  "seconds": 59.0,
+  "steps": 1000,
+  "lifetime": 4362,
+  "auc": 0.05313572287559509
+ },
+ "fresh": {
+  "game": "acrobot",
+  "size": "tiny",
+  "segs": 2,
+  "curve": [
+   0.94169682264328,
+   0.28493720293045044
+  ],
+  "finite": true,
+  "seconds": 43.4,
+  "steps": 1000,
+  "lifetime": 1000,
+  "auc": 0.6133170127868652
+ },
+ "P6": {
+  "auc_toured": 0.05313572287559509,
+  "auc_fresh": 0.6133170127868652,
+  "first_toured": 0.08350081741809845,
+  "first_fresh": 0.94169682264328,
+  "toured_better": true
+ },
+ "pass": true,
+ "cmd": "transfer",
+ "seconds": 539.2,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": true,
+ "train_iters": 16
+}

@@ -5,7 +5,7 @@
 # Discrete(17) actions, +1 per first-time achievement (22 total)
 # plus a small health-delta term. The crafting tech tree is a
 # family of discoverable laws — the richer world the developmental
-# stack was built for (NEXT_OBJECTIVES.md #1).
+# stack was built for (gov-002-next-objectives.md #1).
 #
 # NOTE: configs do NOT merge with default.yaml — this file is
 # self-complete. Pixel-specific choices are commented inline.

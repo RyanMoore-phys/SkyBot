@@ -1,6 +1,6 @@
 """Save-state checkpoints and automatic rewind for emulator games.
 
-Born 2026-10-11 with the universal-games work (docs/UNIVERSAL_GAMES.md §4).
+Born 2026-10-11 with the universal-games work (docs/architecture/arc-004-universal-games.md §4).
 User decision: snapshot the GAME every 5 minutes, keep a ring of 3, and rewind
 the game automatically when reward stagnation shows SkyBot is stuck. The brain
 is never rewound — it keeps everything it learned, including being stuck.

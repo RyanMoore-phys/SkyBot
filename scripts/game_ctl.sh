@@ -7,20 +7,19 @@
 #   bash scripts/game_ctl.sh <game> disable   remove it (refuses to remove the LAST)
 #   bash scripts/game_ctl.sh <game> status    what is enabled, what is running
 #   bash scripts/game_ctl.sh <game> install   engine + game files for <game>
-#   bash scripts/game_ctl.sh any    legacy    delete games.enabled -> the old
-#                                             Minecraft-only brain on next launch
 #
 # Takes effect at the NEXT launch: launch_skybot.sh composes the run config
 # from games.enabled every time it starts the agent. There is always exactly
 # one trainer and one brain; enabling a game adds that game's streams to it.
 #
-# docs/UNIVERSAL_GAMES.md §6. The no-latch rules (CLAUDE.md 4.1) for the two
-# refusals here: "disable the last game" is reversed by enabling another or by
-# `legacy`; an unknown game name is reversed by adding configs/games/<g>.yaml.
+# docs/architecture/arc-004-universal-games.md §6. The no-latch rules (CLAUDE.md 4.1) for the two
+# refusals here: "disable the last game" is reversed by enabling another game or
+# stopping the run; an unknown game name is reversed by adding configs/games/<g>.yaml.
+# The `legacy` action was removed 2026-10-21 (ADR-004, WP-15a): there is no legacy brain.
 set -euo pipefail
 cd "${SKYBOT_ROOT:-/workspace/devai}"
-GAME="${1:?usage: game_ctl.sh <game> <enable|disable|status|install|legacy>}"
-ACTION="${2:?usage: game_ctl.sh <game> <enable|disable|status|install|legacy>}"
+GAME="${1:?usage: game_ctl.sh <game> <enable|disable|status|install>}"
+ACTION="${2:?usage: game_ctl.sh <game> <enable|disable|status|install>}"
 GAME=$(echo "$GAME" | tr 'A-Z' 'a-z')
 F=runlogs/games.enabled
 mkdir -p runlogs
@@ -47,9 +46,7 @@ case "$ACTION" in
   enable)
     known_game "$GAME"
     if [ ! -f "$F" ]; then
-        echo "  switching this host from the LEGACY Minecraft-only brain to the"
-        echo "  UNIVERSAL brain (fresh; the legacy brain is left untouched)."
-        [ "$GAME" != minecraft ] && echo "  NOTE: Minecraft is not enabled. Run the Minecraft game action (enable) to add it."
+        echo "  creating $F: the first enabled game starts the UNIVERSAL brain."
     fi
     if enabled | grep -qx "$GAME"; then
         echo "  $GAME already enabled"
@@ -66,22 +63,12 @@ case "$ACTION" in
         REST=$(enabled | grep -vx "$GAME" || true)
         if [ -z "$REST" ]; then
             echo "GAME-CTL REFUSED: $GAME is the only enabled game; disabling it leaves"
-            echo "  the universal brain nothing to play. Enable another game first, stop"
-            echo "  the run (host action: stop), or go back to the legacy Minecraft brain"
-            echo "  (Minecraft game action: legacy)."
+            echo "  the universal brain nothing to play. Enable another game first, or"
+            echo "  stop the run (host action: stop)."
             exit 3
         fi
         echo "$REST" | write_list
         echo "  disabled $GAME"
-    fi
-    ;;
-  legacy)
-    if [ -f "$F" ]; then
-        mv -f "$F" "$F.bak"
-        echo "  removed $F (kept as $F.bak): the next launch runs the LEGACY"
-        echo "  Minecraft-only brain from configs/minecraft_skybot.yaml."
-    else
-        echo "  already legacy (no $F)"
     fi
     ;;
   install)
@@ -90,14 +77,14 @@ case "$ACTION" in
     # `install:` and installed by tools/game_install.py: the LAN game depot
     # (<repo>/depot, synced by the runner — scripts/depot_sync.sh) first,
     # the internet second, nothing already present re-downloaded.
-    # docs/UNIVERSAL_GAMES.md §12.
+    # docs/architecture/arc-004-universal-games.md §12.
     "$PY" tools/game_install.py "$GAME" --depot "${SKYBOT_DEPOT:-$PWD/depot}"
     ;;
   status)
     if [ -f "$F" ]; then
         echo "mode: UNIVERSAL brain — games: $(enabled | tr '\n' ' ')"
     else
-        echo "mode: LEGACY Minecraft-only brain (no $F)"
+        echo "mode: NO GAME ENABLED (no $F); launch refuses until a game is enabled"
     fi
     PID=$(cat runlogs/skybot_run.pid 2>/dev/null || true)
     if [ -n "$PID" ] && ps -p "$PID" >/dev/null 2>&1; then
@@ -116,5 +103,5 @@ case "$ACTION" in
     fi
     ;;
   *)
-    echo "usage: game_ctl.sh <game> <enable|disable|status|install|legacy>"; exit 2 ;;
+    echo "usage: game_ctl.sh <game> <enable|disable|status|install>"; exit 2 ;;
 esac

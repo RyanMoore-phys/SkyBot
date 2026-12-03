@@ -5,7 +5,7 @@ explicit errors (partial / non-finite evidence, non-PSD covariances, shape
 changes, total likelihood collapse), resampling arithmetic, CUSUM reset
 (it can fire again — not a latch) and the ensemble variance identity. The
 design claims (analytic posteriors, recovery, change vs noise, calibration,
-OOD epistemic growth) live in tests/_foundation_inference_smoke.py.
+OOD epistemic growth) live in tests/foundation/_foundation_inference_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_inference_unit.py
 """

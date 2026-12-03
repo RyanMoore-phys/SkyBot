@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---- FOSSIL SLOT NAMES (2026-07-27) --------------------------------------
-# ONE definition, shared by the mint guard here and scripts/retire_fossil_skills.py.
+# ONE definition, shared by the mint guard here and scripts/maintenance/retire_fossil_skills.py.
 # A fossil is a slot whose NAME encodes no grounded, breakable effect:
 #   `discovered_N` — an ungrounded signature cluster (the junk-goal factory)
 #   `break_air`    — an effect that is not a block at all
@@ -70,8 +70,16 @@ FOSSIL_EXACT = frozenset({"break_air", "air"})
 FOSSIL_RE = re.compile(r"^discovered_\d+$")
 
 
+# WP-1 (GOV-011): learned effect keys from game-agnostic skill discovery
+# (skill_bank/effect_discovery.py). This family is ADMITTED by the guard; the
+# fossil family above is still refused.
+EFFECT_KEY_RE = re.compile(r"^effect_\d+$")
+
+
 def is_fossil_slot_name(name) -> bool:
     n = str(name or "").strip()
+    if EFFECT_KEY_RE.match(n):
+        return False
     return (not n) or n in FOSSIL_EXACT or bool(FOSSIL_RE.match(n))
 
 class AchievementGoalBroadcast:
@@ -503,7 +511,12 @@ class AchievementGoalBroadcast:
         _distinct = len(set(self._cand_eps[slot]))
         if first_global:
             self._cand_first_ep[slot] = int(self._episode)
-        _mintable = (_distinct >= self.mint_min_repeats)
+        # WP-1: a slot retired by probation needs `hold` extra distinct
+        # episodes (doubling per retirement). Capped at the window so the
+        # escape stays reachable (CLAUDE.md 4.1). hold is 0 unless retired.
+        _hold = int(getattr(self, "_mint_hold", {}).get(slot, 0))
+        _need = min(self.mint_window_eps, self.mint_min_repeats + _hold)
+        _mintable = (_distinct >= _need)
         if _mintable and not self._minted[slot]:
             self._minted[slot] = True
             self._mint_queue.append((slot, self._slot_name(slot)))
@@ -1019,6 +1032,10 @@ class DiscoveredAchievementGoals(AchievementGoalBroadcast):
         self.spike_frac = min(1.0, max(0.0, float(spike_frac)))
         self.spike_decay = min(1.0, max(0.0, float(spike_decay)))
         self._rmax = 0.0                # decaying running max positive reward
+        # WP-1 (GOV-011): when True the reward-spike path in update() is
+        # replaced by update_triggered() (surprise x agency, effect keys).
+        self.discovery_mode = False
+        self._mint_hold: Dict[int, int] = {}   # slot -> extra episodes needed
         # SLOT-ALIGNED: _signatures[slot] is the ACTIVE working slot's cluster
         # signature (None for a freed/empty slot). Paged-out signatures live in
         # the LongTermStore as recall cues, not here. In the fixed-cap path
@@ -1033,7 +1050,9 @@ class DiscoveredAchievementGoals(AchievementGoalBroadcast):
         return {"signatures": [None if s is None else np.asarray(s).tolist()
                                for s in self._signatures],
                 "disc_next": int(self._disc_next),
-                "rmax": float(self._rmax)}
+                "rmax": float(self._rmax),
+                "mint_hold": {str(k): int(v)
+                              for k, v in self._mint_hold.items()}}
 
     def _load_extra_state(self, d: Dict) -> None:
         # Restoring signatures is what makes slot->behaviour identity real:
@@ -1043,6 +1062,8 @@ class DiscoveredAchievementGoals(AchievementGoalBroadcast):
             None if sig is None else np.asarray(sig, dtype=np.float32)
             for sig in d.get("signatures", [])][:self.max_slots]
         self._disc_next = int(d.get("disc_next", len(self._signatures)))
+        self._mint_hold = {int(k): int(v)
+                           for k, v in (d.get("mint_hold") or {}).items()}
         try:
             self._rmax = max(0.0, float(d.get("rmax", 0.0)))
         except (TypeError, ValueError):
@@ -1065,6 +1086,7 @@ class DiscoveredAchievementGoals(AchievementGoalBroadcast):
             extra["sig"] = np.asarray(s, dtype=np.float32).tolist()
 
     def _on_pageout_freed(self, slot: int) -> None:
+        self._mint_hold.pop(slot, None)     # WP-1: hold belongs to the behaviour
         if slot < len(self._signatures):
             self._signatures[slot] = None
 
@@ -1134,7 +1156,39 @@ class DiscoveredAchievementGoals(AchievementGoalBroadcast):
             return False
         return r >= self.spike_frac * self._rmax
 
+    def update_triggered(self, stream: int, effect_key: str, cue=None) -> None:
+        """WP-1: an effect key resolved from a surprise x agency trigger.
+        Same slot/unlock/mint machinery as the reward-spike path, with no
+        reward and no pixel-delta signature; `cue` (fixed width) is the
+        slot's recall cue for paging."""
+        key = ("effect", str(effect_key))
+        slot = self.slot_of.get(key)
+        if slot is None:
+            slot = self._recall_effect(str(effect_key))
+        if slot is None:
+            slot = self._slot_for(key, str(effect_key))
+        if slot is None:
+            return
+        if cue is not None:
+            self._set_slot_signature(slot, np.asarray(cue, dtype=np.float32))
+        self._touch_slot(slot)
+        if self._achieved_now[stream, slot] == 0:
+            self._record_unlock(slot, stream)
+        self._register_active_slot(slot)
+
+    def retire_slot(self, slot: int, hold: int) -> None:
+        """WP-1: probation retired this slot's skill. Re-open the mint gate
+        with `hold` extra distinct episodes needed (the caller doubles it per
+        retirement). Candidate evidence restarts; nothing latches."""
+        if not 0 <= slot < self.max_slots:
+            return
+        self._minted[slot] = False
+        self._cand_eps[slot].clear()
+        self._mint_hold[int(slot)] = int(hold)
+
     def update(self, env, stream: int = 0, effect_key=None) -> None:
+        if self.discovery_mode:
+            return          # replaced by update_triggered (WP-1)
         rh = getattr(env, "reward_history", None)
         oh = getattr(env, "obs_history", None)
         if not rh or oh is None or len(oh) < 2:
@@ -1227,7 +1281,8 @@ class DiscoveredAchievementGoals(AchievementGoalBroadcast):
         # craft skill could NEVER be scored a success — the metric would read
         # 0/N forever for exactly the behaviour the crafting phase exists to
         # measure. Effects that already name their own namespace keep it.
-        _name = (effect if effect.startswith(("break_", "craft_", "mine_"))
+        _name = (effect if effect.startswith(("break_", "craft_", "mine_",
+                                              "effect_"))
                  or effect == "log_pickup" else f"break_{effect}")
         slot = self._slot_for(key, _name)
         if slot is None:

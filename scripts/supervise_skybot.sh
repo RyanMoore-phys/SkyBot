@@ -66,7 +66,7 @@
 #   setsid nohup bash scripts/supervise_skybot.sh 4000000 \
 #       > runlogs/supervisor.log 2>&1 < /dev/null &
 # SKYBOT_ROOT and the SKYBOT_SUP_* timings exist for
-# tests/_incident_bundle_smoke.py; the defaults are the production values.
+# tests/ops/_incident_bundle_smoke.py; the defaults are the production values.
 set -u
 cd "${SKYBOT_ROOT:-/workspace/devai}"
 
@@ -81,6 +81,12 @@ LOOP_WINDOW=${SKYBOT_SUP_LOOP_WINDOW:-1800}
 LOOP_N=3
 CL_POLL=${SKYBOT_SUP_CRASHLOOP_POLL:-60}
 STOP=runlogs/STOP
+# STAGE D (2026-10-17): the loop writes this and stops gracefully when the
+# autoscaler (infra.autoscaler.actuate) asks for a resize. A clean exit with it
+# present is kind=scale — relaunched at once, never counted as a crash (so a
+# series of resizes cannot trip the crash-loop latch); the launcher applies the
+# resize (tools/grow_brain.py --apply-pending) and removes it.
+SCALEF=runlogs/SCALE_RESTART
 CRASHLOG=runlogs/crashes.log
 CRASHLOOP=runlogs/CRASHLOOP
 HIST=runlogs/crash_history
@@ -89,7 +95,7 @@ RUNLOG=runlogs/minecraft_skybot_run.log
 mkdir -p runlogs
 
 # SINGLETON (2026-10-09). Two supervisors were started 114 s apart (21:19:35,
-# 21:21:29) and BOTH launched: launch_skybot.sh's `pgrep run_minecraft` guard
+# 21:21:29) and BOTH launched: launch_skybot.sh's `pgrep scripts/run` guard
 # only sees the agent once python is up, ~2 min after its supervisor starts,
 # so the second launch fell straight through that window. Two full agents ->
 # 4-6 Java clients + two ~5 GB trainers on a 16 GB box: swap 4.06/4.09 GB
@@ -104,7 +110,7 @@ mkdir -p runlogs
 # includes every `sleep`: a killed supervisor does NOT kill its sleep child,
 # and an orphaned `sleep $BACKOFF` (up to 300 s) holding fd 9 would refuse
 # deploy_skybot.sh's relaunch right after its `pkill supervise_skybot`
-# (caught by tests/_incident_bundle_smoke.py contract I). Any new child
+# (caught by tests/ops/_incident_bundle_smoke.py contract I). Any new child
 # process added below needs 9>&- too. If flock is missing we warn and run
 # unguarded rather than refuse.
 LOCKF=runlogs/supervisor.lock
@@ -223,6 +229,8 @@ while true; do
     [ -z "$FATAL" ] && tail -n 60 "$RUNLOG" 2>/dev/null | grep -q "Traceback" && FATAL="Traceback"
     if [ -f "$STOP" ]; then
         if [ "$XRC" = "0" ] && [ -z "$FATAL" ]; then KIND=clean; else KIND=abnormal_under_stop; fi
+    elif [ -f "$SCALEF" ] && [ "$XRC" = "0" ] && [ -z "$FATAL" ]; then
+        KIND=scale
     else
         KIND=crash
     fi
@@ -231,6 +239,12 @@ while true; do
     say "[supervisor] $BOUT"
     BUNDLE=$(printf '%s' "$BOUT" | sed -n 's/^incident bundle: //p' | tail -1)
 
+    if [ "$KIND" = "scale" ]; then
+        say "[supervisor] scale restart requested ($(head -c 160 "$SCALEF" | tr -d '\n')) — relaunching to resize"
+        BACKOFF=${SKYBOT_SUP_BACKOFF:-15}
+        AGENT_PID=""
+        continue
+    fi
     if [ "$KIND" != "clean" ]; then
         # Record WHY: a supervisor that silently restarts a crash loop hides
         # the very fault it is papering over.

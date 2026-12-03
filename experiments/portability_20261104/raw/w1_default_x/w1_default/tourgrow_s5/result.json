@@ -1,0 +1,12 @@
+{
+ "pass": false,
+ "error": "TypeError: float() argument must be a string or a real number, not 'dict'",
+ "traceback": "Traceback (most recent call last):\n  File \"/workspace/skybot/code/tools/brain_portability.py\", line 458, in main\n    res = {\"shapes\": cmd_shapes, \"shift\": cmd_shift, \"tour\": cmd_tour, \"transfer\": cmd_transfer}[a.cmd](a)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/skybot/code/tools/brain_portability.py\", line 393, in cmd_tour\n    info = leg(g, root, size, a.seed + i, SEGS, batch=batches[g])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/skybot/code/tools/brain_portability.py\", line 253, in leg\n    curve = [wm_error(ai, batch)] if batch is not None else []\n             ^^^^^^^^^^^^^^^^^^^\n  File \"/workspace/skybot/code/tools/brain_portability.py\", line 235, in wm_error\n    return float(out[0] if isinstance(out, tuple) else out)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: float() argument must be a string or a real number, not 'dict'\n",
+ "cmd": "tour",
+ "seconds": 142.9,
+ "image": 64,
+ "seg": 256,
+ "segs": 6,
+ "streams": 2,
+ "device": "cpu"
+}

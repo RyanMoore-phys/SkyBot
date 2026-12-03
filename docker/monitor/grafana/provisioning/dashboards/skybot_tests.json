@@ -1,0 +1,2858 @@
+{
+ "uid": "skybot-tests",
+ "title": "SkyBot Tests",
+ "tags": [
+  "skybot",
+  "campaign",
+  "tests"
+ ],
+ "timezone": "browser",
+ "editable": true,
+ "refresh": "5m",
+ "schemaVersion": 39,
+ "version": 4,
+ "time": {
+  "from": "now/w",
+  "to": "now/w"
+ },
+ "timepicker": {
+  "refresh_intervals": [
+   "1m",
+   "5m",
+   "15m",
+   "1h"
+  ]
+ },
+ "description": "The unattended test campaign on main, from the driver's own records: queue, history, calendar, crashes. ASS-013 section 20.",
+ "templating": {
+  "list": [
+   {
+    "name": "stage",
+    "label": "Task",
+    "type": "query",
+    "datasource": {
+     "type": "frser-sqlite-datasource",
+     "uid": "campaign-board"
+    },
+    "refresh": 2,
+    "includeAll": false,
+    "multi": false,
+    "query": "SELECT id FROM (SELECT id, priority FROM stages WHERE priority IS NOT NULL OR status IN ('blocked', 'waits for a person') UNION SELECT DISTINCT stage, NULL FROM runs WHERE stage NOT IN (SELECT id FROM stages WHERE priority IS NOT NULL)) ORDER BY COALESCE(priority, 100000), id",
+    "definition": "tasks",
+    "current": {},
+    "sort": 0
+   },
+   {
+    "name": "system",
+    "label": "System",
+    "type": "custom",
+    "query": "main,skybot,node1,node2",
+    "current": {
+     "text": "main",
+     "value": "main",
+     "selected": true
+    },
+    "includeAll": false,
+    "multi": false,
+    "options": [
+     {
+      "text": "main",
+      "value": "main",
+      "selected": true
+     },
+     {
+      "text": "skybot",
+      "value": "skybot",
+      "selected": false
+     },
+     {
+      "text": "node1",
+      "value": "node1",
+      "selected": false
+     },
+     {
+      "text": "node2",
+      "value": "node2",
+      "selected": false
+     }
+    ]
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "System",
+   "description": "AVAILABLE while the campaign driver on main reports itself live and its last update is under 15 minutes old.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN (CASE WHEN system_state = 'pausing' THEN 'PAUSING' ELSE 'AVAILABLE' END) ELSE 'UNAVAILABLE' END AS system FROM meta",
+     "rawQueryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN (CASE WHEN system_state = 'pausing' THEN 'PAUSING' ELSE 'AVAILABLE' END) ELSE 'UNAVAILABLE' END AS system FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "AVAILABLE": {
+         "color": "green",
+         "index": 0
+        },
+        "UNAVAILABLE": {
+         "color": "red",
+         "index": 1
+        },
+        "PAUSING": {
+         "color": "orange",
+         "index": 2
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Running now",
+   "description": "Shown only when the driver's state, a live process and an active campaign service all agree.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 0,
+    "w": 7,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN running || CASE WHEN running_elapsed != '' THEN ' (' || running_elapsed || ' so far)' ELSE '' END ELSE 'unknown: system unavailable' END AS running FROM meta",
+     "rawQueryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN running || CASE WHEN running_elapsed != '' THEN ' (' || running_elapsed || ' so far)' ELSE '' END ELSE 'unknown: system unavailable' END AS running FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 22
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Tasks in the queue",
+   "description": "Tasks the driver will run, after the running one, without anyone's help.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 11,
+    "y": 0,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT queued_stages AS tasks FROM meta",
+     "rawQueryText": "SELECT queued_stages AS tasks FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Queue time",
+   "description": "The sum of the driver's own estimates for the queued tasks. Not a prediction of when they start.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 14,
+    "y": 0,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT queued_text AS queue_time FROM meta",
+     "rawQueryText": "SELECT queued_text AS queue_time FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Wait for a person",
+   "description": "",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 17,
+    "y": 0,
+    "w": 2,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT waiting_person_stages AS tasks FROM meta",
+     "rawQueryText": "SELECT waiting_person_stages AS tasks FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "purple",
+        "value": 1
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Blocked",
+   "description": "Will not run until a failed or held task they depend on is fixed.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 19,
+    "y": 0,
+    "w": 2,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT blocked_stages AS tasks FROM meta",
+     "rawQueryText": "SELECT blocked_stages AS tasks FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "Crashes (24 h)",
+   "description": "Failed tasks, host shutdowns, out-of-memory kills, reaped processes, failed wave jobs. Owner stops are not crashes.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 21,
+    "y": 0,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT crashes_24h AS crashes FROM meta",
+     "rawQueryText": "SELECT crashes_24h AS crashes FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 8,
+   "type": "stat",
+   "title": "Status",
+   "description": "",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 2
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || ' (as of ' || generated || ' UTC).' WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes (last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || ' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar stays empty until it is back.' ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; the calendar stays empty until main is back.' END AS status FROM meta",
+     "rawQueryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || ' (as of ' || generated || ' UTC).' WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes (last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || ' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar stays empty until it is back.' ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; the calendar stays empty until main is back.' END AS status FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 9,
+   "type": "marcusolsson-calendar-panel",
+   "title": "Calendar: what ran, what runs now, and every queued task's allotted window (click one)",
+   "description": "Past: real runs from the driver's own log (green done, red failed, orange stopped by the owner, purple ended by a host shutdown). Now: the running task in blue over its allotted window. Future, in gold: every task the driver will run by itself, in its order, each allotted exactly the driver's estimate, back to back; rebuilt every 5 minutes from the driver, so the windows shift as tasks finish early or late. A window is a plan, never a time limit: a task that runs long keeps running and the later windows move back. Tasks waiting for a person or blocked are not placed. Tasks that ran back to back within 15 minutes are one block (the details list each), so nothing overlaps. Empty while the system is unavailable. Times in your browser's time zone.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 18
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, details FROM calendar WHERE (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) ORDER BY start",
+     "rawQueryText": "SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, details FROM calendar WHERE (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) ORDER BY start",
+     "timeColumns": [
+      "start",
+      "end"
+     ]
+    }
+   ],
+   "options": {
+    "textField": "task",
+    "descriptionField": "details",
+    "timeField": "start",
+    "endTimeField": "end",
+    "colorField": "outcome",
+    "colors": "thresholds",
+    "labelFields": [
+     "category"
+    ],
+    "views": [
+     "day",
+     "week",
+     "month"
+    ],
+    "defaultView": "week",
+    "showEventTooltip": true,
+    "displayFields": [
+     "description",
+     "labels",
+     "time",
+     "text"
+    ],
+    "quickLinks": false,
+    "timeRangeType": "default"
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "outcome"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "done": {
+            "color": "green",
+            "index": 0
+           },
+           "failed": {
+            "color": "red",
+            "index": 1
+           },
+           "running": {
+            "color": "blue",
+            "index": 2
+           },
+           "stopped by owner": {
+            "color": "orange",
+            "index": 3
+           },
+           "host went down": {
+            "color": "purple",
+            "index": 4
+           },
+           "no end recorded": {
+            "color": "#8f8f8f",
+            "index": 5
+           },
+           "planned": {
+            "color": "#C4A000",
+            "index": 6
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8f8f8f"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 10,
+   "type": "table",
+   "title": "Queue: what the driver will run next, in its order (click a task)",
+   "description": "Priority 0 is running, 1 runs next. Order and estimates are the driver's own. Last known values while the system is unavailable.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 41,
+    "w": 24,
+    "h": 11
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT priority, id AS task, description AS what_it_does, category, status, est_text AS estimate, why AS waiting_for FROM stages WHERE priority IS NOT NULL ORDER BY priority",
+     "rawQueryText": "SELECT priority, id AS task, description AS what_it_does, category, status, est_text AS estimate, why AS waiting_for FROM stages WHERE priority IS NOT NULL ORDER BY priority",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "priority"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "estimate"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "running": {
+            "color": "blue",
+            "index": 0
+           },
+           "runnable": {
+            "color": "green",
+            "index": 1
+           },
+           "queued": {
+            "color": "text",
+            "index": 2
+           },
+           "blocked": {
+            "color": "orange",
+            "index": 3
+           },
+           "failed": {
+            "color": "red",
+            "index": 4
+           },
+           "waits for a person": {
+            "color": "purple",
+            "index": 5
+           },
+           "done": {
+            "color": "green",
+            "index": 6
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 11,
+   "type": "table",
+   "title": "Task: $stage",
+   "description": "Pick a task in the menu at the top, or click one in a table.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 52,
+    "w": 12,
+    "h": 14
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT 'Task' AS field, CAST(id AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Priority (0 = running, 1 = next)' AS field, CAST(COALESCE(priority, 'not in the queue') AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Status' AS field, CAST(status AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'What it does' AS field, CAST(description AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Category' AS field, CAST(category AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Kind of task' AS field, CAST(type AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Driver''s technical title' AS field, CAST(technical_title AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Driver''s estimate' AS field, CAST(est_text AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Running for' AS field, CAST(elapsed_text AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'System' AS field, CAST(system AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Waiting for' AS field, CAST(why AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Requires' AS field, CAST(requires AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Last started (UTC)' AS field, CAST(last_started AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Last ended (UTC)' AS field, CAST(last_ended AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Return code' AS field, CAST(rc AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Attempts' AS field, CAST(attempts AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Folder on main' AS field, CAST(folder AS TEXT) AS value FROM stages WHERE id = '$stage'",
+     "rawQueryText": "SELECT 'Task' AS field, CAST(id AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Priority (0 = running, 1 = next)' AS field, CAST(COALESCE(priority, 'not in the queue') AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Status' AS field, CAST(status AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'What it does' AS field, CAST(description AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Category' AS field, CAST(category AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Kind of task' AS field, CAST(type AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Driver''s technical title' AS field, CAST(technical_title AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Driver''s estimate' AS field, CAST(est_text AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Running for' AS field, CAST(elapsed_text AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'System' AS field, CAST(system AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Waiting for' AS field, CAST(why AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Requires' AS field, CAST(requires AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Last started (UTC)' AS field, CAST(last_started AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Last ended (UTC)' AS field, CAST(last_ended AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Return code' AS field, CAST(rc AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Attempts' AS field, CAST(attempts AS TEXT) AS value FROM stages WHERE id = '$stage' UNION ALL SELECT 'Folder on main' AS field, CAST(folder AS TEXT) AS value FROM stages WHERE id = '$stage'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "field"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 12,
+   "type": "table",
+   "title": "Runs of $stage",
+   "description": "Every time this task ran, from the driver's log.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 52,
+    "w": 12,
+    "h": 14
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT start, \"end\", outcome, duration_text AS duration, detail FROM runs WHERE stage = '$stage' ORDER BY start DESC",
+     "rawQueryText": "SELECT start, \"end\", outcome, duration_text AS duration, detail FROM runs WHERE stage = '$stage' ORDER BY start DESC",
+     "timeColumns": [
+      "start",
+      "end"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "outcome"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "done": {
+            "color": "green",
+            "index": 0
+           },
+           "failed": {
+            "color": "red",
+            "index": 1
+           },
+           "running": {
+            "color": "blue",
+            "index": 2
+           },
+           "stopped by owner": {
+            "color": "orange",
+            "index": 3
+           },
+           "host went down": {
+            "color": "purple",
+            "index": 4
+           },
+           "no end recorded": {
+            "color": "#8f8f8f",
+            "index": 5
+           },
+           "planned": {
+            "color": "#C4A000",
+            "index": 6
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 13,
+   "type": "table",
+   "title": "History: every run, newest first (kept permanently on the monitor host)",
+   "description": "Never deleted, so past tasks stay viewable after the driver prunes its log.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 66,
+    "w": 24,
+    "h": 12
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT start, \"end\", stage AS task, outcome, duration_text AS duration, category, description AS what_it_does FROM runs ORDER BY start DESC",
+     "rawQueryText": "SELECT start, \"end\", stage AS task, outcome, duration_text AS duration, category, description AS what_it_does FROM runs ORDER BY start DESC",
+     "timeColumns": [
+      "start",
+      "end"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "outcome"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "done": {
+            "color": "green",
+            "index": 0
+           },
+           "failed": {
+            "color": "red",
+            "index": 1
+           },
+           "running": {
+            "color": "blue",
+            "index": 2
+           },
+           "stopped by owner": {
+            "color": "orange",
+            "index": 3
+           },
+           "host went down": {
+            "color": "purple",
+            "index": 4
+           },
+           "no end recorded": {
+            "color": "#8f8f8f",
+            "index": 5
+           },
+           "planned": {
+            "color": "#C4A000",
+            "index": 6
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "duration"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 14,
+   "type": "table",
+   "title": "Crashes and other events",
+   "description": "crash: failed task, host shutdown, out of memory, reaped process, failed wave job. info: owner stops, pauses, retries, recoveries.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 78,
+    "w": 12,
+    "h": 11
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT ts AS time, severity, kind, stage AS task, detail FROM crashes ORDER BY ts DESC LIMIT 500",
+     "rawQueryText": "SELECT ts AS time, severity, kind, stage AS task, detail FROM crashes ORDER BY ts DESC LIMIT 500",
+     "timeColumns": [
+      "time"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "severity"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "crash": {
+            "color": "red",
+            "index": 0
+           },
+           "info": {
+            "color": "transparent",
+            "index": 1
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "severity"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 15,
+   "type": "table",
+   "title": "Wait for a person, or blocked",
+   "description": "",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 78,
+    "w": 12,
+    "h": 11
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT id AS task, status, est_text AS estimate, why AS waiting_for FROM stages WHERE status IN ('blocked', 'waits for a person') ORDER BY status, plan_order",
+     "rawQueryText": "SELECT id AS task, status, est_text AS estimate, why AS waiting_for FROM stages WHERE status IN ('blocked', 'waits for a person') ORDER BY status, plan_order",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "status"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "running": {
+            "color": "blue",
+            "index": 0
+           },
+           "runnable": {
+            "color": "green",
+            "index": 1
+           },
+           "queued": {
+            "color": "text",
+            "index": 2
+           },
+           "blocked": {
+            "color": "orange",
+            "index": 3
+           },
+           "failed": {
+            "color": "red",
+            "index": 4
+           },
+           "waits for a person": {
+            "color": "purple",
+            "index": 5
+           },
+           "done": {
+            "color": "green",
+            "index": 6
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 16,
+   "type": "table",
+   "title": "Driver's estimates against what happened (finished runs)",
+   "description": "The estimate is the driver's own number. Values near 1 mean it was right.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 89,
+    "w": 12,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT r.stage AS task, s.est_text AS estimate, r.duration_text AS actual, ROUND(r.hours / NULLIF(s.est_hours, 0), 2) AS actual_over_estimate, r.outcome FROM runs r JOIN stages s ON s.id = r.stage WHERE r.outcome IN ('done', 'failed') ORDER BY r.start DESC LIMIT 200",
+     "rawQueryText": "SELECT r.stage AS task, s.est_text AS estimate, r.duration_text AS actual, ROUND(r.hours / NULLIF(s.est_hours, 0), 2) AS actual_over_estimate, r.outcome FROM runs r JOIN stages s ON s.id = r.stage WHERE r.outcome IN ('done', 'failed') ORDER BY r.start DESC LIMIT 200",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "outcome"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "done": {
+            "color": "green",
+            "index": 0
+           },
+           "failed": {
+            "color": "red",
+            "index": 1
+           },
+           "running": {
+            "color": "blue",
+            "index": 2
+           },
+           "stopped by owner": {
+            "color": "orange",
+            "index": 3
+           },
+           "host went down": {
+            "color": "purple",
+            "index": 4
+           },
+           "no end recorded": {
+            "color": "#8f8f8f",
+            "index": 5
+           },
+           "planned": {
+            "color": "#C4A000",
+            "index": 6
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 17,
+   "type": "table",
+   "title": "Where this data comes from",
+   "description": "Every snapshot names the driver and the hashes of the files it read.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 89,
+    "w": 12,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT 'Driver' AS item, source_driver AS value FROM meta UNION ALL SELECT 'Driver campaign.py (sha256)', source_driver_sha FROM meta UNION ALL SELECT 'State file (sha256)', source_state_sha FROM meta UNION ALL SELECT 'Driver log lines read', CAST(source_log_lines AS TEXT) FROM meta UNION ALL SELECT 'Runs found', CAST(source_runs AS TEXT) FROM meta UNION ALL SELECT 'Snapshot taken (UTC)', generated FROM meta UNION ALL SELECT 'Runs in the permanent history', CAST(COUNT(*) AS TEXT) FROM runs",
+     "rawQueryText": "SELECT 'Driver' AS item, source_driver AS value FROM meta UNION ALL SELECT 'Driver campaign.py (sha256)', source_driver_sha FROM meta UNION ALL SELECT 'State file (sha256)', source_state_sha FROM meta UNION ALL SELECT 'Driver log lines read', CAST(source_log_lines AS TEXT) FROM meta UNION ALL SELECT 'Runs found', CAST(source_runs AS TEXT) FROM meta UNION ALL SELECT 'Snapshot taken (UTC)', generated FROM meta UNION ALL SELECT 'Runs in the permanent history', CAST(COUNT(*) AS TEXT) FROM runs",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "item"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 230
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 18,
+   "type": "volkovlabs-form-panel",
+   "title": "",
+   "transparent": true,
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 4,
+    "h": 3
+   },
+   "description": "The campaign service starts (or a pending pause is cancelled) and the driver runs the next task in its queue. An interrupted task repeats its current seed.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "none",
+     "padding": 0,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#73BF69",
+     "foregroundColor": "#FFFFFF",
+     "icon": "play",
+     "text": "Start"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/start",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Start sent. The board updates within a minute.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Start the campaign?",
+     "body": "The campaign service starts (or a pending pause is cancelled) and the driver runs the next task in its queue. An interrupted task repeats its current seed.",
+     "confirm": "Yes, start",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "modified"
+    },
+    "elements": [],
+    "sync": false
+   }
+  },
+  {
+   "id": 19,
+   "type": "volkovlabs-form-panel",
+   "title": "",
+   "transparent": true,
+   "gridPos": {
+    "x": 4,
+    "y": 6,
+    "w": 4,
+    "h": 3
+   },
+   "description": "The task that is running now FINISHES normally; then nothing new starts. Nothing is lost. Press Start to resume.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "none",
+     "padding": 0,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#FF9830",
+     "foregroundColor": "#FFFFFF",
+     "icon": "pause",
+     "text": "Pause"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/pause",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Pause sent. The running task finishes, then the campaign holds.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Pause after the running task?",
+     "body": "The task that is running now FINISHES normally; then nothing new starts. Nothing is lost. Press Start to resume.",
+     "confirm": "Yes, pause",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "modified"
+    },
+    "elements": [],
+    "sync": false
+   }
+  },
+  {
+   "id": 20,
+   "type": "volkovlabs-form-panel",
+   "title": "",
+   "transparent": true,
+   "gridPos": {
+    "x": 8,
+    "y": 6,
+    "w": 4,
+    "h": 3
+   },
+   "description": "The running task is interrupted at once and the campaign service stops. The interrupted seed's progress is lost and repeats on Start; finished seeds are kept. Use Pause to let the task finish instead.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "none",
+     "padding": 0,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#F2495C",
+     "foregroundColor": "#FFFFFF",
+     "icon": "square-shape",
+     "text": "Stop now"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/stop",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Stop sent. The running task ends now; its seed repeats on Start.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Stop the campaign NOW?",
+     "body": "The running task is interrupted at once and the campaign service stops. The interrupted seed's progress is lost and repeats on Start; finished seeds are kept. Use Pause to let the task finish instead.",
+     "confirm": "Yes, stop now",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "modified"
+    },
+    "elements": [],
+    "sync": false
+   }
+  },
+  {
+   "id": 21,
+   "type": "volkovlabs-form-panel",
+   "title": "Retire a task",
+   "transparent": false,
+   "gridPos": {
+    "x": 0,
+    "y": 99,
+    "w": 12,
+    "h": 8
+   },
+   "description": "The task leaves the queue, the tables above and every counter, and the driver will never start it; tasks that can only follow it go with it. Nothing is deleted: its records stay and Restore brings it back. A running task cannot be retired.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "single",
+     "padding": 10,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#8F3BB8",
+     "foregroundColor": "#FFFFFF",
+     "icon": "trash-alt",
+     "text": "Retire"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/retire",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Retired. The board updates within a minute.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Retire a task?",
+     "body": "The task leaves the queue, the tables above and every counter, and the driver will never start it; tasks that can only follow it go with it. Nothing is deleted: its records stay and Restore brings it back. A running task cannot be retired.",
+     "confirm": "Yes, retire",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "all"
+    },
+    "elements": [
+     {
+      "uid": "el-stage",
+      "id": "stage",
+      "title": "Task",
+      "type": "string",
+      "value": "",
+      "section": "",
+      "labelWidth": 14,
+      "width": 60,
+      "tooltip": "A task id, or a prefix ending in * to retire a whole family (for example cat_*).",
+      "unit": "",
+      "hidden": false,
+      "disabled": false,
+      "showIf": ""
+     },
+     {
+      "uid": "el-reason",
+      "id": "reason",
+      "title": "Reason",
+      "type": "string",
+      "value": "",
+      "section": "",
+      "labelWidth": 14,
+      "width": 100,
+      "tooltip": "Why it is no longer relevant (kept in the register and the campaign log).",
+      "unit": "",
+      "hidden": false,
+      "disabled": false,
+      "showIf": ""
+     }
+    ],
+    "sync": false
+   }
+  },
+  {
+   "id": 22,
+   "type": "volkovlabs-form-panel",
+   "title": "Restore a retired task",
+   "transparent": false,
+   "gridPos": {
+    "x": 12,
+    "y": 99,
+    "w": 12,
+    "h": 8
+   },
+   "description": "Takes the pattern out of the register: the task returns to the board as the driver classifies it, and can run again.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "targets": [],
+   "options": {
+    "layout": {
+     "variant": "single",
+     "padding": 10,
+     "sections": []
+    },
+    "buttonGroup": {
+     "orientation": "center",
+     "size": "lg"
+    },
+    "submit": {
+     "variant": "custom",
+     "backgroundColor": "#5794F2",
+     "foregroundColor": "#FFFFFF",
+     "icon": "history",
+     "text": "Restore"
+    },
+    "reset": {
+     "variant": "hidden",
+     "text": "Reset",
+     "icon": "process",
+     "backgroundColor": "purple",
+     "foregroundColor": "yellow"
+    },
+    "saveDefault": {
+     "variant": "hidden",
+     "text": "Save default",
+     "icon": "save"
+    },
+    "initial": {
+     "method": "-",
+     "code": "",
+     "contentType": "application/json",
+     "highlight": false,
+     "highlightColor": "red"
+    },
+    "update": {
+     "method": "POST",
+     "url": "__CONTROL_URL__/control/restore",
+     "header": [
+      {
+       "name": "X-Campaign-Token",
+       "value": "__CONTROL_TOKEN__"
+      }
+     ],
+     "contentType": "application/json",
+     "payloadMode": "all",
+     "confirm": true,
+     "code": "const r = context.panel.response;\nif (r && r.ok) {\n  context.grafana.notifySuccess(['Campaign', 'Restored. The board updates within a minute.']);\n} else if (r) {\n  r.json().then((j) => context.grafana.notifyError(['Campaign', j.error || ('HTTP ' + r.status)]))\n    .catch(() => context.grafana.notifyError(['Campaign', 'HTTP ' + r.status]));\n} else {\n  context.grafana.notifyError(['Campaign', 'The control service on main did not answer. Nothing was changed.']);\n}"
+    },
+    "updateEnabled": "auto",
+    "confirmModal": {
+     "title": "Restore a retired task?",
+     "body": "Takes the pattern out of the register: the task returns to the board as the driver classifies it, and can run again.",
+     "confirm": "Yes, restore",
+     "cancel": "Cancel",
+     "columns": {
+      "include": [],
+      "name": "Label",
+      "oldValue": "Old Value",
+      "newValue": "New Value"
+     },
+     "elementDisplayMode": "all"
+    },
+    "elements": [
+     {
+      "uid": "el-stage",
+      "id": "stage",
+      "title": "Pattern",
+      "type": "string",
+      "value": "",
+      "section": "",
+      "labelWidth": 14,
+      "width": 60,
+      "tooltip": "Exactly as it appears in the Retired tasks table's pattern column.",
+      "unit": "",
+      "hidden": false,
+      "disabled": false,
+      "showIf": ""
+     }
+    ],
+    "sync": false
+   }
+  },
+  {
+   "id": 23,
+   "type": "table",
+   "title": "Retired tasks",
+   "description": "Tasks the owner retired (and tasks that can only follow one). Not counted anywhere above; the driver never starts them.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 107,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT id AS task, why AS reason, driver_status AS driver_record, est_text AS estimate, category FROM stages WHERE status = 'retired' ORDER BY plan_order",
+     "rawQueryText": "SELECT id AS task, why AS reason, driver_status AS driver_record, est_text AS estimate, category FROM stages WHERE status = 'retired' ORDER BY plan_order",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "task"
+      },
+      "properties": [
+       {
+        "id": "links",
+        "value": [
+         {
+          "title": "Show this task",
+          "url": "/d/skybot-tests/skybot-tests?var-stage=${__value.raw}&${__url_time_range}"
+         }
+        ]
+       },
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 24,
+   "type": "stat",
+   "title": "Retired",
+   "description": "Tasks in the owner's retire register, with the tasks that can only follow them. Not in any other counter.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 117,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT retired_stages AS tasks FROM meta",
+     "rawQueryText": "SELECT retired_stages AS tasks FROM meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 25,
+   "type": "stat",
+   "title": "$system in Slurm",
+   "description": "The machine's Slurm state (idle, mixed, allocated, drained, down). main shows 'not in Slurm' until it joins (OPS-012 section 5).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT COALESCE((SELECT state FROM slurm_nodes WHERE node = '$system'), 'not in Slurm') AS state",
+     "rawQueryText": "SELECT COALESCE((SELECT state FROM slurm_nodes WHERE node = '$system'), 'not in Slurm') AS state",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "idle": {
+         "color": "green",
+         "index": 0
+        },
+        "mixed": {
+         "color": "blue",
+         "index": 1
+        },
+        "allocated": {
+         "color": "blue",
+         "index": 2
+        },
+        "not in Slurm": {
+         "color": "text",
+         "index": 3
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 26,
+   "type": "stat",
+   "title": "CPUs in use",
+   "description": "CPUs Slurm has given to jobs on this machine, of its total.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT cpus_alloc || ' / ' || cpus AS cpus FROM slurm_nodes WHERE node = '$system'",
+     "rawQueryText": "SELECT cpus_alloc || ' / ' || cpus AS cpus FROM slurm_nodes WHERE node = '$system'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 27,
+   "type": "stat",
+   "title": "Free memory",
+   "description": "Memory free on the machine as Slurm last read it (everything on it, not only Slurm jobs).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT free_mem_mb AS mb FROM slurm_nodes WHERE node = '$system'",
+     "rawQueryText": "SELECT free_mem_mb AS mb FROM slurm_nodes WHERE node = '$system'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decmbytes",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 28,
+   "type": "stat",
+   "title": "Slurm jobs running here",
+   "description": "",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'",
+     "rawQueryText": "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 29,
+   "type": "stat",
+   "title": "Waiting in Slurm (any system)",
+   "description": "Jobs Slurm has not placed yet (waiting for room or for a job they depend on).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT pending AS jobs FROM slurm_meta",
+     "rawQueryText": "SELECT pending AS jobs FROM slurm_meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 30,
+   "type": "stat",
+   "title": "Slurm data as of (UTC)",
+   "description": "The controller's last snapshot; it is taken every 2 minutes.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 9,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT generated AS at FROM slurm_meta",
+     "rawQueryText": "SELECT generated AS at FROM slurm_meta",
+     "timeColumns": []
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/.*/",
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 14
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 31,
+   "type": "table",
+   "title": "Jobs on $system, newest first (Slurm jobs; on main also the campaign's tasks)",
+   "description": "Pick the machine in the System menu at the top. Slurm jobs are kept permanently on the monitor host; the campaign's tasks are the driver's runs on main.",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 16,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT start, \"end\", 'Slurm' AS kind, name AS job, state, cpus, mem, elapsed, jobid FROM slurm_jobs WHERE node = '$system' UNION ALL SELECT start, \"end\", 'campaign' AS kind, stage AS job, outcome AS state, NULL, NULL, duration_text, NULL FROM runs WHERE '$system' = 'main' ORDER BY start DESC LIMIT 300",
+     "rawQueryText": "SELECT start, \"end\", 'Slurm' AS kind, name AS job, state, cpus, mem, elapsed, jobid FROM slurm_jobs WHERE node = '$system' UNION ALL SELECT start, \"end\", 'campaign' AS kind, stage AS job, outcome AS state, NULL, NULL, duration_text, NULL FROM runs WHERE '$system' = 'main' ORDER BY start DESC LIMIT 300",
+     "timeColumns": [
+      "start",
+      "end"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "state"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "RUNNING": {
+            "color": "blue",
+            "index": 0
+           },
+           "PENDING": {
+            "color": "text",
+            "index": 1
+           },
+           "COMPLETED": {
+            "color": "green",
+            "index": 2
+           },
+           "FAILED": {
+            "color": "red",
+            "index": 3
+           },
+           "CANCELLED": {
+            "color": "orange",
+            "index": 4
+           },
+           "TIMEOUT": {
+            "color": "red",
+            "index": 5
+           },
+           "OUT_OF_MEMORY": {
+            "color": "red",
+            "index": 6
+           },
+           "NODE_FAIL": {
+            "color": "red",
+            "index": 7
+           },
+           "ENDED (not seen)": {
+            "color": "text",
+            "index": 8
+           },
+           "done": {
+            "color": "green",
+            "index": 9
+           },
+           "failed": {
+            "color": "red",
+            "index": 10
+           },
+           "running": {
+            "color": "blue",
+            "index": 11
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "kind"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "jobid"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 32,
+   "type": "table",
+   "title": "Waiting in Slurm (any system)",
+   "description": "Not yet on any machine; reason (Dependency), (Resources) or (Priority).",
+   "datasource": {
+    "type": "frser-sqlite-datasource",
+    "uid": "campaign-board"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 13,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "frser-sqlite-datasource",
+      "uid": "campaign-board"
+     },
+     "refId": "A",
+     "queryType": "table",
+     "queryText": "SELECT jobid, name AS job, cpus, mem, reason, submit FROM slurm_jobs WHERE state = 'PENDING' ORDER BY jobid",
+     "rawQueryText": "SELECT jobid, name AS job, cpus, mem, reason, submit FROM slurm_jobs WHERE state = 'PENDING' ORDER BY jobid",
+     "timeColumns": [
+      "submit"
+     ]
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "inspect": true,
+      "cellOptions": {
+       "type": "auto",
+       "wrapText": false
+      }
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 33,
+   "type": "text",
+   "title": "Campaign controls",
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 12,
+    "h": 3
+   },
+   "options": {
+    "mode": "markdown",
+    "content": "**Start** runs the queue \u00b7 **Pause** finishes the running task, then holds \u00b7 **Stop now** interrupts it (its seed repeats). Each asks first and is logged on main."
+   }
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+# FrozenLake-v1 from its rendered picture only, for the brain-portability tests (ASS-029). Not offered for real runs:
+# it lives outside configs/games/, and the harness composes it with --games-dir configs/games/gym.
+game:
+  name: frozenlake
+  env_name: Gym-FrozenLake-v1
+  backend: plugin
+  adapter: developmental_ai.environments.gym_pixels:GymPixelsAdapter
+  gym_id: FrozenLake-v1
+  max_episode_steps: 200
+  # game.death (ASS-038 section 4.3): FrozenLake-v1 terminates in a hole (reward 0, a death) or at the goal (reward 1, not a death); reward_schedule (1, 0, 0).
+  death: {reward_below: 0.5}
+  timing: synchronous
+  streams: 2
+  audio:
+    enabled: false
+    sample_rate: 22050
+  controller:
+  - {}
+  - A0: 1
+  - A1: 1
+  - A2: 1
+  - A3: 1
+  install:
+    pip:
+    - gymnasium[classic-control,toy-text]
+    note: small gym game, played from pixels (ASS-029)
+primary: {}

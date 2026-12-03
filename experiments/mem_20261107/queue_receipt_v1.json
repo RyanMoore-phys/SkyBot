@@ -1,0 +1,52 @@
+{
+ "revision": "14",
+ "program": "GOV-025 step 1: the replay-mix experiment and MEM-0 measures",
+ "owner_instruction": "Approve M1 and M2, build and queue step 1",
+ "activated_utc": "2026-11-07T03:38:41Z",
+ "driver": "driver_mem_20261107",
+ "previous_override_kept_as": "mem_v1_previous_driver.conf",
+ "previous_driver": "driver_gap_20261107",
+ "snapshot": "mem_20261107_code",
+ "snapshot_parent": "gap_20261107_code",
+ "manifest": "c9cf1ac1a4442357d80f2d44441195cd1b160612af8eb9bc983ca003b7cc06ac",
+ "manifest_revision": 14,
+ "files": 1038,
+ "apple_files": 0,
+ "differs_from_parent": [
+  "tests/environments/_replaymix_smoke.py",
+  "tools/brain_portability.py",
+  "tools/campaign.py",
+  "tools/campaign_board.py",
+  "tools/memory_program.py",
+  "tools/portability_wave.py",
+  "tools/replaymix_report.py"
+ ],
+ "reattached": {
+  "stage": "cmp_20261105_bench",
+  "pid": 194132,
+  "attempt": 1
+ },
+ "new_pending": [
+  "mem_20261107_tests",
+  "mem_20261107_replaymix_wave",
+  "mem_20261107_replaymix_report"
+ ],
+ "position": "right after gap_20261107_pk_report",
+ "est_hours": {
+  "tests": 0.05,
+  "replaymix_wave": 4.0,
+  "replaymix_report": 0.01
+ },
+ "board": {
+  "observer_campaign_board_py_backup": "observer/campaign_board.py.bak_mem_20261107",
+  "category_added": "mem_20261107_ -> Long-term memory",
+  "push_rc": 0
+ },
+ "preflight_on_main": {
+  "tree": "/workspace/experiments/mem_preflight_tree_v1",
+  "nice": 19,
+  "cpu_only": true,
+  "suites": "3 of 3 ALL PASS",
+  "live_job": "not run on main (the running stage was a timing benchmark); run on the Mac at smoke sizing: rc 0, every field recorded"
+ }
+}

@@ -1,0 +1,26 @@
+# Boot-time start for the unattended test campaign (ASS-013). Install as root, once:
+#   sed -e 's|__ROOT__|/workspace/experiments/campaign_YYYYMMDD|' -e 's|__USER__|<host login>|' \
+#       scripts/campaign.service | sudo tee /etc/systemd/system/skybot-campaign.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now skybot-campaign
+# Without sudo use a cron line instead (see ASS-013 section 4). The driver exits 0 when it is
+# finished, paused, or stopped by <root>/CAMPAIGN_STOP; Restart=on-failure only revives a crash.
+# Its stage processes live in their own sessions, so stopping this unit never kills a run.
+[Unit]
+Description=SkyBot unattended test campaign
+Wants=network-online.target
+After=network-online.target local-fs.target
+
+[Service]
+Type=simple
+User=__USER__
+# After a power cut the GPU driver and mounts may still be settling: give them a moment. On start the
+# driver repairs the runners' state files (a run cut by the restart is an interruption, not a crash)
+# and resumes where it left off (ASS-013 section 7).
+ExecStartPre=/bin/sleep 20
+ExecStart=/bin/bash __ROOT__/code/scripts/campaign_start.sh __ROOT__
+Restart=on-failure
+RestartSec=60
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

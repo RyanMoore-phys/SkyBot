@@ -1,6 +1,6 @@
 """Standby actor: SkyBot keeps playing real-time games while it learns.
 
-Born 2026-10-11 — stage R3 of docs/UNIVERSAL_GAMES.md §10. User decision:
+Born 2026-10-11 — stage R3 of docs/architecture/arc-004-universal-games.md §10. User decision:
 the game does not wait for SkyBot, and acting must be independent of
 learning. Within a segment the loop acts (and since R2 never waits on
 world-model training). BETWEEN segments the loop learns — the PPO update,
@@ -48,7 +48,7 @@ class StandbyActor:
                  aug_proprio: Dict[int, Optional[np.ndarray]],
                  masks: Dict[int, Optional[np.ndarray]],
                  knowledge: Optional[np.ndarray] = None,
-                 use_feats: bool = True):
+                 use_feats: bool = True, realtime_credit: bool = False):
         self.envs = dict(envs)
         self._policy = policy
         self.world_model = world_model
@@ -65,6 +65,12 @@ class StandbyActor:
         self.masks = dict(masks)
         self.knowledge = knowledge
         self.use_feats = bool(use_feats)
+        # REAL-TIME CREDIT (2026-10-18, core/realtime_credit.py): act on the
+        # state the next action will START in (one prior step through the
+        # held action), and update the belief with the action that actually
+        # drove each interval — the same contract the loop's policy was
+        # trained under. Off = the pre-fix behaviour, byte for byte.
+        self.realtime_credit = bool(realtime_credit)
         self.boundary = {e: False for e in self.envs}
         self.decisions = {e: 0 for e in self.envs}
         self.errors: Dict[int, str] = {}
@@ -112,12 +118,25 @@ class StandbyActor:
             kw["proprio"] = self.aug[e]
         if self.use_feats:
             with self.lock, torch.no_grad():
-                kw["feats"] = self.world_model.rssm.get_latent(self.state[e]).detach()
+                if self.realtime_credit:
+                    from developmental_ai.core.realtime_credit import lookahead_latent
+                    from developmental_ai.environments.universal import find_attr
+                    held = find_attr(self.envs[e], "held_action")
+                    lat, _ = lookahead_latent(
+                        self.world_model.rssm, self.state[e],
+                        [0] if held is not None else [],
+                        [int(held)] if held is not None else [],
+                        self.action_dim)
+                    kw["feats"] = lat.detach()
+                else:
+                    kw["feats"] = self.world_model.rssm.get_latent(self.state[e]).detach()
         a, _info = pol.select_action(
             self.obs[e], knowledge=(self.knowledge if e == 0 else None), **kw)
         return int(a)
 
     def _believe(self, e: int, action: int, next_obs: np.ndarray, info) -> None:
+        if self.realtime_credit and info and info.get("executed_action") is not None:
+            action = int(info["executed_action"])     # what drove the interval
         x = torch.as_tensor(np.asarray(next_obs, np.float32)).unsqueeze(0).to(self.device)
         a = torch.zeros(1, self.action_dim, device=self.device)
         if 0 <= action < self.action_dim:

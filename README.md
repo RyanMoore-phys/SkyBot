@@ -1,39 +1,40 @@
 <div align="center">
 
-# Developmental AI — SkyBot
+# SkyBot
 
-**A curiosity-driven neurosymbolic reinforcement-learning agent that learns Minecraft from scratch.**
+**One reinforcement-learning brain meant to learn any game from pixels and buttons alone, and keep learning.**
 
-[![CI](https://github.com/RyanMoore-phys/Developmental-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/Developmental-AI/actions/workflows/ci.yml)
+[![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
+[![Python 3.10](https://img.shields.io/badge/python-3.10-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
-[![Status: research](https://img.shields.io/badge/status-active%20research-orange.svg)](#the-standing-principle)
+[![Status: research](https://img.shields.io/badge/status-active%20research-orange.svg)](#where-it-stands)
 
-No demonstrations, no videos, no recipe book, no reward for things a human
-thinks are important. It gets pixels and buttons, and has to find out what
-they do.
+No demonstrations, no scripted skills, no reading of the game's memory. It sees the screen, presses buttons and
+has to find out what they do.
 
-[Architecture](docs/ARCHITECTURE.md) ·
-[Replication](docs/REPLICATION.md) ·
-[Operations](docs/OPERATIONS.md) ·
-[Incident record](CLAUDE.md)
+[Where it stands](#where-it-stands) ·
+[Architecture](docs/architecture/arc-001-architecture.md) ·
+[November review](docs/assurance/ass-039-progress-and-error-review-2026-11.md) ·
+[Working notes](CLAUDE.md)
 
 </div>
 
 > [!NOTE]
-> This is an active research project, not a library. The headline objective —
-> chopping a tree — **has not been learned yet**, and the README says so on
-> purpose. See [the standing principle](#the-standing-principle).
+> This is an active research project, not a library. It has not yet finished a Doom level or learned to chop a tree
+> in Minecraft, and this file says so on purpose. See [where it stands](#where-it-stands).
 
 ## Contents
 
-- [The standing principle](#the-standing-principle)
+- [The goal](#the-goal)
+- [Where it stands](#where-it-stands)
+- [Principles](#principles)
 - [Architecture](#architecture)
-- [What's inside](#whats-inside)
+- [How a change is tested](#how-a-change-is-tested)
+- [Games and environments](#games-and-environments)
 - [Requirements](#requirements)
 - [Quickstart](#quickstart)
-- [Hardware](#hardware)
+- [Compute](#compute)
 - [Documentation](#documentation)
 - [Repository layout](#repository-layout)
 - [Contributing](#contributing)
@@ -42,25 +43,78 @@ they do.
 
 ---
 
-## The standing principle
+## The goal
 
-> **Meaning and skill are earned from experience, never declared.**
+An agent that learns forever, at the best quality it can, in any environment. One brain plays every game, and the
+same learning process runs in each one. Benchmarks and checkpoints measure it; they are never the reward.
 
-This is a constraint, not a slogan. The build fails if a scripted macro appears
-in the config — `tests/_no_scripted_skills_smoke.py` enforces it. If you think
-you need to hand the agent a "chop tree" primitive, the answer is no, and the
-test will say so.
+A change is judged by four things:
 
-The honest consequence: **chopping a tree has never been learned.** Across the
-project's history, 399 blocks broken produced exactly 1 log; a later run reached
-13,305 breaks and 35 logs, with every log-related skill still at 0/20. Most
-apparent "progress" turned out to be the agent finding a way to get paid for
-doing nothing — staring at the sky (96% of its drive), sitting in a villager's
-trade menu (77% of its income), holding attack against an unreachable trunk.
+- how fast the agent learns a new environment;
+- what it retains from old ones;
+- whether it stays able to learn as it ages;
+- whether there is a ceiling.
 
-That scoreboard is kept deliberately visible. It is the point of the project,
-and it is why every reward change here is judged against block counts rather
-than against the reward number — which has been wrong every single time.
+The project started as a Minecraft agent. Minecraft remains a target, but work now climbs a ladder of small
+reference tasks first (see [ADR-010](docs/decisions/adr-010-learning-evidence-is-read-bottom-up.md)).
+
+---
+
+## Where it stands
+
+As of December 2026, written plainly:
+
+- **The policy problem was found and fixed.** For most of 2026 the default policy read only the world model's
+  fixed features and could not learn even ViZDoom's simplest task. This was found on 25 November by comparing
+  SkyBot with a standard reference learner on the same game. Every behaviour result before then measured a learner
+  that could not learn, so those results are unmeasurable rather than failures.
+- **The `hybrid` policy learns.** It has its own image encoder beside the world model's latent, and it learns
+  ViZDoom `basic` as well as the reference learner does (3 of 3 seeds). It is the setting used for all current
+  work. It is not yet the default.
+- **Memory is the current question.** On a T-maze with a cue that shows only at the start, the world model's
+  latent gives the policy no usable memory. The cue survives in the posterior's probabilities but is lost when
+  they are sampled ([ASS-041](docs/assurance/ass-041-latent-memory-cue-tmaze.md)). Feeding those probabilities to
+  the recurrent state produced the first runs ever to learn the hidden-cue maze: 2 of 6 seeds, against 0 of 18
+  before. That is not yet a claim ([ASS-042](docs/assurance/ass-042-posterior-probabilities-screen.md)).
+- **Firm findings so far:**
+  - a larger share of new data in replay helps;
+  - replay windows that cross episode boundaries help;
+  - a brain that has toured other games learns a new one worse because of its old replay memory, not its
+    weights.
+
+Most of the project's historical "progress" was the agent finding a way to get paid for doing nothing:
+
+- staring at the sky;
+- sitting in a trade menu;
+- holding attack against a tree it could not reach.
+
+The rest came from a learner that could not learn. Changes are judged by behaviour on a learner that works, never
+by the reward number. The [November review](docs/assurance/ass-039-progress-and-error-review-2026-11.md) covers
+the errors and their causes in full.
+
+---
+
+## Principles
+
+**Learned, not declared.** Meaning, skills, goals and checkpoints are earned from experience, never scripted.
+`tests/policy/_no_scripted_skills_smoke.py` fails the build if a scripted macro appears.
+
+**One universal brain, one learning process.** Every reward term, world-model loss and drive runs the same way in
+every game, with no `if game == ...` branches. A term that would need engine state is re-derived from pixels,
+sound, the agent's own senses and its buttons.
+
+**No engine reads.** The agent is rewarded only for things a player could perceive. Adding a game means writing a
+game interface and a checkpoint detector, nothing more.
+
+**Senses, not meanings.** A sense reports a physical quantity without naming it. A meaning classifies, and meanings
+are used only for evaluation: the agent is never handed a label it did not earn.
+
+**Rewards that pay for nothing are bugs.** Before a reward term is added, four questions get answered:
+
+- which channel does it pay into?
+- is that channel gated?
+- does it survive occlusion?
+- what does it pay while the agent does nothing?
 
 ---
 
@@ -68,57 +122,67 @@ than against the reward number — which has been wrong every single time.
 
 ```mermaid
 flowchart LR
-  ENV["Minecraft (MineRL)<br/>pixels · inventory · buttons"]
-  SENS["Sensor bus + spatial memory<br/><i>report, never classify</i>"]
+  ENV["Game<br/>pixels · sound · buttons"]
+  SENS["Senses + spatial memory<br/><i>report, never classify</i>"]
   WM["RSSM world model<br/>DreamerV3-style"]
-  CUR["Curiosity<br/>ICM · learning progress · imagination"]
-  VIS["Vision magnet + fovea"]
-  VLM["Local VLM (optional)<br/>symbol grounding"]
-  KG["Knowledge graph"]
+  RB["Replay memory"]
+  DRV["Intrinsic drives<br/>curiosity · learning progress · appraisal"]
   REW["Reward assembly<br/>channel-gated"]
-  POL["PPO actor-critic<br/>+ options / skills"]
+  POL["PPO policy<br/>hybrid: own CNN + world-model latent"]
 
   ENV --> SENS --> WM
-  WM -->|prediction error| CUR --> REW
-  ENV --> VIS --> REW
-  VIS --> VLM --> KG
-  REW --> POL
-  WM -->|latent state| POL
+  ENV --> RB --> WM
+  WM -->|prediction error| DRV --> REW --> POL
+  WM -->|latent| POL
+  ENV -->|frame| POL
   POL -->|actions| ENV
 ```
 
-Everything above is owned by one loop, `core/developmental_loop.py`. See
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for streams, subsystems and the
-full reward structure.
-
----
-
-## What's inside
+One loop, `developmental_ai/core/developmental_loop.py`, owns stepping, reward assembly and training. The
+[architecture document](docs/architecture/arc-001-architecture.md) has the full picture.
 
 | piece | where | role |
 |---|---|---|
-| DreamerV3-style RSSM world model | `world_model/rssm.py` | predicts latents; the substrate for imagination |
-| PPO actor-critic | `policy/actor_critic.py` | the shared policy every skill copies from |
-| Options / SMDP | `policy/options.py` | skills as temporally-extended actions |
-| ICM + learning-progress curiosity | `curiosity/` | the intrinsic drive |
-| Imagination curiosity | `curiosity/imagination_curiosity.py` | the drive that survives a mastered world |
-| Vision magnet + fovea | `llm/vision_scaffold.py` | curiosity-ranked visual seeking |
-| Local VLM (optional) | `llm/vlm_symbolizer.py` | symbol grounding from pixels |
-| Knowledge graph | `knowledge_graph/` | asserted and retracted facts |
-| Sensor bus | `sensors/` | transducers that report, never classify |
-| Spatial memory | `spatial/` | egocentric occupancy, successor map |
-| The loop that owns all of it | `core/developmental_loop.py` | reward assembly, stepping, training |
+| RSSM world model | `world_model/rssm.py` | predicts the next latent; its two cores are selectable ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md)) |
+| Replay memory | `world_model/`, `memory/` | what the world model trains from |
+| PPO actor-critic | `policy/` | chooses actions; `policy.arch: hybrid` is the one that learns |
+| Curiosity and learning progress | `curiosity/` | intrinsic drives |
+| Affect | `affect/` | learned appraisal of events ([ADR-012](docs/decisions/adr-012-affective-memory-principles.md)) |
+| Senses and spatial memory | `sensors/`, `spatial/` | transducers that report, never classify |
+| Game interfaces | `environments/` | Doom, gym games, small worlds, Crafter, Minecraft |
+| The loop | `core/developmental_loop.py` | owns everything above |
 
-Two design rules worth knowing before reading the code:
+Paths are relative to `developmental_ai/`.
 
-**Senses vs meanings.** A sense is a transducer reporting a physical quantity
-without naming it; a meaning classifies. Senses may feed the policy. Meanings
-are evaluation-only — the agent is never handed a label it did not earn.
+---
 
-**Reward channels are not interchangeable.** `intrinsic` is zeroed while a GUI
-is open; any penalty placed there is erased exactly when it is needed. Before
-adding a reward term you must answer: which channel, is it gated, does it
-survive occlusion, and what does it pay while the agent does nothing?
+## How a change is tested
+
+- Every new behaviour sits behind a switch that is off by default. Each change makes one difference.
+- **A dry run first.** It checks that the switch had its effect, using a counter, not just that it was configured.
+- **A positive control.** Before a wave is read, a control run on the same code tree must still learn.
+- **A three-seed screen.** Arms that don't lean favourably stop for futility. Seeds 4 and 5 run only for an arm
+  that does.
+- **An A/A twin.** The same arm on other seeds measures how much runs differ by chance.
+- **The claim rule.** A behaviour claim needs at least 4 of 5 one-hour seeds favourable beyond that chance level
+  ([ASS-007](docs/assurance/ass-007-adaptability-evaluation-protocol.md)).
+- Predictions are written into the protocol before any result, and nulls and negatives are recorded as such.
+
+---
+
+## Games and environments
+
+| environment | where | used for |
+|---|---|---|
+| ViZDoom scenarios: `basic`, `defend_the_center`, `my_way_home` | `tools/reftest/vizdoom_scenario_env.py` | the reference ladder, run against a stable-baselines3 reference learner |
+| Cue T-maze | `tools/reftest/cue_tmaze_env.py` | the memory question |
+| Gym games shown as pixels: CartPole, FrozenLake, CliffWalking, Taxi and others | `configs/games/gym/` | memory and replay findings |
+| Small purpose-built worlds: hazard, door, gift, chaser and others | `configs/games/minimal/` | single-mechanism tests |
+| Doom (Freedoom) | `configs/games/doom*.yaml` | on hold until the reference ladder passes |
+| Crafter, Minecraft (MineRL) | `configs/crafter.yaml`, `configs/minecraft_skybot.yaml` | the original targets |
+
+No game file is in this repository. See [`roms/README.md`](roms/README.md) for where each one comes from;
+`scripts/fetch_roms.sh` fetches Freedoom.
 
 ---
 
@@ -126,78 +190,74 @@ survive occlusion, and what does it pay while the agent does nothing?
 
 | | needed for | notes |
 |---|---|---|
-| Python 3.9+ | everything | use a venv; system Python lacks the deps |
+| Python 3.10 | everything | use the repo venv |
 | PyTorch | everything | CPU is enough for the test suites |
-| MineRL + Java | training | built from source; see [`docs/MINERL_BUILD.md`](docs/MINERL_BUILD.md) |
-| A Minecraft (Paper) server | training | see [`docs/GAME_SERVER.md`](docs/GAME_SERVER.md) |
-| NVIDIA GPU, 8 GB+ | training | see [Hardware](#hardware) |
-| Ollama | optional | serves the local VLM for symbol grounding |
+| ViZDoom | Doom and the reference ladder | `pip install vizdoom` |
+| NVIDIA GPU, 8 GB | training | see [Compute](#compute) |
+| MineRL + Java, a Paper server | Minecraft only | [OPS-003](docs/operations/ops-003-minerl-build.md), [OPS-002](docs/operations/ops-002-game-server.md) |
+| Ollama | optional | a local vision-language model, off by default |
 
-The unit and contract test tiers need only Python and the packages in
-`requirements.txt` — no GPU, no Minecraft.
+The unit and contract tests need only Python and `requirements.txt`: no GPU, no game.
 
 ---
 
 ## Quickstart
 
 ```bash
-git clone https://github.com/RyanMoore-phys/Developmental-AI.git
-cd Developmental-AI
-python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
+git clone https://github.com/RyanMoore-phys/SkyBot.git
+cd SkyBot
+python3.10 -m venv venv && ./venv/bin/pip install -r requirements.txt
 
-PYTHONPATH=. ./venv/bin/python tests/run_all.py unit       # ~3s
-PYTHONPATH=. ./venv/bin/python tests/run_all.py contract   # ~10s
+PYTHONPATH=. ./venv/bin/python tests/run_all.py unit
+PYTHONPATH=. ./venv/bin/python tests/run_all.py contract
 ```
 
-Tests are standalone `__main__` scripts, not pytest. Each prints numbered
-contract lines and ends with `[name] ALL PASS`.
+Tests are standalone `__main__` scripts, not pytest. Each prints numbered contract lines and ends with
+`[name] ALL PASS`.
 
-The two tiers mean different things. A **unit** failure is a bug in a function.
-A **contract** failure means a design claim stopped holding — those docstrings
-name the live incident and the measured numbers, and one going red is a
-finding, not a chore.
+A **unit** failure is a bug in a function. A **contract** failure means a design claim stopped holding. Its
+docstring names the incident and the numbers behind it, so a red contract is a finding, not a chore.
 
-Training does not run on a laptop. See **[`docs/REPLICATION.md`](docs/REPLICATION.md)**.
+Training and the reference tests do not run on a laptop. See
+[`docs/operations/ops-006-replication.md`](docs/operations/ops-006-replication.md).
 
 ---
 
-## Hardware
+## Compute
 
-The reference deployment is deliberately modest, and every number below was
-measured rather than estimated:
+All of this runs on a small home lab:
 
-| | reference | note |
-|---|---|---|
-| GPU | 8 GB VRAM | tight. The world model peaks near 6.7 GB in fp32 |
-| RAM | 16 GB | forced `batch_size` 16 → 8 and made a local 3B VLM unaffordable |
-| Disk | 256 GB | all brain state lives here, unbacked |
-| CPU | 6 cores | the Minecraft clients compete with torch |
+- **One training host:** an 8 GB GPU and 16 GB of RAM. It runs the GPU work and real-time Doom.
+- **A Slurm cluster:** four machines, the training host included, that run CPU work and the reference-test waves
+  ([OPS-012](docs/operations/ops-012-slurm-cluster.md)).
 
-**Throughput is the binding constraint**, not capability: ~0.6 environment
-steps/second against a ~10/s ceiling, which makes the configured 4M-step budget
-roughly 77 days. Spend better hardware on throughput first.
+Memory, not the GPU, limits how many runs fit at once (about 3.5 to 5 GB each), and runs are sized to where
+learning shows rather than run long by default. When a change needs more compute, the order is: shrink the model,
+then the number of streams, then the stepping rate
+([ADR-005](docs/decisions/adr-005-compute-pressure-order.md)).
 
 ---
 
 ## Documentation
 
-| read this | for |
-|---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how the organism is wired — streams, subsystems, reward structure |
-| [`docs/REPLICATION.md`](docs/REPLICATION.md) | standing it up from bare machines |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | running it, reading status, crashes, backups |
-| [`docs/MONITORING.md`](docs/MONITORING.md) | the two metric stacks and how to extend them |
-| [`docs/GAME_SERVER.md`](docs/GAME_SERVER.md) | the Minecraft server side — version bridge, RCON, tailnet ACL |
-| [`docs/MINERL_BUILD.md`](docs/MINERL_BUILD.md) | why the MineRL build is the way it is; read when provisioning fails |
-| [`docs/TESTING_PLAN.md`](docs/TESTING_PLAN.md) | how any of it gets proven |
-| [`docs/PERSPECTIVE_LEARNING.md`](docs/PERSPECTIVE_LEARNING.md) | learning 3D structure from 2D motion |
-| [`docs/PLURALITY_ROADMAP.md`](docs/PLURALITY_ROADMAP.md) | richer observation structure, phases 1–7 |
-| [`docs/GENERAL_INFRASTRUCTURE.md`](docs/GENERAL_INFRASTRUCTURE.md) | domain-independent redesign |
-| [`CLAUDE.md`](CLAUDE.md) | **the incident record** — recurring bug classes, each paid for by a failed run |
+Start with the [documentation index](docs/README.md). It is the register of every controlled document, with its
+status, naming rules and upkeep rules.
 
-If you read only one supporting document, make it `CLAUDE.md`. It is written
-for coding agents working on this repo, but it is the most useful thing here
-for a human too: every rule in it exists because something broke.
+| collection | use it for |
+|---|---|
+| [`docs/assurance/`](docs/assurance/) | test protocols and their results; the November review is ASS-039 |
+| [`docs/decisions/`](docs/decisions/) | accepted design decisions |
+| [`docs/governance/`](docs/governance/) | plans, objectives, audits |
+| [`docs/architecture/`](docs/architecture/) | system design and the universal-game interface |
+| [`docs/research/`](docs/research/) | proposals and the policy-improvement register |
+| [`docs/operations/`](docs/operations/) | replication, deployment, the cluster, monitoring |
+| [`docs/foundation/`](docs/foundation/) | shared assumptions, contracts and registers |
+| [`docs/security/`](docs/security/) | security policy and reporting |
+| [`CLAUDE.md`](CLAUDE.md) | working notes: current state, standing rules, lessons |
+
+`CLAUDE.md` is written for coding agents, but it is also the quickest way for a person to learn the current state
+and why each rule exists. Its full history to 30 November 2026 is kept in
+[`legacy/CLAUDE-2026-11-30.md`](legacy/CLAUDE-2026-11-30.md).
 
 ---
 
@@ -206,42 +266,45 @@ for a human too: every rule in it exists because something broke.
 ```
 developmental_ai/     the agent
   core/               the loop that owns everything
-  world_model/        RSSM, replay buffer
-  policy/             actor-critic, options
-  curiosity/          ICM, learning progress, imagination
-  sensors/  spatial/  slots/   perception and memory
-  environments/       Minecraft adapter (the only engine-specific file)
-  infra/              gates, ledger, empowerment, advisor
-configs/              minecraft_skybot.yaml is the one that matters
-tests/                standalone contract + unit suites
-scripts/              provisioning, deploy, launch, exporters
+  world_model/        RSSM and replay
+  policy/             PPO actor-critic
+  curiosity/ affect/  intrinsic drives and appraisal
+  sensors/ spatial/   senses and spatial memory
+  environments/       game interfaces
+configs/              universal.yaml (the brain) and games/ (one file per game)
+tools/                campaign driver, reference-test harness (tools/reftest/), scoring
+tests/                standalone unit and contract suites, by group
+scripts/              provisioning, deploy, launch
 docker/               CI runner and monitoring stacks
-docs/                 everything above
+docs/                 controlled documents (see above)
+legacy/               retired code and records, kept for reference
+roms/                 game files (gitignored; README only)
 ```
 
 ---
 
 ## Contributing
 
-CI runs on GitHub-hosted runners for every push and pull request. Deployment
-workflows run on a self-hosted runner and are gated to the upstream repository
-— a fork's pull request cannot reach it.
+See the [contributor and change guide](docs/governance/gov-007-contributor-and-change-guide.md) and the
+[security policy](docs/security/sec-001-security-policy.md).
 
-If you change a reward term, say in the PR what it pays while the agent does
-nothing. That question has caught more bugs here than any other.
+CI runs on GitHub-hosted runners for every push and pull request. Deployment workflows run on a self-hosted runner,
+start only by hand or from this repository, and cannot be reached by a fork's pull request. An outside
+contributor's pull request waits for approval before any workflow runs.
+
+If you change a reward term, say in the PR what it pays while the agent does nothing. That question has caught more
+bugs here than any other.
 
 ---
 
 ## Citation
 
-If this work is useful in your research, please cite the repository:
-
 ```bibtex
-@software{moore_developmental_ai,
+@software{moore_skybot,
   author = {Moore, Ryan},
-  title  = {Developmental AI — SkyBot: a curiosity-driven agent that learns Minecraft from scratch},
+  title  = {SkyBot: one brain that learns any game from pixels},
   year   = {2026},
-  url    = {https://github.com/RyanMoore-phys/Developmental-AI}
+  url    = {https://github.com/RyanMoore-phys/SkyBot}
 }
 ```
 
@@ -249,7 +312,5 @@ If this work is useful in your research, please cite the repository:
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
-
-The MineRL dependency and the Minecraft client it builds carry their own terms;
-this licence covers the code in this repository only.
+MIT; see [`LICENSE`](LICENSE). Games and their dependencies (ViZDoom, Freedoom, MineRL and the Minecraft client)
+carry their own terms; this licence covers the code in this repository only.

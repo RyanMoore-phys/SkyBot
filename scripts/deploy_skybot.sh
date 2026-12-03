@@ -2,7 +2,8 @@
 # Sync this Mac's code to the training host and (re)launch SkyBot — one command.
 #
 # WHY THIS EXISTS: the host's SSH PORT ROTATES on every restart (22655 -> 22681
-# -> 34276 -> 19473 -> ...), so the rsync+launch recipe in docs/RUNNING.md goes
+# -> 34276 -> 19473 -> ...), so the rsync+launch procedure in
+# docs/operations/ops-005-operations.md goes
 # stale the moment the training host bounces and has to be retyped from two places.
 # Pass the current host/port once and everything downstream is derived.
 #
@@ -78,8 +79,10 @@ else
   RSH="ssh $SSH_OPTS"
 fi
 
-# The NAME, not the value: Actions logs are public and do not mask .env values.
-echo "==> target ${MAIN_USER}@\$MAIN_HOST:$PORT via $TRANSPORT (launch=$LAUNCH)"
+# The NAMES, not the values: Actions logs are public and do not mask .env
+# values. MAIN_USER too (2026-10-18): the mock deploy printed the host's real
+# login account here, which the repo otherwise keeps out of the tree.
+echo "==> target \$MAIN_USER@\$MAIN_HOST:$PORT via $TRANSPORT (launch=$LAUNCH)"
 $SSH_CMD "${MAIN_USER}@$HOST" 'echo "    host reachable: $(hostname)"'
 
 # NO-LAUNCH MUST ALSO MEAN NO-STOP (2026-09-02). The stop below runs
@@ -107,7 +110,7 @@ fi
 echo "==> stopping any live run (a second run would fight for the clients)"
 # STOP-FILE FIRST so the supervisor treats this as deliberate, not a crash,
 # and does not immediately relaunch the old code underneath us.
-# BY PID, NEVER `pkill -f run_minecraft` — a pattern match on that string also
+# BY PID, NEVER `pkill -f scripts/run` — a pattern match on that string also
 # matches the cmdline of THIS SSH INVOCATION, so the remote shell kills itself
 # and, under `set -e`, the deploy silently aborts leaving the old run alive.
 # supervise_skybot.sh documents the same self-match trap for pgrep. The
@@ -134,7 +137,7 @@ $SSH_CMD "${MAIN_USER}@$HOST" '
   fi
   pkill -9 -x java 2>/dev/null || true          # -x: exact name, cannot self-match
   sleep 3
-  LEFT=$(ps -eo args | grep -c "[r]un_minecraft")
+  LEFT=$(ps -eo args | grep -cE "[r]un_minecraft[.]py|scripts/[r]un[.]py")
   echo "    stopped (agent procs left=$LEFT java=$(pgrep -cx java))"
   [ "$LEFT" -eq 0 ] || { echo "    REFUSED: an agent process survived"; exit 1; }'
 
@@ -177,7 +180,7 @@ echo "==> syncing code (-rlptz, NOT -az: the network volume forbids chown)"
 # host FAILS those suites on ModuleNotFoundError, which reads like a code bug.
 rsync -rlptz --stats \
   -e "$RSH" \
-  developmental_ai configs scripts tests tools experiments run_minecraft.py \
+  developmental_ai configs scripts tests tools experiments \
   "${MAIN_USER}@$HOST:/workspace/devai/"
 
 echo "==> smoke-testing ON THE TRAINING HOST (the only tree that matters)"
@@ -189,13 +192,13 @@ $SSH_CMD "${MAIN_USER}@$HOST" '
   [ -x ./venv_mc/bin/python ] || {
     echo "    NOT PROVISIONED: /workspace/devai/venv_mc/bin/python is absent."
     echo "    This host has never been set up. Run, on the host:"
-    echo "      cd /workspace/devai && nohup bash scripts/provision_host.sh \\"
+    echo "      cd /workspace/devai && nohup bash scripts/provisioning/provision_host.sh \\"
     echo "        > runlogs/provision.log 2>&1 &   # 40-60 min, builds MineRL"
     exit 2; }
-  ./venv_mc/bin/python tests/_reward_fixes_smoke.py \
-    && ./venv_mc/bin/python tests/_centering_drive_smoke.py \
-    && ./venv_mc/bin/python tests/_resume_smoke.py \
-    && ./venv_mc/bin/python tests/_stall_fixes_smoke.py' \
+  ./venv_mc/bin/python tests/curiosity/_reward_fixes_smoke.py \
+    && ./venv_mc/bin/python tests/curiosity/_centering_drive_smoke.py \
+    && ./venv_mc/bin/python tests/loop/_resume_smoke.py \
+    && ./venv_mc/bin/python tests/audits/_stall_fixes_smoke.py' \
   || { echo "REFUSED: host-side smoke test failed — not launching"; exit 1; }
 
 if [ "$LAUNCH" != "1" ]; then
@@ -222,4 +225,4 @@ $SSH_CMD "${MAIN_USER}@$HOST" "
   echo \"    run pid: \$(cat runlogs/skybot_run.pid 2>/dev/null || echo none)\""
 
 echo "==> done. Watch it with:"
-echo "    ssh ${MAIN_USER}@\$MAIN_HOST 'tail -f /workspace/devai/runlogs/minecraft_skybot_run.log'"
+echo "    ssh \$MAIN_USER@\$MAIN_HOST 'tail -f /workspace/devai/runlogs/minecraft_skybot_run.log'"

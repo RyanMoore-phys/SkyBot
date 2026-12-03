@@ -15,7 +15,7 @@ WHY THIS EXISTS (two measured failures):
     individually correct and the STACK still preferred the wrong behaviour.
     A behavioural claim ("chopping out-pays pillaring by 3x") can only be
     asserted by running whole trajectories through the assembled economy,
-    which is what this module makes cheap. tests/_behavior_suite.py does
+    which is what this module makes cheap. tests/campaign/_behavior_suite.py does
     exactly that on every run.
 
 THE PRIMITIVES ARE IMPORTED, NEVER REIMPLEMENTED. A private copy of the

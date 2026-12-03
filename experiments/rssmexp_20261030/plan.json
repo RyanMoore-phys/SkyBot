@@ -1,0 +1,3348 @@
+[
+  {
+    "id": "rssmexp_20261030_contracts",
+    "title": "ASS-025: all fifteen mechanisms, falsifiers and causal/timing/statistical contracts on CPU/CUDA",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_contracts",
+      "contracts"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [],
+    "on_fail": "continue",
+    "est_hours": 0.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_data",
+    "title": "Collect fresh own-experience timed Doom data in three domains; executed-action credit only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_data",
+      "collect"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_contracts"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_data_check",
+    "title": "Require timing, episode/domain separation, action purity and complete dataset provenance",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_data_check",
+      "qualify"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_screen",
+    "title": "E01 burn_in: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_screen",
+      "compare",
+      "--feature",
+      "burn_in",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_admit",
+    "title": "E01: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_admit",
+      "admit",
+      "--feature",
+      "burn_in"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_confirm",
+    "title": "E01 burn_in: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_confirm",
+      "compare",
+      "--feature",
+      "burn_in",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_decision",
+    "title": "E01: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_decision",
+      "decision",
+      "--feature",
+      "burn_in"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_screen",
+    "title": "E02 gradient_balance: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_screen",
+      "compare",
+      "--feature",
+      "gradient_balance",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_admit",
+    "title": "E02: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_admit",
+      "admit",
+      "--feature",
+      "gradient_balance"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_confirm",
+    "title": "E02 gradient_balance: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_confirm",
+      "compare",
+      "--feature",
+      "gradient_balance",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_decision",
+    "title": "E02: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_decision",
+      "decision",
+      "--feature",
+      "gradient_balance"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_screen",
+    "title": "E03 blocked_core: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_screen",
+      "compare",
+      "--feature",
+      "blocked_core",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_admit",
+    "title": "E03: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_admit",
+      "admit",
+      "--feature",
+      "blocked_core"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_confirm",
+    "title": "E03 blocked_core: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_confirm",
+      "compare",
+      "--feature",
+      "blocked_core",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_decision",
+    "title": "E03: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_decision",
+      "decision",
+      "--feature",
+      "blocked_core"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_screen",
+    "title": "E04 dependent_prior: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_screen",
+      "compare",
+      "--feature",
+      "dependent_prior",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_admit",
+    "title": "E04: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_admit",
+      "admit",
+      "--feature",
+      "dependent_prior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_confirm",
+    "title": "E04 dependent_prior: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_confirm",
+      "compare",
+      "--feature",
+      "dependent_prior",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_decision",
+    "title": "E04: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_decision",
+      "decision",
+      "--feature",
+      "dependent_prior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_screen",
+    "title": "E05 slow_context: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_screen",
+      "compare",
+      "--feature",
+      "slow_context",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_admit",
+    "title": "E05: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_admit",
+      "admit",
+      "--feature",
+      "slow_context"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_confirm",
+    "title": "E05 slow_context: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_confirm",
+      "compare",
+      "--feature",
+      "slow_context",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_decision",
+    "title": "E05: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_decision",
+      "decision",
+      "--feature",
+      "slow_context"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_screen",
+    "title": "E06 adaptive_capacity: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_screen",
+      "compare",
+      "--feature",
+      "adaptive_capacity",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_admit",
+    "title": "E06: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_admit",
+      "admit",
+      "--feature",
+      "adaptive_capacity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_confirm",
+    "title": "E06 adaptive_capacity: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_confirm",
+      "compare",
+      "--feature",
+      "adaptive_capacity",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_decision",
+    "title": "E06: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_decision",
+      "decision",
+      "--feature",
+      "adaptive_capacity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_screen",
+    "title": "E07 plasticity: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_screen",
+      "compare",
+      "--feature",
+      "plasticity",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_admit",
+    "title": "E07: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_admit",
+      "admit",
+      "--feature",
+      "plasticity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_confirm",
+    "title": "E07 plasticity: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_confirm",
+      "compare",
+      "--feature",
+      "plasticity",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_decision",
+    "title": "E07: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_decision",
+      "decision",
+      "--feature",
+      "plasticity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_screen",
+    "title": "E08 elapsed_time: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_screen",
+      "compare",
+      "--feature",
+      "elapsed_time",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_admit",
+    "title": "E08: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_admit",
+      "admit",
+      "--feature",
+      "elapsed_time"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_confirm",
+    "title": "E08 elapsed_time: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_confirm",
+      "compare",
+      "--feature",
+      "elapsed_time",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_decision",
+    "title": "E08: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_decision",
+      "decision",
+      "--feature",
+      "elapsed_time"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_screen",
+    "title": "E09 residual_posterior: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_screen",
+      "compare",
+      "--feature",
+      "residual_posterior",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_admit",
+    "title": "E09: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_admit",
+      "admit",
+      "--feature",
+      "residual_posterior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_confirm",
+    "title": "E09 residual_posterior: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_confirm",
+      "compare",
+      "--feature",
+      "residual_posterior",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_decision",
+    "title": "E09: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_decision",
+      "decision",
+      "--feature",
+      "residual_posterior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_screen",
+    "title": "E10 action_residual: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_screen",
+      "compare",
+      "--feature",
+      "action_residual",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_admit",
+    "title": "E10: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_admit",
+      "admit",
+      "--feature",
+      "action_residual"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_confirm",
+    "title": "E10 action_residual: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_confirm",
+      "compare",
+      "--feature",
+      "action_residual",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_decision",
+    "title": "E10: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_decision",
+      "decision",
+      "--feature",
+      "action_residual"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_screen",
+    "title": "E11 masked_observations: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_screen",
+      "compare",
+      "--feature",
+      "masked_observations",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_admit",
+    "title": "E11: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_admit",
+      "admit",
+      "--feature",
+      "masked_observations"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_confirm",
+    "title": "E11 masked_observations: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_confirm",
+      "compare",
+      "--feature",
+      "masked_observations",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_decision",
+    "title": "E11: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_decision",
+      "decision",
+      "--feature",
+      "masked_observations"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_screen",
+    "title": "E12 randomized_starts: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_screen",
+      "compare",
+      "--feature",
+      "randomized_starts",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_admit",
+    "title": "E12: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_admit",
+      "admit",
+      "--feature",
+      "randomized_starts"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_confirm",
+    "title": "E12 randomized_starts: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_confirm",
+      "compare",
+      "--feature",
+      "randomized_starts",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_decision",
+    "title": "E12: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_decision",
+      "decision",
+      "--feature",
+      "randomized_starts"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e13_screen",
+    "title": "E13 coupled_sampling: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e13_screen",
+      "compare",
+      "--feature",
+      "coupled_sampling",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e13_admit",
+    "title": "E13: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e13_admit",
+      "admit",
+      "--feature",
+      "coupled_sampling"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e13_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e13_confirm",
+    "title": "E13 coupled_sampling: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e13_confirm",
+      "compare",
+      "--feature",
+      "coupled_sampling",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e13_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e13_decision",
+    "title": "E13: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e13_decision",
+      "decision",
+      "--feature",
+      "coupled_sampling"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e13_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_screen",
+    "title": "E14 hindsight_teacher: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_screen",
+      "compare",
+      "--feature",
+      "hindsight_teacher",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_admit",
+    "title": "E14: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_admit",
+      "admit",
+      "--feature",
+      "hindsight_teacher"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_confirm",
+    "title": "E14 hindsight_teacher: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_confirm",
+      "compare",
+      "--feature",
+      "hindsight_teacher",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_decision",
+    "title": "E14: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_decision",
+      "decision",
+      "--feature",
+      "hindsight_teacher"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e15_screen",
+    "title": "E15 skip_prior_sample: three paired seeds, 3000 steps; screening only",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e15_screen",
+      "compare",
+      "--feature",
+      "skip_prior_sample",
+      "--phase",
+      "screen"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e15_admit",
+    "title": "E15: mechanism/quality/cost screen, no adoption",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e15_admit",
+      "admit",
+      "--feature",
+      "skip_prior_sample"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e15_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e15_confirm",
+    "title": "E15 skip_prior_sample: ten NEW paired seeds, 9000 steps; fixed family alpha .05/15",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e15_confirm",
+      "compare",
+      "--feature",
+      "skip_prior_sample",
+      "--phase",
+      "confirm"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e15_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 8.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e15_decision",
+    "title": "E15: preregistered model/engineering decision, with all negative and inconclusive evidence",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e15_decision",
+      "decision",
+      "--feature",
+      "skip_prior_sample"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e15_confirm"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_instrument",
+    "title": "ASS-025 instrument: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_instrument",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_instrument",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "101,102",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_data_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 4.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_instrument_check",
+    "title": "Stop behavioral work if the new snapshot still has an empty checkpoint instrument",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_instrument_check",
+      "instrument"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_instrument"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_aa",
+    "title": "ASS-025 aa: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_aa",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_aa",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "11,12,13,14,15,16,17,18,19,20",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline_a=-",
+      "--arm",
+      "baseline_b=-",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_instrument_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_aa_check",
+    "title": "Require ten complete calibrated A/A pairs and useful power before any behavioral comparison",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_aa_check",
+      "aa"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_aa"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "burn_in"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_boot",
+      "boot",
+      "--feature",
+      "burn_in"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_ab",
+    "title": "ASS-025 e01_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "burn_in=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/burn_in.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e01_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e01_analysis",
+      "behavior",
+      "--feature",
+      "burn_in"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e01_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "gradient_balance"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_boot",
+      "boot",
+      "--feature",
+      "gradient_balance"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_ab",
+    "title": "ASS-025 e02_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "gradient_balance=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/gradient_balance.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e02_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e02_analysis",
+      "behavior",
+      "--feature",
+      "gradient_balance"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e02_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "blocked_core"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_boot",
+      "boot",
+      "--feature",
+      "blocked_core"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_ab",
+    "title": "ASS-025 e03_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "blocked_core=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/blocked_core.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e03_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e03_analysis",
+      "behavior",
+      "--feature",
+      "blocked_core"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e03_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "dependent_prior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_boot",
+      "boot",
+      "--feature",
+      "dependent_prior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_ab",
+    "title": "ASS-025 e04_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "dependent_prior=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/dependent_prior.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e04_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e04_analysis",
+      "behavior",
+      "--feature",
+      "dependent_prior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e04_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "slow_context"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_boot",
+      "boot",
+      "--feature",
+      "slow_context"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_ab",
+    "title": "ASS-025 e05_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "slow_context=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/slow_context.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e05_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e05_analysis",
+      "behavior",
+      "--feature",
+      "slow_context"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e05_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "adaptive_capacity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_boot",
+      "boot",
+      "--feature",
+      "adaptive_capacity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_ab",
+    "title": "ASS-025 e06_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "adaptive_capacity=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/adaptive_capacity.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e06_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e06_analysis",
+      "behavior",
+      "--feature",
+      "adaptive_capacity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e06_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "plasticity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_boot",
+      "boot",
+      "--feature",
+      "plasticity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_ab",
+    "title": "ASS-025 e07_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "plasticity=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/plasticity.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e07_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e07_analysis",
+      "behavior",
+      "--feature",
+      "plasticity"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e07_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "elapsed_time"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_boot",
+      "boot",
+      "--feature",
+      "elapsed_time"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_ab",
+    "title": "ASS-025 e08_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "elapsed_time=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/elapsed_time.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e08_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e08_analysis",
+      "behavior",
+      "--feature",
+      "elapsed_time"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e08_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "residual_posterior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_boot",
+      "boot",
+      "--feature",
+      "residual_posterior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_ab",
+    "title": "ASS-025 e09_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "residual_posterior=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/residual_posterior.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e09_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e09_analysis",
+      "behavior",
+      "--feature",
+      "residual_posterior"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e09_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "action_residual"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_boot",
+      "boot",
+      "--feature",
+      "action_residual"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_ab",
+    "title": "ASS-025 e10_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "action_residual=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/action_residual.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e10_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e10_analysis",
+      "behavior",
+      "--feature",
+      "action_residual"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e10_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "masked_observations"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_boot",
+      "boot",
+      "--feature",
+      "masked_observations"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_ab",
+    "title": "ASS-025 e11_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "masked_observations=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/masked_observations.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e11_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e11_analysis",
+      "behavior",
+      "--feature",
+      "masked_observations"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e11_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "randomized_starts"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_boot",
+      "boot",
+      "--feature",
+      "randomized_starts"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_ab",
+    "title": "ASS-025 e12_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "randomized_starts=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/randomized_starts.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e12_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e12_analysis",
+      "behavior",
+      "--feature",
+      "randomized_starts"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e12_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_behavior_admit",
+    "title": "Require this package model confirmation plus valid calibration; no automatic promotion",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_behavior_admit",
+      "behavior_admit",
+      "--feature",
+      "hindsight_teacher"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_decision",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_boot",
+    "title": "Boot both arms on the snapshot before committing forty host-hours",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_boot",
+      "boot",
+      "--feature",
+      "hindsight_teacher"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_behavior_admit"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.2,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_ab",
+    "title": "ASS-025 e14_ab: fixed two-hour, same-snapshot, interleaved arms",
+    "kind": "eval",
+    "root": "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_ab",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/eval_runner.py",
+      "--root",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_ab",
+      "--source-games",
+      "doom",
+      "--target-game",
+      "doom",
+      "--seeds",
+      "1,2,3,4,5,6,7,8,9,10",
+      "--total-minutes",
+      "120",
+      "--source-frac",
+      "0.6666666666666666",
+      "--arm",
+      "baseline=-",
+      "--arm",
+      "hindsight_teacher=/workspace/experiments/campaign_20261022/rssmexp_20261030_overlays/hindsight_teacher.yaml",
+      "--execute"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "EVAL_CODE": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+      "EVAL_VENV": "/workspace/devai/venv_mc"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_boot"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmexp_20261030_e14_analysis",
+    "title": "Ten-seed canonical adaptation record with fixed family correction, costs and descriptive counts",
+    "kind": "cmd",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmexp_20261030_code/tools/rssm_experiment_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmexp_20261030_e14_analysis",
+      "behavior",
+      "--feature",
+      "hindsight_teacher"
+    ],
+    "cwd": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code",
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmexp_20261030_code"
+    },
+    "requires": [
+      "rssmexp_20261030_e14_ab",
+      "rssmexp_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  }
+]

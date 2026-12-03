@@ -18,7 +18,7 @@ WHAT IT IS FOR
     `from_config` returns None when off, so the disabled loop runs exactly
     the code it ran before plus one `is not None` test per call site.
 
-WHAT IT MUST NEVER DO (tests/_foundation_shadow_smoke.py contract C)
+WHAT IT MUST NEVER DO (tests/foundation/_foundation_shadow_smoke.py contract C)
     Change the active learner. Concretely, it:
       * reads only — it copies the numbers it keeps (transport vectors,
         oracle readings, scalar rewards) and never writes into obs, info,

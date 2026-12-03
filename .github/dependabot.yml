@@ -1,0 +1,28 @@
+# Dependabot: weekly pull requests for the container images this repository
+# runs (the monitoring stack on node1 and the images built from docker/).
+# Patch and minor updates only: a Grafana or Prometheus major version can
+# change dashboards or storage, so majors stay a deliberate upgrade.
+# Nothing deploys itself. After merging a monitoring bump, on node1:
+#   docker compose pull && docker compose up -d
+# Python packages are not listed: a torch or numpy bump changes training
+# results, so they move only through a test campaign. GitHub's Dependabot
+# alerts still report their vulnerabilities.
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: /docker/monitor
+    schedule: {interval: weekly}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directories:
+      - /docker/monitor
+      - /docker/runner
+      - /docker/cluster
+      - /docker/minecraft
+      - /docker/trainer
+    schedule: {interval: weekly}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

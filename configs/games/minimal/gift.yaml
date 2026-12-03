@@ -1,0 +1,23 @@
+# GOV-030 Phase 1 (L1), the simplest worlds: a pad makes a gift appear elsewhere (developmental_ai/environments/minimal_worlds.py).
+# Not offered for real runs: it lives outside configs/games/, and the curriculum composes it with --games-dir configs/games/minimal.
+game:
+  name: gift
+  env_name: Minimal-Gift
+  backend: plugin
+  adapter: developmental_ai.environments.minimal_worlds:MinimalWorldAdapter
+  world: gift
+  max_episode_steps: 200
+  timing: synchronous
+  streams: 2
+  audio:
+    enabled: false
+    sample_rate: 22050
+  controller:
+  - {}
+  - U: 1
+  - D: 1
+  - L: 1
+  - R: 1
+  install:
+    note: built in (no package), GOV-030 Phase 1
+primary: {}

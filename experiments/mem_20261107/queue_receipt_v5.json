@@ -1,0 +1,63 @@
+{
+ "revision": 18,
+ "program": "GOV-025 section 17: write-seam margin A/B; MEM-1 live A/B with the pair arm; repaired checks",
+ "owner_instruction": "Go with your order: fix the tools, queue the margin A/B. Then follow through with 1-6. Do all of them, document, create tests and wait",
+ "activated_utc": "2026-11-08T19:42:10Z",
+ "snapshot": "mem_20261108c_code",
+ "manifest_prefix": "4be4ab78554c",
+ "parent": "mem_20261108b_code_v2",
+ "driver": "driver_mem_20261108d",
+ "previous_override": "mem_v6_previous_driver.conf",
+ "stages_added": [
+  "obj_20261107_dryrun_check3",
+  "gap_20261107_lpd_report2",
+  "mem_20261108c_tests",
+  "mem_20261108c_live_dryrun",
+  "mem_20261108c_live_dryrun_check",
+  "mem_20261108c_seam_dryrun",
+  "mem_20261108c_seam_dryrun_check",
+  "mem_20261108c_seam",
+  "mem_20261108c_seam_report"
+ ],
+ "stages_redefined_never_started": [
+  "mem_20261108b_live (4 arms)",
+  "mem_20261108b_live_report"
+ ],
+ "stages_superseded": [
+  "mem_20261108b_tests_v2",
+  "mem_20261108b_live_dryrun_v2",
+  "mem_20261108b_live_dryrun_check_v2"
+ ],
+ "arms": {
+  "mem_20261108b_live": [
+   "mem1_base",
+   "mem1_nds50",
+   "mem1_pair",
+   "mem1_base_aa"
+  ],
+  "mem_20261108c_seam": [
+   "seam_base",
+   "seam_m256",
+   "seam_base_aa"
+  ]
+ },
+ "est_hours": {
+  "live": 22.0,
+  "seam": 16.5,
+  "dryruns": 1.7
+ },
+ "plan_check": {
+  "before": 261,
+  "after": 270,
+  "missing": [],
+  "order_kept": true
+ },
+ "preflight_main": "13 of 13 suites ALL PASS; object check PASS on the real stage",
+ "records": [
+  "GOV-025 section 17",
+  "GOV-024 section 7.10",
+  "ASS-027 pain result",
+  "ASS-032 Result 1",
+  "ASS-013 section 28"
+ ]
+}

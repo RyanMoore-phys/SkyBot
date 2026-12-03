@@ -1,8 +1,8 @@
-"""Python/native numerical parity (plan Stage 12 items 5-6; NATIVE_RUNTIME.md).
+"""Python/native numerical parity (plan Stage 12 items 5-6; fnd-007-native-runtime.md).
 
 No native code exists yet. This is the test TEMPLATE a future Rust/PyO3
 port must pass before it may replace its Python reference, and it is
-exercised today with two Python functions (tests/_foundation_transfer_smoke.py).
+exercised today with two Python functions (tests/foundation/_foundation_transfer_smoke.py).
 
 assert_native_parity(py_fn, native_fn, inputs, rtol, atol=0.0)
     `inputs` is a sequence of cases; a case is a tuple (positional args),

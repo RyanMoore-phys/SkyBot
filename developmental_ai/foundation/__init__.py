@@ -1,4 +1,4 @@
-"""SkyBot learning foundation ("improvement plan.md" §5).
+"""SkyBot learning foundation ("gov-004-improvement-plan.md" §5).
 
 A backend-independent layer that the existing perception, world-model and
 policy packages IMPLEMENT, rather than a second orchestration stack beside

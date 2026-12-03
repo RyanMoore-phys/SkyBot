@@ -167,6 +167,11 @@ class Skill:
     # crown one permanently. Serialized as a plain list of ints.
     asked_log: List[int] = field(default_factory=list)
     asked_total: int = 0          # lifetime counted invocations (context)
+    # Completed, non-overlapping windows support a persistent competence trend.
+    # The existing trailing `asked_log` remains the source for current mastery.
+    asked_window_n: int = 0
+    asked_window_successes: int = 0
+    asked_history: List[float] = field(default_factory=list)
     # WM FIDELITY: the second half of the user's definition — the world model
     # can imagine this action with near-fidelity to the real thing. Stored as
     # a RATIO of this skill's mean WM prediction error to the agent's current
@@ -561,8 +566,38 @@ class SkillBank:
         sk.asked_log = (list(sk.asked_log) + [1 if produced_effect else 0]
                         )[-self.MASTERY_WINDOW:]
         sk.asked_total += 1
+        sk.asked_window_n = int(getattr(sk, "asked_window_n", 0)) + 1
+        sk.asked_window_successes = (
+            int(getattr(sk, "asked_window_successes", 0))
+            + int(bool(produced_effect)))
+        if sk.asked_window_n >= self.MASTERY_WINDOW:
+            history = list(getattr(sk, "asked_history", []) or [])
+            history.append(sk.asked_window_successes / float(sk.asked_window_n))
+            sk.asked_history = history[-5:]
+            sk.asked_window_n = 0
+            sk.asked_window_successes = 0
         self._recompute_mastery(sk)
         self._invocation_dirty = True
+
+    def trend_summary(self, bound_option_count: int = 0) -> Dict[str, float]:
+        """Read-only competence and binding diagnostics for RW-11 Stage A."""
+        skills = list(self.skills.values())
+        eligible = [sk for sk in skills
+                    if len(getattr(sk, "asked_history", []) or []) >= 2]
+        falling = [sk for sk in eligible
+                   if float(sk.asked_history[-2]) -
+                   float(sk.asked_history[-1]) >= 0.15]
+        return {
+            "falling_skill_count": float(len(falling)),
+            "falling_skill_fraction": (len(falling) / float(len(eligible))
+                                       if eligible else 0.0),
+            "mean_current_mastery": (
+                sum(float(sk.mastery_level) for sk in skills) / len(skills)
+                if skills else 0.0),
+            "validated_skill_count": float(len(self.get_mastered_skills())),
+            "bound_option_count": float(max(0, int(bound_option_count))),
+            "trend_eligible_skill_count": float(len(eligible)),
+        }
 
     def record_wm_fidelity(self, skill_id: str, ratio: float) -> None:
         """Fold one invocation's WM-error ratio into the skill's fidelity.
@@ -773,7 +808,7 @@ class SkillBank:
         # state dict's own `arch` marker. Hardcoding "conv" here (as this did
         # until 2026-08-01) rejected every arch="wm" skill outright — nothing
         # could ever be minted under shared perception.
-        _ENC_ARCHS = ("conv", "wm")
+        _ENC_ARCHS = ("conv", "wm", "hybrid")     # hybrid: ASS-037 3.6 (own conv + live latent)
         _sd_conv = isinstance(policy_state_dict, dict) and \
             "encoder" in policy_state_dict
         _sd_arch = (policy_state_dict.get("arch")
@@ -1082,6 +1117,16 @@ class SkillBank:
             return m.group(1)
 
         return sid
+
+    def retire_skill(self, skill_id: str) -> bool:
+        """WP-1 (GOV-011): remove one skill that failed probation (registry
+        entry and directory). False when it is not in the bank."""
+        if skill_id not in self.skills:
+            return False
+        self.skills.pop(skill_id, None)
+        self._save_registry()
+        self._remove_skill_dir(skill_id)
+        return True
 
     def _remove_skill_dir(self, skill_id: str) -> None:
         """Delete a skill's on-disk directory (policy.pt + metadata)."""

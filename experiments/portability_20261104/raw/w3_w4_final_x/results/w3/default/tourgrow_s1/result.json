@@ -1,0 +1,462 @@
+{
+ "order": [
+  "cartpole",
+  "acrobot",
+  "mountaincar",
+  "frozenlake",
+  "cliffwalking",
+  "taxi"
+ ],
+ "seed": 1,
+ "legs": [
+  {
+   "game": "cartpole",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    1.1385263204574585,
+    0.006647063884884119
+   ],
+   "finite": true,
+   "seconds": 525.4,
+   "steps": 528,
+   "lifetime": 528,
+   "learning": true
+  },
+  {
+   "game": "acrobot",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.024643002077937126,
+    0.016211392357945442
+   ],
+   "finite": true,
+   "seconds": 79.0,
+   "steps": 716,
+   "lifetime": 1244,
+   "learning": true
+  },
+  {
+   "game": "mountaincar",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.015747375786304474,
+    0.011781816370785236
+   ],
+   "finite": true,
+   "seconds": 84.0,
+   "steps": 1000,
+   "lifetime": 2244,
+   "learning": true
+  },
+  {
+   "grow": {
+    "from": "tiny",
+    "to": "small",
+    "result": "grown (exact)",
+    "verify_max_abs": {
+     "reconstruction": 1.0728836059570312e-06,
+     "reward": 1.1920928955078125e-07,
+     "continue": 1.9073486328125e-06,
+     "imagined": 9.5367431640625e-07
+    },
+    "resume_in_next_game": {
+     "entries": 1229,
+     "files": [
+      "curiosity.pt",
+      "curiosity_visits.pkl",
+      "dream_actor.pt",
+      "exploration_cells.pkl",
+      "familiarity.pt",
+      "glue_layer.pt",
+      "policy.pt",
+      "progress_probes.pkl",
+      "replay_buffer/stream_0/actions.npy",
+      "replay_buffer/stream_0/dones.npy",
+      "replay_buffer/stream_0/observations.npy",
+      "replay_buffer/stream_0/priorities.npy",
+      "replay_buffer/stream_0/proprio.npy",
+      "replay_buffer/stream_0/restarts.npy",
+      "replay_buffer/stream_0/rewards.npy",
+      "replay_buffer/stream_1/actions.npy",
+      "replay_buffer/stream_1/dones.npy",
+      "replay_buffer/stream_1/observations.npy",
+      "replay_buffer/stream_1/priorities.npy",
+      "replay_buffer/stream_1/proprio.npy",
+      "replay_buffer/stream_1/restarts.npy",
+      "replay_buffer/stream_1/rewards.npy",
+      "world_model.pt"
+     ],
+     "n_differing": 1079,
+     "excused_clocks": [
+      "progress_probes.pkl.state._step"
+     ],
+     "by_file_all": {
+      "curiosity.pt": 20,
+      "curiosity_visits.pkl": 1006,
+      "dream_actor.pt": 18,
+      "policy.pt": 8,
+      "policy_optim.pt": 1,
+      "progress_probes.pkl": 18,
+      "world_model.pt": 8
+     },
+     "differing": [
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.0.bias",
+       "((32,), 'torch.float32', '5f906f23dfbfcad9e117')",
+       "((32,), 'torch.float32', '19eca6b8303fb76eaecd')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.0.weight",
+       "((32, 3, 3, 3), 'torch.float32', '15c9af00b347f9c12537')",
+       "((32, 3, 3, 3), 'torch.float32', 'b37412ca65a3d2fc76a5')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.2.bias",
+       "((64,), 'torch.float32', '2458c624c066dc390686')",
+       "((64,), 'torch.float32', '718eee75e75045239097')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.2.weight",
+       "((64, 32, 3, 3), 'torch.float32', '690d8e30089f63924cf7')",
+       "((64, 32, 3, 3), 'torch.float32', 'e4a509f6eba6e2733d8b')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.4.bias",
+       "((128,), 'torch.float32', 'bef7d91e10b1aefcf96e')",
+       "((128,), 'torch.float32', '1d542d1e792b1e4bde91')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.4.weight",
+       "((128, 64, 3, 3), 'torch.float32', 'b84944f26edd6f8f25a4')",
+       "((128, 64, 3, 3), 'torch.float32', '56bd7f07c3cf7c4c1ce1')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.6.bias",
+       "((128,), 'torch.float32', '97b2652f98919ce1b7b8')",
+       "((128,), 'torch.float32', '2d2c04da5a14a063c004')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.conv.6.weight",
+       "((128, 128, 3, 3), 'torch.float32', 'f3cac299a87a7cfd51ae')",
+       "((128, 128, 3, 3), 'torch.float32', 'c1ebccc1c6dd539e8aa6')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.head.1.bias",
+       "((512,), 'torch.float32', 'bf494356eef2a082a42f')",
+       "((512,), 'torch.float32', 'edeaf50a25d805611476')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".encoder.head.1.weight",
+       "((512, 2048), 'torch.float32', '0e17adca20ce06aea037')",
+       "((512, 2048), 'torch.float32', 'c78303c9023555f40559')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".forward_model.net.0.bias",
+       "((256,), 'torch.float32', '297c78a08e552cb5e4d7')",
+       "((256,), 'torch.float32', 'ff802690f2152bf91d67')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".forward_model.net.0.weight",
+       "((256, 560), 'torch.float32', '32c2f07f343cc6159bd2')",
+       "((256, 560), 'torch.float32', '638775caefaad55c66c3')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".forward_model.net.2.bias",
+       "((256,), 'torch.float32', '35e1f5781d2ae51b81ab')",
+       "((256,), 'torch.float32', '424980d5ebc69aadc24e')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".forward_model.net.2.weight",
+       "((256, 256), 'torch.float32', 'aa24bdf8c083413c1174')",
+       "((256, 256), 'torch.float32', '18a9cae1c383e1c351cd')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".forward_model.net.4.bias",
+       "((512,), 'torch.float32', '26daa13b977986b28cd5')",
+       "((512,), 'torch.float32', 'ad6ac444490bdd6241cf')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".forward_model.net.4.weight",
+       "((512, 256), 'torch.float32', '06f36afec3a7eb618271')",
+       "((512, 256), 'torch.float32', '3f6bcb96e64ff00918c8')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".inverse_model.net.0.bias",
+       "((256,), 'torch.float32', 'bf57681d9dc488ba999d')",
+       "((256,), 'torch.float32', 'e82a34f21f669819cce1')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".inverse_model.net.0.weight",
+       "((256, 1024), 'torch.float32', 'a966988b5faf879c3139')",
+       "((256, 1024), 'torch.float32', 'c152b1fd3317bb89bccc')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".inverse_model.net.2.bias",
+       "((48,), 'torch.float32', '4c6e7b1f7b1235099f76')",
+       "((48,), 'torch.float32', 'de37bd0096ebdd14d9ae')"
+      ],
+      [
+       "entry",
+       "curiosity.pt",
+       ".inverse_model.net.2.weight",
+       "((48, 256), 'torch.float32', '9e703eb925997f913ed5')",
+       "((48, 256), 'torch.float32', 'f6dbcb849f3748691ad8')"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".histories.0",
+       "('object', 'deque', '2062c739c2e731f8fd9d')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".normalization[2]",
+       "('scalar', 'float', '1e-08')",
+       "('scalar', 'float', '1.0')"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".proto_next",
+       "('scalar', 'int', '1')",
+       "('scalar', 'int', '0')"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".proto_tick",
+       "('scalar', 'int', '1000')",
+       "('scalar', 'int', '0')"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".proto_used.0",
+       "('scalar', 'int', '1000')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".protos.0",
+       "((48,), 'float32', '3508103fb64d48dadf6e')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[0]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[100]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[101]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[102]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[103]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[104]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[105]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[106]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[107]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[108]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[109]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[10]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[110]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ],
+      [
+       "entry",
+       "curiosity_visits.pkl",
+       ".reward_history[111]",
+       "('scalar', 'float', '0.0')",
+       "None"
+      ]
+     ],
+     "pass": false
+    }
+   }
+  },
+  {
+   "game": "frozenlake",
+   "size": "small",
+   "segs": 2,
+   "curve": [
+    0.06306052953004837,
+    0.06622706353664398
+   ],
+   "finite": true,
+   "seconds": 1503.9,
+   "steps": 514,
+   "lifetime": 2758,
+   "learning": false
+  },
+  {
+   "game": "cliffwalking",
+   "size": "small",
+   "segs": 2,
+   "curve": [
+    0.33505117893218994,
+    0.017983173951506615
+   ],
+   "finite": true,
+   "seconds": 70.3,
+   "steps": 800,
+   "lifetime": 3558,
+   "learning": true
+  },
+  {
+   "game": "taxi",
+   "size": "small",
+   "segs": 2,
+   "curve": [
+    0.04541116580367088,
+    0.017897672951221466
+   ],
+   "finite": true,
+   "seconds": 69.2,
+   "steps": 800,
+   "lifetime": 4358,
+   "learning": true
+  }
+ ],
+ "return": {
+  "game": "cartpole",
+  "left_at": 0.006647063884884119,
+  "on_return": 0.01235048845410347,
+  "forgetting_ratio": 1.8580366712270258
+ },
+ "P4": {
+  "all_finite": true,
+  "learning_legs": 5,
+  "legs": 6,
+  "pass": false
+ },
+ "P5": {
+  "max_abs": 1.9073486328125e-06,
+  "grown": "grown (exact)",
+  "resume_in_next_game": false,
+  "pass": false
+ },
+ "pass": false,
+ "cmd": "tour",
+ "seconds": 2347.3,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": false,
+ "train_iters": 16
+}

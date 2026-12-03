@@ -12,7 +12,7 @@
 #
 # ssh is the default on purpose: it needs only a key the maintainer's machine
 # already has, whereas the tailscale path additionally needs a tailnet ACL
-# rule. See docs/CI_SETUP.md.
+# rule. See docs/operations/ops-001-ci-setup.md.
 #
 # Usage:  bash scripts/host_exec.sh 'cd /workspace/devai && ls'
 set -euo pipefail
@@ -26,7 +26,7 @@ set -euo pipefail
 # write. provision_host.sh picks up sudo automatically (see SUDO= in it).
 MAIN_USER="${MAIN_USER:-root}"
 
-: "${MAIN_HOST:?MAIN_HOST not set (put it in the runner .env — see docs/CI_SETUP.md)}"
+: "${MAIN_HOST:?MAIN_HOST not set (put it in the runner .env — see docs/operations/ops-001-ci-setup.md)}"
 TRANSPORT="${DEPLOY_TRANSPORT:-ssh}"
 
 if [ "$TRANSPORT" = "tailscale" ]; then

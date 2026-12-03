@@ -45,7 +45,7 @@ alarms per 1000 steps (old 0); 1.4x: 0.08 (old 0.03); 2x: 6.9 (old 2.5).
 WHY NOT MORE SENSITIVE: h_disp 12 / disp_ratio 2.5 caught the slope change
 faster (median 46) but fired once on the stage 7 ensemble's IN-distribution
 predictive (8 dims, per-dim E[z^2] 0.95-1.31, temporally correlated) —
-tests/_foundation_inference_smoke.py G — where the old statistic peaked far
+tests/foundation/_foundation_inference_smoke.py G — where the old statistic peaked far
 below its threshold; at 3 / 16 that stream peaks at 13.3 of 16.
 
 disp_clip (default 16 = a 4-sd residual) caps one dimension's contribution

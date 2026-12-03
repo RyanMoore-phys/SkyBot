@@ -1,0 +1,23 @@
+{
+ "activated_utc": "2026-11-02T16:42:36Z",
+ "reason": "RES-015 IMP-39 to IMP-43, lives that build on each other (GOV-021 section 17)",
+ "owner_instruction": "Add the persistent novelty memory test to RES-015 and queue it. ... Make sure that this explore drive is coded to be universal.",
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_pol_20261102c",
+ "driver_campaign_sha256_prefix": "d46048e7797ea3b0",
+ "driver_program_sha256_prefix": "20ebee18713a06c8",
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/pol_20261102_code_v3",
+ "manifest": "72fdc31ceb4586e76a3a6a01fa1f1b2c0d511946afa0021f903ba62bbdd8b889",
+ "files": 997,
+ "parent": "pol_20261102_code_v2",
+ "files_changed_from_parent": ["configs/universal.yaml", "developmental_ai/core/developmental_loop.py", "developmental_ai/core/explore_drive.py (new)", "developmental_ai/curiosity/episodic_novelty.py", "developmental_ai/curiosity/lifelong_novelty.py (new)", "developmental_ai/environments/vizdoom_env.py", "developmental_ai/policy/actor_critic.py", "developmental_ai/policy/options.py", "tests/_config_keys_smoke.py (patched on the host: one OPTIONAL entry)", "tests/campaign/_policy_bench_program_smoke.py", "tests/curiosity/_novelty_drive_smoke.py (new)", "tests/policy/_policy_bench_smoke.py", "tools/policy_bench.py", "tools/policy_bench_program.py"],
+ "not_this_work_but_in_the_diff": "options.py line 485: a comment's test path, tests/_skybot_boot_smoke.py -> tests/loop/_skybot_boot_smoke.py, from the local grouped layout",
+ "stages_added": ["pol_20261102_nov_tests", "pol_20261102_nov_dryrun", "pol_20261102_nov_dryrun_check", "pol_20261102_novelty"],
+ "stage_hours": {"nov_tests": 0.1, "nov_dryrun": 0.7, "nov_dryrun_check": 0.01, "novelty": 24.0},
+ "placement": "after pol_20261102_null, before pol_20261102_input; report also waits for novelty",
+ "preflight_on_main": {"suites": 11, "all_rc": 0, "tree": "/workspace/experiments/pol_preflight_tree_v3"},
+ "running_after_activation": {"pol_20261102_null": {"attempts": 1, "pid": 1462140}},
+ "runnable_or_queued_hours": 92.7,
+ "previous_override_copy": "pol_20261102b_previous_driver.conf",
+ "left_on_host": ["campaign_20261022/pol_v3_files.tgz", "campaign_20261022/v3_list.txt", "/workspace/experiments/pol_v3_cmp", "/workspace/experiments/pol_preflight_tree_v3"],
+ "note": "SNAPSHOT_HASH holds the first-pass manifest (b539e3fcd6c6). EXPERIMENT_MANIFEST.json is the reference."
+}

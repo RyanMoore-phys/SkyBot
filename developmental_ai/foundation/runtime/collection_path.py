@@ -15,7 +15,7 @@ WHY THIS EXISTS (plan Stage 3, CLAUDE.md §4.2)
     gate is exactly this: "A nominally smaller run must not silently select a
     different agent."
 
-THE RULE (least disruptive correct rule; see docs/foundation/BASELINE_AUDIT.md)
+THE RULE (least disruptive correct rule; see docs/foundation/fnd-003-baseline-audit.md)
     1. lifelong.enabled            -> needs the parallel path. No single-env
                                       lifelong body exists, so there is no
                                       escape flag: raise (as the loop always

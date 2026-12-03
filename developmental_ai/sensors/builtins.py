@@ -13,7 +13,7 @@ step:
 
 Nothing here reaches into the env object, so a sensor can be exercised in a
 test with a hand-built context and no Minecraft at all — which is what makes
-every contract in tests/_sensor_bus_smoke.py runnable offline.
+every contract in tests/perception/_sensor_bus_smoke.py runnable offline.
 """
 
 from __future__ import annotations
@@ -273,7 +273,7 @@ def build_default_bus(proprio_width: int, proprio_read,
 
 
 # ---------------------------------------------------------------------------
-# TEMPO — the world does not wait (2026-10-11, docs/UNIVERSAL_GAMES.md §10)
+# TEMPO — the world does not wait (2026-10-11, docs/architecture/arc-004-universal-games.md §10)
 # ---------------------------------------------------------------------------
 # On a real-time game clock a decision covers however much game time passed
 # while SkyBot was thinking — one tic on a fast brain, hundreds on a slow

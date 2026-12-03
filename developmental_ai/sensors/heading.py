@@ -73,6 +73,26 @@ def right_vector(yaw_rad: float, convention: str = DEFAULT_CONVENTION
     return forward_vector(float(yaw_rad) + math.pi / 2.0, convention)
 
 
+def body_components(dx: float, dz: float, yaw_deg: float,
+                    convention: str = DEFAULT_CONVENTION) -> Tuple[float, float]:
+    """A world displacement as the body feels it: (forward, RIGHT).
+
+    THE ONE PROJECTION every adapter uses (2026-10-17). Both game adapters
+    used to write their own, `lat = dx*fz - dz*fx`, which is LEFT-positive,
+    while DeadReckoner and the occupancy map (spatial/memory.py: "strafe right
+    l -> dx = +l") integrate it as RIGHT-positive. Every sideways metre was
+    dead-reckoned backwards: measured in Doom, strafing right moved the agent
+    -3.95 blocks in x and the estimate +3.94; graded against the true
+    position, the dead-reckoned place was at chance (AUC 0.49). Built from
+    the same forward/right vectors DeadReckoner integrates with, so a
+    round trip is exact by construction (tests/unit/test_sensors_unit.py).
+    """
+    r = math.radians(float(yaw_deg))
+    fx, fz = forward_vector(r, convention)
+    rx, rz = right_vector(r, convention)
+    return (float(dx) * fx + float(dz) * fz, float(dx) * rx + float(dz) * rz)
+
+
 def heading_cases(convention: str = DEFAULT_CONVENTION):
     """Known-answer cases, for the unit suite and for anyone adding an engine.
 

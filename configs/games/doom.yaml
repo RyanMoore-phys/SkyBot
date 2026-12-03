@@ -1,5 +1,5 @@
 # Doom (ViZDoom + Freedoom) — one game on SkyBot's universal brain.
-# Schema and rationale: docs/UNIVERSAL_GAMES.md. Composed into the run config
+# Schema and rationale: docs/architecture/arc-004-universal-games.md. Composed into the run config
 # by tools/compose_run_config.py; never run on its own.
 
 game:
@@ -14,6 +14,22 @@ game:
          MAP21, MAP22, MAP23, MAP24, MAP25, MAP26, MAP27, MAP28, MAP29, MAP30,
          MAP31, MAP32]
   render: RES_256X192                 # native frame; resized to universal image_size
+  # DATA DIVERSITY (WP-6, GOV-011; BUILT UNTESTED; every key below is OFF while
+  # commented out). Configuration only, no engine reads
+  # (developmental_ai/environments/data_diversity.py):
+  #   held_out_maps: [MAP29, MAP30, MAP31, MAP32]   # source phase can NEVER use
+  #                                                 # these; `compose_run_config
+  #                                                 # --phase target` plays only
+  #                                                 # them (a PROXY target, G1)
+  #   map_assignment:
+  #     mode: spread                  # stream k gets maps[k::streams]
+  #     # per_stream: {0: [MAP01, MAP02]}             # explicit lists win
+  #     schedule:                     # assignment changes over the run
+  #       - {at_s: 1800, offset: 1}   # stream k takes stream k+1's list
+  #   visual:                         # engine settings, applied before start
+  #     skill: 3                      # 1..5
+  #     # nomonsters: true  render_weapon: false  render_decals: false ...
+  #   visual_per_stream: {1: {skill: 4}}
   # REAL TIME (user decision 2026-10-11): the game runs on its own 35 Hz
   # clock and does NOT wait while SkyBot thinks. A decision holds its buttons
   # until the next one; how much game time passed is the `tempo` sense.

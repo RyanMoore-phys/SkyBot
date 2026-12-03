@@ -1,0 +1,62 @@
+# doom_corridor: ViZDoom's `deadly_corridor` training scenario on SkyBot's universal brain (GOV-028; owner, 2026-11-09:
+# "Choose a smaller env to Doom but similar from which SkyBot can learn. Perhaps something with buttons, surviving,
+# fighting, but just less going on"). fighting and moving: a corridor of shooters with a goal at its end.
+# Generated from configs/games/doom.yaml: the SAME engine, controller, real-time clock, senses and primary block, so the
+# brain meets the same body and buttons; only the map and its scripts differ (the scenario PWAD on top of Freedoom 2).
+# The scenario's own .cfg (its rewards, buttons, timeout and skill) is never read: reward is 0, as in every game.
+# Streams: doom_center 3 + doom_health 3 + doom_corridor 2 = the brain's 8. Installed with Doom (vizdoom ships the WADs).
+
+game:
+  name: doom_corridor
+  env_name: ViZDoom-Freedoom
+  backend: vizdoom
+  streams: 2
+  rom: roms/doom/freedoom2.wad
+  maps:
+  - MAP01
+  render: RES_256X192
+  realtime: true
+  tic_hz: 35
+  action_repeat: 4
+  move_units_per_tic: 16
+  audio:
+    enabled: true
+    sample_rate: 22050
+  controller:
+  - {}
+  - {MOVE_FORWARD: 1}
+  - {MOVE_BACKWARD: 1}
+  - {TURN_LEFT_RIGHT_DELTA: -4}
+  - {TURN_LEFT_RIGHT_DELTA: 4}
+  - {ATTACK: 1}
+  - {MOVE_FORWARD: 1, ATTACK: 1}
+  - {USE: 1}
+  - {MOVE_LEFT: 1}
+  - {MOVE_RIGHT: 1}
+  - {MOVE_FORWARD: 1, TURN_LEFT_RIGHT_DELTA: -4}
+  - {MOVE_FORWARD: 1, TURN_LEFT_RIGHT_DELTA: 4}
+  - {MOVE_FORWARD: 1, SPEED: 1}
+  - {SELECT_NEXT_WEAPON: 1}
+  - {SELECT_PREV_WEAPON: 1}
+  - {MOVE_FORWARD: 1, USE: 1}
+  checkpoint:
+    enabled: true
+    interval_s: 300
+    keep: 3
+  stuck:
+    enabled: true
+    window_s: 180
+    ratio: 0.25
+    warmup_s: 600
+    baseline_halflife_s: 1800
+    max_rewinds_without_recovery: 3
+  log_every: 5000
+  scenario: deadly_corridor
+  requires:
+  - roms/doom/freedoom2.wad
+primary:
+  llm:
+    vision:
+      enabled: false
+  symbolic_grounding:
+    enabled: false

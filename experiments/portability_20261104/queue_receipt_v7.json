@@ -1,0 +1,52 @@
+{
+ "activated_utc": "2026-11-04T19:28:01Z",
+ "reason": "ASS-029 on main (P1 to P6 with more seeds, the forgetting matrix and the corrected G-1 check) and the GOV-022 lifelong memory's forgetting arms (ASS-030)",
+ "owner_instruction": "After you report back the findings, update the documents, create implementation plans, and queue more tests to main",
+ "driver_directory": "/workspace/experiments/campaign_20261022/driver_port_20261104",
+ "driver_change": "driver_pol_20261102f plus tools/portability_program.py, and five lines in tools/campaign.py inserting its stages after pol_20261102_bench_paid; campaign_start.sh repointed",
+ "snapshot_directory": "/workspace/experiments/campaign_20261022/port_20261104_code",
+ "manifest": "7fbd0b77248d51ec949256d1708b4ee87470300998687a3d0a4f6f9729f21ddd",
+ "files": 1016,
+ "parent": "pol_20261102_code_v6",
+ "files_changed_from_parent": [
+  "developmental_ai/core/developmental_loop.py (F-1, loop.portable_brain, lifelong memory wiring)",
+  "developmental_ai/world_model/replay_buffer.py (tap, attach_lifelong, no tap while loading)",
+  "developmental_ai/world_model/lifelong_memory.py (new)",
+  "developmental_ai/environments/gym_pixels.py (new)",
+  "configs/games/gym/*.yaml (new, 6)",
+  "configs/universal.yaml (world_model.lifelong_memory, enabled: false)",
+  "tools/brain_portability.py (new)",
+  "tools/portability_wave.py (new)",
+  "tools/portability_report.py (new)",
+  "tools/portability_program.py (new)",
+  "tools/campaign.py (the driver's copy)",
+  "tests/world_model/_lifelong_memory_smoke.py (new)",
+  "tests/world_model/_lifelong_memory_loop_smoke.py (new)",
+  "tests/environments/_brain_portability_smoke.py (new)"
+ ],
+ "not_this_work_but_in_the_diff": [],
+ "stages_added": [
+  "port_20261104_tests",
+  "port_20261104_replicate",
+  "port_20261104_forget",
+  "port_20261104_report"
+ ],
+ "stage_hours": {
+  "tests": 0.15,
+  "replicate": 2.5,
+  "forget": 1.5,
+  "report": 0.02
+ },
+ "placement": "after pol_20261102_bench_paid (running at activation), before pol_20261102_bench_floor",
+ "preflight_on_main": "in /workspace/experiments/port_preflight_tree_v7 at nice 19 beside bench_paid: _lifelong_memory_smoke 9 s, _brain_portability_smoke 15 s, flat _replay_sampling 1 s, _replay_save_memory 7 s, _growth 6 s, _config_keys 1 s, all ALL PASS; all six gym games render; replicate lists 87 jobs, forget 24; the report runs on empty directories",
+ "running_after_activation": "pol_20261102_bench_paid, same runner PID 1887230, ATTACH 19:28:02Z",
+ "previous_override_copy": "/workspace/experiments/campaign_20261022/pol_20261102f_previous_driver.conf",
+ "to_undo": "copy that file back over /etc/systemd/system/skybot-campaign.service.d/wmfix-driver.conf, daemon-reload, restart; stage records stay",
+ "left_on_host": [
+  "port_v7_files.tgz",
+  "port_v7_driver.tgz",
+  "port_stage_v7.sh",
+  "/workspace/experiments/port_preflight_tree_v7"
+ ],
+ "note": "CPU only (CUDA_VISIBLE_DEVICES empty), 4 jobs at a time. Nothing trains the live brain or touches brain_universal/. No default changed."
+}

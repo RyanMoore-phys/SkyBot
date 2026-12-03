@@ -12,7 +12,7 @@ the runtime work that is allowed only after profiling.
     profiling    profile_callable, Sections, format_profile
 
 Offline only (plan §8). No native code exists: see
-docs/foundation/NATIVE_RUNTIME.md for why, and for what would justify it.
+docs/foundation/fnd-007-native-runtime.md for why, and for what would justify it.
 """
 
 from .envs import CueResponseAdapter

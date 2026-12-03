@@ -13,7 +13,7 @@ count that grows with the data), and the section timings.
 --demo profiles the transfer fixture (CueResponseAdapter + TabularQLearner,
 400 interactions) — a stand-in for the training-host loop. A port decision
 needs a profile of the REAL loop on the training host; see
-docs/foundation/NATIVE_RUNTIME.md.
+docs/foundation/fnd-007-native-runtime.md.
 """
 import argparse
 import importlib

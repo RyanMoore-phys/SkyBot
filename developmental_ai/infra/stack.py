@@ -14,7 +14,7 @@ DESIGN RULES (all measured lessons, none aesthetic):
     logged warning and the organism keeps running.
   * Everything is DOMAIN-AGNOSTIC: the stack speaks percepts/actions/events
     ("kind:subtype" strings), never game nouns. The environment adapter owns
-    the taxonomy (the event-centric contract, GENERAL_INFRASTRUCTURE.md #44).
+    the taxonomy (the event-centric contract, arc-003-general-infrastructure.md #44).
   * Monitors read; only the STUCK ESCALATOR ever recommends action, and even
     then it only *returns* recommendations — the loop applies them, so the
     chain of authority stays visible in one place.
@@ -82,6 +82,9 @@ class InfraStack:
         # would read a missing attribute on the very first tick.
         self.last_loop_damp: float = 1.0
         self.signals = None
+        # world-model size x stream count, recommendations only
+        # (infra/autoscaler.py); off unless `autoscaler.enabled`
+        self.autoscaler = None
         self.drift = None
         self.stuck = None
         self.trace = None
@@ -110,6 +113,15 @@ class InfraStack:
         self._emp_phi_prev: Optional[float] = None
         self._emp_last_step = -1
         self._emp_last_score = 0.0
+        # PER-STREAM STATE FOR SCOUT STREAMS (2026-10-18). Stream 0 keeps the
+        # attributes above, unchanged; a scout gets its own potential, last
+        # step and phi_prev (empowerment) and its own farm detector, so ONE
+        # reward function runs on every stream without one stream's history
+        # moving another's numbers. See DevelopmentalAI._scout_mixed_reward.
+        self._emp_streams: Dict[int, Dict[str, Any]] = {}
+        self.empowerment_plain = False             # RF-0 shaping_plain (default off; set by the loop)
+        self.rf_emp_stats = {"plain_readings": 0, "resets": 0}
+        self._stream_farms: Dict[int, Any] = {}
         # fovea-category <-> event association (the LEARNED replacement for
         # the hand-written category->block-name map; see category_boringness)
         self._assoc: Dict[str, Dict[str, float]] = {}
@@ -150,6 +162,8 @@ class InfraStack:
             self.farm = _build("farm_detector", self._mk_farm)
         if cfg.get("signal_health", True):
             self.signals = _build("signal_health", self._mk_signals)
+        if (cfg.get("autoscaler") or {}).get("enabled", False):
+            self.autoscaler = _build("autoscaler", self._mk_autoscaler)
         if cfg.get("behavior_drift", True):
             self.drift = _build("behavior_drift",
                                 lambda: self._mk_drift(action_dim))
@@ -205,6 +219,27 @@ class InfraStack:
             else f"segment extrinsic absurd: {c['seg_extrinsic']}"))
         return inv
 
+    def _mk_autoscaler(self):
+        from developmental_ai.infra.autoscaler import Autoscaler
+        return Autoscaler(self._cfg.get("autoscaler") or {})
+
+    def configure_autoscaler(self, deterministic_size: int, streams: int) -> None:
+        """Tell the autoscaler where it starts: the ladder rung nearest the
+        built world model, and the stream count the loop is running."""
+        if self.autoscaler is None:
+            return
+        from developmental_ai.infra.autoscaler import SIZE_LADDER
+        best = min(range(len(SIZE_LADDER)),
+                   key=lambda i: abs(SIZE_LADDER[i][1][0] - int(deterministic_size)))
+        self.autoscaler.size = best
+        self.autoscaler.streams = int(streams)
+        # the cooldown survives the restart that applied the last change
+        try:
+            with open(os.path.join(self.log_dir, "autoscale.json")) as f:
+                self.autoscaler.restore((json.load(f) or {}).get("state"))
+        except (OSError, ValueError):
+            pass
+
     def _mk_ledger(self):
         from developmental_ai.infra.ledger import RewardLedger
         return RewardLedger(
@@ -255,12 +290,41 @@ class InfraStack:
         from developmental_ai.infra.empowerment import (
             EmpowermentPotential, empowerment_score)
         self._empowerment_fn = empowerment_score
-        self._empowerment_pot = EmpowermentPotential(
+        self._empowerment_pot = self._new_emp_pot()
+        return self._empowerment_fn
+
+    def _new_emp_pot(self):
+        """One empowerment normaliser, built from the config (stream 0's at
+        construction; each scout stream gets its own on first use)."""
+        from developmental_ai.infra.empowerment import EmpowermentPotential
+        return EmpowermentPotential(
             mode=str(self._cfg.get("empowerment_mode", "relative")),
             baseline_beta=float(
                 self._cfg.get("empowerment_baseline_beta", 0.002)),
             spread_k=float(self._cfg.get("empowerment_spread_k", 6.0)))
-        return self._empowerment_fn
+
+    def stream_farm_damp(self, stream: int, cell: Any, action: int,
+                         step_reward: float, step: int) -> float:
+        """The farm detector's damp for a SCOUT stream's cell (2026-10-18).
+
+        Stream 0 is scored inside on_step (its detector also feeds the
+        segment report); each scout gets its OWN FarmDetector with the same
+        parameters, fed that stream's own income, so a loop one body runs is
+        damped on that body only. Same escape path as stream 0: leave the
+        cell for longer than farm_horizon and the damp returns to 1.0.
+        Returns 1.0 when the detector is off or the cell is unknown."""
+        if self.farm is None or cell is None or not self.enabled:
+            return 1.0
+        try:
+            fd = self._stream_farms.get(int(stream))
+            if fd is None:
+                fd = self._stream_farms[int(stream)] = self._mk_farm()
+            _cid = _stable_cell_id(cell)
+            fd.step(_cid, int(action), float(step_reward), int(step))
+            d = float(fd.loop_damp(_cid))
+            return d if math.isfinite(d) and 0.0 < d <= 1.0 else 1.0
+        except Exception:
+            return 1.0
 
     # ---- hot-path hooks (each guarded, each contained) --------------------
 
@@ -507,14 +571,27 @@ class InfraStack:
             self.approach_reset()
 
     def empowerment_shaping(self, world_model, rssm_state, action_dim: int,
-                            step: int, gamma: float, wm_lock=None) -> float:
+                            step: int, gamma: float, wm_lock=None,
+                            stream: int = 0) -> float:
         """Telescoping empowerment shaping (potential on normalized reachable-
         future diversity). Returns the shaping delta for THIS step (0.0 when
         off/not due). Trapped states (pits, towers, corners) score low with
         zero domain knowledge — this is the general mechanism that replaces
         hand-written geometry rules over time."""
-        if (self._empowerment_fn is None or self.empowerment_weight <= 0.0
-                or step - self._emp_last_step < self.empowerment_interval):
+        if self._empowerment_fn is None or self.empowerment_weight <= 0.0:
+            return 0.0
+        if getattr(self, "empowerment_plain", False):
+            # RF-0 (ASS-037 2.1 smaller items; reward_fixes.shaping_plain, default off). Phi here is a normalised score that
+            # sits at a level for long stretches, so F = w(gamma Phi' - Phi) pays -w(1-gamma)Phi every reading Phi is held:
+            # the CLAUDE.md 4.3 discount wage (a wage wherever Phi < 0, a tax wherever Phi > 0). The plain difference
+            # (gamma = 1) charges on entry, refunds on exit and pays exactly 0 while held. Readings are also 25 steps apart,
+            # so a per-step gamma was the wrong discount for them anyway.
+            gamma = 1.0
+        if int(stream) != 0:
+            return self._stream_empowerment(world_model, rssm_state,
+                                            action_dim, step, gamma,
+                                            wm_lock, int(stream))
+        if step - self._emp_last_step < self.empowerment_interval:
             return 0.0
         self._emp_last_step = step
         try:
@@ -543,7 +620,62 @@ class InfraStack:
                 return 0.0
             f = self.empowerment_weight * (gamma * phi - self._emp_phi_prev)
             self._emp_phi_prev = phi
+            if gamma == 1.0 and getattr(self, "empowerment_plain", False):
+                self.rf_emp_stats["plain_readings"] += 1
             self.record_reward("empowerment", f)
+            return float(f)
+        except Exception:
+            return 0.0
+
+    def empowerment_reset(self, stream: int) -> None:
+        """RF-0 (reward_fixes.shaping_plain): a life boundary of `stream` (death, reset, rewind, rebuild). The next reading
+        re-adopts its potential with NO delta, as the loop's own potentials do at a boundary; without this the first reading
+        of a new life was paid the difference against the LAST life's potential."""
+        if int(stream) == 0:
+            if self._emp_phi_prev is not None:
+                self.rf_emp_stats["resets"] += 1
+            self._emp_phi_prev = None
+        else:
+            st = self._emp_streams.get(int(stream))
+            if st is not None and st.get("phi") is not None:
+                st["phi"] = None
+                self.rf_emp_stats["resets"] += 1
+
+    def _stream_empowerment(self, world_model, rssm_state, action_dim, step,
+                            gamma, wm_lock, stream) -> float:
+        """empowerment_shaping for scout stream `stream`: the same score,
+        cadence and potential rule as stream 0, on that stream's latent row
+        and its own normaliser / last step / phi_prev. Not booked into the
+        ledger (the ledger itemises stream 0's income)."""
+        st = self._emp_streams.get(stream)
+        if st is None:
+            st = self._emp_streams[stream] = {
+                "pot": self._new_emp_pot(), "last": -1, "phi": None}
+        if step - st["last"] < self.empowerment_interval:
+            return 0.0
+        st["last"] = step
+        try:
+            if rssm_state["h"].shape[0] <= stream:
+                return 0.0
+            start = {"h": rssm_state["h"][stream:stream + 1].detach(),
+                     "z": rssm_state["z"][stream:stream + 1].detach()}
+            if wm_lock is not None:
+                if not wm_lock.acquire(blocking=False):
+                    return 0.0
+                try:
+                    score = self._empowerment_fn(world_model, start, action_dim)
+                finally:
+                    wm_lock.release()
+            else:
+                score = self._empowerment_fn(world_model, start, action_dim)
+            phi = st["pot"].update(float(score))
+            if st["phi"] is None:
+                st["phi"] = phi
+                return 0.0
+            f = self.empowerment_weight * (gamma * phi - st["phi"])
+            st["phi"] = phi
+            if gamma == 1.0 and getattr(self, "empowerment_plain", False):
+                self.rf_emp_stats["plain_readings"] += 1
             return float(f)
         except Exception:
             return 0.0
@@ -663,10 +795,27 @@ class InfraStack:
             if self.farm is not None:
                 for s in self.farm.segment_report():
                     lines.append("  infra/farm: " + s)
+            if self.autoscaler is not None and ctx.get("autoscale") is not None:
+                from dataclasses import asdict
+                d = self.autoscaler.observe(ctx["autoscale"])
+                lines.append("  infra/autoscale: " + d.line())
+                actions["autoscale"] = asdict(d)
+                # the recommendation, for a human or a later actuator; atomic
+                try:
+                    os.makedirs(self.log_dir, exist_ok=True)
+                    _p = os.path.join(self.log_dir, "autoscale.json")
+                    with open(_p + ".tmp", "w") as _f:
+                        json.dump({"decision": asdict(d),
+                                   "state": self.autoscaler.state()}, _f, indent=1)
+                    os.replace(_p + ".tmp", _p)
+                except OSError:
+                    pass
             if self.drift is not None:
                 d = self.drift.segment_report()
                 if d:
                     lines.append("  infra/drift: " + d)
+                    # WP-9 (GOV-011): counted so an adaptation response can see it
+                    self.drift_alarms = getattr(self, "drift_alarms", 0) + 1
                     if self.trace is not None:
                         self.trace.dump(os.path.join(
                             self.log_dir, "decision_traces.jsonl"),

@@ -14,7 +14,7 @@
 # a run launched with a dead bridge would strand the primary in a
 # connect-fail rebuild loop.
 set -e
-# SKYBOT_ROOT exists for tests/_incident_bundle_smoke.py, which runs this
+# SKYBOT_ROOT exists for tests/ops/_incident_bundle_smoke.py, which runs this
 # script in a temp copy; on the host it is always /workspace/devai.
 cd "${SKYBOT_ROOT:-/workspace/devai}"
 TS=${1:-1000000}
@@ -27,34 +27,53 @@ if [ -z "${SKYBOT_SUPERVISED:-}" ] && [ -f runlogs/CRASHLOOP ]; then
   echo "  manual launch: clearing runlogs/CRASHLOOP ($(head -1 runlogs/CRASHLOOP 2>/dev/null))"
   rm -f runlogs/CRASHLOOP runlogs/crash_history
 fi
-# ---- WHICH GAMES (2026-10-11, docs/UNIVERSAL_GAMES.md §6) -----------------
-# runlogs/games.enabled ABSENT  -> the legacy Minecraft-only run, unchanged:
-#                                  configs/minecraft_skybot.yaml, legacy brain.
-# runlogs/games.enabled PRESENT -> SkyBot's ONE universal brain playing every
-#                                  game listed there (one name per line),
-#                                  config composed fresh at every launch so a
-#                                  game enabled by its GitHub action takes
-#                                  effect on the next (re)launch.
+# ---- WHICH GAMES (2026-10-11, docs/architecture/arc-004-universal-games.md §6) -----------------
+# SkyBot's ONE universal brain plays every game listed in runlogs/games.enabled
+# (one name per line); the config is composed fresh at every launch so a game
+# enabled by its GitHub action takes effect on the next (re)launch.
 # Written by the per-game workflows (.github/workflows/{doom,minecraft}.yml) or by hand.
+# 2026-10-21 (ADR-004, WP-15a): an ABSENT file used to mean "the legacy
+# Minecraft-only brain". There is no legacy brain on this branch, so absence is
+# now a REFUSAL that names the action that releases it (CLAUDE.md 4.1: a guard
+# needs an escape the operator can reach -- enabling any game creates the file).
 GAMES_FILE=runlogs/games.enabled
-CONFIG=configs/minecraft_skybot.yaml
+CONFIG=runlogs/run_config.yaml
 MC_ON=1
 DOOM_ON=0
-if [ -f "$GAMES_FILE" ]; then
-  _GAMES=$(sed 's/#.*//' "$GAMES_FILE" | tr 'A-Z' 'a-z' | tr -s ' \t\n' '\n' | grep -v '^$' || true)
-  [ -n "$_GAMES" ] || { echo "REFUSED: $GAMES_FILE lists no games (delete it for the legacy Minecraft run)"; exit 1; }
-  echo "$_GAMES" | grep -qx minecraft || MC_ON=0
-  echo "$_GAMES" | grep -qx doom && DOOM_ON=1
-  ./venv_mc/bin/python tools/compose_run_config.py --games-file "$GAMES_FILE" \
-      --out runlogs/run_config.yaml \
-    || { echo "REFUSED: could not compose a run config from $GAMES_FILE"; exit 1; }
-  CONFIG=runlogs/run_config.yaml
-  echo "  universal brain: games=$(echo $_GAMES | tr ' ' ',') config=$CONFIG"
+# ---- GAMES BEGIN (tests/ops/_incident_bundle_smoke.py strips to GAMES END: it fakes python) ----
+if [ ! -f "$GAMES_FILE" ]; then
+  echo "REFUSED: $GAMES_FILE does not exist, so no game is enabled. There is no"
+  echo "  legacy Minecraft-only brain on this branch. Release: run a game workflow"
+  echo "  with action=enable (Doom -> enable, or Minecraft -> enable); that creates it."
+  exit 1
 fi
-# ---- PREFLIGHT BEGIN (tests/_incident_bundle_smoke.py strips to END) ------
-if pgrep -f "run_minecraft[.]py" >/dev/null; then echo "REFUSED: run alive"; exit 1; fi
+# ---- STAGE D: a resize the autoscaler asked for (2026-10-17) -------------
+# The loop wrote runlogs/SCALE_RESTART and stopped gracefully; apply it to the
+# saved brain BEFORE composing, so this launch builds the new size. Applied or
+# refused, the marker is removed (never retried forever); the reason is logged.
+if [ -f runlogs/SCALE_RESTART ]; then
+  echo "  scale restart: resizing the universal brain (tools/grow_brain.py)"
+  ./venv_mc/bin/python tools/grow_brain.py --apply-pending \
+      --checkpoints brain_universal/logs/checkpoints \
+      --scale-file brain_universal/scale.json 2>&1 | tail -3 \
+    || echo "  scale restart: grow_brain failed — launching at the current size"
+  rm -f runlogs/SCALE_RESTART
+fi
+_GAMES=$(sed 's/#.*//' "$GAMES_FILE" | tr 'A-Z' 'a-z' | tr -s ' \t\n' '\n' | grep -v '^$' || true)
+[ -n "$_GAMES" ] || { echo "REFUSED: $GAMES_FILE lists no games (enable one: Doom or Minecraft workflow, action=enable)"; exit 1; }
+echo "$_GAMES" | grep -qx minecraft || MC_ON=0
+echo "$_GAMES" | grep -qx doom && DOOM_ON=1
+./venv_mc/bin/python tools/compose_run_config.py --games-file "$GAMES_FILE" \
+    --out runlogs/run_config.yaml --record-scale \
+    --phase "${SKYBOT_EVAL_PHASE:-source}" \
+  || { echo "REFUSED: could not compose a run config from $GAMES_FILE"; exit 1; }
+echo "  universal brain: games=$(echo $_GAMES | tr ' ' ',') config=$CONFIG"
+# ---- GAMES END ------------------------------------------------------------
+# ---- PREFLIGHT BEGIN (tests/ops/_incident_bundle_smoke.py strips to END) ------
+# ASS-020 F-06: both entry-point names while a renamed tree and a frozen old-name copy can coexist on the host
+if pgrep -f "(run_minecraft|scripts/run)[.]py" >/dev/null; then echo "REFUSED: run alive"; exit 1; fi
 # ---- PLAYER-ADAPTER GAMES: the game + capture tools exist ------------------
-# (docs/UNIVERSAL_GAMES.md §11). Each enabled game whose YAML says
+# (docs/architecture/arc-004-universal-games.md §11). Each enabled game whose YAML says
 # `backend: player` must be startable by its launcher (exec binary, Steam
 # client + installed app, or a browser — launchers.preflight), with Xvfb,
 # pactl/parec and the mss + python-xlib modules — refuse with the missing
@@ -152,7 +171,9 @@ if command -v ollama >/dev/null 2>&1; then
     pkill -x ollama 2>/dev/null || true
     pkill -f llama-server 2>/dev/null || true
     sleep 2
-    echo "  ollama procs left: $(pgrep -cx ollama 2>/dev/null || echo 0)"
+    # `|| true`, not `|| echo 0`: pgrep -c PRINTS 0 and exits 1 on no match,
+    # so the fallback printed a second, stray "0" line (mock deploy 2026-10-18).
+    echo "  ollama procs left: $(pgrep -cx ollama 2>/dev/null || true)"
   fi
 fi
 # MINECRAFT-ONLY PREFLIGHT (2026-10-11): the Paper server bridge and the X
@@ -162,16 +183,27 @@ fi
 if [ "$MC_ON" = 1 ]; then
 pgrep -x tailscaled >/dev/null || { echo "REFUSED: tailscaled down"; exit 1; }
 ss -tln | grep -q "127.0.0.1:25565" || { echo "REFUSED: socat bridge down"; exit 1; }
-timeout 12 python3 scripts/mc_ping.py 127.0.0.1 25565 754 >/dev/null 2>&1 \
+timeout 12 python3 scripts/game_server/mc_ping.py 127.0.0.1 25565 754 >/dev/null 2>&1 \
     || { echo "REFUSED: server unreachable through bridge"; exit 1; }
 pgrep -f "Xvfb [:]77" >/dev/null || { nohup Xvfb :77 -screen 0 800x600x24 >/dev/null 2>&1 < /dev/null & sleep 2; }
+# MineRL client logs (logs/mc_<port>.log) had no cap: two reached 6.1 GB on
+# main (2026-10-08). 500 MB each, newest 10 MB kept (scripts/cap_log.sh).
+pgrep -f "cap_log[.]sh logs/mc_" >/dev/null || \
+  { nohup bash scripts/cap_log.sh 'logs/mc_*.log' 512000 >> runlogs/cap_log.log 2>&1 < /dev/null & }
 DISPLAY=:77 sh -c "pgrep -x openbox >/dev/null" || { DISPLAY=:77 nohup openbox >/dev/null 2>&1 < /dev/null & sleep 1; }
 fi
+# ONLY WHEN THE VLM IS ON (2026-10-18). This line ran unconditionally, so a
+# VLM-off launch stopped ollama above and then STARTED IT AGAIN here: the
+# mock deploy on `main` measured 0 ollama procs before the launch, "ollama
+# procs left: 0" from the block above, and 1 `ollama serve` after it.
+# _VLM_ON is unset when ollama is not installed -> old behaviour (try).
+if [ "${_VLM_ON:-1}" != "0" ]; then
 pgrep -x ollama >/dev/null || { OLLAMA_DEBUG=0 nohup ollama serve >> runlogs/ollama.log 2>&1 < /dev/null & sleep 5; }
 # append-mode above + capper below: 581 MB of VLM-server chatter in 5 days
 # (measured 2026-08-16) would eat the disk on a long lifelong run
 pgrep -f "cap_log[.]sh runlogs/ollama[.]log" >/dev/null || \
   { nohup bash scripts/cap_log.sh runlogs/ollama.log >> runlogs/cap_log.log 2>&1 < /dev/null & }
+fi
 # ---- PREFLIGHT END ---------------------------------------------------------
 rm -rf runlogs/brain
 # OMP_NUM_THREADS 16 -> 6 (2026-09-22): the training host had 128 cores, this box
@@ -191,7 +223,7 @@ rm -rf runlogs/brain
 # process dumps ~8-10 GB of RAM plus CUDA mappings to disk on a 16 GB host
 # with one NVMe. On 2026-10-06 the host froze 22 s after the agent aborted
 # at exit (`terminate called without an active exception`; fixed in
-# run_minecraft.py). A dump of this process has never been used to debug
+# scripts/run.py). A dump of this process has never been used to debug
 # anything; the run log and runlogs/crashes.log carry the traceback.
 ulimit -c 0
 
@@ -209,7 +241,7 @@ done
 # EXIT CAPTURE (2026-10-07). The agent's exit code used to die with it: the
 # supervisor only ever saw "pid gone", so a clean STOP, an abort at exit
 # (rc 134, the 2026-10-06 freeze) and an OOM kill (137) were indistinguishable
-# (docs/foundation/TELEMETRY_INVENTORY_OPS.md 2.1, gap G1). A tiny bash
+# (docs/foundation/fnd-009-telemetry-inventory-operations.md 2.1, gap G1). A tiny bash
 # wrapper now owns the python process and outlives it by microseconds:
 #   * `sh -c 'echo $$ > pid; exec python'` -- the pid it writes IS the
 #     agent's pid (exec keeps it), so runlogs/skybot_run.pid, the
@@ -226,7 +258,7 @@ done
 # (134 ABRT, 137 KILL = OOM/earlyoom, 139 SEGV, 143 TERM). It is written
 # .tmp + mv, so a reader never sees half of it, and removed here first, so a
 # stale one is never read for a new run.
-# `pgrep -f "run_minecraft[.]py"` also matches the wrapper -- harmless: it
+# `pgrep -f "scripts/run[.]py"` also matches the wrapper -- harmless: it
 # is alive exactly when the agent is.
 rm -f runlogs/skybot_run.exit runlogs/skybot_run.pid
 _WRAP=$(cat <<'WRAPEOF'
@@ -258,9 +290,9 @@ DISPLAY=:77 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=6 MINERL_HEADLESS=1 \
   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
   $_SETSID bash -c "$_WRAP" skybot-exit-wrapper \
     runlogs/skybot_run.pid runlogs/skybot_run.exit \
-    ./venv_mc/bin/python run_minecraft.py \
+    ./venv_mc/bin/python scripts/run.py \
     --config "$CONFIG" \
-    --timesteps "$TS" --seed 0 --out minecraft_skybot_results \
+    --timesteps "$TS" --seed "${SKYBOT_SEED:-0}" --out minecraft_skybot_results \
     > runlogs/minecraft_skybot_run.log 2>&1 < /dev/null &
 WRAPPER=$!
 disown

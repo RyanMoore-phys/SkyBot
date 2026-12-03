@@ -1,6 +1,6 @@
 # Quality gate. Runs on the GitHub runner only — no training host, no tailnet, no GPU.
 #
-# WHY A SUBSET BY DEFAULT: there are 91 `tests/_*_smoke.py` files and several
+# WHY A SUBSET BY DEFAULT: there are 91 `_*_smoke.py` files under `tests/<group>/` and several
 # construct a full DevelopmentalAI. Running all of them costs ~45 min of a
 # private repo's CI minutes on every push. The `core` set below is the
 # repo's own trust boundary — the four suites `scripts/deploy_skybot.sh`
@@ -31,6 +31,18 @@ on:
         default: core
 
 jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Check documentation integrity
+        run: python tools/check_docs.py
+
   smoke:
     # DEFAULTS TO A CLEAN GITHUB RUNNER ON PURPOSE, unlike deploy.yml/host.yml.
     # This job needs NO secrets and never touches the training host, so it gains nothing
@@ -87,8 +99,10 @@ jobs:
       # culprit. The training host actually runs numpy 2.2.6, and the failing suites
       # were then re-run ON the training host against it — all passed. So numpy 2 is
       # production, and `numpy<2` would have made CI green for a stack that
-      # never ships. torch is the real difference: the training host is on 2.6.0 while
-      # an unpinned install pulls something far newer.
+      # never ships. torch is the real difference: the rented host was on 2.6.0 and the
+      # CURRENT host (`main`, venv_mc) is on 2.11.0+cu128; CI pins 2.11.0 CPU
+      # (same release, CPU build; WP-17 / GOV-011). An unpinned install pulls
+      # something newer.
       #
       # WHEN YOU BUMP THE TRAINING HOST, BUMP THESE IN THE SAME CHANGE — a CI that
       # tests a stack the training host does not run is worse than no CI, because it
@@ -98,8 +112,10 @@ jobs:
         run: |
           python -m pip install -q --upgrade pip wheel setuptools
           # CPU build: the default index pulls ~2.5 GB of CUDA wheels a CPU
-          # runner can never use. Same 2.6.0 as the host's 2.6.0+cu124.
-          pip install -q "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu
+          # runner can never use. 2.11.0 = the host's venv_mc (2.11.0+cu128,
+          # measured on `main` 2026-10-18; this pin had stayed at 2.6.0 from
+          # the rented host, so CI tested a torch nobody runs).
+          pip install -q "torch==2.11.0" --index-url https://download.pytorch.org/whl/cpu
           # NO crafter, NO minigrid (removed 2026-09-02). They are OTHER
           # training environments (configs/crafter.yaml, minigrid_doorkey.yaml)
           # and have nothing to do with deploying SkyBot to a Minecraft
@@ -112,7 +128,7 @@ jobs:
                         "pillow==12.3.0" "scipy==1.15.3" "matplotlib==3.10.9" \
                         "tqdm==4.70.0" "imageio==2.37.4" "psutil==7.2.2" \
                         scikit-learn
-          # UNIVERSAL BRAIN, DOOM (2026-10-11, docs/UNIVERSAL_GAMES.md).
+          # UNIVERSAL BRAIN, DOOM (2026-10-11, docs/architecture/arc-004-universal-games.md).
           # Same pin as provision_host.sh STAGE 4d. libopenal1 so the audio
           # contract runs for real (ViZDoom's sound buffer is silent without
           # it); fetch_roms.sh places Freedoom from the wheel and verifies its
@@ -131,7 +147,7 @@ jobs:
           print("gymnasium", gymnasium.__version__)
           # Guard the MIRROR, not a guessed value: these must match the training host.
           assert numpy.__version__ == "2.2.6", f"numpy drifted to {numpy.__version__}"
-          assert torch.__version__.startswith("2.6.0"), f"torch drifted to {torch.__version__}"
+          assert torch.__version__.startswith("2.11.0"), f"torch drifted to {torch.__version__}"
           PY
           # FULL RESOLVE, printed every run. The failing suites pass on the training host
           # (Linux, py3.10, torch 2.6.0, numpy 2.2.6) both on GPU and with
@@ -164,59 +180,68 @@ jobs:
         run: |
           set -uo pipefail
           if [ "$SUITE" = "full" ]; then
-            mapfile -t TESTS < <(ls tests/_*_smoke.py)
+            mapfile -t TESTS < <(find tests -name '_*_smoke.py' | sort)
           else
             # SKYBOT-ONLY. This pipeline exists to deploy SkyBot to a
             # Minecraft server, so the gate is the suites that bear on that.
             # Every one below was VERIFIED to pass on the host's own venv_mc —
-            # Linux, python 3.10, torch 2.6.0, numpy 2.2.6, no crafter, no
+            # Linux, python 3.10, torch 2.6.0 then (2.11.0 now), numpy 2.2.6, no crafter, no
             # minigrid, CUDA hidden — i.e. this exact dependency set.
             TESTS=(
               # the four scripts/deploy_skybot.sh gates the training host launch on
-              tests/_reward_fixes_smoke.py
-              tests/_centering_drive_smoke.py
-              tests/_resume_smoke.py
-              tests/_stall_fixes_smoke.py
+              tests/curiosity/_reward_fixes_smoke.py
+              tests/curiosity/_centering_drive_smoke.py
+              tests/loop/_resume_smoke.py
+              tests/audits/_stall_fixes_smoke.py
               # contract tests for the bug classes CLAUDE.md says keep recurring
-              tests/_no_scripted_skills_smoke.py
-              tests/_gui_farm_smoke.py
-              tests/_throughput_wave_smoke.py
-              tests/_data_diet_smoke.py
-              tests/_capacity_wave_smoke.py
-              tests/_anticipation_smoke.py
-              tests/_learning_rate_wave_smoke.py
+              tests/policy/_no_scripted_skills_smoke.py
+              tests/curiosity/_gui_farm_smoke.py
+              tests/audits/_throughput_wave_smoke.py
+              tests/world_model/_data_diet_smoke.py
+              tests/audits/_capacity_wave_smoke.py
+              tests/curiosity/_anticipation_smoke.py
+              tests/audits/_learning_rate_wave_smoke.py
               # ADDED 2026-09-25. This file existed for weeks and was gated
               # NOWHERE, so it had never run. It now also carries the
               # contracts for the cave incident: imagination was 69% of all
               # income while the agent went 196k steps without breaking a
               # block, because `dis` was normalised against a DECAYING
               # running maximum and could not report its own exhaustion.
-              tests/_imagination_curiosity_smoke.py
+              tests/curiosity/_imagination_curiosity_smoke.py
               # RE-ADDED 2026-09-02 after the arch:rssm bind path was built.
               # This suite is the one that caught it: it mints a skill through
               # the real bank and binds it, so it fails if the encoded-family
               # plumbing regresses. Keep it in the gate.
-              tests/_skybot_boot_smoke.py
+              tests/loop/_skybot_boot_smoke.py
               # The live tracker. In the gate because its failure mode is
               # "looks healthy, stores nothing" — a green dashboard gets read
               # as evidence, so the contracts that keep it honest (one
               # ledger.segment() consumer, seq never rewinds) must be enforced
               # on every push, not checked once.
-              tests/_metrics_sink_smoke.py
+              tests/infra/_metrics_sink_smoke.py
               # THE UNIVERSAL BRAIN (ADDED 2026-10-14). The step above installs
               # vizdoom + libopenal1 + Freedoom "for the universal brain", yet
               # not one universal suite was in this list — so none had ever
               # run on Linux (found by the universal-games sweep). These are
               # the contracts for Doom, the Player Adapter, its launchers and
               # game installs; all need only this job's dependency set.
-              tests/_universal_smoke.py
-              tests/_universal_loop_smoke.py
-              tests/_vizdoom_smoke.py
-              tests/_rewind_smoke.py
-              tests/_player_adapter_smoke.py
-              tests/_launchers_smoke.py
-              tests/_game_install_smoke.py
-              tests/_dead_stream_smoke.py
+              tests/environments/_universal_smoke.py
+              tests/environments/_universal_loop_smoke.py
+              tests/environments/_vizdoom_smoke.py
+              tests/environments/_rewind_smoke.py
+              tests/environments/_player_adapter_smoke.py
+              tests/environments/_launchers_smoke.py
+              tests/environments/_game_install_smoke.py
+              tests/environments/_dead_stream_smoke.py
+              tests/curiosity/_no_engine_reward_smoke.py
+              tests/infra/_autoscaler_smoke.py
+              tests/world_model/_posterior_collapse_smoke.py
+              tests/world_model/_growth_smoke.py
+              tests/policy/_policy_features_smoke.py
+              tests/policy/_skills_gate_smoke.py
+              tests/world_model/_replay_budget_smoke.py
+              tests/policy/_realtime_credit_smoke.py
+              tests/policy/_ppo_fixes_smoke.py
             )
             # DELIBERATELY EXCLUDED, each for a reason:
             #   _options_smoke     builds a Crafter env — wrong environment

@@ -1,0 +1,72 @@
+name: campaign-driver
+
+# Release the test-campaign DRIVER (tools/campaign.py and its stage programs, scripts/campaign_ctl.sh, configs/) to `main`
+# after `ci` passes (owner request 2026-11-04; ASS-013 section 21). The work is done ON `main` by
+# tools/campaign_driver_release.py:
+#   - a push that does not change the driver does nothing;
+#   - a changed driver becomes a NEW immutable directory driver_git_<sha12> (old drivers are never touched);
+#   - it is ACTIVATED only if it compiles, its build_stages loads on the live campaign, and the QUEUE IS UNCHANGED
+#     (no unfinished stage added, removed, moved or redefined). Otherwise it stays staged and the run is red
+#     (exit 3) so you see it; activate such a driver by hand, as before. Queuing tasks from CI/CD is NOT done here.
+#   - activation restarts only the scheduler (KillMode=process): a running stage keeps running and is re-attached;
+#     a stopped or pausing campaign picks the new driver up at the next Start.
+# Kill switch: set the repository variable CAMPAIGN_DRIVER_AUTODEPLOY to "off" (Settings -> Variables).
+# NOTE: `workflow_run` executes the copy of this file on the DEFAULT branch (CLAUDE.md section 6), so the automatic
+# trigger starts working only once this file is on `main` (the default branch).
+# No host value is written here or echoed: MAIN_HOST, MAIN_SSH_PORT, MAIN_USER, MAIN_SSH_KEYFILE come from the runner .env.
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "check only (nothing staged or activated)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: campaign-driver
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >
+      vars.CAMPAIGN_DRIVER_AUTODEPLOY != 'off' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: self-hosted
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Copy the driver files to main and release them there
+        env:
+          DRY: ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+        run: |
+          set -euo pipefail
+          : "${MAIN_HOST:?MAIN_HOST not set in the runner .env}"
+          : "${MAIN_SSH_PORT:?MAIN_SSH_PORT not set in the runner .env}"
+          : "${MAIN_USER:?MAIN_USER not set in the runner .env}"
+          KEY="${MAIN_SSH_KEYFILE:-$HOME/.ssh/skybot_ed25519}"
+          SSH="ssh -p $MAIN_SSH_PORT -i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20 -o BatchMode=yes"
+          SHA=$(git rev-parse HEAD)
+          SRC="/tmp/campaign_driver_src_${SHA:0:12}"
+          echo "commit: $SHA"
+          tar czf - tools/campaign_driver_release.py tools/campaign.py tools/campaign_arms.py tools/learning_ladder_program.py \
+                tools/policy_bench.py tools/policy_bench_program.py tools/portability_program.py tools/compute_program.py tools/object_program.py tools/lifelong_gaps_program.py tools/memory_program.py tools/rssm_efficient_program.py \
+                tools/rssm_experiment_program.py tools/wm_followup.py scripts/campaign_ctl.sh configs \
+            | $SSH "$MAIN_USER@$MAIN_HOST" "rm -rf $SRC && mkdir -p $SRC && tar xzf - -C $SRC"
+          set +e
+          $SSH "$MAIN_USER@$MAIN_HOST" "cd $SRC && python3 tools/campaign_driver_release.py --src $SRC --sha $SHA $DRY; rc=\$?; rm -rf $SRC; exit \$rc"
+          rc=$?
+          set -e
+          case $rc in
+            0) echo "driver: done (see the JSON line above: same, activated, or dry run ok)" ;;
+            3) echo "::error::driver staged but NOT activated (the queue would change or a check failed); activate by hand"; exit 3 ;;
+            *) echo "::error::driver release refused (rc=$rc)"; exit "$rc" ;;
+          esac

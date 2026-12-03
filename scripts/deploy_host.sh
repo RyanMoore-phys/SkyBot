@@ -29,24 +29,24 @@ rsync -az --delete -e "${SSH}" \
   ./ "${TARGET}:${REMOTE}/"
 
 echo "==> environment"
-${SSH} "${TARGET}" "cd ${REMOTE} && bash scripts/setup_host_env.sh"
+${SSH} "${TARGET}" "cd ${REMOTE} && bash scripts/provisioning/setup_host_env.sh"
 
 echo "==> offline suites (no MineRL needed)"
 ${SSH} "${TARGET}" "cd ${REMOTE} && PYTHONPATH=. python3 tests/run_all.py unit && PYTHONPATH=. python3 tests/run_all.py contract"
 
 cat <<EOF
 
-==> deployed. Next, IN ORDER (docs/TESTING_PLAN.md):
+==> deployed. Next, IN ORDER (docs/assurance/ass-005-testing-plan.md):
 
   ${SSH} ${TARGET}
   cd ${REMOTE}
 
   # Stage 0 — BLOCKING feasibility. Do not skip.
-  PYTHONPATH=. python3 scripts/host_stage0.py --all
+  PYTHONPATH=. python3 scripts/host_checks/host_stage0.py --all
 
   # Stage 1 — every suite on real hardware, incl. legacy
   PYTHONPATH=. python3 tests/run_all.py all
 
   # Stage 2 — 500 steps against real MineRL
-  PYTHONPATH=. python3 scripts/host_stage2_integration.py --steps 500
+  PYTHONPATH=. python3 scripts/host_checks/host_stage2_integration.py --steps 500
 EOF

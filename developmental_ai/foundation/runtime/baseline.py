@@ -155,7 +155,7 @@ def memory(seg: List[Dict[str, Any]],
     else:
         out["host_ram"] = _unknown(
             "the run does not log process RSS; measure on the host "
-            "(node exporter / ps) — see BASELINE_AUDIT.md")
+            "(node exporter / ps) — see fnd-003-baseline-audit.md")
     return out
 
 

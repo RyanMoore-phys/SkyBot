@@ -1,6 +1,6 @@
 """Unit cases for foundation.contracts — the parts, not the design.
 
-tests/_foundation_contracts_smoke.py argues the DESIGN claims (SkyBot data
+tests/foundation/_foundation_contracts_smoke.py argues the DESIGN claims (SkyBot data
 travels through records bit-identically with RED isolated; the nonspatial
 adapter satisfies the same contract with no fabricated geometry; the
 conformance check catches broken adapters). This file checks the PARTS:

@@ -6,7 +6,7 @@ transition stream rule, the proper scores, the constant-velocity floor,
 rollout shapes, Prediction records, the fixture's physics, and shadow
 safety (fitting does not advance the global torch RNG). The design claims
 (held-out scores, symmetry falsification, reset exclusion on a full stream,
-law diagnostics, drift) live in tests/_foundation_mechanisms_smoke.py.
+law diagnostics, drift) live in tests/foundation/_foundation_mechanisms_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_mechanisms_unit.py
 """
@@ -400,7 +400,7 @@ def training_state_round_trip_resumes_bit_exact():
 
 
 # ---- early stopping + failed fits (2026-10-05 review) -------------------------
-# docs/foundation/LEARNING_PROCESS_IMPROVEMENTS.md §5: a non-finite loss raised
+# docs/foundation/fnd-005-learning-process-improvements.md §5: a non-finite loss raised
 # mid-fit and left weights + the persistent Adam at the LAST epoch while
 # `version` was not bumped; a NaN min_delta passed the budget check; the
 # validation batch skipped _check; loss_last described a discarded epoch.

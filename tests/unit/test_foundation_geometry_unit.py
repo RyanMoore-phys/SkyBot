@@ -1,6 +1,6 @@
 """Unit cases for foundation.geometry (plan Stage 4) — the PARTS.
 
-tests/_foundation_geometry_smoke.py argues the design claims (covariance,
+tests/foundation/_foundation_geometry_smoke.py argues the design claims (covariance,
 coordinate change vs physical rotation, rotor/quaternion parity, gradients).
 This file checks each piece in isolation: constructor validation, the right
 error CLASS for each invalid operation, and the small algebraic facts the

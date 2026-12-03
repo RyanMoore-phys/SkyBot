@@ -1,7 +1,7 @@
 """Differentiable (PyTorch) versions of the quaternion and rotor operations.
 
 Same conventions as transforms.py and rotor.py, verified against them in
-tests/_foundation_geometry_smoke.py and with torch.autograd.gradcheck in
+tests/foundation/_foundation_geometry_smoke.py and with torch.autograd.gradcheck in
 float64. Import this module explicitly; the NumPy core never imports torch.
 
 `quat_normalize_t` rejects (raises) a quaternion with norm below `eps`

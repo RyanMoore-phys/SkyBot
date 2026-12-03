@@ -10,7 +10,7 @@ signatures, SMDP arithmetic, the knowledge store's status machine, the
 retention reservoir, the read-only skill-bank bridge, and adapter
 conformance of the point-mass fixture. Design claims (closed loop,
 exploitation, remapping, calibration, resume) live in
-tests/_foundation_planning_smoke.py.
+tests/foundation/_foundation_planning_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_planning_unit.py
 """

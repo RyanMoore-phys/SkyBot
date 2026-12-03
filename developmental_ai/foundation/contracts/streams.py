@@ -3,7 +3,7 @@
 Plan §7.4: "Reset splices and unrelated streams cannot become valid training
 transitions." The replay buffer learned this the hard way — a window that
 crossed the write head taught the model a splice between two unrelated
-worlds as if it were dynamics (tests/_replay_sampling_smoke.py). Here the
+worlds as if it were dynamics (tests/world_model/_replay_sampling_smoke.py). Here the
 rule is stated once, on records, for every consumer:
 
     same environment, same stream, same episode     (no cross-stream, no

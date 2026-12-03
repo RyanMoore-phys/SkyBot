@@ -1,6 +1,6 @@
 """Unit cases for the world model's new heads and losses.
 
-CONTRACTS vs UNITS. tests/_perspective_smoke.py argues the DESIGN — that
+CONTRACTS vs UNITS. tests/perception/_perspective_smoke.py argues the DESIGN — that
 zero flow is the identity warp, that depth ordering is learned from motion,
 that every switch reverts. This file checks the PARTS: shapes, bounds,
 gradient reachability, and the degenerate inputs that actually occur (a

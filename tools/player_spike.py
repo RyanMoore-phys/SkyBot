@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Player Adapter — stage P0 spike: measure before building (Linux host only).
 
-Plan: ~/.claude/plans/typed-petting-nautilus.md, docs/UNIVERSAL_GAMES.md.
+Plan: ~/.claude/plans/typed-petting-nautilus.md, docs/architecture/arc-004-universal-games.md.
 The Player Adapter runs an UNMODIFIED game in its own virtual display and
 plays it with a virtual keyboard/mouse while capturing its screen and sound.
 Every piece of that is an assumption until measured on the real host. This

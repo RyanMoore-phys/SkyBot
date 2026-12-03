@@ -1,0 +1,34 @@
+{
+ "revision": 16,
+ "date_utc": "2026-11-08T01:20:11Z",
+ "owner_instruction": "Approve M5, build and queue it. Can you move the MEM-1 tests all 10 jobs up to first priority and push all of the other tests back?",
+ "snapshot": "mem_20261108_code",
+ "manifest": "b0d288a3de71",
+ "parent": "mem_20261107b_code",
+ "files": 1043,
+ "driver": "driver_mem_20261108",
+ "previous_override": "mem_v3_previous_driver.conf",
+ "front_of_queue": [
+  "mem_20261107b_tests",
+  "mem_20261107b_newshare_wave",
+  "mem_20261107b_newshare_report",
+  "mem_20261108_tests",
+  "mem_20261108_xep_wave",
+  "mem_20261108_xep_report"
+ ],
+ "running_at_activation": {
+  "stage": "pol_20261102_pain",
+  "pid": 61251,
+  "attempt": 1
+ },
+ "plan_check": {
+  "stages_before": 254,
+  "stages_after": 257,
+  "missing": [],
+  "other_order_kept": true,
+  "states_unchanged": true
+ },
+ "new_switch": "world_model.cross_episode_windows (default false)",
+ "predictions": "GOV-025 section 13 (P-XE-1 to P-XE-8, MEM1b_candidate)",
+ "record": "ASS-013 section 26"
+}

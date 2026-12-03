@@ -6,7 +6,7 @@ BEFORE their outcomes, outcome evidence, episode endings, and revisable
 interpretations kept apart from the raw records. It is NOT a training
 replay — world_model/replay_buffer.py keeps sole training ownership for the
 live learner, and nothing in the live loop reads or writes this store
-(Offline/Shadow, plan §8). See docs/foundation/EXPERIENCE_RECONCILIATION.md.
+(Offline/Shadow, plan §8). See docs/foundation/fnd-004-experience-reconciliation.md.
 
     store     EvidenceStore, LearningView (dev only), HeldoutView,
               EvaluatorView (all partitions), Interaction/PredictionTrace

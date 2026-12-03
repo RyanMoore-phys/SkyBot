@@ -126,7 +126,7 @@ DEFAULT_BRAIN_PATHS = tuple(
        "runlogs/anticipation_state.json",
        "skill_bank_mc_rssm/",
        "skill_bank_mc_curiosity/"]
-    # THE UNIVERSAL BRAIN (2026-10-11, docs/UNIVERSAL_GAMES.md): one brain
+    # THE UNIVERSAL BRAIN (2026-10-11, docs/architecture/arc-004-universal-games.md): one brain
     # for every game, under one root, set by configs/universal.yaml. On a
     # host still running the legacy brain these are simply absent and
     # skipped (logged, never an error). Its replay buffer is excluded for the
@@ -1084,7 +1084,7 @@ def restore_plan(cfg, which):
         "#    ~10 min) -- so wait for the process to exit before step 3.",
         "ssh %s %s %s" % (sh, login, q("touch %s/runlogs/STOP" % root)),
         "ssh %s %s %s" % (sh, login, q(
-            "while pgrep -f 'run_minecraft[.]py' >/dev/null; do sleep 10; "
+            "while pgrep -f 'scripts/run[.]py' >/dev/null; do sleep 10; "
             "done; echo STOPPED")),
         "",
         "# 2. Keep what is there now, in case the restore is the mistake:",

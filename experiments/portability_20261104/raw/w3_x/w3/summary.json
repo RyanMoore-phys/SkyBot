@@ -1,0 +1,124 @@
+{
+ "P3_default": {
+  "jobs": 12,
+  "errors": [],
+  "cross_bit_exact": 0,
+  "cross": 6,
+  "same_bit_exact": 0,
+  "same": 6,
+  "falsifier_caught": 12,
+  "all_finite": true,
+  "entries": [
+   829,
+   843,
+   857,
+   1089,
+   1289
+  ],
+  "diff_files_cross": {
+   "curiosity.pt|curiosity_visits.pkl|dream_actor.pt|policy.pt|policy_optim.pt|progress_probes.pkl|world_model.pt": 6
+  },
+  "diff_files_same": {
+   "curiosity.pt|curiosity_visits.pkl|dream_actor.pt|progress_probes.pkl|world_model.pt": 6
+  }
+ },
+ "tour_default": {
+  "seeds": 0,
+  "errors": [],
+  "P4_pass": 0,
+  "learning_legs": [],
+  "finite": true,
+  "end_over_start_by_game": {},
+  "forgetting_ratio": []
+ },
+ "tourgrow_default": {
+  "seeds": 0,
+  "errors": [],
+  "P4_pass": 0,
+  "learning_legs": [],
+  "finite": true,
+  "end_over_start_by_game": {},
+  "forgetting_ratio": [],
+  "P5": [],
+  "P5_pass": 0,
+  "grow_resume_diff": []
+ },
+ "P3_portable": {
+  "jobs": 36,
+  "errors": [],
+  "cross_bit_exact": 30,
+  "cross": 30,
+  "same_bit_exact": 6,
+  "same": 6,
+  "falsifier_caught": 36,
+  "all_finite": true,
+  "entries": [
+   793,
+   807,
+   811,
+   815,
+   819,
+   843,
+   871,
+   1057,
+   1089,
+   1289,
+   1292
+  ],
+  "diff_files_cross": {
+   "none": 30
+  },
+  "diff_files_same": {
+   "none": 6
+  }
+ },
+ "tour_portable": {
+  "seeds": 0,
+  "errors": [],
+  "P4_pass": 0,
+  "learning_legs": [],
+  "finite": true,
+  "end_over_start_by_game": {},
+  "forgetting_ratio": []
+ },
+ "tourgrow_portable": {
+  "seeds": 1,
+  "errors": [],
+  "P4_pass": 1,
+  "learning_legs": [
+   "6/6"
+  ],
+  "finite": true,
+  "end_over_start_by_game": {
+   "cartpole": 0.005,
+   "acrobot": 0.638,
+   "mountaincar": 0.682,
+   "frozenlake": 0.975,
+   "cliffwalking": 0.058,
+   "taxi": 0.441
+  },
+  "forgetting_ratio": [
+   3.507
+  ],
+  "P5": [
+   {
+    "max_abs": 1.9073486328125e-06,
+    "grown": "grown (exact)",
+    "resume_in_next_game": false,
+    "pass": false
+   }
+  ],
+  "P5_pass": 0,
+  "grow_resume_diff": [
+   {
+    "policy_optim.pt": 1,
+    "progress_probes.pkl": 12
+   }
+  ]
+ },
+ "P6": {
+  "jobs": 0,
+  "errors": [],
+  "by_held": {}
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "order": [
+  "cartpole",
+  "acrobot",
+  "mountaincar",
+  "frozenlake",
+  "cliffwalking",
+  "taxi"
+ ],
+ "seed": 2,
+ "legs": [
+  {
+   "game": "cartpole",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.8922747373580933,
+    0.005377894267439842
+   ],
+   "finite": true,
+   "seconds": 102.2,
+   "steps": 586,
+   "lifetime": 586,
+   "learning": true
+  },
+  {
+   "game": "acrobot",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.02278176322579384,
+    0.014934396371245384
+   ],
+   "finite": true,
+   "seconds": 41.6,
+   "steps": 1000,
+   "lifetime": 1586,
+   "learning": true
+  },
+  {
+   "game": "mountaincar",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.014750214293599129,
+    0.00967392511665821
+   ],
+   "finite": true,
+   "seconds": 49.1,
+   "steps": 1000,
+   "lifetime": 2586,
+   "learning": true
+  },
+  {
+   "game": "frozenlake",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.06162894889712334,
+    0.06723760068416595
+   ],
+   "finite": true,
+   "seconds": 223.7,
+   "steps": 522,
+   "lifetime": 3108,
+   "learning": false
+  },
+  {
+   "game": "cliffwalking",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.35259515047073364,
+    0.015567227266728878
+   ],
+   "finite": true,
+   "seconds": 51.6,
+   "steps": 800,
+   "lifetime": 3908,
+   "learning": true
+  },
+  {
+   "game": "taxi",
+   "size": "tiny",
+   "segs": 2,
+   "curve": [
+    0.05242686718702316,
+    0.023819871246814728
+   ],
+   "finite": true,
+   "seconds": 50.9,
+   "steps": 800,
+   "lifetime": 4708,
+   "learning": true
+  }
+ ],
+ "return": {
+  "game": "cartpole",
+  "left_at": 0.005377894267439842,
+  "on_return": 0.016905292868614197,
+  "forgetting_ratio": 3.143478102752287
+ },
+ "P4": {
+  "all_finite": true,
+  "learning_legs": 5,
+  "legs": 6,
+  "pass": false
+ },
+ "pass": false,
+ "cmd": "tour",
+ "seconds": 527.9,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": true,
+ "train_iters": 16
+}

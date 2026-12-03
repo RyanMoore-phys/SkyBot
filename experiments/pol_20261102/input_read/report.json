@@ -1,0 +1,1885 @@
+{
+ "stages/pol_20261102_input": [
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 37.222049999999996,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 0.03515,
+    "z_mass_on_chosen": 0.0
+   },
+   "acting_input_kind": "h",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.049519856770833336,
+    "1": 0.056681315104166664,
+    "10": 0.057657877604166664,
+    "11": 0.058390299479166664,
+    "12": 0.07661946614583333,
+    "13": 0.051839192708333336,
+    "14": 0.058349609375,
+    "15": 0.061930338541666664,
+    "2": 0.07234700520833333,
+    "3": 0.07194010416666667,
+    "4": 0.0506591796875,
+    "5": 0.06856282552083333,
+    "6": 0.07877604166666667,
+    "7": 0.058512369791666664,
+    "8": 0.0775146484375,
+    "9": 0.050699869791666664
+   },
+   "action_share_last": {
+    "0": 0.052164713541666664,
+    "1": 0.056233723958333336,
+    "10": 0.0531005859375,
+    "11": 0.07596842447916667,
+    "12": 0.0767822265625,
+    "13": 0.053385416666666664,
+    "14": 0.035237630208333336,
+    "15": 0.0670166015625,
+    "2": 0.0654296875,
+    "3": 0.049153645833333336,
+    "4": 0.06595865885416667,
+    "5": 0.0726318359375,
+    "6": 0.08430989583333333,
+    "7": 0.039876302083333336,
+    "8": 0.07539876302083333,
+    "9": 0.07735188802083333
+   },
+   "age_bins": {
+    "0": {
+     "damage": 895.0,
+     "deaths": 111.0,
+     "exits": 0.0,
+     "hits": 77.0,
+     "items": 204.0,
+     "kills": 162.0,
+     "secrets": 2.0
+    },
+    "1": {
+     "damage": 874.0,
+     "deaths": 130.0,
+     "exits": 0.0,
+     "hits": 87.0,
+     "items": 273.0,
+     "kills": 196.0,
+     "secrets": 3.0
+    },
+    "2": {
+     "damage": 994.0,
+     "deaths": 127.0,
+     "exits": 0.0,
+     "hits": 99.0,
+     "items": 353.0,
+     "kills": 189.0,
+     "secrets": 3.0
+    },
+    "3": {
+     "damage": 1034.0,
+     "deaths": 108.0,
+     "exits": 0.0,
+     "hits": 104.0,
+     "items": 304.0,
+     "kills": 172.0,
+     "secrets": 2.0
+    }
+   },
+   "arm": "in_h",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 168.0,
+    "enemy": 3187.0,
+    "none": 148197.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.14285714285714285,
+    "enemy": 0.16065265139629745,
+    "none": 0.15434185577305884
+   },
+   "fire_share_last": 0.15694173177083331,
+   "income_by_segment": [
+    0.02089,
+    0.02646,
+    0.0233,
+    0.02321,
+    0.02261,
+    0.02315,
+    0.02287,
+    0.02404,
+    0.02462,
+    0.02435,
+    0.02551,
+    0.02434,
+    0.02441,
+    0.02449,
+    0.02441
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0020715332031250003,
+    "intrinsic": 0.021223299128188038
+   },
+   "income_last_third": {
+    "extrinsic": 0.0038635253906250007,
+    "intrinsic": 0.02076552982398382
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3863.0,
+     "deaths": 492.0,
+     "exits": 0.0,
+     "hits": 376.0,
+     "items": 1151.0,
+     "kills": 743.0,
+     "secrets": 10.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.166862368583679,
+   "ppo_last": {
+    "approx_kl": 0.028497772622603203,
+    "clip_frac": 0.3732707509881423,
+    "cond_entropy_norm": 0.9468316522249235,
+    "probe_kl_from_first": 0.17953501641750336,
+    "probe_mutual_info": 0.10268998146057129
+   },
+   "resets_kept": 0.0,
+   "run": "in_h_s1",
+   "seed": 1,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.060149999999999995,
+    "critic_mc_r": 0.2603,
+    "critic_mc_within_r": 0.21594999999999998,
+    "ev_before_fit": 0.2227,
+    "sh_mean_r": 0.12769999999999998,
+    "sh_null_state_r": -0.0343,
+    "sh_state_r": 0.055650000000000005,
+    "split_half_r": -0.02805
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3863.0,
+    "deaths": 492.0,
+    "exits": 0.0,
+    "hits": 376.0,
+    "items": 1151.0,
+    "kills": 743.0,
+    "secrets": 10.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 37.285849999999996,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 0.0781,
+    "z_mass_on_chosen": 0.0
+   },
+   "acting_input_kind": "h",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.053385416666666664,
+    "1": 0.061442057291666664,
+    "10": 0.0714111328125,
+    "11": 0.055582682291666664,
+    "12": 0.0618896484375,
+    "13": 0.06343587239583333,
+    "14": 0.0625,
+    "15": 0.056477864583333336,
+    "2": 0.0701904296875,
+    "3": 0.059611002604166664,
+    "4": 0.060750325520833336,
+    "5": 0.0596923828125,
+    "6": 0.061075846354166664,
+    "7": 0.07255045572916667,
+    "8": 0.0660400390625,
+    "9": 0.06396484375
+   },
+   "action_share_last": {
+    "0": 0.045572916666666664,
+    "1": 0.0506591796875,
+    "10": 0.0941162109375,
+    "11": 0.046183268229166664,
+    "12": 0.06343587239583333,
+    "13": 0.07303873697916667,
+    "14": 0.053914388020833336,
+    "15": 0.049235026041666664,
+    "2": 0.06856282552083333,
+    "3": 0.059000651041666664,
+    "4": 0.0506591796875,
+    "5": 0.06888834635416667,
+    "6": 0.08243815104166667,
+    "7": 0.06966145833333333,
+    "8": 0.07633463541666667,
+    "9": 0.048299153645833336
+   },
+   "age_bins": {
+    "0": {
+     "damage": 627.0,
+     "deaths": 111.0,
+     "exits": 0.0,
+     "hits": 64.0,
+     "items": 242.0,
+     "kills": 159.0,
+     "secrets": 3.0
+    },
+    "1": {
+     "damage": 751.0,
+     "deaths": 107.0,
+     "exits": 0.0,
+     "hits": 71.0,
+     "items": 271.0,
+     "kills": 151.0,
+     "secrets": 1.0
+    },
+    "2": {
+     "damage": 1319.0,
+     "deaths": 126.0,
+     "exits": 0.0,
+     "hits": 119.0,
+     "items": 368.0,
+     "kills": 169.0,
+     "secrets": 1.0
+    },
+    "3": {
+     "damage": 1161.0,
+     "deaths": 100.0,
+     "exits": 0.0,
+     "hits": 104.0,
+     "items": 300.0,
+     "kills": 146.0,
+     "secrets": 1.0
+    }
+   },
+   "arm": "in_h",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 102.0,
+    "enemy": 2405.0,
+    "none": 149045.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.06862745098039216,
+    "enemy": 0.14345114345114346,
+    "none": 0.13952162098695026
+   },
+   "fire_share_last": 0.15132649739583334,
+   "income_by_segment": [
+    0.02291,
+    0.02674,
+    0.02263,
+    0.0236,
+    0.02292,
+    0.02486,
+    0.02373,
+    0.02432,
+    0.02432,
+    0.02473,
+    0.02625,
+    0.02413,
+    0.02753,
+    0.02605,
+    0.02409
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0021350097656250002,
+    "intrinsic": 0.021623590441966472
+   },
+   "income_last_third": {
+    "extrinsic": 0.0043261718750000015,
+    "intrinsic": 0.021283600354518668
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3984.0,
+     "deaths": 464.0,
+     "exits": 0.0,
+     "hits": 371.0,
+     "items": 1213.0,
+     "kills": 656.0,
+     "secrets": 7.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.1835962494214374,
+   "ppo_last": {
+    "approx_kl": 0.02689010856717121,
+    "clip_frac": 0.37696850393700787,
+    "cond_entropy_norm": 0.9381618348122784,
+    "probe_kl_from_first": 0.21046754717826843,
+    "probe_mutual_info": 0.12996554374694824
+   },
+   "resets_kept": 0.0,
+   "run": "in_h_s2",
+   "seed": 2,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.00245,
+    "critic_mc_r": 0.13219999999999998,
+    "critic_mc_within_r": 0.14875,
+    "ev_before_fit": 0.18535000000000001,
+    "sh_mean_r": 0.185,
+    "sh_null_state_r": 0.00295,
+    "sh_state_r": 0.065,
+    "split_half_r": -0.08365
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3984.0,
+    "deaths": 464.0,
+    "exits": 0.0,
+    "hits": 371.0,
+    "items": 1213.0,
+    "kills": 656.0,
+    "secrets": 7.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 36.891400000000004,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 0.1133,
+    "z_mass_on_chosen": 0.0
+   },
+   "acting_input_kind": "h",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.06306966145833333,
+    "1": 0.0654296875,
+    "10": 0.049112955729166664,
+    "11": 0.06864420572916667,
+    "12": 0.0657958984375,
+    "13": 0.061482747395833336,
+    "14": 0.056966145833333336,
+    "15": 0.061564127604166664,
+    "2": 0.059611002604166664,
+    "3": 0.056925455729166664,
+    "4": 0.06669108072916667,
+    "5": 0.058268229166666664,
+    "6": 0.06669108072916667,
+    "7": 0.0625,
+    "8": 0.06290690104166667,
+    "9": 0.0743408203125
+   },
+   "action_share_last": {
+    "0": 0.0479736328125,
+    "1": 0.07568359375,
+    "10": 0.0552978515625,
+    "11": 0.12520345052083334,
+    "12": 0.0596923828125,
+    "13": 0.0501708984375,
+    "14": 0.047200520833333336,
+    "15": 0.051513671875,
+    "2": 0.057454427083333336,
+    "3": 0.061442057291666664,
+    "4": 0.0738525390625,
+    "5": 0.06278483072916667,
+    "6": 0.07096354166666667,
+    "7": 0.0438232421875,
+    "8": 0.0545654296875,
+    "9": 0.0623779296875
+   },
+   "age_bins": {
+    "0": {
+     "damage": 400.0,
+     "deaths": 95.0,
+     "exits": 0.0,
+     "hits": 39.0,
+     "items": 183.0,
+     "kills": 119.0,
+     "secrets": 0.0
+    },
+    "1": {
+     "damage": 848.0,
+     "deaths": 116.0,
+     "exits": 0.0,
+     "hits": 81.0,
+     "items": 306.0,
+     "kills": 172.0,
+     "secrets": 5.0
+    },
+    "2": {
+     "damage": 1009.0,
+     "deaths": 111.0,
+     "exits": 0.0,
+     "hits": 81.0,
+     "items": 361.0,
+     "kills": 183.0,
+     "secrets": 0.0
+    },
+    "3": {
+     "damage": 1415.0,
+     "deaths": 66.0,
+     "exits": 0.0,
+     "hits": 92.0,
+     "items": 275.0,
+     "kills": 129.0,
+     "secrets": 1.0
+    }
+   },
+   "arm": "in_h",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 163.0,
+    "enemy": 3825.0,
+    "none": 147564.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.1901840490797546,
+    "enemy": 0.15372549019607842,
+    "none": 0.1303231140386544
+   },
+   "fire_share_last": 0.13374837239583334,
+   "income_by_segment": [
+    0.02113,
+    0.02508,
+    0.02169,
+    0.0222,
+    0.02258,
+    0.02318,
+    0.02294,
+    0.02423,
+    0.02415,
+    0.02336,
+    0.02524,
+    0.02499,
+    0.02856,
+    0.02608,
+    0.02413
+   ],
+   "income_first_third": {
+    "extrinsic": 0.001492919921875,
+    "intrinsic": 0.021044170820181653
+   },
+   "income_last_third": {
+    "extrinsic": 0.004295654296875001,
+    "intrinsic": 0.02150365889547931
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3715.0,
+     "deaths": 407.0,
+     "exits": 0.0,
+     "hits": 299.0,
+     "items": 1145.0,
+     "kills": 628.0,
+     "secrets": 6.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.1808194398880003,
+   "ppo_last": {
+    "approx_kl": 0.02902678398078117,
+    "clip_frac": 0.3791830708661417,
+    "cond_entropy_norm": 0.9215938001500843,
+    "probe_kl_from_first": 0.16805189847946167,
+    "probe_mutual_info": 0.09595823287963867
+   },
+   "resets_kept": 0.0,
+   "run": "in_h_s3",
+   "seed": 3,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.0254,
+    "critic_mc_r": 0.20995,
+    "critic_mc_within_r": 0.20829999999999999,
+    "ev_before_fit": 0.18895,
+    "sh_mean_r": 0.023350000000000003,
+    "sh_null_state_r": -0.0010499999999999997,
+    "sh_state_r": 0.0634,
+    "split_half_r": -0.0017499999999999946
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3715.0,
+    "deaths": 407.0,
+    "exits": 0.0,
+    "hits": 299.0,
+    "items": 1145.0,
+    "kills": 628.0,
+    "secrets": 6.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 37.3587,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 1.0,
+    "z_mass_on_chosen": 0.2445
+   },
+   "acting_input_kind": "probs",
+   "acting_input_n": 17,
+   "action_share_first": {
+    "0": 0.061767578125,
+    "1": 0.046793619791666664,
+    "10": 0.052286783854166664,
+    "11": 0.06730143229166667,
+    "12": 0.057332356770833336,
+    "13": 0.070068359375,
+    "14": 0.06754557291666667,
+    "15": 0.059855143229166664,
+    "2": 0.061808268229166664,
+    "3": 0.0701904296875,
+    "4": 0.06856282552083333,
+    "5": 0.07491048177083333,
+    "6": 0.061116536458333336,
+    "7": 0.060709635416666664,
+    "8": 0.054972330729166664,
+    "9": 0.06477864583333333
+   },
+   "action_share_last": {
+    "0": 0.06477864583333333,
+    "1": 0.0518798828125,
+    "10": 0.10441080729166667,
+    "11": 0.058797200520833336,
+    "12": 0.061564127604166664,
+    "13": 0.047770182291666664,
+    "14": 0.0784912109375,
+    "15": 0.047566731770833336,
+    "2": 0.048787434895833336,
+    "3": 0.06742350260416667,
+    "4": 0.0628662109375,
+    "5": 0.08601888020833333,
+    "6": 0.050089518229166664,
+    "7": 0.045003255208333336,
+    "8": 0.06298828125,
+    "9": 0.061564127604166664
+   },
+   "age_bins": {
+    "0": {
+     "damage": 681.0,
+     "deaths": 91.0,
+     "exits": 0.0,
+     "hits": 62.0,
+     "items": 145.0,
+     "kills": 135.0,
+     "secrets": 2.0
+    },
+    "1": {
+     "damage": 810.0,
+     "deaths": 103.0,
+     "exits": 0.0,
+     "hits": 79.0,
+     "items": 223.0,
+     "kills": 154.0,
+     "secrets": 2.0
+    },
+    "2": {
+     "damage": 941.0,
+     "deaths": 106.0,
+     "exits": 0.0,
+     "hits": 92.0,
+     "items": 265.0,
+     "kills": 147.0,
+     "secrets": 3.0
+    },
+    "3": {
+     "damage": 1076.0,
+     "deaths": 89.0,
+     "exits": 0.0,
+     "hits": 92.0,
+     "items": 285.0,
+     "kills": 161.0,
+     "secrets": 0.0
+    }
+   },
+   "arm": "in_probs",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 110.0,
+    "enemy": 2693.0,
+    "none": 150797.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.18181818181818182,
+    "enemy": 0.15298923134051243,
+    "none": 0.13706506097601412
+   },
+   "fire_share_last": 0.1361083984375,
+   "income_by_segment": [
+    0.02143,
+    0.02477,
+    0.02146,
+    0.02344,
+    0.02076,
+    0.02356,
+    0.02151,
+    0.02316,
+    0.02291,
+    0.02559,
+    0.02225,
+    0.02275,
+    0.02309,
+    0.02254,
+    0.02313
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0013989257812499999,
+    "intrinsic": 0.020970265259509163
+   },
+   "income_last_third": {
+    "extrinsic": 0.0030322265625000004,
+    "intrinsic": 0.019720352837589106
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3533.0,
+     "deaths": 409.0,
+     "exits": 0.0,
+     "hits": 327.0,
+     "items": 946.0,
+     "kills": 617.0,
+     "secrets": 7.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.2699917515118915,
+   "ppo_last": {
+    "approx_kl": 0.02631471293619064,
+    "clip_frac": 0.3703248031496063,
+    "cond_entropy_norm": 0.9450686580709289,
+    "probe_kl_from_first": 0.1266750693321228,
+    "probe_mutual_info": 0.06245231628417969
+   },
+   "resets_kept": 0.0,
+   "run": "in_probs_s1",
+   "seed": 1,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": -0.0056,
+    "critic_mc_r": 0.1422,
+    "critic_mc_within_r": 0.1281,
+    "ev_before_fit": 0.3187,
+    "sh_mean_r": 0.0714,
+    "sh_null_state_r": 0.0015,
+    "sh_state_r": 0.045,
+    "split_half_r": 0.0618
+   },
+   "split_half_n": 17,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3533.0,
+    "deaths": 409.0,
+    "exits": 0.0,
+    "hits": 327.0,
+    "items": 946.0,
+    "kills": 617.0,
+    "secrets": 7.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 36.43935,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 1.0,
+    "z_mass_on_chosen": 0.26505
+   },
+   "acting_input_kind": "probs",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.06510416666666667,
+    "1": 0.061442057291666664,
+    "10": 0.06660970052083333,
+    "11": 0.06722005208333333,
+    "12": 0.058634440104166664,
+    "13": 0.053426106770833336,
+    "14": 0.062418619791666664,
+    "15": 0.07491048177083333,
+    "2": 0.061767578125,
+    "3": 0.056193033854166664,
+    "4": 0.0616455078125,
+    "5": 0.06416829427083333,
+    "6": 0.059488932291666664,
+    "7": 0.051676432291666664,
+    "8": 0.07027180989583333,
+    "9": 0.06502278645833333
+   },
+   "action_share_last": {
+    "0": 0.055216471354166664,
+    "1": 0.050699869791666664,
+    "10": 0.099609375,
+    "11": 0.044352213541666664,
+    "12": 0.049031575520833336,
+    "13": 0.0433349609375,
+    "14": 0.08040364583333333,
+    "15": 0.097412109375,
+    "2": 0.07145182291666667,
+    "3": 0.0562744140625,
+    "4": 0.0406494140625,
+    "5": 0.06978352864583333,
+    "6": 0.06571451822916667,
+    "7": 0.0445556640625,
+    "8": 0.06831868489583333,
+    "9": 0.06319173177083333
+   },
+   "age_bins": {
+    "0": {
+     "damage": 676.0,
+     "deaths": 104.0,
+     "exits": 0.0,
+     "hits": 60.0,
+     "items": 187.0,
+     "kills": 136.0,
+     "secrets": 1.0
+    },
+    "1": {
+     "damage": 674.0,
+     "deaths": 125.0,
+     "exits": 0.0,
+     "hits": 70.0,
+     "items": 245.0,
+     "kills": 169.0,
+     "secrets": 2.0
+    },
+    "2": {
+     "damage": 910.0,
+     "deaths": 105.0,
+     "exits": 0.0,
+     "hits": 86.0,
+     "items": 245.0,
+     "kills": 136.0,
+     "secrets": 1.0
+    },
+    "3": {
+     "damage": 1422.0,
+     "deaths": 91.0,
+     "exits": 0.0,
+     "hits": 112.0,
+     "items": 286.0,
+     "kills": 165.0,
+     "secrets": 0.0
+    }
+   },
+   "arm": "in_probs",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 56.0,
+    "enemy": 2069.0,
+    "none": 149427.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.08928571428571429,
+    "enemy": 0.11454809086515225,
+    "none": 0.1299229724213161
+   },
+   "fire_share_last": 0.135498046875,
+   "income_by_segment": [
+    0.02256,
+    0.02518,
+    0.02369,
+    0.02208,
+    0.02287,
+    0.02389,
+    0.02223,
+    0.023,
+    0.02356,
+    0.02406,
+    0.0245,
+    0.02448,
+    0.02503,
+    0.02427,
+    0.02409
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0018896484375,
+    "intrinsic": 0.021385783592810292
+   },
+   "income_last_third": {
+    "extrinsic": 0.0031152343750000004,
+    "intrinsic": 0.021357982396925136
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3823.0,
+     "deaths": 436.0,
+     "exits": 0.0,
+     "hits": 340.0,
+     "items": 991.0,
+     "kills": 632.0,
+     "secrets": 4.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.174156455198924,
+   "ppo_last": {
+    "approx_kl": 0.026970840362357158,
+    "clip_frac": 0.37083333333333335,
+    "cond_entropy_norm": 0.9305651031496919,
+    "probe_kl_from_first": 0.17749330401420593,
+    "probe_mutual_info": 0.10091161727905273
+   },
+   "resets_kept": 0.0,
+   "run": "in_probs_s2",
+   "seed": 2,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": -0.0013,
+    "critic_mc_r": 0.15175,
+    "critic_mc_within_r": 0.18309999999999998,
+    "ev_before_fit": 0.16299999999999998,
+    "sh_mean_r": -0.07505,
+    "sh_null_state_r": -0.0208,
+    "sh_state_r": 0.017750000000000002,
+    "split_half_r": -0.13195
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3823.0,
+    "deaths": 436.0,
+    "exits": 0.0,
+    "hits": 340.0,
+    "items": 991.0,
+    "kills": 632.0,
+    "secrets": 4.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 37.13145,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 1.0,
+    "z_mass_on_chosen": 0.24635
+   },
+   "acting_input_kind": "probs",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.06551106770833333,
+    "1": 0.058634440104166664,
+    "10": 0.0511474609375,
+    "11": 0.057169596354166664,
+    "12": 0.060506184895833336,
+    "13": 0.06974283854166667,
+    "14": 0.0631103515625,
+    "15": 0.0701904296875,
+    "2": 0.060384114583333336,
+    "3": 0.059733072916666664,
+    "4": 0.06888834635416667,
+    "5": 0.07035319010416667,
+    "6": 0.06734212239583333,
+    "7": 0.0611572265625,
+    "8": 0.051432291666666664,
+    "9": 0.064697265625
+   },
+   "action_share_last": {
+    "0": 0.06608072916666667,
+    "1": 0.06498209635416667,
+    "10": 0.05517578125,
+    "11": 0.0550537109375,
+    "12": 0.0604248046875,
+    "13": 0.07840983072916667,
+    "14": 0.0523681640625,
+    "15": 0.06278483072916667,
+    "2": 0.054402669270833336,
+    "3": 0.053385416666666664,
+    "4": 0.07853190104166667,
+    "5": 0.071533203125,
+    "6": 0.056437174479166664,
+    "7": 0.054239908854166664,
+    "8": 0.061442057291666664,
+    "9": 0.07474772135416667
+   },
+   "age_bins": {
+    "0": {
+     "damage": 507.0,
+     "deaths": 91.0,
+     "exits": 0.0,
+     "hits": 50.0,
+     "items": 140.0,
+     "kills": 136.0,
+     "secrets": 0.0
+    },
+    "1": {
+     "damage": 1468.0,
+     "deaths": 97.0,
+     "exits": 0.0,
+     "hits": 115.0,
+     "items": 203.0,
+     "kills": 154.0,
+     "secrets": 2.0
+    },
+    "2": {
+     "damage": 942.0,
+     "deaths": 118.0,
+     "exits": 0.0,
+     "hits": 88.0,
+     "items": 319.0,
+     "kills": 181.0,
+     "secrets": 1.0
+    },
+    "3": {
+     "damage": 1398.0,
+     "deaths": 100.0,
+     "exits": 0.0,
+     "hits": 107.0,
+     "items": 250.0,
+     "kills": 170.0,
+     "secrets": 2.0
+    }
+   },
+   "arm": "in_probs",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 132.0,
+    "enemy": 3020.0,
+    "none": 150448.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.1590909090909091,
+    "enemy": 0.14602649006622517,
+    "none": 0.14368419653302136
+   },
+   "fire_share_last": 0.12797037760416666,
+   "income_by_segment": [
+    0.02221,
+    0.0256,
+    0.02186,
+    0.02255,
+    0.02218,
+    0.02297,
+    0.02432,
+    0.02562,
+    0.02597,
+    0.0247,
+    0.02593,
+    0.02396,
+    0.02458,
+    0.02589,
+    0.02394
+   ],
+   "income_first_third": {
+    "extrinsic": 0.001512451171875,
+    "intrinsic": 0.021368176107815263
+   },
+   "income_last_third": {
+    "extrinsic": 0.003543701171875,
+    "intrinsic": 0.02131615069170558
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 4465.0,
+     "deaths": 422.0,
+     "exits": 0.0,
+     "hits": 373.0,
+     "items": 938.0,
+     "kills": 670.0,
+     "secrets": 6.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.1918739597002665,
+   "ppo_last": {
+    "approx_kl": 0.03003509934463604,
+    "clip_frac": 0.3944389763779528,
+    "cond_entropy_norm": 0.954817666617738,
+    "probe_kl_from_first": 0.1824152022600174,
+    "probe_mutual_info": 0.11817765235900879
+   },
+   "resets_kept": 0.0,
+   "run": "in_probs_s3",
+   "seed": 3,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.0326,
+    "critic_mc_r": 0.20425,
+    "critic_mc_within_r": 0.2177,
+    "ev_before_fit": 0.20929999999999999,
+    "sh_mean_r": 0.11525,
+    "sh_null_state_r": -0.009049999999999999,
+    "sh_state_r": 0.04865,
+    "split_half_r": -0.01095
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 4465.0,
+    "deaths": 422.0,
+    "exits": 0.0,
+    "hits": 373.0,
+    "items": 938.0,
+    "kills": 670.0,
+    "secrets": 6.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 36.71755,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 0.2344,
+    "z_mass_on_chosen": 1.0
+   },
+   "acting_input_kind": "sample",
+   "acting_input_n": 18,
+   "action_share_first": {
+    "0": 0.059000651041666664,
+    "1": 0.07259114583333333,
+    "10": 0.043863932291666664,
+    "11": 0.04833984375,
+    "12": 0.0650634765625,
+    "13": 0.07938639322916667,
+    "14": 0.0867919921875,
+    "15": 0.051554361979166664,
+    "2": 0.05859375,
+    "3": 0.07808430989583333,
+    "4": 0.039103190104166664,
+    "5": 0.068115234375,
+    "6": 0.09676106770833333,
+    "7": 0.0596923828125,
+    "8": 0.049967447916666664,
+    "9": 0.0430908203125
+   },
+   "action_share_last": {
+    "0": 0.043701171875,
+    "1": 0.04150390625,
+    "10": 0.10481770833333333,
+    "11": 0.080810546875,
+    "12": 0.0919189453125,
+    "13": 0.052449544270833336,
+    "14": 0.07340494791666667,
+    "15": 0.056559244791666664,
+    "2": 0.0384521484375,
+    "3": 0.1011962890625,
+    "4": 0.055745442708333336,
+    "5": 0.0479736328125,
+    "6": 0.06892903645833333,
+    "7": 0.034220377604166664,
+    "8": 0.053426106770833336,
+    "9": 0.054890950520833336
+   },
+   "age_bins": {
+    "0": {
+     "damage": 765.0,
+     "deaths": 120.0,
+     "exits": 0.0,
+     "hits": 67.0,
+     "items": 234.0,
+     "kills": 156.0,
+     "secrets": 1.0
+    },
+    "1": {
+     "damage": 957.0,
+     "deaths": 107.0,
+     "exits": 0.0,
+     "hits": 93.0,
+     "items": 269.0,
+     "kills": 158.0,
+     "secrets": 2.0
+    },
+    "2": {
+     "damage": 1044.0,
+     "deaths": 131.0,
+     "exits": 0.0,
+     "hits": 107.0,
+     "items": 414.0,
+     "kills": 214.0,
+     "secrets": 2.0
+    },
+    "3": {
+     "damage": 657.0,
+     "deaths": 98.0,
+     "exits": 0.0,
+     "hits": 67.0,
+     "items": 337.0,
+     "kills": 168.0,
+     "secrets": 4.0
+    }
+   },
+   "arm": "in_sample",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 95.0,
+    "enemy": 2855.0,
+    "none": 148602.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.07368421052631578,
+    "enemy": 0.15061295971978983,
+    "none": 0.1460747500033647
+   },
+   "fire_share_last": 0.11690266927083333,
+   "income_by_segment": [
+    0.02261,
+    0.0285,
+    0.02408,
+    0.0234,
+    0.0235,
+    0.02472,
+    0.02333,
+    0.02428,
+    0.02484,
+    0.02629,
+    0.02652,
+    0.02502,
+    0.02574,
+    0.02422,
+    0.02549
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0020593261718749997,
+    "intrinsic": 0.022357876165407763
+   },
+   "income_last_third": {
+    "extrinsic": 0.003681640625000001,
+    "intrinsic": 0.02171714875794009
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3510.0,
+     "deaths": 474.0,
+     "exits": 0.0,
+     "hits": 342.0,
+     "items": 1280.0,
+     "kills": 727.0,
+     "secrets": 9.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.292587884267171,
+   "ppo_last": {
+    "approx_kl": 0.04563255141316195,
+    "clip_frac": 0.5017292490118577,
+    "cond_entropy_norm": 0.8944171876520688,
+    "probe_kl_from_first": 0.3100484013557434,
+    "probe_mutual_info": 0.1432480812072754
+   },
+   "resets_kept": 0.0,
+   "run": "in_sample_s1",
+   "seed": 1,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.04825,
+    "critic_mc_r": 0.22544999999999998,
+    "critic_mc_within_r": 0.21334999999999998,
+    "ev_before_fit": 0.23115,
+    "sh_mean_r": 0.2128,
+    "sh_null_state_r": -0.0356,
+    "sh_state_r": -0.0011500000000000004,
+    "split_half_r": 0.1703
+   },
+   "split_half_n": 18,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3510.0,
+    "deaths": 474.0,
+    "exits": 0.0,
+    "hits": 342.0,
+    "items": 1280.0,
+    "kills": 727.0,
+    "secrets": 9.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 37.8118,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 0.2188,
+    "z_mass_on_chosen": 1.0
+   },
+   "acting_input_kind": "sample",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.056722005208333336,
+    "1": 0.06730143229166667,
+    "10": 0.057169596354166664,
+    "11": 0.058349609375,
+    "12": 0.07149251302083333,
+    "13": 0.0589599609375,
+    "14": 0.06681315104166667,
+    "15": 0.06766764322916667,
+    "2": 0.0537109375,
+    "3": 0.049072265625,
+    "4": 0.0562744140625,
+    "5": 0.062337239583333336,
+    "6": 0.061238606770833336,
+    "7": 0.08805338541666667,
+    "8": 0.058756510416666664,
+    "9": 0.06608072916666667
+   },
+   "action_share_last": {
+    "0": 0.037679036458333336,
+    "1": 0.07320149739583333,
+    "10": 0.0555419921875,
+    "11": 0.08585611979166667,
+    "12": 0.056844075520833336,
+    "13": 0.050618489583333336,
+    "14": 0.07906087239583333,
+    "15": 0.0650634765625,
+    "2": 0.0374755859375,
+    "3": 0.065673828125,
+    "4": 0.058186848958333336,
+    "5": 0.07230631510416667,
+    "6": 0.061604817708333336,
+    "7": 0.062174479166666664,
+    "8": 0.0797119140625,
+    "9": 0.059000651041666664
+   },
+   "age_bins": {
+    "0": {
+     "damage": 726.0,
+     "deaths": 112.0,
+     "exits": 0.0,
+     "hits": 60.0,
+     "items": 204.0,
+     "kills": 179.0,
+     "secrets": 3.0
+    },
+    "1": {
+     "damage": 594.0,
+     "deaths": 105.0,
+     "exits": 0.0,
+     "hits": 52.0,
+     "items": 282.0,
+     "kills": 162.0,
+     "secrets": 3.0
+    },
+    "2": {
+     "damage": 1100.0,
+     "deaths": 107.0,
+     "exits": 0.0,
+     "hits": 106.0,
+     "items": 384.0,
+     "kills": 162.0,
+     "secrets": 4.0
+    },
+    "3": {
+     "damage": 855.0,
+     "deaths": 88.0,
+     "exits": 0.0,
+     "hits": 81.0,
+     "items": 314.0,
+     "kills": 148.0,
+     "secrets": 0.0
+    }
+   },
+   "arm": "in_sample",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 165.0,
+    "enemy": 3419.0,
+    "none": 147968.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.07878787878787878,
+    "enemy": 0.12459783562445159,
+    "none": 0.1269463667820069
+   },
+   "fire_share_last": 0.1339111328125,
+   "income_by_segment": [
+    0.02139,
+    0.02701,
+    0.02159,
+    0.02222,
+    0.02352,
+    0.02417,
+    0.02232,
+    0.02319,
+    0.02411,
+    0.02494,
+    0.02716,
+    0.02612,
+    0.02536,
+    0.02447,
+    0.02575
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0019641113281250004,
+    "intrinsic": 0.021182475155234876
+   },
+   "income_last_third": {
+    "extrinsic": 0.003850097656250001,
+    "intrinsic": 0.021920702304040234
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3356.0,
+     "deaths": 433.0,
+     "exits": 0.0,
+     "hits": 307.0,
+     "items": 1209.0,
+     "kills": 673.0,
+     "secrets": 11.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.2079033215840655,
+   "ppo_last": {
+    "approx_kl": 0.045746604032196075,
+    "clip_frac": 0.49876482213438733,
+    "cond_entropy_norm": 0.9059911900985086,
+    "probe_kl_from_first": 0.32894524931907654,
+    "probe_mutual_info": 0.1897273063659668
+   },
+   "resets_kept": 0.0,
+   "run": "in_sample_s2",
+   "seed": 2,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.00065,
+    "critic_mc_r": 0.14445,
+    "critic_mc_within_r": 0.125,
+    "ev_before_fit": 0.18775,
+    "sh_mean_r": 0.15794999999999998,
+    "sh_null_state_r": 0.0103,
+    "sh_state_r": 0.05505,
+    "split_half_r": 0.024800000000000003
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3356.0,
+    "deaths": 433.0,
+    "exits": 0.0,
+    "hits": 307.0,
+    "items": 1209.0,
+    "kills": 673.0,
+    "secrets": 11.0
+   },
+   "weighted_any": false
+  },
+  {
+   "acting_input": {
+    "capacity_nats": 44.3614,
+    "prior_entropy_nats": 37.147099999999995,
+    "sampler_draws": 1.0,
+    "z_is_prior_argmax": 0.2578,
+    "z_mass_on_chosen": 1.0
+   },
+   "acting_input_kind": "sample",
+   "acting_input_n": 16,
+   "action_share_first": {
+    "0": 0.07661946614583333,
+    "1": 0.06559244791666667,
+    "10": 0.056925455729166664,
+    "11": 0.06290690104166667,
+    "12": 0.0626220703125,
+    "13": 0.052734375,
+    "14": 0.06514485677083333,
+    "15": 0.0584716796875,
+    "2": 0.09208170572916667,
+    "3": 0.053181966145833336,
+    "4": 0.057657877604166664,
+    "5": 0.052449544270833336,
+    "6": 0.0494384765625,
+    "7": 0.0513916015625,
+    "8": 0.0576171875,
+    "9": 0.08516438802083333
+   },
+   "action_share_last": {
+    "0": 0.060017903645833336,
+    "1": 0.06787109375,
+    "10": 0.09619140625,
+    "11": 0.0616455078125,
+    "12": 0.039021809895833336,
+    "13": 0.044759114583333336,
+    "14": 0.07755533854166667,
+    "15": 0.037190755208333336,
+    "2": 0.07014973958333333,
+    "3": 0.0518798828125,
+    "4": 0.060465494791666664,
+    "5": 0.06636555989583333,
+    "6": 0.0723876953125,
+    "7": 0.058756510416666664,
+    "8": 0.075439453125,
+    "9": 0.060302734375
+   },
+   "age_bins": {
+    "0": {
+     "damage": 483.0,
+     "deaths": 85.0,
+     "exits": 0.0,
+     "hits": 44.0,
+     "items": 165.0,
+     "kills": 131.0,
+     "secrets": 1.0
+    },
+    "1": {
+     "damage": 1100.0,
+     "deaths": 102.0,
+     "exits": 0.0,
+     "hits": 74.0,
+     "items": 174.0,
+     "kills": 130.0,
+     "secrets": 2.0
+    },
+    "2": {
+     "damage": 864.0,
+     "deaths": 83.0,
+     "exits": 0.0,
+     "hits": 72.0,
+     "items": 188.0,
+     "kills": 132.0,
+     "secrets": 0.0
+    },
+    "3": {
+     "damage": 1020.0,
+     "deaths": 90.0,
+     "exits": 0.0,
+     "hits": 92.0,
+     "items": 263.0,
+     "kills": 119.0,
+     "secrets": 0.0
+    }
+   },
+   "arm": "in_sample",
+   "crash": 0,
+   "death_auc_last": null,
+   "decisions_graded": {
+    "aim": 110.0,
+    "enemy": 2131.0,
+    "none": 149311.0
+   },
+   "explore": {
+    "eps_mean": null,
+    "explored_frac": null,
+    "ppo_is_w_mean": null,
+    "ppo_rows_weighted": null,
+    "shadow_eps_mean": null,
+    "spikes": null,
+    "starts": null
+   },
+   "explore_mode": null,
+   "explore_trigger": null,
+   "explored_any": false,
+   "fear_probes": 0,
+   "fear_shift": null,
+   "fear_total": 0,
+   "fear_weight": null,
+   "fire_given": {
+    "aim": 0.09090909090909091,
+    "enemy": 0.10699202252463633,
+    "none": 0.1188726885494036
+   },
+   "fire_share_last": 0.13875325520833331,
+   "income_by_segment": [
+    0.02144,
+    0.02526,
+    0.0231,
+    0.02212,
+    0.02278,
+    0.02309,
+    0.02281,
+    0.02583,
+    0.02253,
+    0.02421,
+    0.02369,
+    0.02409,
+    0.02436,
+    0.02429,
+    0.02539
+   ],
+   "income_first_third": {
+    "extrinsic": 0.0014587402343750001,
+    "intrinsic": 0.021481004809377677
+   },
+   "income_last_third": {
+    "extrinsic": 0.0029455566406250003,
+    "intrinsic": 0.02141723981046375
+   },
+   "life_dev": null,
+   "life_labelled": null,
+   "life_logv": null,
+   "life_loss": null,
+   "life_r_last": null,
+   "life_scored": null,
+   "life_shift": null,
+   "life_trained": null,
+   "life_value_n": 0,
+   "life_warm": false,
+   "lifelong": {
+    "alpha_at_max": null,
+    "alpha_at_min": null,
+    "alpha_mean": null,
+    "seen": null
+   },
+   "lifelong_n": 0,
+   "lives": null,
+   "maps": {
+    "MAP01": {
+     "damage": 3518.0,
+     "deaths": 380.0,
+     "exits": 0.0,
+     "hits": 288.0,
+     "items": 820.0,
+     "kills": 535.0,
+     "secrets": 3.0
+    }
+   },
+   "memory": null,
+   "minutes": 60.0,
+   "pain_total": 0,
+   "pain_weight": null,
+   "policy_start_minute": 3.092401421070099,
+   "ppo_last": {
+    "approx_kl": 0.04495259217448591,
+    "clip_frac": 0.48954232283464566,
+    "cond_entropy_norm": 0.9068987425471117,
+    "probe_kl_from_first": 0.32654833793640137,
+    "probe_mutual_info": 0.20131969451904297
+   },
+   "resets_kept": 0.0,
+   "run": "in_sample_s3",
+   "seed": 3,
+   "spikes_total": 0,
+   "split_half": {
+    "critic_mc_ev": 0.0322,
+    "critic_mc_r": 0.1986,
+    "critic_mc_within_r": 0.16399999999999998,
+    "ev_before_fit": 0.19095,
+    "sh_mean_r": -0.1001,
+    "sh_null_state_r": -0.0005499999999999997,
+    "sh_state_r": 0.024849999999999997,
+    "split_half_r": 0.07625
+   },
+   "split_half_n": 16,
+   "streams_by_map": {
+    "MAP01": 8
+   },
+   "total": {
+    "damage": 3518.0,
+    "deaths": 380.0,
+    "exits": 0.0,
+    "hits": 288.0,
+    "items": 820.0,
+    "kills": 535.0,
+    "secrets": 3.0
+   },
+   "weighted_any": false
+  }
+ ]
+}

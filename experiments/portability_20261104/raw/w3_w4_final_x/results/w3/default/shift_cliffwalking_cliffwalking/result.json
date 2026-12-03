@@ -1,0 +1,364 @@
+{
+ "a": "cliffwalking",
+ "b": "cliffwalking",
+ "seed": 1,
+ "leg_a": {
+  "game": "cliffwalking",
+  "size": "tiny",
+  "segs": 2,
+  "curve": [],
+  "finite": true,
+  "seconds": 56.9,
+  "steps": 800,
+  "lifetime": 800
+ },
+ "P3_falsifier": {
+  "perturbed": "world_model.pt.sensor_encoders.0.conv.0.weight[0] += 1e-6",
+  "caught": 1,
+  "pass": true
+ },
+ "P3_bit_exact": {
+  "entries": 1089,
+  "files": [
+   "curiosity.pt",
+   "curiosity_visits.pkl",
+   "dream_actor.pt",
+   "exploration_cells.pkl",
+   "familiarity.pt",
+   "glue_layer.pt",
+   "policy.pt",
+   "policy_optim.pt",
+   "progress_probes.pkl",
+   "replay_buffer/stream_0/actions.npy",
+   "replay_buffer/stream_0/dones.npy",
+   "replay_buffer/stream_0/observations.npy",
+   "replay_buffer/stream_0/priorities.npy",
+   "replay_buffer/stream_0/proprio.npy",
+   "replay_buffer/stream_0/restarts.npy",
+   "replay_buffer/stream_0/rewards.npy",
+   "replay_buffer/stream_1/actions.npy",
+   "replay_buffer/stream_1/dones.npy",
+   "replay_buffer/stream_1/observations.npy",
+   "replay_buffer/stream_1/priorities.npy",
+   "replay_buffer/stream_1/proprio.npy",
+   "replay_buffer/stream_1/restarts.npy",
+   "replay_buffer/stream_1/rewards.npy",
+   "world_model.pt"
+  ],
+  "n_differing": 862,
+  "excused_clocks": [
+   "progress_probes.pkl.state._step"
+  ],
+  "by_file_all": {
+   "curiosity.pt": 20,
+   "curiosity_visits.pkl": 806,
+   "dream_actor.pt": 18,
+   "progress_probes.pkl": 10,
+   "world_model.pt": 8
+  },
+  "differing": [
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.0.bias",
+    "((32,), 'torch.float32', '7e5663ecc1191689effe')",
+    "((32,), 'torch.float32', '6b02282a02e019a83519')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.0.weight",
+    "((32, 3, 3, 3), 'torch.float32', 'd64471acfa98a26db847')",
+    "((32, 3, 3, 3), 'torch.float32', '1b1f1da653aabef1fbe5')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.2.bias",
+    "((64,), 'torch.float32', 'de569f799f076b57b4a0')",
+    "((64,), 'torch.float32', '0f2b05ba9ca42c18fa51')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.2.weight",
+    "((64, 32, 3, 3), 'torch.float32', '7285b368a2acbadb946a')",
+    "((64, 32, 3, 3), 'torch.float32', '09005d5e08a9c67e9b4c')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.4.bias",
+    "((128,), 'torch.float32', '9263366fa72f0aeee21b')",
+    "((128,), 'torch.float32', '045f2c9453bd4dbc6fd3')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.4.weight",
+    "((128, 64, 3, 3), 'torch.float32', 'ecfdac1b472710e63a3c')",
+    "((128, 64, 3, 3), 'torch.float32', '7bcca35f63a3d4178eec')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.6.bias",
+    "((128,), 'torch.float32', 'c15e48ea2295474dfd40')",
+    "((128,), 'torch.float32', '22b2334bf2863ec7ec83')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.conv.6.weight",
+    "((128, 128, 3, 3), 'torch.float32', '73ac61b5d2f5dce6fcfa')",
+    "((128, 128, 3, 3), 'torch.float32', '0f815063af199bf9b353')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.head.1.bias",
+    "((512,), 'torch.float32', 'a462eab95fd0866ef605')",
+    "((512,), 'torch.float32', '70ad5eae62f6eaaf98bf')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".encoder.head.1.weight",
+    "((512, 2048), 'torch.float32', '8560a5c3ef1b7e73490f')",
+    "((512, 2048), 'torch.float32', '25bba60b2a9bc7e862c8')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".forward_model.net.0.bias",
+    "((256,), 'torch.float32', '2afbc57d26a62ee77965')",
+    "((256,), 'torch.float32', '0336d5ee48b48e7475ae')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".forward_model.net.0.weight",
+    "((256, 560), 'torch.float32', 'a1e5f896b20efa11d98d')",
+    "((256, 560), 'torch.float32', 'af0eee02cc62045cd069')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".forward_model.net.2.bias",
+    "((256,), 'torch.float32', 'b42f0e971c4d3a46879a')",
+    "((256,), 'torch.float32', '38c62896fac6a1bec6f3')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".forward_model.net.2.weight",
+    "((256, 256), 'torch.float32', '4d8b7d238de2082a49ea')",
+    "((256, 256), 'torch.float32', '83a23cadb7c2fd72422b')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".forward_model.net.4.bias",
+    "((512,), 'torch.float32', 'fc0a30930ad5943c657c')",
+    "((512,), 'torch.float32', '94d4215804ed9e84260e')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".forward_model.net.4.weight",
+    "((512, 256), 'torch.float32', '13caba5903b862204a15')",
+    "((512, 256), 'torch.float32', '91ecfbdf31140bf81d90')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".inverse_model.net.0.bias",
+    "((256,), 'torch.float32', 'f04156c0d340f676ad5e')",
+    "((256,), 'torch.float32', '024346d092db46332cb6')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".inverse_model.net.0.weight",
+    "((256, 1024), 'torch.float32', '1efff7264ea50e03d647')",
+    "((256, 1024), 'torch.float32', '0bab24473b5fdf434b6d')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".inverse_model.net.2.bias",
+    "((48,), 'torch.float32', '7fb85663f7591575f7c0')",
+    "((48,), 'torch.float32', '67830a2d1da73879e9b6')"
+   ],
+   [
+    "entry",
+    "curiosity.pt",
+    ".inverse_model.net.2.weight",
+    "((48, 256), 'torch.float32', 'c5e308f621d422ba05c5')",
+    "((48, 256), 'torch.float32', '42d98bd3e86b538b84c2')"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".histories.0",
+    "('object', 'deque', '04152469949f514770e0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".normalization[2]",
+    "('scalar', 'float', '1e-08')",
+    "('scalar', 'float', '1.0')"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".proto_next",
+    "('scalar', 'int', '1')",
+    "('scalar', 'int', '0')"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".proto_tick",
+    "('scalar', 'int', '800')",
+    "('scalar', 'int', '0')"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".proto_used.0",
+    "('scalar', 'int', '800')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".protos.0",
+    "((48,), 'float32', 'fa4532edfd6145da49b9')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[0]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[100]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[101]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[102]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[103]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[104]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[105]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[106]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[107]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[108]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[109]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[10]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[110]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ],
+   [
+    "entry",
+    "curiosity_visits.pkl",
+    ".reward_history[111]",
+    "('scalar', 'float', '0.0')",
+    "None"
+   ]
+  ],
+  "pass": false
+ },
+ "resume_log": [],
+ "leg_b": {
+  "game": "cliffwalking",
+  "size": "tiny",
+  "segs": 1,
+  "curve": [],
+  "finite": true,
+  "seconds": 17.2,
+  "steps": 400,
+  "lifetime": 1200
+ },
+ "pass": false,
+ "cmd": "shift",
+ "seconds": 76.2,
+ "image": 64,
+ "seg": 128,
+ "segs": 2,
+ "streams": 2,
+ "device": "cpu",
+ "portable": false,
+ "train_iters": 16
+}

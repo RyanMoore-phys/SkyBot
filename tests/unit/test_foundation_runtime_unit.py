@@ -3,8 +3,8 @@
 Parts only: shapes, bounds, degenerate inputs and explicit errors for the
 manifest, splits, snapshots, assumption register and collection-path rule.
 The design claims (determinism of a whole manifest, concurrent publication,
-the loop wiring) live in tests/_foundation_baseline_smoke.py and
-tests/_collection_path_smoke.py.
+the loop wiring) live in tests/foundation/_foundation_baseline_smoke.py and
+tests/foundation/_collection_path_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_foundation_runtime_unit.py
 """
@@ -87,7 +87,7 @@ def validate_rejects_none_and_wrong_schema():
 
 
 @case
-def resolve_config_mirrors_run_minecraft():
+def resolve_config_mirrors_run():
     c = manifest.resolve_config("configs/minecraft_skybot.yaml", seed=7,
                                 forever=True)
     assert c["seed"] == 7

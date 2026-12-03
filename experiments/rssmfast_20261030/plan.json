@@ -1,0 +1,688 @@
+[
+  {
+    "id": "rssmfast_20261030_contracts",
+    "title": "ASS-025 A1 contracts",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_contracts",
+      "contracts"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [],
+    "on_fail": "continue",
+    "est_hours": 0.3,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_data",
+    "title": "ASS-025 A1 data",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_data",
+      "collect"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_contracts"
+    ],
+    "on_fail": "continue",
+    "est_hours": 1.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_data_check",
+    "title": "ASS-025 A1 data_check",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_data_check",
+      "qualify"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_data"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_concurrency",
+    "title": "ASS-025 A1 concurrency",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_concurrency",
+      "benchmark"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_contracts"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.5,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w1_screen",
+    "title": "ASS-025 A1 w1_screen",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w1_screen",
+      "model-wave",
+      "--wave",
+      "1",
+      "--phase",
+      "screen"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_data_check",
+      "rssmfast_20261030_concurrency"
+    ],
+    "on_fail": "continue",
+    "est_hours": 3.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w2_screen",
+    "title": "ASS-025 A1 w2_screen",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w2_screen",
+      "model-wave",
+      "--wave",
+      "2",
+      "--phase",
+      "screen"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_data_check",
+      "rssmfast_20261030_concurrency"
+    ],
+    "on_fail": "continue",
+    "est_hours": 3.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w3_screen",
+    "title": "ASS-025 A1 w3_screen",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w3_screen",
+      "model-wave",
+      "--wave",
+      "3",
+      "--phase",
+      "screen"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_data_check",
+      "rssmfast_20261030_concurrency"
+    ],
+    "on_fail": "continue",
+    "est_hours": 3.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w4_screen",
+    "title": "ASS-025 A1 w4_screen",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w4_screen",
+      "model-wave",
+      "--wave",
+      "4",
+      "--phase",
+      "screen"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_data_check",
+      "rssmfast_20261030_concurrency"
+    ],
+    "on_fail": "continue",
+    "est_hours": 2.65,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w1_confirm",
+    "title": "ASS-025 A1 w1_confirm",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w1_confirm",
+      "model-wave",
+      "--wave",
+      "1",
+      "--phase",
+      "confirm"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w1_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 20.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w2_confirm",
+    "title": "ASS-025 A1 w2_confirm",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w2_confirm",
+      "model-wave",
+      "--wave",
+      "2",
+      "--phase",
+      "confirm"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w2_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 20.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w3_confirm",
+    "title": "ASS-025 A1 w3_confirm",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w3_confirm",
+      "model-wave",
+      "--wave",
+      "3",
+      "--phase",
+      "confirm"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w3_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 20.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w4_confirm",
+    "title": "ASS-025 A1 w4_confirm",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w4_confirm",
+      "model-wave",
+      "--wave",
+      "4",
+      "--phase",
+      "confirm"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w4_screen"
+    ],
+    "on_fail": "continue",
+    "est_hours": 16.25,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_candidates",
+    "title": "ASS-025 A1 candidates",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_candidates",
+      "candidates"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_contracts"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_instrument",
+    "title": "ASS-025 A1 instrument",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_instrument",
+      "evaluate",
+      "--mode",
+      "instrument"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_candidates"
+    ],
+    "on_fail": "continue",
+    "est_hours": 4.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_instrument_check",
+    "title": "ASS-025 A1 instrument_check",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_instrument_check",
+      "instrument"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_instrument"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_aa",
+    "title": "ASS-025 A1 aa",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_aa",
+      "evaluate",
+      "--mode",
+      "aa"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_instrument_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.0,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_aa_check",
+    "title": "ASS-025 A1 aa_check",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_aa_check",
+      "aa"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_aa"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w1_boot",
+    "title": "ASS-025 A1 w1_boot",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w1_boot",
+      "boot-wave",
+      "--wave",
+      "1"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w1_confirm",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.3333333333333333,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w1_behavior",
+    "title": "ASS-025 A1 w1_behavior",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w1_behavior",
+      "behavior-wave",
+      "--wave",
+      "1"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w1_boot",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 100.1,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w2_boot",
+    "title": "ASS-025 A1 w2_boot",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w2_boot",
+      "boot-wave",
+      "--wave",
+      "2"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w2_confirm",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.3333333333333333,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w2_behavior",
+    "title": "ASS-025 A1 w2_behavior",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w2_behavior",
+      "behavior-wave",
+      "--wave",
+      "2"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w2_boot",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 100.1,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w3_boot",
+    "title": "ASS-025 A1 w3_boot",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w3_boot",
+      "boot-wave",
+      "--wave",
+      "3"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w3_confirm",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.3333333333333333,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w3_behavior",
+    "title": "ASS-025 A1 w3_behavior",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w3_behavior",
+      "behavior-wave",
+      "--wave",
+      "3"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w3_boot",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 100.1,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w4_boot",
+    "title": "ASS-025 A1 w4_boot",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w4_boot",
+      "boot-wave",
+      "--wave",
+      "4"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w4_confirm",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.13333333333333333,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_w4_behavior",
+    "title": "ASS-025 A1 w4_behavior",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_w4_behavior",
+      "behavior-wave",
+      "--wave",
+      "4"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_w4_boot",
+      "rssmfast_20261030_aa_check"
+    ],
+    "on_fail": "continue",
+    "est_hours": 40.1,
+    "blocked": null
+  },
+  {
+    "id": "rssmfast_20261030_report",
+    "title": "ASS-025 A1 report",
+    "kind": "cmd",
+    "cwd": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2",
+    "cmd": [
+      "/workspace/devai/venv_mc/bin/python",
+      "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2/tools/rssm_efficient_program.py",
+      "--campaign",
+      "/workspace/experiments/campaign_20261022",
+      "--out",
+      "/workspace/experiments/campaign_20261022/stages/rssmfast_20261030_report",
+      "report"
+    ],
+    "env": {
+      "PYTHONPATH": "/workspace/experiments/campaign_20261022/rssmfast_20261030_code_v2"
+    },
+    "requires": [
+      "rssmfast_20261030_contracts"
+    ],
+    "on_fail": "continue",
+    "est_hours": 0.05,
+    "blocked": null
+  }
+]

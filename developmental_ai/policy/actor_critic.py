@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # final-epoch means of the PPO diagnostics. Everything it computes is
 # detached, under no_grad, and draws NO random numbers, so parameters and RNG
 # state after an update are byte-identical with it on or off
-# (tests/_ml_stats_smoke.py flips this flag to prove exactly that). The
+# (tests/infra/_ml_stats_smoke.py flips this flag to prove exactly that). The
 # per-minibatch values stay on-device and are pulled back with ONE .tolist()
 # after the loop: one extra device sync per update, not per minibatch.
 COLLECT_STATS = True
@@ -106,8 +106,15 @@ class RewardMixer:
         return_ratio_cap: float = 0.0,
         ret_ema_alpha: float = 1e-4,
         min_intrinsic_scale: float = 0.1,
+        hold_without_extrinsic: bool = False,
     ):
         self.intrinsic_weight = intrinsic_weight
+        # WP-8 (GOV-011): multiplier owned by the competence controller via the
+        # coefficient registry; 1.0 = old behaviour exactly. Not in state_dict.
+        self.intrinsic_gain = 1.0
+        # RW-7 (GOV-012): multiplier written by the relation registry (ST-20,
+        # learnability frontier -> objective); 1.0 = old behaviour exactly.
+        self.frontier_gain = 1.0
         self.extrinsic_weight = extrinsic_weight
         self.initial_intrinsic_weight = intrinsic_weight
         self.decay_rate = decay_rate
@@ -150,6 +157,41 @@ class RewardMixer:
         self.min_intrinsic_scale = float(min_intrinsic_scale)
         self._int_ema = 0.0
         self._ext_ema = 0.0
+        # ---- NO TASK, NO ANNEAL (2026-10-18) -----------------------------
+        # The anneal shifts weight from curiosity to the task reward. In a
+        # game whose extrinsic reward is 0 BY DESIGN (Doom in the universal
+        # brain: no engine reads), that shift moved weight onto a stream that
+        # is always 0 — w_int fell ~0.005 per segment (0.695 -> 0.649 in 10
+        # segments on main) toward ZERO total reward after ~8 h, with nothing
+        # to replace it. With this on, the weights are held until the first
+        # extrinsic reward is ever earned; from then on the anneal runs as
+        # before. One rule for every game: a game that pays a task reward
+        # anneals, one that does not keeps its drive. Off = old behaviour.
+        self.hold_without_extrinsic = bool(hold_without_extrinsic)
+        self._ext_seen = False
+
+    def state_dict(self) -> Dict[str, Any]:
+        """Everything the schedule has learned, for a full-policy resume
+        (2026-10-18): before this a relaunch reset the weights to their
+        config values while the policy kept training."""
+        return {"intrinsic_weight": float(self.intrinsic_weight),
+                "extrinsic_weight": float(self.extrinsic_weight),
+                "step_count": int(self.step_count),
+                "solve_ema": float(self._solve_ema),
+                "annealing": bool(self.annealing),
+                "int_ema": float(self._int_ema),
+                "ext_ema": float(self._ext_ema),
+                "ext_seen": bool(self._ext_seen)}
+
+    def load_state_dict(self, st: Dict[str, Any]) -> None:
+        self.intrinsic_weight = float(st.get("intrinsic_weight", self.intrinsic_weight))
+        self.extrinsic_weight = float(st.get("extrinsic_weight", self.extrinsic_weight))
+        self.step_count = int(st.get("step_count", self.step_count))
+        self._solve_ema = float(st.get("solve_ema", self._solve_ema))
+        self.annealing = bool(st.get("annealing", self.annealing))
+        self._int_ema = float(st.get("int_ema", self._int_ema))
+        self._ext_ema = float(st.get("ext_ema", self._ext_ema))
+        self._ext_seen = bool(st.get("ext_seen", self._ext_seen))
 
     def mix(self, intrinsic_reward: float, extrinsic_reward: float,
             update_stats: bool = True) -> float:
@@ -188,6 +230,8 @@ class RewardMixer:
             a = self._ret_ema_alpha
             self._int_ema = (1 - a) * self._int_ema + a * i_abs
             self._ext_ema = (1 - a) * self._ext_ema + a * e_abs
+            if e_abs > 1e-8:
+                self._ext_seen = True
         scaled = float(intrinsic_reward)
         if (self.target_ratio > 0.0
                 and self._ext_ema > 1e-8 and self._int_ema > 1e-8):
@@ -201,7 +245,8 @@ class RewardMixer:
                 # never deleted.
                 scaled *= max(self.min_intrinsic_scale,
                               self.target_ratio / ratio)
-        mixed = (self.intrinsic_weight * scaled +
+        mixed = (self.intrinsic_weight * self.intrinsic_gain
+                 * self.frontier_gain * scaled +
                  self.extrinsic_weight * extrinsic_reward)
         if update_stats:
             self.step_count += 1
@@ -222,6 +267,8 @@ class RewardMixer:
         is a no-op until ``start_anneal()`` fires at the EXPLORE->EXPLOIT
         milestone — so intrinsic weight is held high throughout exploration.
         """
+        if self.hold_without_extrinsic and not self._ext_seen:
+            return          # no task reward has ever been earned: keep the drive
         if self.adaptive_gating:
             # Signal-driven anneal (active from the start, independent of the
             # milestone gate): the more reliably extrinsic reward is being earned,
@@ -417,6 +464,50 @@ class KnowledgeConditioner(nn.Module):
         return gate * knowledge
 
 
+class HybridEncoder(nn.Module):
+    """policy.arch='hybrid' (owner 2026-11-27: "do a, give the policy its own encoder beside or instead of the latent";
+    ASS-037 section 3.6). Features = [ CNNFeatureEncoder(frame) trained by the PPO loss, exactly as arch 'conv',
+    | LayerNorm(world-model latent [h, z]) ], the latent DETACHED here so no gradient can reach the world model from any
+    call site. The LayerNorm is policy-owned and learnable, on the latent part only, so the latent's scale cannot swamp
+    the conv features. ASS-037 3.2-3.5: every policy that read FIXED features failed ViZDoom basic (SB3 with a frozen
+    random CNN included); only a policy that trains its own encoder learned. h stays beside it as the memory across
+    frames a one-frame CNN lacks.
+
+    use_latent=False is the ablation: conv features only, through the same code path; the conv is built first and the
+    LayerNorm draws no random numbers, so under one seed its conv weights equal arch 'conv''s.
+    latent_dropout > 0 drops latent entries only in forwards that build a graph (the PPO update), never when acting."""
+
+    def __init__(self, image_size: int, conv_dim: int, latent_dim: int,
+                 use_latent: bool = True, latent_dropout: float = 0.0):
+        super().__init__()
+        from developmental_ai.curiosity.icm import CNNFeatureEncoder
+        self.conv = CNNFeatureEncoder(in_channels=3, image_size=int(image_size),
+                                      feature_dim=int(conv_dim))
+        self.conv_dim = int(conv_dim)
+        self.latent_dim = int(latent_dim)
+        self.use_latent = bool(use_latent)
+        self.latent_dropout = float(latent_dropout or 0.0)
+        self.norm = nn.LayerNorm(self.latent_dim) if self.use_latent else None
+        self.out_dim = self.conv_dim + (self.latent_dim if self.use_latent else 0)
+
+    def forward(self, obs: torch.Tensor, latent: Optional[torch.Tensor] = None) -> torch.Tensor:
+        f = self.conv(obs)
+        if not self.use_latent:
+            return f
+        if latent is None:
+            raise RuntimeError(
+                "arch='hybrid' needs the world model's latent beside the frame: h is recurrent and "
+                "cannot be recomputed from one observation. Pass feats= when acting and store it "
+                "with every transition.")
+        lat = torch.as_tensor(latent).detach().to(device=f.device, dtype=f.dtype).reshape(f.shape[0], -1)
+        if int(lat.shape[1]) != self.latent_dim:
+            raise ValueError(f"hybrid latent width {int(lat.shape[1])} != {self.latent_dim}")
+        lat = self.norm(lat)
+        if self.latent_dropout > 0.0 and torch.is_grad_enabled():
+            lat = F.dropout(lat, p=self.latent_dropout, training=True)
+        return torch.cat([f, lat], dim=-1)
+
+
 class StandaloneActorCritic:
     """
     A simple PPO-style actor-critic that works without SB3.
@@ -472,7 +563,7 @@ class StandaloneActorCritic:
     # Bound on the symlog-space value before symexp decodes it. See _value_of.
     _VALUE_SYMLOG_CLAMP = 20.0
 
-    ARCHS = ("flat", "conv", "wm", "rssm")
+    ARCHS = ("flat", "conv", "wm", "rssm", "hybrid")
 
     def __init__(
         self,
@@ -499,14 +590,57 @@ class StandaloneActorCritic:
         max_env_steps_per_update: int = 0,
         max_rows_per_update: int = 0,
         rollout_uint8: bool = False,
+        logit_bound_valid_only: bool = False,
+        # WP-30 (RES-012 INS-07, ASS-027 M-07): measure split-half preference agreement once per update; measurement only.
+        split_half: bool = False,
+        # WP-33 (ADR-011 clause 3): act uniformly over the valid actions. Only in a diagnostic arm; core/diagnostic.py guards it.
+        diagnostic_random: bool = False,
+        # IMP-07, IMP-08 (RES-015): a fixed, state-blind action mix instead of uniform: {slot: weight}, others 1.0, 0.0 removes a slot. Needs diagnostic_random.
+        diagnostic_action_weights: Optional[Dict[Any, float]] = None,
+        # IMP-03: PPO trains on real rows with advantages shuffled within each stream, its policy acting as usual: what does an update do with no signal?
+        diagnostic_shuffle_advantages: bool = False,
+        # IMP-49 finding (2026-11-21): a within-stream shuffle keeps each stream's MEAN advantage, so a stream that chose the paid
+        # action more keeps more pay and the null still learns; "all" shuffles across every row of the rollout (default "stream")
+        diagnostic_shuffle_scope: str = "stream",
+        # IMP-09: for this many updates act uniformly and discard the rollout, so the world model trains first and the policy starts untouched.
+        diagnostic_warmup_updates: int = 0,
+        kl_check: str = "minibatch",
+        kl_check_every: int = 32,
+        # RES-015 IMP-49 (owner 2026-11-21; TA-GRPO, arXiv 2611.18397, adapted): where the ACTOR's advantage comes from.
+        # {"source": "gae"} (default) = the critic, today; "segment_group" = no critic in the actor's update (see
+        # _ta_segment_advantages). The critic is trained either way (the appraisal's V channel reads it).
+        advantage: Optional[Dict[str, Any]] = None,
+        # ASS-037 3.6: arch 'hybrid' options {latent: true, latent_dropout: 0.0, conv_dim: 256}; read only by arch 'hybrid'
+        hybrid: Optional[Dict[str, Any]] = None,
     ):
         assert arch in self.ARCHS, f"unknown policy arch {arch!r}"
+        assert kl_check in ("minibatch", "rollout"), f"unknown kl_check {kl_check!r}"
         self.obs_dim = obs_dim
         self.action_dim = action_dim
         self.gamma = gamma
         self.gae_lambda = gae_lambda
         self.clip_range = clip_range
         self.entropy_coef = entropy_coef
+        # EXPLORATION BOOST after a feature-only resume (2026-10-17): the
+        # entropy coefficient starts at `factor` x and decays linearly back to
+        # 1 x over `updates` PPO updates (see start_entropy_boost). 1.0 / 0 =
+        # off, so every existing caller is byte-identical.
+        self._ent_boost_factor = 1.0
+        self._ent_boost_total = 0
+        self._ent_boost_left = 0
+        # KICKSTARTING (Schmitt et al. 2018; 2026-10-17): a frozen copy of the
+        # OLD policy as teacher; the PPO loss adds w x KL(teacher || student)
+        # with w decaying linearly to 0 over `updates` PPO updates, after
+        # which the teacher is dropped. Off (None) by default.
+        self._teacher = None
+        self._ks_w0 = 0.0
+        # GOV-032 FL-3a: consolidation, fast into slow. Weight of the imitation term toward the fast learner's trusted choice on the
+        # rows that carry one (rollout_advice >= 0); 0 = off, and the loss is exactly the one without it.
+        self.distill_weight = 0.0
+        self.last_distill = {"rows": 0.0, "ce": 0.0, "agree": 0.0}
+        self.distill_stats = {"updates": 0, "rows": 0, "ce_sum": 0.0, "agree_sum": 0.0}
+        self._ks_total = 0
+        self._ks_left = 0
         self.value_coef = value_coef
         # ---- MINIBATCHING (2026-08-02) -----------------------------------
         # `policy.batch_size` shipped in every config from the start and had
@@ -557,11 +691,64 @@ class StandaloneActorCritic:
         # become certain, so gradient and sampling always remain.
         # 0.0 = off = byte-identical for every config that omits it.
         self.logit_range = float(logit_range or 0.0)
+        # ---- THE BOUND COUNTS ONLY ACTIONS THAT EXIST (2026-10-18) -------
+        # The spread was measured over ALL head columns before masking: a
+        # Doom stream's head is 72 wide (48 primitive slots + 24 option
+        # slots) and 56 of them are masked on every Doom row, yet their
+        # logits — untrained, and pulled up by the 48-way distillation —
+        # counted toward the 5.0 budget and could squeeze the 16 live ones.
+        # With this on, mean/spread are taken over the row's VALID actions
+        # (mask applied first); identical when nothing is masked. The
+        # unmasked acting path is bounded the same way, so acting and
+        # training agree (it used to skip the bound while train_step applied
+        # it). Off = old behaviour exactly.
+        self.logit_bound_valid_only = bool(logit_bound_valid_only)
+        self.split_half = bool(split_half)
+        self.diagnostic_random = bool(diagnostic_random)
+        self.diagnostic_action_weights = {int(k): float(v) for k, v in (diagnostic_action_weights or {}).items()}
+        self.diagnostic_shuffle_advantages = bool(diagnostic_shuffle_advantages)
+        self.diagnostic_shuffle_scope = str(diagnostic_shuffle_scope)
+        assert self.diagnostic_shuffle_scope in ("stream", "all"), f"unknown diagnostic.shuffle_scope {diagnostic_shuffle_scope!r}"
+        self._diag_shuffle_rng = np.random.default_rng(20261102)     # its own stream, so nothing else's draws move
+        self.diagnostic_warmup_left = int(diagnostic_warmup_updates)
+        _ta = dict(advantage or {})
+        self.ta_source = str(_ta.get("source", "gae"))
+        assert self.ta_source in ("gae", "segment_group"), f"unknown policy.advantage.source {self.ta_source!r}"
+        self.ta_segment = max(1, int(_ta.get("segment", 8)))          # decisions per segment
+        self.ta_horizon = max(self.ta_segment, int(_ta.get("horizon", 32)))   # decisions of own pay a segment is judged on
+        self.ta_min_group = max(2, int(_ta.get("min_group", 4)))      # fewer comparable segments = no advantage, never a fake one
+        self.ta_bins = max(1, int(_ta.get("bins", 16)))               # life-age groups; older segments share the last one
+        self.ta_history = max(0, int(_ta.get("history", 64)))         # earlier rollouts' returns kept per group
+        self._ta_hist: Dict[int, Any] = {}
+        self._ta_age: Dict[int, int] = {}                             # decisions since this stream's life began
+        self.last_ta: Dict[str, float] = {}
+        self.ta_stats = ({"updates": 0, "rows": 0, "rows_valid": 0, "segments": 0, "segments_scored": 0,
+                          "segments_flat": 0, "group_n_sum": 0.0, "shuffled": 0, "fallback": 0, "skipped": 0}
+                         if self.ta_source == "segment_group" else None)
+        self.last_split_half: Dict[str, float] = {}
+        # ---- WHERE THE TRUST REGION IS MEASURED (2026-10-18) -------------
+        # "minibatch" (old): k3 KL of the 32 rows just stepped on, tested
+        # after every minibatch; the FIRST noisy 32-row estimate above
+        # target_kl froze the actor, so a segment moved ~0.02 nats and the
+        # live Doom policy stayed ~97 % uniform. "rollout": the k3 KL of the
+        # current policy against the act-time policy over the WHOLE rollout,
+        # every `kl_check_every` minibatch steps and at each epoch end —
+        # the quantity the trust region is about, not a 32-row sample of it.
+        # The minibatch KL stays as a diagnostic (max reported).
+        self.kl_check = str(kl_check)
+        self.kl_check_every = max(1, int(kl_check_every))
+        # fixed policy probe for the I(S;A) / drift readout (measurement
+        # only; captured at the first update of the process, never saved)
+        self._probe = None
         self.last_approx_kl = 0.0
         self.last_epochs_run = 0
         # PPO diagnostics of the most recent update (see COLLECT_STATS).
         # None until the first update; L logs null for it.
         self.last_update_stats: Optional[Dict[str, Any]] = None
+        # WP-9 (GOV-011): optional return-range normaliser. None / 1.0 = the
+        # value loss is exactly the old one. Set by policy/adaptive_optim.py.
+        self.return_normalizer = None
+        self.return_scale = 1.0
         # PPO update-rate forensics (2026-08-23). Under options a stored ROW
         # spans tau env steps, so the row count — not the env-step count —
         # is what the collapse guard divides by. Kept on the object so the
@@ -639,8 +826,25 @@ class StandaloneActorCritic:
                 in_channels=3, image_size=side,
                 feature_dim=self.enc_dim).to(self.device)
             feat_dim = self.enc_dim
+        elif arch == "hybrid":
+            # ASS-037 3.6: the policy's OWN conv (trained by PPO, as 'conv') BESIDE the world model's latent (stored like
+            # 'rssm'). `enc_dim` is the LATENT width, as for rssm (select_action's feats check reads it); the conv width
+            # is hybrid.conv_dim.
+            side = int(round((obs_dim / 3) ** 0.5))
+            if 3 * side * side != int(obs_dim):
+                raise ValueError(
+                    f"arch='hybrid' needs flat CHW pixel obs (3*s*s); "
+                    f"obs_dim={obs_dim} is not.")
+            _hy = dict(hybrid or {})
+            self.encoder = HybridEncoder(
+                side, int(_hy.get("conv_dim", 256) or 256), self.enc_dim,
+                use_latent=bool(_hy.get("latent", True)),
+                latent_dropout=float(_hy.get("latent_dropout", 0.0) or 0.0)).to(self.device)
+            feat_dim = self.encoder.out_dim
         else:
             feat_dim = obs_dim
+        # perception width (what the knowledge gate reads; a skill's `enc_dim` for arch 'hybrid')
+        self.percept_dim = int(feat_dim)
         # ---- PROPRIOCEPTION (2026-07-27, rung 0) --------------------------
         # Self-state (hunger, health, depth, holding-something, in-a-menu,
         # just-hurt, carrying) concatenated UNGATED. Deliberately not routed
@@ -691,6 +895,9 @@ class StandaloneActorCritic:
         # current policy — the failure mode where an agent learns to see what
         # pays rather than what is there.
         self.optimizer = torch.optim.Adam(params, lr=learning_rate)
+        # GOV-015 F-19: the configured rate, kept apart from the optimizer's live
+        # (scaled, restorable) one, so a schedule always applies to the base.
+        self.base_lr = float(learning_rate)
         # Clip groups, built ONCE. The actor and the critic are clipped
         # SEPARATELY (see train_step): with one shared clip, a value-loss
         # spike consumed the whole norm budget and scaled the policy gradient
@@ -741,6 +948,12 @@ class StandaloneActorCritic:
         # onto another body's present, which is a worse error than the
         # missing data it would be fixing.
         self.rollout_stream = []
+        # RES-015 IMP-41/42: truncated importance weight min(1, pi(a)/mu(a)) of a row acted under the explore drive; 1.0 otherwise.
+        self.rollout_is_w = []
+        # GOV-032 FL-3a: the fast learner's trusted choice at this decision (-1 = none); read only when distill_weight > 0
+        self.rollout_advice = []
+        # RES-015 IMP-49: decisions since this row's life began (its stream's own end-of-life flag); read only by segment_group
+        self.rollout_age = []
         # ---- arch='rssm': the FEATURES the decision was made on -----------
         # For flat/conv/wm the update recomputes features from the stored
         # observation. For rssm it cannot — h is recurrent — so the latent
@@ -788,7 +1001,8 @@ class StandaloneActorCritic:
                 f"world_model.encoder_hidden.")
         self._shared_encoder = encoder
 
-    def _encode(self, obs_tensor: torch.Tensor) -> torch.Tensor:
+    def _encode(self, obs_tensor: torch.Tensor,
+                latent: Optional[torch.Tensor] = None) -> torch.Tensor:
         """Perception hop: identity for flat, conv features for conv, and the
         WORLD MODEL's features for wm.
 
@@ -801,7 +1015,13 @@ class StandaloneActorCritic:
         call site — including the ones inside train_step that deliberately run
         with grad enabled. Detaching here rather than at each caller means a
         future call site cannot reintroduce the leak by forgetting.
+
+        `latent` is read only by arch='hybrid' (the world model's [h, z] for
+        the same rows, detached inside HybridEncoder); every other arch
+        ignores it.
         """
+        if self.arch == "hybrid":
+            return self.encoder(obs_tensor, latent)
         if self.arch == "rssm":
             # THERE IS NOTHING TO COMPUTE HERE, AND THAT IS THE POINT.
             # h is recurrent: it depends on the whole history, not on this
@@ -831,6 +1051,16 @@ class StandaloneActorCritic:
         if self.encoder is None:
             return obs_tensor
         return self.encoder(obs_tensor)
+
+    def _feats_of(self, obs: torch.Tensor,
+                  feats_t: Optional[torch.Tensor]) -> torch.Tensor:
+        """Policy features of rollout rows: the stored latent (rssm), the
+        policy's conv of the stored frame beside the stored latent (hybrid),
+        else the encoded frame. One place, so no update path can read the
+        hybrid latent as if it were the whole input."""
+        if self.arch == "hybrid":
+            return self._encode(obs, latent=feats_t)
+        return feats_t if feats_t is not None else self._encode(obs)
 
     def _value_of(self, aug: torch.Tensor) -> torch.Tensor:
         """V(s) in REWARD SPACE, whatever space the head is trained in.
@@ -863,7 +1093,8 @@ class StandaloneActorCritic:
             self._value_clamp_n += int(v.numel())
         return symexp(_c)
 
-    def _bound_logits(self, logits: torch.Tensor) -> torch.Tensor:
+    def _bound_logits(self, logits: torch.Tensor,
+                      mask: Optional[torch.Tensor] = None) -> torch.Tensor:
         """Cap the SPREAD of the action logits, preserving their order.
 
         Rescales (not clips) so relative preferences are kept intact and only
@@ -877,9 +1108,24 @@ class StandaloneActorCritic:
         MUST be applied identically when ACTING and when TRAINING, or the
         stored log_probs would not match the ones PPO recomputes and every
         importance ratio would be wrong.
+
+        `mask` (bool, broadcastable to logits) is used only when
+        logit_bound_valid_only is on: the centre and spread are then taken
+        over the valid columns; masked columns are rescaled too but the
+        caller masks them out afterwards anyway.
         """
         if self.logit_range <= 0.0:
             return logits
+        if self.logit_bound_valid_only and mask is not None:
+            m = mask.to(torch.bool).expand_as(logits)
+            n = m.sum(dim=-1, keepdim=True).clamp_min(1)
+            mean = (logits * m).sum(dim=-1, keepdim=True) / n
+            _c = logits - mean
+            big = torch.finfo(logits.dtype).max
+            hi = _c.masked_fill(~m, -big).max(dim=-1, keepdim=True).values
+            lo = _c.masked_fill(~m, big).min(dim=-1, keepdim=True).values
+            _scale = torch.clamp(self.logit_range / (hi - lo + 1e-8), max=1.0)
+            return _c * _scale
         _c = logits - logits.mean(dim=-1, keepdim=True)
         _spread = (_c.max(dim=-1, keepdim=True).values
                    - _c.min(dim=-1, keepdim=True).values)
@@ -979,6 +1225,7 @@ class StandaloneActorCritic:
         proprio: Optional[np.ndarray] = None,
         feats: Optional[torch.Tensor] = None,
         verify_feats: bool = False,
+        explore: Optional[Tuple[float, Optional[int]]] = None,
     ) -> Tuple[int, Dict[str, float]]:
         """
         Select an action given an observation (and optional KG knowledge vector).
@@ -1013,7 +1260,7 @@ class StandaloneActorCritic:
                         f"select_action got feats of shape {tuple(_f.shape)}, "
                         f"expected (1, {self.enc_dim}) — refusing to act on a "
                         f"feature vector that is not this observation's")
-                if verify_feats and self.arch != "rssm":
+                if verify_feats and self.arch not in ("rssm", "hybrid"):
                     # arch='rssm' EXEMPT, and not as a convenience: the check
                     # recomputes features from the observation, and h is
                     # recurrent, so there is nothing to recompute and
@@ -1039,20 +1286,45 @@ class StandaloneActorCritic:
                             f"(max|delta| {_d:.4f}) — far beyond one optimizer "
                             f"step of encoder drift. The frame or the env "
                             f"index is wrong. Refusing to act.")
-                _feat = _f
+                # arch='hybrid': the latent rides BESIDE this frame's conv
+                _feat = (self._encode(obs_tensor, latent=_f)
+                         if self.arch == "hybrid" else _f)
             if _feat is None:
                 _feat = self._encode(obs_tensor)
             aug = self._augment(_feat, knowledge_tensor,
                                 self._prep_proprio(proprio))
-            if action_mask is not None and not self.continuous:
+            _eps = float(explore[0]) if explore is not None else 0.0
+            if (_eps > 0.0 and not deterministic and not self.continuous
+                    and not (self.diagnostic_random or self.diagnostic_warmup_left > 0)):
+                return self._select_exploring(aug, action_mask, _eps, explore[1])
+            if (self.diagnostic_random or self.diagnostic_warmup_left > 0) and not self.continuous:
+                logits = torch.zeros(1, self.actor.action_head.out_features, device=aug.device)
+                for _slot, _w in (self.diagnostic_action_weights.items() if self.diagnostic_random else ()):
+                    logits[0, _slot] = float(np.log(_w)) if _w > 0 else -1e9
+                if action_mask is not None:
+                    mask_t = torch.as_tensor(np.asarray(action_mask, dtype=bool), device=aug.device).reshape(1, -1)
+                    logits = logits.masked_fill(~mask_t, -1e9)
+                dist = torch.distributions.Categorical(logits=logits)
+                action = dist.sample()
+                log_prob = dist.log_prob(action)
+            elif action_mask is not None and not self.continuous:
                 # masked meta-head (options): sample from the renormalized
                 # distribution over VALID actions only
                 feats = self.actor.shared(aug)
-                logits = self._bound_logits(self.actor.action_head(feats))
+                _raw = self.actor.action_head(feats)
                 mask_t = torch.as_tensor(
                     np.asarray(action_mask, dtype=bool),
-                    device=logits.device).reshape(1, -1)
+                    device=_raw.device).reshape(1, -1)
+                logits = self._bound_logits(_raw, mask_t)
                 logits = logits.masked_fill(~mask_t, -1e9)
+                dist = torch.distributions.Categorical(logits=logits)
+                action = (logits.argmax(dim=-1) if deterministic
+                          else dist.sample())
+                log_prob = dist.log_prob(action)
+            elif self.logit_bound_valid_only and not self.continuous:
+                # bounded exactly as train_step bounds it (see __init__)
+                logits = self._bound_logits(
+                    self.actor.action_head(self.actor.shared(aug)))
                 dist = torch.distributions.Categorical(logits=logits)
                 action = (logits.argmax(dim=-1) if deterministic
                           else dist.sample())
@@ -1090,6 +1362,35 @@ class StandaloneActorCritic:
             "value": float(_scalars[2]),
         }
 
+    @torch.no_grad()
+    def _select_exploring(self, aug: torch.Tensor, action_mask, eps: float, held: Optional[int]) -> Tuple[int, Dict[str, float]]:
+        """RES-015 IMP-41/42: act from mu = (1 - eps) pi + eps [a == held] (core/explore_drive.py). pi is the distribution the update
+        recomputes, built exactly as the branches of `select_action` build it. The row carries pi's own log-probability, so the PPO
+        ratio and its trust region are what they always were, and is_weight = min(1, pi(a) / mu(a)) corrects for the mixture."""
+        raw = self.actor.action_head(self.actor.shared(aug))
+        mask_t = None
+        if action_mask is not None:
+            mask_t = torch.as_tensor(np.asarray(action_mask, dtype=bool), device=raw.device).reshape(1, -1)
+            logits = self._bound_logits(raw, mask_t).masked_fill(~mask_t, -1e9)
+        elif self.logit_bound_valid_only:
+            logits = self._bound_logits(raw)
+        else:
+            logits = raw
+        dist = torch.distributions.Categorical(logits=logits)
+        pi = dist.probs[0]
+        h = int(held) % int(pi.shape[0]) if held is not None else 0
+        if mask_t is not None and not bool(mask_t[0, h]):
+            valid = torch.nonzero(mask_t[0]).reshape(-1)
+            h = int(valid[h % int(valid.numel())])
+        mu = (1.0 - eps) * pi
+        mu[h] = mu[h] + eps
+        action = torch.multinomial(mu, 1)
+        log_prob = dist.log_prob(action)
+        value = self._value_of(aug)
+        a, lp, v, p_a, m_a = torch.stack((action.reshape(-1)[0].to(value.dtype), log_prob.reshape(-1)[0].to(value.dtype),
+                                          value.reshape(-1)[0], pi[action[0]].to(value.dtype), mu[action[0]].to(value.dtype))).tolist()
+        return int(a), {"log_prob": float(lp), "value": float(v), "is_weight": min(1.0, float(p_a) / max(float(m_a), 1e-12)), "explore_eps": float(eps)}
+
     def compute_last_value(self, obs: np.ndarray,
                            knowledge: Optional[np.ndarray] = None,
                            proprio: Optional[np.ndarray] = None,
@@ -1104,6 +1405,8 @@ class StandaloneActorCritic:
                 _f = torch.as_tensor(
                     np.asarray(feats, dtype=np.float32)
                 ).reshape(1, -1).to(self.device)
+                if self.arch == "hybrid":       # the frame's conv beside the latent
+                    _f = self._encode(torch.FloatTensor(obs).unsqueeze(0).to(self.device), latent=_f)
             else:
                 obs_tensor = torch.FloatTensor(obs).unsqueeze(0).to(self.device)
                 _f = self._encode(obs_tensor)   # raises for arch='rssm'
@@ -1125,6 +1428,8 @@ class StandaloneActorCritic:
         proprio: Optional[np.ndarray] = None,
         stream: int = 0,
         feats: Optional[np.ndarray] = None,
+        is_weight: Optional[float] = None,
+        advice: Optional[int] = None,
     ) -> None:
         """Store a transition (tau = env steps this decision spanned).
 
@@ -1133,15 +1438,20 @@ class StandaloneActorCritic:
         them before running its recursion. Default 0 keeps every existing
         caller single-stream and byte-identical.
         """
-        if self.arch == "rssm":
+        if self.arch in ("rssm", "hybrid"):
             if feats is None:
                 raise ValueError(
-                    "arch='rssm' store_transition needs `feats` (the latent "
+                    f"arch='{self.arch}' store_transition needs `feats` (the latent "
                     "the decision was made on) — it cannot be recovered from "
                     "the observation at update time")
             self.rollout_feats.append(
                 np.asarray(feats, dtype=np.float32).reshape(-1))
         self.rollout_stream.append(int(stream))
+        self.rollout_is_w.append(1.0 if is_weight is None else float(is_weight))
+        self.rollout_advice.append(-1 if advice is None else int(advice))
+        _age = self._ta_age.get(int(stream), 0)
+        self.rollout_age.append(_age)
+        self._ta_age[int(stream)] = 0 if done else _age + 1
         self.rollout_taus.append(int(tau))
         self.rollout_masks.append(
             None if action_mask is None
@@ -1197,7 +1507,7 @@ class StandaloneActorCritic:
                    self.rollout_log_probs, self.rollout_values,
                    self.rollout_knowledge, self.rollout_proprio,
                    self.rollout_taus, self.rollout_masks,
-                   self.rollout_stream, self.rollout_feats):
+                   self.rollout_stream, self.rollout_feats, self.rollout_is_w, self.rollout_advice, self.rollout_age):
             _c.clear()
 
     def should_update(self, env_step_target: int) -> bool:
@@ -1254,6 +1564,183 @@ class StandaloneActorCritic:
             return int(sum(self.rollout_taus))
         return len(self.rollout_obs)
 
+    def start_entropy_boost(self, factor: float, updates: int) -> None:
+        """Explore harder for the first `updates` PPO updates after resuming
+        only the feature layers: the action head is fresh, and a fresh head
+        on trained features would otherwise commit fast (the measured history
+        of this project is entropy collapse, not too much exploration)."""
+        self._ent_boost_factor = max(1.0, float(factor))
+        self._ent_boost_total = self._ent_boost_left = max(0, int(updates))
+
+    def effective_entropy_coef(self) -> float:
+        if self._ent_boost_left <= 0 or self._ent_boost_total <= 0:
+            return float(self.entropy_coef)
+        frac = self._ent_boost_left / self._ent_boost_total
+        return float(self.entropy_coef) * (1.0 + (self._ent_boost_factor - 1.0) * frac)
+
+    def start_kickstart(self, actor_state: Dict, weight: float, updates: int) -> None:
+        """Make the stored OLD actor a frozen teacher. Refuses (ValueError)
+        before changing anything if its shapes do not match this policy."""
+        import copy as _copy
+        live = self.actor.state_dict()
+        bad = [k for k, v in actor_state.items()
+               if k not in live or tuple(v.shape) != tuple(live[k].shape)]
+        if bad or set(live) - set(actor_state):
+            raise ValueError(f"kickstart teacher: shape/key mismatch {bad[:3]} — "
+                             f"refusing before copy")
+        t = _copy.deepcopy(self.actor)
+        t.load_state_dict(actor_state)
+        for q in t.parameters():
+            q.requires_grad_(False)
+        t.eval()
+        self._teacher = t
+        self._ks_w0 = max(0.0, float(weight))
+        self._ks_total = self._ks_left = max(0, int(updates))
+
+    def kickstart_weight(self) -> float:
+        if self._teacher is None or self._ks_left <= 0 or self._ks_total <= 0:
+            return 0.0
+        return self._ks_w0 * self._ks_left / self._ks_total
+
+    def _check_hybrid_layout(self, state_dict: Dict, what: str) -> None:
+        """arch 'hybrid' only: refuse, before any copy, a stored policy whose
+        latent switch or widths differ (a latent:false ablation is not a
+        latent:true policy, and the reverse)."""
+        if self.arch != "hybrid":
+            return
+        hy = state_dict.get("hybrid") or {}
+        live = {"conv_dim": int(self.encoder.conv_dim), "latent_dim": int(self.encoder.latent_dim),
+                "latent": bool(self.encoder.use_latent)}
+        stored = {"conv_dim": int(hy.get("conv_dim", -1)), "latent_dim": int(hy.get("latent_dim", -1)),
+                  "latent": bool(hy.get("latent", not live["latent"]))}
+        if stored != live:
+            raise ValueError(f"{what}: hybrid layout stored={stored} live={live} — refusing before any copy")
+
+    def load_features(self, state_dict: Dict) -> Dict[str, str]:
+        """Resume ONLY the representation: actor.shared.*, the knowledge
+        conditioner, and a conv encoder if the policy owns one. The action
+        head and the critic stay freshly initialised — they hold the old
+        reward's preferences, which is exactly what made a full resume a
+        latch (entropy collapse under a changed reward). Refuses BEFORE any
+        copy on an arch or shape mismatch. Returns what was loaded/skipped."""
+        sd_arch = state_dict.get("arch", "conv" if "encoder" in state_dict else "flat")
+        if sd_arch != self.arch:
+            raise ValueError(f"policy features: arch stored={sd_arch} live={self.arch}")
+        self._check_hybrid_layout(state_dict, "policy features")
+        actor_sd = {k: v for k, v in (state_dict.get("actor") or {}).items()
+                    if k.startswith("shared.")}
+        live = self.actor.state_dict()
+        if not actor_sd:
+            raise ValueError("policy features: checkpoint has no actor.shared layers")
+        bad = [k for k, v in actor_sd.items()
+               if k not in live or tuple(v.shape) != tuple(live[k].shape)]
+        if bad:
+            raise ValueError(f"policy features: shape/key mismatch {bad[:3]} — the "
+                             f"input changed (world-model size?); refusing before copy")
+        plan = {"actor.shared": "loaded"}
+        cond = state_dict.get("conditioner")
+        cond_ok = (self.conditioner is not None and cond is not None and all(
+            k in self.conditioner.state_dict()
+            and tuple(v.shape) == tuple(self.conditioner.state_dict()[k].shape)
+            for k, v in cond.items()))
+        enc = state_dict.get("encoder")
+        enc_ok = (self.encoder is not None and enc is not None and all(
+            k in self.encoder.state_dict()
+            and tuple(v.shape) == tuple(self.encoder.state_dict()[k].shape)
+            for k, v in enc.items()))
+        # every check passed: copy
+        self.actor.load_state_dict({**live, **actor_sd})
+        if cond_ok:
+            self.conditioner.load_state_dict(cond)
+            plan["conditioner"] = "loaded"
+        elif self.conditioner is not None:
+            plan["conditioner"] = "fresh (absent or reshaped)"
+        if enc_ok:
+            self.encoder.load_state_dict(enc)
+            plan["encoder"] = "loaded"
+        plan["action_head"] = "fresh"
+        plan["critic"] = "fresh"
+        return plan
+
+    def load_full(self, state_dict: Dict,
+                  optimizer_state: Optional[Dict] = None) -> Dict[str, str]:
+        """Resume the WHOLE policy — actor (incl. action head), critic,
+        conditioner, a conv encoder, and Adam's moments if given.
+
+        Only for a checkpoint written under the SAME reward function (the
+        loop checks a reward fingerprint before calling this; see
+        DevelopmentalAI._reward_fingerprint). The rule that refuses the bare
+        `policy` component exists because a converged head resumes its
+        optimum under a reward that has since changed; with the reward
+        unchanged that optimum is still the right one, and throwing it away
+        on every relaunch (deploy, crash, scale restart) was what kept the
+        head and critic perpetually fresh.
+
+        Every shape is checked BEFORE any copy; a mismatch raises ValueError
+        and nothing changes. A critic in a different value space is refused
+        too (the features-only path handles that case). The optimizer state
+        is loaded only if its parameter groups match; otherwise Adam starts
+        fresh and the plan says so."""
+        sd_arch = state_dict.get("arch", "conv" if "encoder" in state_dict else "flat")
+        if sd_arch != self.arch:
+            raise ValueError(f"policy full: arch stored={sd_arch} live={self.arch}")
+        self._check_hybrid_layout(state_dict, "policy full")
+        if state_dict.get("value_space") != self.value_space:
+            raise ValueError(f"policy full: value_space stored="
+                             f"{state_dict.get('value_space')} live={self.value_space}")
+
+        def _check(name, sd, mod):
+            if mod is None:
+                return
+            if sd is None:
+                raise ValueError(f"policy full: checkpoint has no {name}")
+            live = mod.state_dict()
+            bad = [k for k, v in sd.items()
+                   if k not in live or tuple(v.shape) != tuple(live[k].shape)]
+            missing = sorted(set(live) - set(sd))
+            if bad or missing:
+                raise ValueError(f"policy full: {name} shape/key mismatch "
+                                 f"{(bad + missing)[:3]}; refusing before copy")
+
+        _check("actor", state_dict.get("actor"), self.actor)
+        _check("critic", state_dict.get("critic"), self.critic)
+        _check("conditioner", state_dict.get("conditioner"), self.conditioner)
+        if self.encoder is not None:
+            _check("encoder", state_dict.get("encoder"), self.encoder)
+        # every check passed: copy
+        self.actor.load_state_dict(state_dict["actor"])
+        self.critic.load_state_dict(state_dict["critic"])
+        plan = {"actor": "loaded", "critic": "loaded"}
+        if self.conditioner is not None:
+            self.conditioner.load_state_dict(state_dict["conditioner"])
+            plan["conditioner"] = "loaded"
+        if self.encoder is not None:
+            self.encoder.load_state_dict(state_dict["encoder"])
+            plan["encoder"] = "loaded"
+        plan["optimizer"] = "fresh"
+        if optimizer_state is not None:
+            try:
+                _groups = optimizer_state.get("param_groups") or []
+                _live = self.optimizer.state_dict()["param_groups"]
+                _params = [p for g in self.optimizer.param_groups
+                           for p in g["params"]]
+                # moments must fit the parameters they belong to (a grown
+                # input layer leaves Adam's exp_avg at the OLD width, and
+                # torch would only fail at the first step)
+                _fits = all(
+                    int(i) < len(_params) and all(
+                        tuple(t.shape) == tuple(_params[int(i)].shape)
+                        for k, t in (st or {}).items()
+                        if torch.is_tensor(t) and t.dim() > 0)
+                    for i, st in (optimizer_state.get("state") or {}).items())
+                if ([len(g["params"]) for g in _groups]
+                        == [len(g["params"]) for g in _live]) and _fits:
+                    self.optimizer.load_state_dict(optimizer_state)
+                    plan["optimizer"] = "loaded"
+            except Exception as _e:   # weights are in; Adam simply restarts
+                logger.warning("policy full: optimizer state not loaded (%s)", _e)
+        return plan
+
     def train_step(self, n_epochs: int = 10,
                    last_value=0.0) -> Dict[str, float]:
         """
@@ -1263,6 +1750,11 @@ class StandaloneActorCritic:
         """
         if len(self.rollout_obs) < 2:
             return {"policy_loss": 0.0, "value_loss": 0.0}
+        if self.diagnostic_warmup_left > 0:          # IMP-09: no update at all, and these rows were never the policy's own
+            self.diagnostic_warmup_left -= 1
+            _n = len(self.rollout_obs)
+            self._clear_rollout()
+            return {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "n_updates": 0, "rows": _n, "warmup_skip": True}
 
         # ---- EPOCHS SCALE WITH SAMPLE COUNT (2026-07-25 collapse fix) ------
         # The update TRIGGER counts env steps (rollout_env_steps, sum of taus)
@@ -1359,7 +1851,7 @@ class StandaloneActorCritic:
         # every other arch need it; it just is not the policy's input here.
         feats_t = (torch.from_numpy(
             np.stack(self.rollout_feats).astype(np.float32, copy=False)
-        ).to(self.device) if self.arch == "rssm" else None)
+        ).to(self.device) if self.arch in ("rssm", "hybrid") else None)
         actions = (torch.LongTensor(self.rollout_actions) if not self.continuous
                    else torch.FloatTensor(self.rollout_actions)).to(self.device)
         old_log_probs = torch.FloatTensor(self.rollout_log_probs).to(self.device)
@@ -1395,6 +1887,14 @@ class StandaloneActorCritic:
                                           taus=taus_np, last_value=last_value,
                                           streams=streams_np)
         returns_np = advantages_np + old_values_np
+        # RES-015 IMP-49: the critic keeps training on the GAE returns above; only the ACTOR's advantage is replaced below
+        _ta_adv = _ta_valid = None
+        if self.ta_source == "segment_group" and streams_np is not None and len(self.rollout_age) == len(self.rollout_obs):
+            _ta_adv, _ta_valid = self._ta_segment_advantages(rewards, dones, streams_np, np.asarray(self.rollout_age, dtype=np.int64))
+        elif self.ta_source == "segment_group":       # review 2026-11-21: never fall back to the critic silently
+            self.ta_stats["fallback"] += 1
+            logger.warning("policy/ta_grpo: FALLBACK to the critic's advantage this update (streams %s, age column %d of %d rows)",
+                           streams_np is not None, len(self.rollout_age), len(self.rollout_obs))
 
         # ---- NEVER TRAIN ON NaN (2026-09-01) ----------------------------
         # A skipped update costs one rollout; a NaN gradient costs the run AND
@@ -1412,6 +1912,8 @@ class StandaloneActorCritic:
                 len(advantages_np),
                 int((~np.isfinite(advantages_np)).sum()),
                 int((~np.isfinite(returns_np)).sum()))
+            if self.ta_stats is not None:
+                self.ta_stats["skipped"] += 1            # so a null's shuffle count is read against the updates that ran
             self._clear_rollout()
             return {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0,
                     "n_updates": 0, "rows": int(len(advantages_np)),
@@ -1432,6 +1934,8 @@ class StandaloneActorCritic:
 
         advantages = torch.FloatTensor(advantages_np).to(self.device)
         returns = torch.FloatTensor(returns_np).to(self.device)
+        if self.return_normalizer is not None:
+            self.return_scale = float(self.return_normalizer.update(returns_np))
 
         # ---- ENTROPY-COLLAPSE FORENSICS (2026-08-03) --------------------
         # Entropy falls to EXACTLY 0.00/2.48 within a couple of segments of
@@ -1462,7 +1966,15 @@ class StandaloneActorCritic:
 
         # Normalize advantages
         _adv_clipped_frac = 0.0
-        if len(advantages) > 1:
+        if _ta_adv is not None:                      # RES-015 IMP-49: rows with no group score carry no actor gradient
+            _vt = torch.as_tensor(_ta_valid, device=self.device)
+            advantages = torch.zeros_like(advantages)
+            if int(_vt.sum()) > 1:
+                _a = torch.as_tensor(_ta_adv, device=self.device, dtype=advantages.dtype)[_vt]
+                _a = (_a - _a.mean()) / (_a.std() + 1e-8) if float(_a.std()) > 1e-8 else torch.zeros_like(_a)
+                _adv_clipped_frac = float((_a.abs() > 5.0).float().mean().item())
+                advantages[_vt] = _a.clamp(-5.0, 5.0)
+        elif len(advantages) > 1:
             advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
             # ---- WINSORIZE (2026-09-01) ---------------------------------
             # Z-normalization is computed over the batch, so ONE huge row
@@ -1480,6 +1992,28 @@ class StandaloneActorCritic:
                 (advantages.abs() > _ADV_LIMIT).float().mean().item())
             advantages = advantages.clamp(-_ADV_LIMIT, _ADV_LIMIT)
 
+        if self.diagnostic_shuffle_advantages and streams_np is not None:     # IMP-03
+            _adv = advantages.detach().cpu().numpy().copy()
+            _groups = [None] if self.diagnostic_shuffle_scope == "all" else np.unique(streams_np)
+            for _s in _groups:
+                # IMP-49's null: shuffled among the rows that HAVE a group score, so the null moves no row with none
+                _ix = np.flatnonzero(((streams_np == _s) if _s is not None else np.ones(len(streams_np), bool))
+                                     & (_ta_valid if _ta_valid is not None else True))
+                _adv[_ix] = _adv[self._diag_shuffle_rng.permutation(_ix)]
+            advantages = torch.as_tensor(_adv, device=advantages.device, dtype=advantages.dtype)
+            if self.ta_stats is not None and _ta_valid is not None:
+                self.ta_stats["shuffled"] += 1           # IMP-49's null: the effect counter its dry-run check asks for
+
+        if self.split_half and not self.continuous and streams_np is not None:
+            try:
+                self.last_split_half = self._split_half_stats(feats_t, obs, knowledge, proprio_t, masks_t, actions, advantages, streams_np,
+                                                              old_values_np, returns_np)
+                self.last_split_half.update(self._critic_heldout_stats(rewards, dones, taus_np, streams_np, old_values_np))
+                if self.last_split_half:
+                    logger.info("policy/split_half: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(self.last_split_half.items())))
+            except Exception as _e:                  # measurement only: never into the update
+                logger.warning("split-half telemetry failed: %s", _e)
+
         # PPO update epochs
         total_policy_loss = 0.0
         total_value_loss = 0.0
@@ -1493,6 +2027,9 @@ class StandaloneActorCritic:
         _mb = int(self.minibatch_size or 0)
         _use_mb = 0 < _mb < _n_rows
         _n_updates = 0
+        _ent_coef = self.effective_entropy_coef()     # boosted after a feature resume
+        _ks_w = self.kickstart_weight()               # > 0 only while kickstarting
+        _ks_sum, _ks_n = 0.0, 0
         _stop = False
         _epochs_run = 0
         # ACTOR-ONLY KL STOP (2026-09-01). The 2026-08-05 rollback of
@@ -1505,6 +2042,41 @@ class StandaloneActorCritic:
         # problem it existed to prevent.
         _actor_frozen = False
         _kl_stopped = False
+        _kl_trip = None          # (epoch, update) where the actor froze
+        _kl_rollout = None       # last whole-rollout k3 KL measured
+        _mb_kl_max = 0.0         # largest per-minibatch k3 KL (diagnostic)
+        # actor grad norms of the steps that actually UPDATED the actor
+        # (2026-10-18, RES-001 in docs/research): last_update_stats reduces
+        # grad_norm_actor over the FINAL epoch only, so 0 there can mean the
+        # actor froze epochs earlier. Device tensors, one sync at the end.
+        _gn_applied = []
+        _rollout_mode = (self.kl_check == "rollout" and _use_mb
+                         and not self.continuous)
+
+        def _rollout_kl() -> float:
+            """k3 KL(act-time policy || current) over EVERY rollout row,
+            no grad, no RNG — the same masked, bounded distribution the
+            update and the acting path use."""
+            lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t,
+                                    masks_t)
+            nl = lp.gather(-1, actions.reshape(-1, 1)).reshape(-1)
+            lr = nl - old_log_probs
+            return float(((lr.exp() - 1.0) - lr).mean().item())
+
+        # RES-015 IMP-41/42: rows acted under the explore drive carry min(1, pi/mu); every other row 1.0, and with no such row the
+        # loss below is the unweighted one, unchanged. A ragged column (a caller that cleared the others and not this) is not used.
+        _isw_all = None
+        if len(self.rollout_is_w) == len(self.rollout_obs) and any(w != 1.0 for w in self.rollout_is_w):
+            _isw_all = torch.tensor(self.rollout_is_w, dtype=torch.float32, device=self.device)
+        # GOV-032 FL-3a: the fast learner's choices as imitation targets; None (the loss unchanged) when off, when no row carries
+        # one, or when the column is ragged
+        _adv_all = None
+        _ds_sum, _ds_agree, _ds_n, _ds_rows = 0.0, 0.0, 0, 0
+        if (self.distill_weight > 0.0 and not self.continuous and len(self.rollout_advice) == len(self.rollout_obs)
+                and any(a >= 0 for a in self.rollout_advice)):
+            _adv_all = torch.tensor(self.rollout_advice, dtype=torch.long, device=self.device)
+            _ds_rows = int((_adv_all >= 0).sum())
+        self.last_explore_rows = {"rows_weighted": float(sum(w != 1.0 for w in self.rollout_is_w)), "is_w_mean": float(np.mean(self.rollout_is_w)) if self.rollout_is_w else 1.0}
         _collect = bool(COLLECT_STATS)
         _st_rows = []   # final-epoch per-minibatch stat tensors (on device)
         _st_vals = []   # final-epoch (pred, target) pairs, value space
@@ -1548,20 +2120,47 @@ class StandaloneActorCritic:
                 # from an observation, and the update must see exactly the
                 # input the action was sampled from or every importance ratio
                 # is against a different distribution.
-                aug = self._augment(
-                    _ft if _ft is not None else self._encode(_obs), _kn, _pro)
+                aug = self._augment(self._feats_of(_obs, _ft), _kn, _pro)
 
                 # For discrete actions, we need log_prob of the TAKEN action
                 features = self.actor.shared(aug)
                 if not self.continuous:
                     logits = self._bound_logits(
-                        self.actor.action_head(features))
+                        self.actor.action_head(features), _msk)
                     if _msk is not None:
                         logits = logits.masked_fill(~_msk, -1e9)
                     dist = torch.distributions.Categorical(logits=logits)
                     new_log_probs = dist.log_prob(_act)
                     entropy = dist.entropy().mean()
+                    _ks_term = 0.0
+                    if _ks_w > 0.0:
+                        # KL(teacher || student) on the SAME input the student
+                        # acted on; the teacher is frozen (no gradient)
+                        with torch.no_grad():
+                            _tl = self._bound_logits(self._teacher.action_head(
+                                self._teacher.shared(aug)), _msk)
+                            if _msk is not None:
+                                _tl = _tl.masked_fill(~_msk, -1e9)
+                            _tlp = torch.log_softmax(_tl, dim=-1)
+                        _slp = torch.log_softmax(logits, dim=-1)
+                        _ks_kl = (_tlp.exp() * (_tlp - _slp)).sum(-1).mean()
+                        _ks_term = _ks_w * _ks_kl
+                        _ks_sum += float(_ks_kl.detach())
+                        _ks_n += 1
+                    if _adv_all is not None:
+                        _ta = _adv_all if _ix is None else _adv_all[_ix]
+                        _m = _ta >= 0
+                        if _msk is not None:     # advice the mask forbids in this row is dropped (its logit is -1e9)
+                            _m = _m & _msk.gather(-1, _ta.clamp(min=0).reshape(-1, 1)).reshape(-1)
+                        if bool(_m.any()):
+                            _slp = torch.log_softmax(logits, dim=-1)
+                            _ce = -_slp[_m].gather(-1, _ta[_m].reshape(-1, 1)).mean()
+                            _ks_term = _ks_term + self.distill_weight * _ce
+                            _ds_sum += float(_ce.detach())
+                            _ds_agree += float((logits[_m].argmax(-1) == _ta[_m]).float().mean())
+                            _ds_n += 1
                 else:
+                    _ks_term = 0.0
                     mean = self.actor.mean_head(features)
                     std = self.actor.log_std.exp()
                     dist = torch.distributions.Normal(mean, std)
@@ -1576,7 +2175,10 @@ class StandaloneActorCritic:
                 surr1 = ratio * _adv
                 surr2 = torch.clamp(ratio, 1 - self.clip_range,
                                     1 + self.clip_range) * _adv
-                policy_loss = -torch.min(surr1, surr2).mean()
+                if _isw_all is None:
+                    policy_loss = -torch.min(surr1, surr2).mean()
+                else:
+                    policy_loss = -(torch.min(surr1, surr2) * (_isw_all if _ix is None else _isw_all[_ix])).mean()
 
                 # ---- VALUE LOSS IN SYMLOG SPACE (2026-09-01) -------------
                 # The head is compared against symlog(return), not the raw
@@ -1595,6 +2197,8 @@ class StandaloneActorCritic:
                 value_loss = F.mse_loss(
                     new_values,
                     symlog(_ret) if self.value_space == "symlog" else _ret)
+                if self.return_scale != 1.0:       # WP-9: scale-free value loss
+                    value_loss = value_loss / (self.return_scale ** 2)
 
                 # ACTOR FROZEN once the KL budget is spent, critic still
                 # learning — see `_actor_frozen` above. Dropping the policy
@@ -1604,7 +2208,7 @@ class StandaloneActorCritic:
                     loss = self.value_coef * value_loss
                 else:
                     loss = (policy_loss + self.value_coef * value_loss
-                            - self.entropy_coef * entropy)
+                            - _ent_coef * entropy + _ks_term)
 
                 self.optimizer.zero_grad()
                 loss.backward()
@@ -1624,6 +2228,8 @@ class StandaloneActorCritic:
                 _gn_c = torch.nn.utils.clip_grad_norm_(self._clip_critic,
                                                        max_norm=0.5)
                 self.optimizer.step()
+                if not _actor_frozen:          # this step updated the actor
+                    _gn_applied.append(_gn_a.detach().float().reshape(()))
                 if _collect:
                     try:
                         with torch.no_grad():
@@ -1657,8 +2263,20 @@ class StandaloneActorCritic:
                 with torch.no_grad():
                     _kl = float(((ratio - 1.0) - _logratio).mean().item())
                 self.last_approx_kl = _kl
-                if (self.target_kl > 0.0 and _kl > self.target_kl
+                _mb_kl_max = max(_mb_kl_max, _kl)
+                if _rollout_mode:
+                    # the trust region measured where it lives: the whole
+                    # rollout, every kl_check_every steps (see __init__)
+                    if (self.target_kl > 0.0 and not _actor_frozen
+                            and _n_updates % self.kl_check_every == 0):
+                        _kl_rollout = _rollout_kl()
+                        if _kl_rollout > self.target_kl:
+                            _actor_frozen = True
+                            _kl_stopped = True
+                            _kl_trip = (_epochs_run, _n_updates)
+                elif (self.target_kl > 0.0 and _kl > self.target_kl
                         and not _actor_frozen):
+                    _kl_trip = (_epochs_run, _n_updates)
                     _actor_frozen = True
                     _kl_stopped = True
                     if not _use_mb:
@@ -1674,6 +2292,15 @@ class StandaloneActorCritic:
                 if _n_updates >= _max_updates:
                     _stop = True
                     break
+            # epoch end: one more whole-rollout check if the last minibatch
+            # step did not just make one
+            if (_rollout_mode and self.target_kl > 0.0 and not _actor_frozen
+                    and _n_updates % self.kl_check_every != 0):
+                _kl_rollout = _rollout_kl()
+                if _kl_rollout > self.target_kl:
+                    _actor_frozen = True
+                    _kl_stopped = True
+                    _kl_trip = (_epochs_run, _n_updates)
 
         # Clear rollout buffer
         self._clear_rollout()
@@ -1685,6 +2312,31 @@ class StandaloneActorCritic:
             self.last_update_stats = (self._final_epoch_stats(
                 _st_rows, _st_vals, advantages_np, returns_np,
                 int(_n_rows), int(_epochs_run)) if _collect else None)
+        # actor gradient over the steps applied to it, plus where it froze
+        _applied_gn = {"actor_updates_applied": len(_gn_applied),
+                       "grad_norm_actor_applied_mean": None,
+                       "grad_norm_actor_applied_max": None}
+        if _gn_applied:
+            _g = torch.stack(_gn_applied).cpu()
+            _applied_gn["grad_norm_actor_applied_mean"] = float(_g.mean())
+            _applied_gn["grad_norm_actor_applied_max"] = float(_g.max())
+        if COLLECT_STATS and self.last_update_stats is not None:
+            self.last_update_stats.update(_applied_gn)
+            self.last_update_stats.update({
+                "kl_trip_epoch": (None if _kl_trip is None else int(_kl_trip[0])),
+                "kl_trip_update": (None if _kl_trip is None else int(_kl_trip[1]))})
+        # ---- WHAT THE POLICY HAS LEARNED, MEASURED (2026-10-18) ----------
+        # Measurement only: no grad, no RNG, nothing written to the learner.
+        _pol = {}
+        if COLLECT_STATS and not self.continuous:
+            try:
+                _pol = self._policy_info_stats(obs, feats_t, knowledge,
+                                               proprio_t, masks_t)
+            except Exception as _e:              # never into the update
+                logger.warning("policy info stats failed: %s", _e)
+                _pol = {}
+            if self.last_update_stats is not None:
+                self.last_update_stats.update(_pol)
         _vcf = (self._value_clamp_hits / self._value_clamp_n
                 if self._value_clamp_n else 0.0)
         self._value_clamp_hits = self._value_clamp_n = 0
@@ -1694,9 +2346,9 @@ class StandaloneActorCritic:
         try:
             with torch.no_grad():
                 _f = self.actor.shared(self._augment(
-                    feats_t if feats_t is not None else self._encode(obs),
+                    self._feats_of(obs, feats_t),
                     knowledge, proprio_t))
-                _lg = self._bound_logits(self.actor.action_head(_f))
+                _lg = self._bound_logits(self.actor.action_head(_f), masks_t)
                 if masks_t is not None:
                     _lg = _lg.masked_fill(~masks_t, -1e9)
                 _pr = torch.softmax(_lg, dim=-1)
@@ -1709,7 +2361,23 @@ class StandaloneActorCritic:
         # by the chunk count (the entropy readout drives the "<-- COLLAPSED"
         # diagnostic, so a scaled value there is actively misleading).
         _d = max(1, _n_updates)
+        if self._ent_boost_left > 0:
+            self._ent_boost_left -= 1              # one PPO update (segment) spent
+        if self._teacher is not None:
+            self._ks_left -= 1
+            if self._ks_left <= 0:
+                self._teacher = None               # weaned: the teacher is dropped
+        self.last_distill = {"rows": float(_ds_rows), "ce": (_ds_sum / _ds_n) if _ds_n else 0.0,
+                             "agree": (_ds_agree / _ds_n) if _ds_n else 0.0}
+        if _ds_n:
+            self.distill_stats["updates"] += 1
+            self.distill_stats["rows"] += int(_ds_rows)
+            self.distill_stats["ce_sum"] += _ds_sum / _ds_n
+            self.distill_stats["agree_sum"] += _ds_agree / _ds_n
         return {
+            "entropy_coef_eff": _ent_coef,
+            "kickstart_weight": _ks_w,
+            "kickstart_kl": (_ks_sum / _ks_n) if _ks_n else 0.0,
             "policy_loss": total_policy_loss / _d,
             "value_loss": total_value_loss / _d,
             "entropy": total_entropy / _d,
@@ -1747,7 +2415,266 @@ class StandaloneActorCritic:
             # safety net; anything non-zero means the critic is diverging and
             # is the finding, not a nuisance to tune away.
             "value_clamped_frac": _vcf,
+            # trust-region forensics (2026-10-18): where the actor froze,
+            # how it was measured, and the noisy per-minibatch maximum
+            "kl_check": self.kl_check if _rollout_mode else "minibatch",
+            "kl_trip_epoch": (None if _kl_trip is None else int(_kl_trip[0])),
+            "kl_trip_update": (None if _kl_trip is None else int(_kl_trip[1])),
+            "approx_kl_rollout": _kl_rollout,
+            "approx_kl_mb_max": float(_mb_kl_max),
+            **_applied_gn,
+            "explained_variance": ((self.last_update_stats or {}).get(
+                "explained_variance") if COLLECT_STATS else None),
+            "clip_frac": ((self.last_update_stats or {}).get("clip_frac")
+                          if COLLECT_STATS else None),
+            **_pol,
         }
+
+    # ---- rollout-wide policy reads (no grad, no RNG) ----------------------
+    def _split_half_stats(self, feats_t, obs, knowledge, proprio_t, masks_t, actions, advantages, streams_np, values_np, returns_np,
+                          lr: float = 0.01, cap: int = 2048) -> Dict[str, float]:
+        """WP-30, ASS-027 M-07, M-08. Can two independent halves of a rollout agree on what to prefer? Streams are split by stream index mod 3:
+        two folds each drive ONE detached policy-gradient step on a COPY of the actor, the third fold's states measure the change. Neither copy
+        is kept, and no RNG is drawn, so the live update is untouched. Also the critic's explained variance BEFORE this update's fit: the
+        logged EV is read on rows being fitted, and ASS-003 found that no reassurance about action differences."""
+        import copy
+        fold = torch.as_tensor(np.asarray(streams_np) % 3, device=advantages.device)
+        rows = {k: torch.nonzero(fold == k).reshape(-1) for k in range(3)}
+        if min(len(v) for v in rows.values()) < 8:
+            return {}
+
+        def inputs(ix):
+            ix = ix[:: max(1, len(ix) // cap)][:cap]
+            with torch.no_grad():
+                f = self._feats_of(obs[ix], None if feats_t is None else feats_t[ix])
+                a = self._augment(f, None if knowledge is None else knowledge[ix], None if proprio_t is None else proprio_t[ix])
+            return ix, a.detach(), (None if masks_t is None else masks_t[ix])
+
+        def logits_of(actor, aug, m):
+            lg = self._bound_logits(actor.action_head(actor.shared(aug)), m)
+            return lg if m is None else lg.masked_fill(~m, -1e9)
+        _, probe, pm = inputs(rows[2])
+        with torch.no_grad():
+            base = logits_of(self.actor, probe, pm)
+        deltas = []
+        for k in (0, 1):
+            ix, aug, m = inputs(rows[k])
+            actor = copy.deepcopy(self.actor)
+            logp = torch.log_softmax(logits_of(actor, aug, m), dim=-1).gather(-1, actions[ix].reshape(-1, 1)).reshape(-1)
+            loss = -(logp * advantages[ix].detach()).mean()
+            grads = torch.autograd.grad(loss, list(actor.parameters()), allow_unused=True)
+            with torch.no_grad():
+                for p, g in zip(actor.parameters(), grads):
+                    if g is not None:
+                        p.add_(g, alpha=-lr)
+                d = logits_of(actor, probe, pm) - base
+                valid = torch.ones_like(d, dtype=torch.bool) if pm is None else pm
+                d = (d - (d * valid).sum(-1, keepdim=True) / valid.sum(-1, keepdim=True).clamp_min(1)) * valid
+                deltas.append(d)
+
+        def corr(a, b):
+            a, b = a - a.mean(), b - b.mean()
+            den = float(a.norm() * b.norm())
+            return float((a * b).sum()) / den if den > 1e-12 else 0.0
+        valid = torch.ones_like(deltas[0], dtype=torch.bool) if pm is None else pm
+        var_ret = float(np.var(returns_np))
+        out = {"split_half_r": corr(deltas[0][valid], deltas[1][valid]),
+               "split_half_mean_pref_r": corr(deltas[0].mean(0), deltas[1].mean(0)),
+               "ev_before_fit": (1.0 - float(np.var(returns_np - values_np)) / var_ret) if var_ret > 1e-12 else 0.0}
+        out.update(self._split_half_repaired(inputs, logits_of, advantages, actions, streams_np, corr, lr))
+        return out
+
+    def _split_half_repaired(self, inputs, logits_of, advantages, actions, streams_np, corr, lr: float, repeats: int = 6) -> Dict[str, float]:
+        """IMP-01 (RES-015 PF-07). Each fold's advantages are centred on that fold's own mean, so a fold on a good stretch does not push toward its action histogram. The
+        logit change is split into a per-action mean (`mean_r`: "prefer this button everywhere") and what is left per state (`state_r`: "prefer this button HERE"), and
+        they are reported apart. Six stream partitions, from a local generator so no RNG moves, give the median and the range. `null_state_r` repeats it with advantages
+        shuffled inside each fold, which is the value this measure reads when there is nothing to agree on."""
+        import copy
+        rng = np.random.default_rng(int(len(streams_np)))
+        uniq = np.unique(streams_np)
+        if len(uniq) < 3:
+            return {}
+
+        def one(folds, shuffle):
+            ix2, probe, pm = inputs(torch.nonzero(folds == 2).reshape(-1))
+            with torch.no_grad():
+                base = logits_of(self.actor, probe, pm)
+            ds = []
+            for k in (0, 1):
+                ix, aug, m = inputs(torch.nonzero(folds == k).reshape(-1))
+                adv = advantages[ix].detach()
+                adv = adv - adv.mean()
+                if shuffle:
+                    adv = adv[torch.as_tensor(rng.permutation(len(adv)), device=adv.device)]
+                actor = copy.deepcopy(self.actor)
+                logp = torch.log_softmax(logits_of(actor, aug, m), dim=-1).gather(-1, actions[ix].reshape(-1, 1)).reshape(-1)
+                grads = torch.autograd.grad(-(logp * adv).mean(), list(actor.parameters()), allow_unused=True)
+                with torch.no_grad():
+                    for p, g in zip(actor.parameters(), grads):
+                        if g is not None:
+                            p.add_(g, alpha=-lr)
+                    d = logits_of(actor, probe, pm) - base
+                    valid = torch.ones_like(d, dtype=torch.bool) if pm is None else pm
+                    ds.append((d - (d * valid).sum(-1, keepdim=True) / valid.sum(-1, keepdim=True).clamp_min(1)) * valid)
+            valid = torch.ones_like(ds[0], dtype=torch.bool) if pm is None else pm
+            means = [d.mean(0, keepdim=True) for d in ds]
+            return corr(means[0].reshape(-1), means[1].reshape(-1)), corr((ds[0] - means[0])[valid], (ds[1] - means[1])[valid])
+
+        mean_r, state_r, null_r = [], [], []
+        for _ in range(repeats):
+            perm = rng.permutation(uniq)
+            fold_of = {int(s): i % 3 for i, s in enumerate(perm)}
+            folds = torch.as_tensor([fold_of[int(s)] for s in streams_np], device=advantages.device)
+            if min(int((folds == k).sum()) for k in range(3)) < 8:
+                continue
+            m, s = one(folds, False)
+            mean_r.append(m)
+            state_r.append(s)
+            null_r.append(one(folds, True)[1])
+        if not state_r:
+            return {}
+        return {"sh_mean_r": float(np.median(mean_r)), "sh_state_r": float(np.median(state_r)), "sh_state_r_lo": float(np.min(state_r)), "sh_state_r_hi": float(np.max(state_r)),
+                "sh_null_state_r": float(np.median(null_r))}
+
+    def _critic_heldout_stats(self, rewards, dones, taus, streams_np, values_np, horizon_mult: float = 3.0) -> Dict[str, float]:
+        """IMP-02 (RES-015 PF-08). Can the critic predict what actually came next? Values are from act time, so these rows are in no earlier fit. The target is the discounted sum of
+        REWARD only, with no value in it, so it cannot agree with the critic by construction. A row counts only if its episode ended inside the rollout or at least 3 / (1 - gamma)
+        decisions follow, where the sum is within 5 % of complete. `critic_mc_within_r` removes each stream's mean, because a stream on an easier map can raise r by itself."""
+        gamma = float(self.gamma)
+        H = int(round(horizon_mult / max(1e-6, 1.0 - gamma)))
+        vs, gs, ws = [], [], []
+        for s in np.unique(streams_np):
+            ix = np.flatnonzero(streams_np == s)
+            r, d, v = np.asarray(rewards)[ix], np.asarray(dones)[ix], np.asarray(values_np)[ix]
+            t = np.ones_like(r) if taus is None else np.asarray(taus)[ix]
+            n = len(ix)
+            G = np.zeros(n)
+            g, to_done = 0.0, None
+            keep = np.zeros(n, dtype=bool)
+            for i in range(n - 1, -1, -1):
+                if d[i]:
+                    g, to_done = 0.0, 0
+                g = float(r[i]) + gamma ** float(t[i]) * g
+                G[i] = g
+                keep[i] = to_done is not None or (n - 1 - i) >= H
+            if keep.sum() >= 8:
+                vs.append(v[keep])
+                gs.append(G[keep])
+                ws.append(gs[-1] - gs[-1].mean())
+                ws[-1] = np.stack([vs[-1] - vs[-1].mean(), ws[-1]])
+        if not vs:
+            return {}
+        V, G = np.concatenate(vs), np.concatenate(gs)
+        W = np.concatenate(ws, axis=1)
+
+        def r_of(a, b):
+            return float(np.corrcoef(a, b)[0, 1]) if np.std(a) > 1e-9 and np.std(b) > 1e-9 else 0.0
+        var = float(np.var(G))
+        return {"critic_mc_r": r_of(V, G), "critic_mc_within_r": r_of(W[0], W[1]), "critic_mc_ev": (1.0 - float(np.var(G - V)) / var) if var > 1e-12 else 0.0, "critic_mc_rows": float(len(G))}
+
+    def _rollout_logp(self, obs, feats_t, knowledge, proprio_t, masks_t,
+                      chunk: int = 2048) -> torch.Tensor:
+        """log pi(.|s) for every rollout row, exactly as train_step builds it
+        (stored latent / encoded obs, knowledge, proprio, bounded, masked).
+        Shape (N, A)."""
+        out = []
+        n = int(obs.shape[0]) if feats_t is None else int(feats_t.shape[0])
+        with torch.no_grad():
+            for i in range(0, n, chunk):
+                sl = slice(i, i + chunk)
+                _f = self._feats_of(None if obs is None else obs[sl],
+                                    None if feats_t is None else feats_t[sl])
+                a = self._augment(_f, None if knowledge is None else knowledge[sl],
+                                  None if proprio_t is None else proprio_t[sl])
+                m = None if masks_t is None else masks_t[sl]
+                lg = self._bound_logits(self.actor.action_head(self.actor.shared(a)), m)
+                if m is not None:
+                    lg = lg.masked_fill(~m, -1e9)
+                out.append(torch.log_softmax(lg, dim=-1))
+        return torch.cat(out, dim=0)
+
+    @staticmethod
+    def _info_from_probs(p: torch.Tensor, masks: Optional[torch.Tensor]) -> Dict[str, float]:
+        """I(S;A) of a policy on a set of states (rows of p).
+
+        cond = mean_s H(pi(.|s)); marg = H(mean_s pi(.|s)); I = marg - cond.
+        Rows are grouped by their valid-action set (pi only competes inside
+        it) and the groups weighted by row count; both entropies are also
+        reported normalised by ln(#valid). I > 0 means the action depends on
+        the state; a policy that plays the same (even non-uniform)
+        distribution everywhere has I = 0."""
+        n = int(p.shape[0])
+        if n == 0:
+            return {}
+        if masks is None:
+            groups = [(torch.ones(n, dtype=torch.bool, device=p.device),
+                       int(p.shape[1]))]
+        else:
+            uniq, inv = torch.unique(masks.to(torch.uint8), dim=0,
+                                     return_inverse=True)
+            groups = [(inv == g, int(uniq[g].sum().item()))
+                      for g in range(int(uniq.shape[0]))]
+        c = mg = cn = mn = nv = 0.0
+        for sel, nvalid in groups:
+            q = p[sel].clamp_min(1e-12)
+            w = float(sel.sum().item()) / n
+            h_c = float((-(q * q.log()).sum(-1)).mean().item())
+            pm = q.mean(0)
+            h_m = float(-(pm * pm.log()).sum().item())
+            lnv = float(np.log(max(2, nvalid)))
+            c += w * h_c
+            mg += w * h_m
+            cn += w * h_c / lnv
+            mn += w * h_m / lnv
+            nv += w * nvalid
+        return {"cond_entropy": c, "marg_entropy": mg,
+                "mutual_info": mg - c,
+                "cond_entropy_norm": cn, "marg_entropy_norm": mn,
+                "n_valid_mean": nv}
+
+    def _policy_info_stats(self, obs, feats_t, knowledge, proprio_t,
+                           masks_t) -> Dict[str, Any]:
+        """Per-update policy readouts (measurement only, see train_step):
+        the rollout's I(S;A) and valid-action-normalised entropy, plus a
+        FIXED probe captured at the process's first update — up to 1024
+        rows chosen by stride (no RNG) — re-read every update:
+        probe_mutual_info, probe_cond_entropy_norm and probe_kl_from_first =
+        mean KL(pi_first || pi_now). Nothing here is persisted."""
+        lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t, masks_t)
+        out = self._info_from_probs(lp.exp(), masks_t)
+        n = int(lp.shape[0])
+        if self._probe is None and n > 0:
+            # a latent row is ~KB; a raw pixel row is 196 KB, so a policy
+            # that reads pixels keeps a smaller probe
+            cap = 1024 if (feats_t is not None and self.arch != "hybrid") else 128
+            k = max(1, n // cap)
+            idx = torch.arange(0, n, k, device=lp.device)[:cap]
+            self._probe = {
+                "obs": (obs[idx].detach().clone() if (feats_t is None or self.arch == "hybrid") else None),
+                "feats": (None if feats_t is None else feats_t[idx].detach().clone()),
+                "knowledge": (None if knowledge is None else knowledge[idx].detach().clone()),
+                "proprio": (None if proprio_t is None else proprio_t[idx].detach().clone()),
+                "masks": (None if masks_t is None else masks_t[idx].detach().clone()),
+                "logp0": lp[idx].detach().clone(),
+            }
+        pr = self._probe
+        if pr is not None:
+            try:
+                plp = self._rollout_logp(pr["obs"], pr["feats"], pr["knowledge"],
+                                         pr["proprio"], pr["masks"])
+                pi = self._info_from_probs(plp.exp(), pr["masks"])
+                p0 = pr["logp0"]
+                kl0 = float((p0.exp() * (p0 - plp)).sum(-1).mean().item())
+                out.update({"probe_mutual_info": pi.get("mutual_info"),
+                            "probe_cond_entropy_norm": pi.get("cond_entropy_norm"),
+                            "probe_kl_from_first": kl0,
+                            "probe_rows": int(p0.shape[0])})
+            except Exception as _e:
+                # a probe whose shapes no longer fit (e.g. a resize between
+                # updates in one process) is dropped, never fatal
+                logger.warning("policy probe dropped: %s", _e)
+                self._probe = None
+        return out
 
     def _final_epoch_stats(self, rows, vals, adv_np, ret_np,
                            n_samples: int, epochs: int):
@@ -1804,6 +2731,86 @@ class StandaloneActorCritic:
         except Exception as e:
             logger.warning("PPO stats reduction failed: %s", e)
         return out
+
+    def _ta_segment_advantages(self, rewards: np.ndarray, dones: np.ndarray, streams: np.ndarray, ages: np.ndarray):
+        """RES-015 IMP-49, TA-GRPO adapted (arXiv 2611.18397, miHoYo 2026): the actor's advantage with NO critic.
+
+        Each stream's rows are cut into SEGMENTS of `ta_segment` decisions of one life (a segment starts where the life-age bin
+        age // segment changes, or a new life begins). A segment's score R is SkyBot's own pay summed from its first decision over
+        `ta_horizon` decisions, stopping at the life's end (the game's own end-of-life flag; nothing else is read). A segment whose
+        horizon runs past the rollout's last row of its stream, with the life still going, is NOT scored (no fake score).
+
+        GROUP = segments that began at the same LIFE AGE (bin age // segment, the last bin `ta_bins - 1` holding every older one),
+        pooled over every stream of this rollout plus up to `ta_history` earlier scores of that bin. The paper's groups start from
+        the same game state, reached by restarting a scenario; a lifelong body cannot restart, so age since birth is the universal
+        stand-in, and its group mean is an age-indexed Monte Carlo baseline, not a same-state one (stated in RES-015 IMP-49).
+        A segment's advantage is (R - group mean) / group std, given to each of its rows (uniform temporal weights, mean one). A
+        group with fewer than `ta_min_group` members, or no spread, scores nothing. Returns (advantage per row, valid per row)."""
+        n = len(rewards)
+        adv = np.zeros(n, dtype=np.float64)
+        valid = np.zeros(n, dtype=bool)
+        L, H = self.ta_segment, self.ta_horizon
+        segs = []                                    # (rows, bin, score or None)
+        for s in np.unique(streams):
+            ix = np.flatnonzero(streams == s)
+            start = 0
+            while start < len(ix):
+                a0 = int(ages[ix[start]])
+                end = start + 1
+                while (end < len(ix) and int(ages[ix[end]]) == int(ages[ix[end - 1]]) + 1
+                       and int(ages[ix[end]]) // L == a0 // L):
+                    end += 1
+                score, k = 0.0, start
+                while k < len(ix) and k - start < H:
+                    score += float(rewards[ix[k]])
+                    if dones[ix[k]] > 0.5:
+                        break
+                    k += 1
+                # review 2026-11-21: scored only when the WHOLE horizon window lies inside this rollout, so a segment near the
+                # rollout's end is never scored just because it died (that censoring biased scores toward dying, the measure)
+                complete = start + H <= len(ix)
+                segs.append((ix[start:end], min(a0 // L, self.ta_bins - 1), score if complete else None))
+                start = end
+        by_bin: Dict[int, list] = {}
+        for _, b, sc in segs:
+            if sc is not None:
+                by_bin.setdefault(b, []).append(sc)
+        scored = flat = 0
+        gsum = 0.0
+        for rows, b, sc in segs:
+            if sc is None:
+                continue
+            pool = by_bin[b] + list(self._ta_hist.get(b, ()))
+            if len(pool) < self.ta_min_group:
+                continue
+            mu, sd = float(np.mean(pool)), float(np.std(pool))
+            gsum += len(pool)
+            if sd > 1e-8:
+                valid[rows] = True
+                adv[rows] = (sc - mu) / sd
+                scored += 1
+            else:
+                flat += 1                                # a group with no spread teaches nothing: not counted as working
+        if self.ta_history > 0:
+            import collections
+            for b, v in by_bin.items():
+                h = self._ta_hist.setdefault(b, collections.deque(maxlen=self.ta_history))
+                h.extend(v)
+        n_seg = len(segs)
+        self.last_ta = {"rows": float(n), "rows_valid_frac": float(valid.mean()) if n else 0.0, "segments": float(n_seg),
+                        "segments_scored": float(scored), "segments_flat": float(flat),
+                        "group_n_mean": gsum / max(1, scored + flat), "adv_raw_std": float(adv[valid].std()) if valid.any() else 0.0}
+        if self.ta_stats is not None:
+            st = self.ta_stats
+            st["updates"] += 1
+            st["rows"] += int(n)
+            st["rows_valid"] += int(valid.sum())
+            st["segments"] += n_seg
+            st["segments_scored"] += scored
+            st["segments_flat"] += flat
+            st["group_n_sum"] += gsum
+        logger.info("policy/ta_grpo: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(self.last_ta.items())))
+        return adv, valid
 
     def _compute_gae(
         self,
@@ -1898,7 +2905,18 @@ class StandaloneActorCritic:
         }
         if self.conditioner is not None:
             sd["conditioner"] = self.conditioner.state_dict()
-        if self.encoder is not None:
+        if self.arch == "hybrid":
+            # ASS-037 3.6: the policy's own conv + latent LayerNorm (one module, `encoder`); a skill copy is
+            # self-contained for the frame half and reads the LIVE latent for the other, as an rssm skill does.
+            # enc_dim = PERCEPTION width (conv + latent), the meaning the skill registry and option binding use.
+            sd["encoder"] = self.encoder.state_dict()
+            sd["arch"] = "hybrid"
+            sd["enc_dim"] = int(self.percept_dim)
+            sd["hybrid"] = {"conv_dim": int(self.encoder.conv_dim),
+                            "latent_dim": int(self.encoder.latent_dim),
+                            "latent": bool(self.encoder.use_latent),
+                            "latent_dropout": float(self.encoder.latent_dropout)}
+        elif self.encoder is not None:
             sd["encoder"] = self.encoder.state_dict()
             sd["arch"] = "conv"
             sd["enc_dim"] = int(self.enc_dim)
@@ -1955,6 +2973,7 @@ class StandaloneActorCritic:
             raise ValueError(
                 f"policy arch mismatch: stored={sd_arch} live={self.arch} "
                 f"— refusing before any partial copy")
+        self._check_hybrid_layout(state_dict, "policy load")
         self.actor.load_state_dict(state_dict["actor"])
         # ---- VALUE-SPACE MIGRATION (2026-09-01) --------------------------
         # A checkpoint with no `value_space` marker holds a critic trained on

@@ -7,7 +7,7 @@ displacement ~ 0), standing still (stationary_frac = 1, one cell), a teleport
 cell flooring incl. negatives, cross-segment steps_since_new_cell, the
 state_dict round trip, trace line schema and trace rotation (keep 3).
 The design claims (stuck vs exploring separate; no 50k latch) live in
-tests/_exploration_smoke.py.
+tests/curiosity/_exploration_smoke.py.
 
 Run: PYTHONPATH=. python tests/unit/test_exploration_unit.py
 """

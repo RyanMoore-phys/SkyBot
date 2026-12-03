@@ -1,0 +1,48 @@
+# systemd unit TEMPLATE: start the SkyBot supervisor at boot (WP-17, GOV-011).
+# BUILT, UNTESTED. NOTHING INSTALLS THIS: it is a file to review and, if the
+# owner wishes, to install by hand on the host (steps in
+# docs/operations/ops-005-operations.md, "Start at boot").
+#
+# Placeholders (fill by hand or with sed; no real host values live in this repo):
+#   @SKYBOT_USER@  the account that owns the install (see CLAUDE.local.md)
+#   @SKYBOT_ROOT@  the install directory (/workspace/devai on the host)
+#
+# DESIGN, with the escape paths (CLAUDE.md 4.1 - a guard needs a way out):
+#  * A DELIBERATE stop is never undone by a reboot. `touch runlogs/STOP` is the
+#    stop; the supervisor then exits 0 and systemd does not restart on exit 0.
+#    ConditionPathExists=! refuses the BOOT start while STOP is present, so a
+#    host someone stopped on purpose does not start training on its own.
+#    WHAT RE-OPENS IT: `rm runlogs/STOP` then `systemctl start skybot-supervisor`,
+#    or a normal `host -> launch` (which clears STOP).
+#  * No game enabled (no runlogs/games.enabled) -> the launcher refuses and the
+#    supervisor idles/retries as it already does; boot does not force a game.
+#  * Exit 3 = another supervisor holds the singleton lock: never restarted.
+#  * The supervisor keeps its own crash-loop latch (runlogs/CRASHLOOP); this
+#    unit only restarts the SUPERVISOR itself if it dies unexpectedly.
+#  * A shutdown or reboot stops the unit with SIGTERM to the whole cgroup (the
+#    agent included) after TimeoutStopSec; that is NOT a graceful STOP, so the
+#    final checkpoint is not written. The wall-clock checkpoint
+#    (loop.checkpoint_wall_minutes) bounds what a power loss or reboot loses.
+#    ExecStop deliberately does NOT touch runlogs/STOP: that would block the
+#    next boot start forever (a latch).
+[Unit]
+Description=SkyBot supervisor (keeps the trainer alive across crashes and reboots)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+ConditionPathExists=!@SKYBOT_ROOT@/runlogs/STOP
+
+[Service]
+Type=simple
+User=@SKYBOT_USER@
+WorkingDirectory=@SKYBOT_ROOT@
+Environment=SKYBOT_ROOT=@SKYBOT_ROOT@
+ExecStart=/bin/bash scripts/supervise_skybot.sh 4000000
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=3
+TimeoutStopSec=300
+StandardOutput=append:@SKYBOT_ROOT@/runlogs/supervisor.log
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

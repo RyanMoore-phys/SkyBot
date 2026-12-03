@@ -8,7 +8,7 @@
 # next launch rotated, a crashes.log line with no exit code, and a kernel log
 # nobody had copied off the box. The supervisor could not even say whether
 # the exit was clean -- it only ever saw "pid gone". The design is
-# docs/foundation/TELEMETRY_INVENTORY_OPS.md section 2.1.
+# docs/foundation/fnd-009-telemetry-inventory-operations.md section 2.1.
 #
 # Usage: incident_bundle.sh <class> <run-start-epoch>
 #   class: clean | abnormal_under_stop | crash   (decided by supervise_skybot.sh)
@@ -16,7 +16,7 @@
 # Exit code / signal / t_end come from runlogs/skybot_run.exit, written by the
 # exit wrapper in launch_skybot.sh. Missing -> null, never an error.
 #
-# CONTRACTS (tests/_incident_bundle_smoke.py)
+# CONTRACTS (tests/ops/_incident_bundle_smoke.py)
 #   * summary.json {"schema":"skybot.incident","v":1,"class","exit_code",
 #     "signal","t_start","t_end","run_id","git_rev","config_hash", ...}.
 #   * written to .partial-* and mv'd into place: a puller (node1's
