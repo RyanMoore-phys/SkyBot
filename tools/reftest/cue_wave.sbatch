@@ -35,10 +35,10 @@
 #   tree holding the switch (CODE=fp_20261201_code). Probe mode reads the run's own overlay, so the probe builds the same RSSM.
 #   sbatch --array=6-8 --mem=6000 --export=ALL,MODE=keep,FEED=replace,CODE=fp_20261201_code rw/cue_wave.sbatch
 # MODE=otprobe (ASS-042 section 7; owner 2026-12-03: "keep working on adjustments right now and do a and b"): no training;
-#   tools/reftest/cue_otprobe.py lets the kept brain of runs/cuek_<arm>_s<seed> PLAY (EPIS episodes, default 400) and
-#   probes where it keeps the cue on its own path, writing otprobe.json beside it. Needs a tree holding the tool
-#   (CODE=ot_20261203_code). FEED selects the fp arms as above.
-#   sbatch --array=6-8,12-14 --export=ALL,MODE=otprobe,CODE=ot_20261203_code rw/cue_wave.sbatch
+#   tools/reftest/cue_otprobe.py lets a scratch copy of the kept brain of runs/cuek_<arm>_s<seed> PLAY inside the real
+#   loop (DECS decisions over both streams, default 6144) and probes where it keeps the cue on its own path, writing
+#   otprobe.json beside it. Needs a tree holding version 3 of the tool (CODE=ot_20261203_code_v3). FEED as above.
+#   sbatch --array=6-8,12-14 --export=ALL,MODE=otprobe,CODE=ot_20261203_code_v3 rw/cue_wave.sbatch
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:-cue_20261201_code}   # cue_20261130_code + tools/reftest/cue_hprobe.py (evaluation only)
@@ -106,8 +106,11 @@ cd $W/code
 rc=0
 if [ $MODE = otprobe ]; then
   # the run's own overlay (cue_otprobe.py reads it); evaluation only, nothing trains
+  # version 3 (ASS-042 7.1): the brain plays inside the real loop, with the training run's own settings
   PYTHONPATH=$W/code:$W:$W/code/tools:$W/code/tools/reftest PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=1 PORT_STREAMS=2 \
-  PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY tools/reftest/cue_otprobe.py $out --episodes ${EPIS:-400} || rc=$?
+  PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=WARNING \
+  /usr/bin/time -v -o $out/otprobe_time.txt $PY tools/reftest/cue_otprobe.py $out --decisions ${DECS:-6144} || rc=$?
+  grep -E "Maximum resident" $out/otprobe_time.txt > $out/otprobe_peak_rss.txt || true
   rm -rf $W
   echo "rc=$rc"
   exit $rc

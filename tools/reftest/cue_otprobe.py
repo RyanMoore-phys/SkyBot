@@ -2,7 +2,7 @@
 """Where does a trained brain keep the T-maze cue on its OWN path? (ASS-042 section 7; owner 2026-12-03: "keep working on
 adjustments right now and do a and b"). Evaluation only: nothing here trains, and nothing in developmental_ai/ imports it.
 
-    python3 tools/reftest/cue_otprobe.py RUN_DIR [--episodes 400]
+    python3 tools/reftest/cue_otprobe.py RUN_DIR [--decisions 6144]
 
 Why: cue_hprobe.py walks a FIXED path (5 "up" moves) so that the actions carry no cue. On that walk, ASS-042's `add` seed 3
 holds no cue in h at the junction (0.545 against a floor of 0.553), yet it scores +0.71 with every episode reaching an end.
@@ -11,13 +11,15 @@ the cue frame (step 0) is on screen, the policy reads it, and a cue-dependent ac
 the brain play.
 
 The brain is copied (without its replay) and resumed by the same harness the run used (brain_portability.runnable/build, the
-run's own overlay), exactly as cue_hprobe.py does. Then, per episode, the trained policy acts as the live stepping body acts:
-
-    reset -> observe the cue frame with a zero action -> repeat: feats = ai._acting_latent(state);
-    a = ai.policy.select_action(frame, knowledge, feats=feats)  (a sample, as in training) -> step -> observe with a's one-hot
+run's own overlay), exactly as cue_hprobe.py does. Then it PLAYS INSIDE THE REAL LOOP (version 3, ASS-042 7.1): `ai.run(...)`,
+the call brain_portability.leg makes, for `--decisions` decisions over both streams. Dry probes 1 and 2 re-implemented the
+stepping body (option columns, the game's controller mask, the loop-assembled body sense) and still did not play the brain as
+trained (+0.09, then -0.01, against +0.71). Two hooks only read: the loop's `_acting_latent` (h, z, zp and the maze's position
+at every decision) and each maze's own `step` (the native action it received, and its own outcome). The brain keeps learning
+while it plays, as in the last tenth it is compared with; the kept brain itself is untouched (a scratch copy plays).
 
 At the FIRST arrival at the junction (5, 1), before the policy chooses there, it keeps h, z and (feed_probs on) zp, and the
-actions taken so far. Readings (the cue truth is the env's own `cue` attribute, never an input):
+native actions taken so far. Readings (the cue truth is the maze's own `cue` attribute, never an input):
     score, ends, correct          the brain's play: mean score, share reaching an end, share of ends that are right
     act_acc / act_floor           a linear probe of the cue from the action history before the junction (counts per action,
                                   prefix length, first action), against its shuffle floor (cue_hprobe.floor)
@@ -44,7 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cue_hprobe as HP  # noqa: E402
 
 JUNCTION = (5, 1)
-MAX_DECISIONS = 70        # the env truncates at 60 (cue_tmaze_env.MAX_STEPS); a margin, never reached
+NATIVE_ACTIONS = 5        # the maze's own actions (cue_tmaze_env: 0 no-op, 1 up, 2 down, 3 left, 4 right)
 MIN_JUNCTION = 100
 MIN_MATCHED = 20
 
@@ -53,86 +55,59 @@ def _row(t):
     return t[0].float().reshape(-1).cpu().numpy()
 
 
-def choose(ai, obs, st):
-    """One decision, made the way the live stepping body makes it (developmental_loop._collect_segment): the acting latent
-    first; then, when the brain has an option executor, `option_executor.act` (it opens and continues skills; the policy
-    head is wider than the primitive actions, 72 against 48 on this harness), else `policy.select_action`."""
-    lat = ai._acting_latent(st)
-    ai._act_latent = lat
-    kfn = getattr(ai, "_current_knowledge_feature", None)
-    kv = kfn() if callable(kfn) else None
-    frame = np.asarray(obs, dtype=np.float32)
-    ox = getattr(ai, "option_executor", None)
-    if ox is None:
-        a, _ = ai.policy.select_action(frame, knowledge=kv, feats=lat)
-        return int(a)
-    # act() walks every stream it was built for (num_envs, 2 on this harness): stream 0 is the probed one; the others get a
-    # copy of its frame and latent, and their decisions are discarded.
-    n = int(ox.num_envs)
-    import torch
-    lat_n = torch.cat([lat] * n, dim=0)
-    ai._act_latent = lat_n
-    preds = ai._predicates_batch(lat_n) if ox.gate_by_preconditions else None
-    comp = None
-    if ox.competence_floor > 0.0 and ai.broadcaster is not None and hasattr(ai.broadcaster, "competence"):
-        cv = ai.broadcaster.competence.predict_all()
-        names = getattr(ai.broadcaster, "slot_names", [])
-        comp = {f"ach_{i:02d}_{nm}"[:64]: float(cv[i]) for i, nm in enumerate(names) if i < len(cv)}
-        comp.update({i: float(cv[i]) for i in range(len(cv))})
-    acts = ox.act([frame] * n, kv, ai.policy, ai.total_timesteps, predicates_per_env=preds, competence=comp,
-                  proprio_per_env=None, feats_per_env=ai._feats_for_act(n))
-    return int(acts[0])
+def play_live(ai, decisions):
+    """The brain plays inside the REAL loop: `ai.run(...)`, the call brain_portability.leg makes, so every piece of loop
+    state (option columns, the game's controller mask, the 473-wide body sense, the world model's one-step body memory) is
+    the live one by construction (ASS-042 7.1: dry probes 1 and 2 re-implemented the stepping body and did not play the
+    brain as trained). Two hooks only READ:
+      * `_acting_latent` (called once per decision for all streams): each stream's h, z, zp at the decision, with the
+        maze's position and step; a stream whose maze shows t == 0 has started a new episode;
+      * each maze's own `step`: the NATIVE action it received (0..4) and, at the end, its own outcome.
+    The brain keeps learning while it plays (PPO between segments, the world model as configured), as in training."""
+    recs, cur, mazes = [], {}, {}
+    orig = ai._acting_latent
 
+    def maze_of(e):
+        if e not in mazes:
+            mz = HP.find_maze(ai._parallel_envs[e])
+            mazes[e] = mz
+            inner = mz.step
 
-def play(ai, episodes):
-    """The brain plays `episodes` episodes of the maze it was built on. Returns one record per episode."""
-    import torch
-    maze = HP.find_maze(ai.env)
-    wm = ai.world_model
-    n_act = int(ai.action_dim)
-    zero = torch.zeros(1, n_act, device=ai.device)
-    ox = getattr(ai, "option_executor", None)
-    if ox is not None:
-        # The live loop installs each game's controller mask into the executor when it builds its streams
-        # (developmental_loop._install_stream_masks), so decisions stay on the game's mapped slots. A probe that never runs a
-        # segment must install it itself. Dry run 2026-12-03 (job 421, add seed 3) without it: first actions spread over
-        # slots 0..46 of 48, play score +0.087 against the run's last tenth +0.707.
-        from developmental_ai.environments.universal import find_attr
-        m = find_attr(ai.env, "action_mask")
-        if m is None:
-            raise RuntimeError("the env exposes no controller action_mask: cannot act as the live loop acts")
-        ox.stream_masks = [np.asarray(m, dtype=bool)] * int(ox.num_envs)
-        play.mask_slots = int(np.asarray(m, dtype=bool).sum())
-    recs = []
-    with torch.no_grad():
-        for _ in range(episodes):
-            obs, info = ai.env.reset()
-            if ox is not None:
-                ox.clear_all(ai.total_timesteps)         # a new episode: no skill runs on from the last one
-            cue = 1 if maze.cue == "red" else 0
-            st = wm.rssm.initial_state(1, ai.device)
-            o = torch.from_numpy(np.asarray(obs, dtype=np.float32)[None]).to(ai.device)
-            st, _ = wm.rssm.observe_step(st, zero, wm.embed(o, ai._wm_proprio_batch([info], 1)))
-            acts, at_j, score, outcome, steps = [], None, 0.0, "open", 0
-            for t in range(MAX_DECISIONS):
-                if at_j is None and tuple(maze.agent) == JUNCTION:
-                    at_j = {"t": t, "prefix": list(acts), "h": _row(st["h"]), "z": _row(st["z"]),
-                            "zp": (_row(st["zp"]) if "zp" in st else None)}
-                a = choose(ai, obs, st)
-                acts.append(a)
-                obs, r, te, tr, info = ai.env.step(a)
-                steps = t + 1
-                if te or tr:
-                    # the maze's own record (evaluator truth, never an input): the adapter reports a timeout as
-                    # terminated, so te/tr and the shaped reward cannot tell a timeout from a wrong end
-                    outcome = maze.outcome if maze.outcome in ("right", "wrong") else "truncated"
-                    score = {"right": 1.0, "wrong": -1.0}.get(outcome, 0.0)
-                    break
-                onehot = torch.zeros(1, n_act, device=ai.device)
-                onehot[0, a] = 1.0
-                o = torch.from_numpy(np.asarray(obs, dtype=np.float32)[None]).to(ai.device)
-                st, _ = wm.rssm.observe_step(st, onehot, wm.embed(o, ai._wm_proprio_batch([info], 1)))
-            recs.append({"cue": cue, "acts": acts, "junction": at_j, "score": score, "outcome": outcome, "steps": steps})
+            def step(a, _e=e, _mz=mz, _inner=inner):
+                ep = cur.get(_e)
+                if ep is not None:
+                    ep["acts"].append(int(a))
+                out = _inner(a)
+                if (out[2] or out[3]) and ep is not None:
+                    ep["outcome"] = _mz.outcome if _mz.outcome in ("right", "wrong") else "truncated"
+                    ep["score"] = {"right": 1.0, "wrong": -1.0}.get(ep["outcome"], 0.0)
+                    ep["steps"] = int(_mz.t)
+                    recs.append(ep)
+                    cur[_e] = None
+                return out
+            mz.step = step
+        return mazes[e]
+
+    def hooked(rssm_state):
+        lat = orig(rssm_state)
+        n = int(rssm_state["h"].shape[0])
+        for e in range(min(n, len(getattr(ai, "_parallel_envs", None) or []))):
+            mz = maze_of(e)
+            ep = cur.get(e)
+            if int(mz.t) == 0 and (ep is None or ep["acts"]):
+                ep = cur[e] = {"cue": 1 if mz.cue == "red" else 0, "acts": [], "junction": None,
+                               "score": 0.0, "outcome": "open", "steps": 0, "stream": e}
+            if ep is not None and ep["junction"] is None and tuple(mz.agent) == JUNCTION:
+                ep["junction"] = {"t": int(mz.t), "prefix": list(ep["acts"]),
+                                  "h": rssm_state["h"][e].float().reshape(-1).cpu().numpy(),
+                                  "z": rssm_state["z"][e].float().reshape(-1).cpu().numpy(),
+                                  "zp": (rssm_state["zp"][e].float().reshape(-1).cpu().numpy()
+                                         if "zp" in rssm_state else None)}
+        return lat
+    ai._acting_latent = hooked
+    ai.run(total_timesteps=int(decisions), verbose=0, log_interval=10 ** 9)
+    play_live.mask_slots = [None if getattr(ai, "_stream_masks", None) is None or m is None else int(np.asarray(m).sum())
+                            for m in (getattr(ai, "_stream_masks", None) or [])]
     return recs
 
 
@@ -192,7 +167,7 @@ def analyse(recs, n_act):
     return out
 
 
-def probe(run_dir, episodes):
+def probe(run_dir, decisions):
     ov = json.load(open(os.path.join(run_dir, "overlay.json")))
     os.environ["PORT_OVERLAY"] = json.dumps(ov)
     seed = int(run_dir.rstrip("/").rsplit("_s", 1)[1])
@@ -206,14 +181,14 @@ def probe(run_dir, episodes):
         shutil.copytree(src, root, ignore=shutil.ignore_patterns("replay_buffer", "*.lock"))
         ai = BP.build(BP.runnable("ref_cue", root, seed=seed + 4343))
         resumed = list(getattr(ai, "_resumed_ok", None) or [])
-        recs = play(ai, episodes)
-        n_act = int(ai.action_dim)
+        recs = play_live(ai, decisions)
+        n_act = NATIVE_ACTIONS
         arch = str(getattr(ai.policy, "arch", ""))
         BP._close(ai)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    out = {"run": run_dir, "episodes": episodes, "restored": resumed, "policy_arch": arch, "n_act": n_act,
-           "mask_slots": getattr(play, "mask_slots", None), "readings": analyse(recs, n_act)}
+    out = {"run": run_dir, "decisions": decisions, "restored": resumed, "policy_arch": arch, "n_act": n_act,
+           "mask_slots": getattr(play_live, "mask_slots", None), "readings": analyse(recs, n_act)}
     # the resume record names the policy "policy" or "policy_full" (dry run 2026-12-03: ['world_model', ..., 'policy_full'])
     pol_ok = any(str(c) in ("policy", "policy_full") for c in resumed)
     out["instrument_ok"] = bool("world_model" in resumed and pol_ok   # lint: key-ok (this probe's own keys)
@@ -224,9 +199,9 @@ def probe(run_dir, episodes):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir")
-    ap.add_argument("--episodes", type=int, default=400)
+    ap.add_argument("--decisions", type=int, default=6144)
     a = ap.parse_args(argv)
-    res = probe(a.run_dir, a.episodes)
+    res = probe(a.run_dir, a.decisions)
     with open(os.path.join(a.run_dir, "otprobe.json"), "w") as f:
         json.dump(res, f, indent=1)
     r = res["readings"]

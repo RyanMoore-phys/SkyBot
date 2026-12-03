@@ -198,3 +198,23 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
     - the instrument check accepts `policy_full`;
     - each result records `mask_slots`.
   - Staged as tree `ot_20261203_code_v2` (only `cue_otprobe.py` differs from `ot_20261203_code`). Dry probe 2 repeats on the same copy before any full probe.
+- **Dry probe 2 (job 425, the same copy, 150 episodes, tree `_v2`): instrument checks PASS (`mask_slots` 6, the policy restored), but P-T0 FAILS. Recorded before the fix.**
+  - The play score was -0.007 against the run's last tenth of +0.707: ends were reached in 94 % of episodes but were right in only 49.6 %.
+  - **Cause:** the probe still did not act as the loop acts. The policy reads a 473-wide body sense, which the loop assembles every step:
+    - the env's own vector, which is neutral zeros on gym games;
+    - plus loop-side senses (optic flow and others) from per-step loop state (`_augment_proprio`, `_flow_now`).
+    - The world model also reads a one-step memory of the body sense (`_wm_proprio_prev`).
+    - The probe passed no body sense and kept none of that state. Re-implementing the stepping body piece by piece is the wrong design: each missing piece found so far (option columns, the controller mask, the body sense) changed the play.
+  - **Not read:** its other readings, including the cue-dependent first move it showed. On blue the first move was up in 97.5 % of episodes, on red a no-op in 37 %, and `act_acc` was 0.72 against a floor of 0.567. These are not readings of the brain as trained.
+  - **Design change (before any full probe):** version 3 lets the brain play inside the REAL loop.
+    - It calls `ai.run(...)`, the same call `brain_portability.leg` makes, and only reads through two hooks: one on the loop's `_acting_latent` records each stream's h, z and `zp` and the maze position at every decision; one on the maze's own `step` records the native action and the outcome.
+    - Every piece of loop state is then the real one, by construction.
+    - The cost: the brain keeps learning while it plays (PPO between segments, the world model every 32 decisions, as in training), exactly as it did in the last tenth it is compared with. Section 7's "nothing trains" no longer holds for this probe. The kept brain itself is untouched; the probe plays a scratch copy.
+    - The wave passes the training run's own settings (`PORT_TRAIN_ITERS=16`, `PORT_WM_EVERY=32`, `PORT_ASYNC_WM=0`).
+    - Episode actions are recorded as the maze's native actions (0 to 4), so `act_acc` reads the moves the maze received.
+  - **Version 3, local (Mac, CPU, untrained brains, 512 decisions):** runs in the loop.
+    - The loop installed the 6-slot mask on both streams itself, and episodes from both streams were recorded (8 and 10).
+    - `zp` is kept under `replace`.
+    - A random player reaches the junction a few times in 512 decisions, so the full probe plays 6,144 decisions (12 segments of 256 on 2 streams). Trained brains take 10 to 30 steps per episode, so that is several hundred episodes.
+  - **Tree `ot_20261203_code_v3`** = `_v2` + version 3 of the tool. `rw/cue_wave.sbatch` passes `DECS` and the training settings; the previous copy is kept as `rw/cue_wave.sbatch.20261203b`.
+  - **Dry probe 3** plays the same copy for 2,048 decisions, before any full probe. P-T0 is read against the run's last tenth as before.
