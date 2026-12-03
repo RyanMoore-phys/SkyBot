@@ -51,15 +51,18 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   each arm learns the hidden maze (+0.78 `replace`, +0.71 `add`), the first runs ever to (0 of 18 before). `replace` puts
   the cue in h in every brain (also untrained: by construction); `add` does not hold it to the junction. `add` seed 3
   scores with no cue in h on the fixed-walk probe: likely writes it into h through its own actions (untested).
-  **Own-path probe in flight** (owner 2026-12-03: "keep working on adjustments right now and do a and b"; ASS-042
-  section 7, predictions P-T0 to P-T3): `tools/reftest/cue_otprobe.py` lets each of the 12 kept brains PLAY and probes the
-  cue in its actions and its h at the junction; `rw/cue_wave.sbatch MODE=otprobe`, tree `ot_20261203_code_v2`. A probe
-  that acts outside the loop must install the game's controller mask (`_install_stream_masks`) and decide through the
-  option executor: dry probe 1 (job 421) acted unmasked and scored +0.09 against +0.71 (ASS-042 7.1).
-- **`defend_the_center` A/A floor in flight** (same instruction; ASS-038 section 4.6, predictions P-AA1 to P-AA3): `base`
-  twins at seeds 1001-1005 (job 422, `rw/dtc_aa_wave.sbatch`, tree `dl_20261129_code`, `main`, 2 at a time), scored by
-  `tools/reftest/dtc_aa_check.py` (its instrument check reproduces 4.5's five `base` values). Decision rule P-AA2: a length
-  floor over 10 decisions or a score floor over 1.0 means the next screen there needs a longer budget or more seeds.
+  **Own-path probe, read** (owner 2026-12-03: "keep working on adjustments right now and do a and b"; ASS-042 7.2):
+  `add` seed 3 (P-T0 +0.675 against +0.707) writes the cue into its own ACTIONS (blue: up at once; red: a wait or a wall
+  bump first) and h integrates them (actions and h both read it at 0.939; z and zp at the junction at chance): memory
+  through behaviour, which the fixed walk removed. `replace` seed 2 shows the same pattern but failed P-T0 (+0.55 against
+  +0.78), so P-T2 is not read. Any later memory test must stop actions from carrying the cue (owner's call). Tool
+  `tools/reftest/cue_otprobe.py` (version 3, tree `ot_20261203_code_v3`, `MODE=otprobe`, `--score`). **A probe that acts
+  must play inside the real loop** (`ai.run`, hooks that only read): two dry probes that re-implemented the stepping body
+  (option columns, the controller mask, the loop-assembled body sense) did not play the brain as trained (ASS-042 7.1).
+- **`defend_the_center` A/A floor, read** (same instruction; ASS-038 4.6, job 422): at 16,384 decisions and 5 seeds the
+  floor is 17.97 decisions in length and 1.67 in score, above the paid arm's own gap over `base` (+13, +1.6). P-AA2: the
+  next reward screen there needs a longer budget or more seeds (owner's call). `base` seeds 4 and 5 were noise (twins
+  0.85 and 1.65 against 2.88 and 2.06). Scorer `tools/reftest/dtc_aa_check.py`. Nothing in flight.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner

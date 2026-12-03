@@ -1,6 +1,6 @@
 # Does the cue reach h if the GRU is given the posterior's probabilities? The feed_probs screen
 
-> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain; section 7, the own-path probe of all 12 kept brains, pre-registered 2026-12-03 · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain; section 7, the own-path probe of all 12 kept brains (read 2026-12-03): P-T1 holds, `add` seed 3 writes the cue into its own actions and h integrates them; P-T0 fails for `replace` seed 2, so P-T2 is not read · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-12-01: "go ahead with the posterior-probabilities screen". This answers the recommendation in [ASS-041](ass-041-latent-memory-cue-tmaze.md) section 8.2.
 
@@ -223,3 +223,41 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
   - Its `instrument_ok` reads false only because 88 episodes reached the junction against the full probe's minimum of 100. That is the dry run's size, as designed.
   - Its other readings are a dry run's and not the result.
   - The full probe of all 12 brains followed (jobs 429, 430, 433, 434; 6,144 decisions each; 3 at a time on `main`).
+
+### 7.2 Result (read 2026-12-03; jobs 429, 430, 433, 434; scored by `cue_otprobe.py --score`)
+
+**Validity.**
+- All 12 probes ran. Six exited `rc=1` because their instrument check failed on junction arrivals (5 to 82 against the minimum of 100): `hid_lat` s2, s3, `hid_lat_aa` s1003, `add` s1, s2 and `replace` s1. These brains reach an end in 0 to 52 % of episodes. Their probe readings are not read; their play scores are (P-T3).
+- Both learners passed their instrument checks.
+- In the table, "act" and "h" are the cue probes from the action history and from h at the first arrival, each with its floor.
+
+| Brain | Training last tenth | Probe play | Ends right | Junction arrivals | act (floor) | h (floor) | z (floor) | zp (floor) |
+|---|---|---|---|---|---|---|---|---|
+| `add` s3 | +0.707 | +0.675 | 86 % | 230 | **0.939** (0.535) | **0.939** (0.552) | 0.535 (0.535) | 0.557 (0.579) |
+| `replace` s2 | +0.782 | +0.552 | 78 % | 212 | 0.892 (0.544) | 0.830 (0.544) | 0.462 (0.524) | 0.524 (0.553) |
+| `hid_lat` s1 (control) | +0.16 | +0.158 | 60 % | 163 | 0.656 (0.579) | 0.779 (0.546) | 0.540 (0.540) | - |
+| `hid_lat_aa` s1001 | +0.078 | -0.072 | 45 % | 122 | 0.549 (0.598) | 0.590 (0.560) | 0.549 (0.549) | - |
+| `hid_lat_aa` s1002 | +0.016 | +0.100 | 56 % | 146 | 0.445 (0.576) | 0.514 (0.599) | 0.527 (0.527) | - |
+| `replace` s3 | -0.068 | -0.008 | 49 % | 107 | 0.495 (0.600) | 0.570 (0.562) | 0.486 (0.536) | 0.589 (0.554) |
+
+**Predictions:**
+- **P-T0 holds for `add` seed 3** (+0.675 against +0.707).
+- **P-T0 fails for `replace` seed 2** (+0.552 against +0.782, a difference of 0.23 against the limit of 0.2), so **P-T2 is not read**, as the rule says.
+  - The brain keeps learning while it plays (section 7.1), which may account for part of the gap; that is not tested.
+  - Its readings are recorded as description only: actions 0.892 and h 0.830, both far above their floors, on the same pattern as `add` seed 3.
+- **P-T1 holds.** `add` seed 3 writes the cue into its own path, and its h carries it to the junction:
+  - **First moves:** on blue, up in 86 % of episodes. On red, a no-op (49 %) or a step down into the wall (50 %). Each is a move that costs a step and changes nothing on screen.
+  - **Path length:** red episodes reach the junction later (18.1 against 11.2 steps).
+  - **Probes:** the action history reads the cue at 0.939, and so does h at the first arrival. z and `zp` there read chance: the frame and the posterior hold no cue, and h holds it through the action history it integrated.
+  - **No matched test:** no action prefix is shared by both cues often enough (the most common, five ups, occurs on blue only: 28 against 0). The two cues take different paths by construction, so h's reading cannot be split from the actions'.
+- **P-T3 holds:** all 10 other brains play within 0.2 of their last tenth.
+
+**Reading.**
+- **How the first hidden-maze learner works.** It does not hold a one-frame cue in its latent. It reads the cue on the first frame (its own CNN sees it), turns it into an action that leaves the screen unchanged (a wait or a wall bump), and its h integrates that action. That is memory through behaviour: a self-made marker, like a person putting a finger on the page.
+- **This answers section 6.1's puzzle.** The fixed-walk probe (five ups on both cues) removed exactly the marker this brain relies on, so it read chance.
+- **The `replace` learner describes the same strategy,** although its h already held the cue on the fixed walk. It is not read, because P-T0 failed for it.
+- **One control brain does it weakly.** The control `hid_lat` seed 1 (+0.16) shows a weak form of the same pattern: h 0.779 against a floor of 0.546, actions 0.656 against 0.579.
+- **What this means for the program:**
+  - The world model's latent is not yet a memory of what was SEEN. The learners found a workaround that the latent can carry: what was DONE.
+  - A future memory test must stop actions from carrying the cue, for example with a delay in which every action is forced, or a cue shown away from the agent's control. Otherwise it measures this workaround. That design is the owner's call.
+  - Section 6.1's futility stop stands: the screen's rule is unchanged by this probe.
