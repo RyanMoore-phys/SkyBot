@@ -148,6 +148,9 @@ CONTRACT = [
     # 2026-10-17: the world model's latent must carry information.
     "tests/world_model/_posterior_collapse_smoke.py",
     "tests/world_model/_feed_probs_smoke.py",
+    # 2026-12-03 (ASS-042 section 7, ASS-038 section 4.6): the cue T-maze with both probes, and the A/A-floor scorer.
+    "tests/environments/_cue_tmaze_smoke.py",
+    "tests/audits/_dtc_aa_check_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
     # 2026-10-17: PPO warm start — features resume, action head fresh, explore.

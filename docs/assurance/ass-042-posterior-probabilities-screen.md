@@ -1,6 +1,6 @@
 # Does the cue reach h if the GRU is given the posterior's probabilities? The feed_probs screen
 
-> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain; section 7, the own-path probe of all 12 kept brains, pre-registered 2026-12-03 · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-12-01: "go ahead with the posterior-probabilities screen". This answers the recommendation in [ASS-041](ass-041-latent-memory-cue-tmaze.md) section 8.2.
 
@@ -138,3 +138,44 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
 - **`add`:** P-F1 not met. The side input is not reliably amplified.
 - Under the testing-economy rule, neither arm leans favourably (2 of 3 needed), so there are no seeds 4 and 5. Futility stop as a screen.
 - The two learning seeds are the most informative runs this program has, and they point at a measurement gap: h should be probed along the agent's OWN trajectories, not a fixed walk.
+
+## 7. Own-path probe: where do the learning brains keep the cue? (owner 2026-12-03: "keep working on adjustments right now and do a and b")
+
+**Question.** Section 6.1 left a puzzle: `add` seed 3 scores +0.707 although its h holds no cue on the fixed 5-up walk. Does a brain that learns the hidden maze write the cue into its own path (a cue-dependent action that h then integrates), or keep it in h some other way that the fixed walk cannot see?
+
+**What was built** (evaluation only; nothing trains, and nothing in `developmental_ai/` imports it):
+- **`tools/reftest/cue_otprobe.py`.** It resumes a kept brain exactly as `cue_hprobe.py` does (same harness, the run's own overlay, the replay dropped), then lets it PLAY 400 hidden-maze episodes. Each decision is made as the live stepping body makes it:
+  - `ai._acting_latent(state)`;
+  - then `option_executor.act(...)` when the brain has an option executor. On this harness the policy head has 72 outputs against 48 primitive actions, so calling `select_action` alone would act outside the game (found in the local pre-flight: action 69 against a width of 48);
+  - otherwise `policy.select_action`.
+- **At the first arrival at the junction** (5, 1), before the choice there, it keeps h, z and `zp` (when `feed_probs` is on) and the actions taken so far.
+- **Readings** (the cue truth is the maze's own `cue`; the outcome is the maze's own `outcome`, because the adapter reports a timeout as terminated):
+  - the brain's play: score, share of episodes reaching an end, share of ends that are right;
+  - `act_acc`: a linear probe of the cue from the action history before the junction (counts per action, prefix length, first action), against its label-shuffle floor;
+  - `h_acc`, `z_acc`, `zp_acc`: the same probe on the latent at the first arrival, each against its floor;
+  - `first_action`: P(first action | cue);
+  - `matched`: the h probe restricted to the most common action prefix, when both cues have at least 20 episodes on it. There the actions are identical, so only memory proper can carry the cue.
+- **Instrument checks:** the world model AND the policy were restored, and at least 100 episodes reached the junction.
+- **Contract H** in `tests/environments/_cue_tmaze_smoke.py` tests the analysis on planted play. The cue in the first move reads 1.00 from the actions while h reads chance; the falsifier (moves that ignore the cue) reads the actions at chance.
+- **Tree `ot_20261203_code`** = `fp_20261201_code` + the tool + the suite. No learning code differs, so the parent's positive control (job 402) stands; this is not a training wave.
+- **Wave:** `rw/cue_wave.sbatch` `MODE=otprobe` (the old copy is kept as `rw/cue_wave.sbatch.20261203`).
+
+**Brains (12, all kept):**
+- the control `hid_lat`, seeds 1-3, and its A/A twin `hid_lat_aa`, seeds 1001-1003;
+- `hid_lat_fpadd`, seeds 1-3;
+- `hid_lat_fpreplace`, seeds 1-3.
+
+**Order:**
+1. A dry probe on a COPY of `add` seed 3's run (`runs/cuekotdry_hid_lat_fpadd_s3`, 150 episodes). It must pass both instrument checks and P-T0.
+2. Then all 12, on `main`.
+
+**Predictions (written 2026-12-03, before any probe ran):**
+- **P-T0, instrument:** the probe plays each brain as it was trained. For the two learning brains, its play score is within 0.2 of the run's last tenth: `add` s3 +0.707, `replace` s2 +0.782. If not, nothing else is read.
+- **P-T1, the hypothesis for `add` seed 3:** the cue is in its actions before the junction (`act_acc` > `act_floor` + 0.10) AND in its h at the first arrival on its own path (`h_acc` > `h_floor` + 0.10).
+  - Falsifier: `act_acc` within 0.10 of its floor. The cue is then not written through behaviour, and the memory is elsewhere.
+- **P-T2, `replace` seed 2:** h holds the cue at the first arrival (`h_acc` > `h_floor` + 0.10; expected near 1.00, by construction, section 6.1). Its actions do NOT carry it (`act_acc` within 0.10 of its floor): it learns through memory, not through behaviour.
+- **P-T3, descriptive:** the 10 brains that did not learn play near their last tenth (within 0.2), and their ends are right about half the time.
+
+**How the reading is used:**
+- **If P-T1 holds,** the first hidden-maze learner solved it by writing the cue into its own path. That is memory through behaviour, which a fixed-walk probe cannot see, so the fixed walk under-reads what a brain carries.
+- **If P-T1 fails and P-T2 holds,** the two learners used different routes, and the next question is the policy's use of an h that already holds the cue (section 6.1, `replace`).

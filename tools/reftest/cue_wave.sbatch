@@ -34,6 +34,11 @@
 #   world_model.feed_probs to the arm's overlay and names the arm <arm>_fp<FEED> (e.g. runs/cuek_hid_lat_fpadd_s1). Needs a
 #   tree holding the switch (CODE=fp_20261201_code). Probe mode reads the run's own overlay, so the probe builds the same RSSM.
 #   sbatch --array=6-8 --mem=6000 --export=ALL,MODE=keep,FEED=replace,CODE=fp_20261201_code rw/cue_wave.sbatch
+# MODE=otprobe (ASS-042 section 7; owner 2026-12-03: "keep working on adjustments right now and do a and b"): no training;
+#   tools/reftest/cue_otprobe.py lets the kept brain of runs/cuek_<arm>_s<seed> PLAY (EPIS episodes, default 400) and
+#   probes where it keeps the cue on its own path, writing otprobe.json beside it. Needs a tree holding the tool
+#   (CODE=ot_20261203_code). FEED selects the fp arms as above.
+#   sbatch --array=6-8,12-14 --export=ALL,MODE=otprobe,CODE=ot_20261203_code rw/cue_wave.sbatch
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:-cue_20261201_code}   # cue_20261130_code + tools/reftest/cue_hprobe.py (evaluation only)
@@ -54,24 +59,25 @@ case $MODE in
   full)  SEGS=${SEGS:?set SEGS from the calibration}; P=cue;;
   keep)  SEGS=${SEGS:-64}; P=${PFX:-cuek};;     # PFX=cuekdry for the dry run (a few segments, then probed)
   probe) SEGS=0; P=${PFX:-cuek};;
-  *) echo "MODE must be calib, dry, full, keep or probe"; exit 2;;
+  otprobe) SEGS=0; P=${PFX:-cuek};;
+  *) echo "MODE must be calib, dry, full, keep, probe or otprobe"; exit 2;;
 esac
 if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/cueab_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +
-for f in tools/reftest/ref_gym_adapter.py tools/reftest/cue_tmaze_env.py $( [ $MODE = probe ] && echo tools/reftest/cue_hprobe.py ); do
+for f in tools/reftest/ref_gym_adapter.py tools/reftest/cue_tmaze_env.py $( [ $MODE = probe ] && echo tools/reftest/cue_hprobe.py ) $( [ $MODE = otprobe ] && echo tools/reftest/cue_otprobe.py ); do
   test -s $W/code/$f || { echo "cue: $CODE lacks $f"; exit 2; }
 done
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/cue_tmaze_env.py $B/ladder/probe.py $W/
 out=$B/runs/${P}_${ARM}_s${seed}
-if [ $MODE = probe ]; then
+if [ $MODE = probe ] || [ $MODE = otprobe ]; then
   test -d $out/tour/brain/logs/checkpoints || { echo "probe: $out has no kept brain"; exit 2; }
   mkdir -p $W/games
 else
   rm -rf $out; mkdir -p $W/games $out
 fi
-RETLOG="  return_log: $out/returns.jsonl"; [ $MODE = probe ] && RETLOG=""
+RETLOG="  return_log: $out/returns.jsonl"; { [ $MODE = probe ] || [ $MODE = otprobe ]; } && RETLOG=""
 cat > $W/games/ref_cue.yaml <<EOG
 game:
   name: ref_cue
@@ -98,6 +104,14 @@ OVL='{"diagnostic":{"enabled":true,"label":"cue_'$ARM'"},"policy":{"extrinsic_re
 echo "cue host $(hostname) code $CODE arm $ARM variant $VAR latent $LAT seed $seed mode $MODE segs $SEGS feed ${FEED:-off}"
 cd $W/code
 rc=0
+if [ $MODE = otprobe ]; then
+  # the run's own overlay (cue_otprobe.py reads it); evaluation only, nothing trains
+  PYTHONPATH=$W/code:$W:$W/code/tools:$W/code/tools/reftest PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=1 PORT_STREAMS=2 \
+  PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY tools/reftest/cue_otprobe.py $out --episodes ${EPIS:-400} || rc=$?
+  rm -rf $W
+  echo "rc=$rc"
+  exit $rc
+fi
 if [ $MODE = probe ]; then
   # the run's own overlay (cue_hprobe.py reads it); evaluation only, nothing trains
   UNT=--untrained; [ -n "$PROBE_VAR" ] && { UNT=""; test -s $out/hprobe.json && cp -p $out/hprobe.json $out/hprobe_hidden.keep; }

@@ -16,6 +16,9 @@ build it". Each contract names its falsifier.
   G  the h-probe's statistics (tools/reftest/cue_hprobe.py): one unit of 64 carrying the cue under noise reads >= 0.85
      cross-validated; the falsifier (no unit carries it) reads at chance, at or under its own label-shuffle floor; the
      maze is found two wrappers deep.
+  H  the own-path probe's analysis (tools/reftest/cue_otprobe.py; ASS-042 section 7, owner 2026-12-03): planted play where
+     the cue picks the first move reads the cue from the actions (>= 0.95) and NOT from an h that carries nothing (under its
+     floor + 0.05). Falsifier: moves that ignore the cue read at chance (< 0.62, under the floor + 0.05).
 
 Run:
     PYTHONPATH=.:tools/reftest python tests/environments/_cue_tmaze_smoke.py
@@ -162,6 +165,30 @@ def main():
           and isinstance(found, CT.CueTMazeEnv),
           f"probe: cue carried {acc_h:.3f}; falsifier (not carried) {acc_b:.3f} against its shuffle floor {fl_b:.3f}; "
           f"maze found through wrappers {isinstance(found, CT.CueTMazeEnv)}")
+
+    # H: the own-path probe's analysis (tools/reftest/cue_otprobe.py, ASS-042 section 7). Planted records: the cue picks the
+    # first move (red -> no-op then ups, blue -> ups at once), h carries nothing; then the falsifier, where the moves ignore
+    # the cue. The action probe must read the first and not the second; h must read chance in both.
+    import cue_otprobe as OT
+    g = np.random.default_rng(11)
+
+    def records(cue_in_actions):
+        out = []
+        for _ in range(400):
+            c = int(g.integers(0, 2))
+            first = [0] if (cue_in_actions and c == 1) or (not cue_in_actions and g.random() < 0.5) else []
+            prefix = first + [2] * 5
+            out.append({"cue": c, "acts": prefix + [4, 4, 4], "steps": len(prefix) + 3,
+                        "score": 1.0, "outcome": "right",
+                        "junction": {"t": len(prefix), "prefix": prefix, "h": g.normal(size=16), "z": g.normal(size=8),
+                                     "zp": None}})
+        return out
+    wr, bl = OT.analyse(records(True), 6), OT.analyse(records(False), 6)
+    check("H", wr["act_acc"] >= 0.95 and wr["first_action"]["red"].get("0") == 1.0 and wr["h_acc"] < wr["h_floor"] + 0.05
+          and bl["act_acc"] < bl["act_floor"] + 0.05 and bl["act_acc"] < 0.62 and wr["zp_acc"] is None
+          and wr["at_junction"] == 400 and wr["matched"]["n_red"] + wr["matched"]["n_blue"] > 0,
+          f"own-path analysis: cue in actions -> act {wr['act_acc']} (floor {wr['act_floor']}), h {wr['h_acc']} "
+          f"(floor {wr['h_floor']}); falsifier (actions blind) -> act {bl['act_acc']} (floor {bl['act_floor']})")
     print(f"[cue-tmaze] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 
