@@ -181,7 +181,10 @@ jobs:
           PYTHONPATH: .
           SUITE: ${{ github.event.inputs.suite || 'core' }}
         run: |
-          set -uo pipefail
+          # +e: Actions runs this step as `bash -e`, so with pipefail the first failing
+          # `python | tee` pipeline killed the step before RC was read: one failure hid
+          # every suite after it (2026-12-03). The loop below collects failures itself.
+          set +e -uo pipefail
           if [ "$SUITE" = "full" ]; then
             mapfile -t TESTS < <(find tests -name '_*_smoke.py' | sort)
           else
