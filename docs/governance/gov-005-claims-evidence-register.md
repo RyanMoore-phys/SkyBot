@@ -4,7 +4,7 @@
 
 ## 1. Purpose
 
-This register connects consequential claims about Developmental-AI to their
+This register connects consequential claims about SkyBot to their
 implementation, protocol, evidence, limits, and next decision gate. It is an
 index and status summary; the linked protocol and result record remain the
 authoritative source for methods and measurements.

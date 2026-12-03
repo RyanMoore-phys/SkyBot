@@ -1,4 +1,4 @@
-# Architecture — the Developmental-AI organism
+# Architecture — the SkyBot organism
 
 > **Document control:** [ARC-001](../README.md#architecture) · Architecture · **State:** Active reference · **Custodian:** Repository maintainer · Revision history: Git.
 

@@ -1,6 +1,6 @@
 import os,sys,time,yaml
-sys.path.insert(0,'/Users/USER/Desktop/Developmental-AI')
-root='/Users/USER/Desktop/Developmental-AI'; S=sys.argv[1]; os.chdir(S+'/entropy')
+sys.path.insert(0,str(__import__('pathlib').Path(__file__).resolve().parents[2]))
+root=str(__import__('pathlib').Path(__file__).resolve().parents[2]); S=sys.argv[1]; os.chdir(S+'/entropy')
 from developmental_ai.environments.vizdoom_env import ViZDoomEnvAdapter
 cfg=yaml.safe_load(open(root+'/configs/games/doom.yaml'))['game']
 for rt in (False,True):

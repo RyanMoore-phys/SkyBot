@@ -59,7 +59,7 @@ wrong" from "container is wrong", which otherwise present identically.
 
 ```bash
 git clone https://github.com/<your-org>/<your-repo>.git
-cd Developmental-AI/docker/runner
+cd SkyBot/docker/runner
 # THE NAME MUST BE `.env` — compose interpolates ${MAIN_SSH_KEY_HOST_PATH}
 # at parse time and only reads the shell or a file called exactly `.env`.
 cp runner.env.example .env && chmod 600 .env

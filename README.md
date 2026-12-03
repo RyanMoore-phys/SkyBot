@@ -4,7 +4,7 @@
 
 **A curiosity-driven neurosymbolic reinforcement-learning agent that learns Minecraft from scratch.**
 
-[![CI](https://github.com/RyanMoore-phys/Developmental-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/Developmental-AI/actions/workflows/ci.yml)
+[![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
@@ -147,8 +147,8 @@ The unit and contract test tiers need only Python and the packages in
 ## Quickstart
 
 ```bash
-git clone https://github.com/RyanMoore-phys/Developmental-AI.git
-cd Developmental-AI
+git clone https://github.com/RyanMoore-phys/SkyBot.git
+cd SkyBot
 python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 
 PYTHONPATH=. ./venv/bin/python tests/run_all.py unit       # ~3s
@@ -263,7 +263,7 @@ If this work is useful in your research, please cite the repository:
   author = {Moore, Ryan},
   title  = {Developmental AI — SkyBot: a curiosity-driven agent that learns Minecraft from scratch},
   year   = {2026},
-  url    = {https://github.com/RyanMoore-phys/Developmental-AI}
+  url    = {https://github.com/RyanMoore-phys/SkyBot}
 }
 ```
 

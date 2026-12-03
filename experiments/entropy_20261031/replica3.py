@@ -1,6 +1,6 @@
 """Offline diagnostic, not evidence. Corrected alignment: act[i] runs from frame i to frame i+1, so it can only cause the pay of frame i+1."""
 import json,sys,copy,numpy as np,torch,torch.nn as nn,torch.nn.functional as F,os
-sys.path.insert(0,'/Users/USER/Desktop/Developmental-AI')
+sys.path.insert(0,str(__import__('pathlib').Path(__file__).resolve().parents[2]))
 from developmental_ai.world_model.growth import build_from_arch
 S=sys.argv[1];torch.set_num_threads(6);torch.manual_seed(0)
 d=np.load(S+'/rssmfast/data.npz');ep,act=d['ep'],d['act'];B=np.load(S+'/entropy/bonus.npz');b,age=B['b'],B['age'];N=len(ep)

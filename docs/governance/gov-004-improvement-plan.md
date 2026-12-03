@@ -5,7 +5,7 @@
 **SkyBot: a general learning foundation based on geometry, physical structure, uncertain beliefs, and experimentation**
 
 Date: 2026-10-02  
-Audience: a solo developer extending the Developmental-AI repository  
+Audience: a solo developer extending the SkyBot repository  
 Status: proposed architecture and implementation roadmap; no implementation or training results are claimed
 
 ## 1. Purpose and scope
@@ -575,5 +575,5 @@ Repository starting references: [README](../../README.md), [incident and working
 ## Referenced by
 
 - [GOV-002](gov-002-next-objectives.md): Next Objectives — post-audit roadmap (July 2026)
-- [GOV-003](gov-003-audit-findings.md): Developmental-AI audit — raw findings (UNVERIFIED)
+- [GOV-003](gov-003-audit-findings.md): SkyBot audit — raw findings (UNVERIFIED)
 <!-- backlinks:end -->

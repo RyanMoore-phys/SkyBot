@@ -1,5 +1,5 @@
 #!/bin/bash
-# Provision a fresh a rented GPU host for Developmental-AI Minecraft training.
+# Provision a fresh a rented GPU host for SkyBot Minecraft training.
 # Idempotent-ish; logs stage markers to stdout (redirect to provision.log).
 # Takes ~40-60 min (MineRL pip install runs a full gradle build, then we
 # patch MouseHelper and rebuild).

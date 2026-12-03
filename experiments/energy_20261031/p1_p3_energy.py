@@ -2,7 +2,7 @@
 usage: p1_p3_energy.py SCRATCH THREADS"""
 import sys, json, copy, numpy as np, torch, torch.nn as nn, torch.nn.functional as F, importlib.util
 from scipy.stats import rankdata
-R = '/Users/USER/Desktop/Developmental-AI'; sys.path.insert(0, R)
+R = str(__import__('pathlib').Path(__file__).resolve().parents[2]); sys.path.insert(0, R)
 spec = importlib.util.spec_from_file_location('X', R + '/tools/rssm_size_experiment.py'); X = importlib.util.module_from_spec(spec); sys.modules['X'] = X; spec.loader.exec_module(X)
 S = sys.argv[1]; torch.set_num_threads(int(sys.argv[2])); O = S + '/energy'
 d = np.load(S + '/rssmfast/data.npz'); ep, act, obs = d['ep'], d['act'], d['obs']; role = np.load(O + '/role.npy'); f = torch.load(O + '/features.pt'); N = len(ep)

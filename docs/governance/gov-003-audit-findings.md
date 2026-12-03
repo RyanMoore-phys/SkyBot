@@ -1,4 +1,4 @@
-# Developmental-AI audit — raw findings (UNVERIFIED)
+# SkyBot audit — raw findings (UNVERIFIED)
 
 > **Document control:** [GOV-003](../README.md#governance) · Governance / audit record · **State:** Record · **Custodian:** Repository maintainer · Revision history: Git.
 

@@ -1,6 +1,6 @@
 import glob,gzip,json,os,re,sys
 import numpy as np
-sys.path.insert(0,'/Users/USER/Desktop/Developmental-AI')
+sys.path.insert(0,str(__import__('pathlib').Path(__file__).resolve().parents[2]))
 from tools import descriptive_counts as D
 S=sys.argv[1]
 runs=sorted(glob.glob(S+'/ab_data/ab00/*'))+sorted(glob.glob(S+'/ab_data/campaign/*/runs/*'))

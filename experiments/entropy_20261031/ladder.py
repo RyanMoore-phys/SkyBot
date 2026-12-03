@@ -1,6 +1,6 @@
 """Which lower criteria can fire, and how noisy are they? A/A runs ONLY (seeds 11-20, two identical arms), so nothing here selects on an A/B result."""
 import glob,json,os,re,sys,numpy as np
-sys.path.insert(0,'/Users/USER/Desktop/Developmental-AI')
+sys.path.insert(0,str(__import__('pathlib').Path(__file__).resolve().parents[2]))
 from tools import descriptive_counts as D
 S=sys.argv[1]; A=S+'/ab_data/ab00'
 STAMP=re.compile(r'^(\d\d):(\d\d):(\d\d) ');LINE=D.LINE

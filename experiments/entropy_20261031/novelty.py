@@ -1,7 +1,7 @@
 """Offline, local, not evidence for a decision: real novelty code, real frames, real trained encoder.
 How much of what PPO is paid depends on the action taken?"""
 import json,sys,numpy as np,torch
-sys.path.insert(0,'/Users/USER/Desktop/Developmental-AI')
+sys.path.insert(0,str(__import__('pathlib').Path(__file__).resolve().parents[2]))
 from developmental_ai.curiosity.episodic_novelty import EpisodicNovelty
 from developmental_ai.world_model.growth import build_from_arch
 S=sys.argv[1]; torch.set_num_threads(6)

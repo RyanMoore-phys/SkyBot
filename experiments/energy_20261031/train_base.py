@@ -1,7 +1,7 @@
 """Local pre-flight, not evidence. Trains a fresh tiny RSSM on the fit episodes (PLAN.md), then saves per-frame features.
 usage: train_base.py SCRATCH MINUTES"""
 import sys,time,json,numpy as np,torch,importlib.util,os
-R='/Users/USER/Desktop/Developmental-AI';sys.path.insert(0,R)
+R=str(__import__('pathlib').Path(__file__).resolve().parents[2]);sys.path.insert(0,R)
 spec=importlib.util.spec_from_file_location('X',R+'/tools/rssm_size_experiment.py');X=importlib.util.module_from_spec(spec);sys.modules['X']=X;spec.loader.exec_module(X)
 S,mins=sys.argv[1],float(sys.argv[2]);O=S+'/energy';os.makedirs(O,exist_ok=True);torch.set_num_threads(6);torch.manual_seed(0)
 d=np.load(S+'/rssmfast/data.npz');ep,dom=d['ep'],d['domain'];obs=d['obs'];act=d['act']
