@@ -218,3 +218,8 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
     - A random player reaches the junction a few times in 512 decisions, so the full probe plays 6,144 decisions (12 segments of 256 on 2 streams). Trained brains take 10 to 30 steps per episode, so that is several hundred episodes.
   - **Tree `ot_20261203_code_v3`** = `_v2` + version 3 of the tool. `rw/cue_wave.sbatch` passes `DECS` and the training settings; the previous copy is kept as `rw/cue_wave.sbatch.20261203b`.
   - **Dry probe 3** plays the same copy for 2,048 decisions, before any full probe. P-T0 is read against the run's last tenth as before.
+- **Dry probe 3 (job 428, version 3, tree `_v3`, 2,048 decisions): P-T0 PASSES.**
+  - The play score was +0.739 against the run's last tenth of +0.707. 87 % of ends were right, and the mask was installed on both streams. Peak 3.41 GB.
+  - Its `instrument_ok` reads false only because 88 episodes reached the junction against the full probe's minimum of 100. That is the dry run's size, as designed.
+  - Its other readings are a dry run's and not the result.
+  - The full probe of all 12 brains followed (jobs 429, 430, 433, 434; 6,144 decisions each; 3 at a time on `main`).

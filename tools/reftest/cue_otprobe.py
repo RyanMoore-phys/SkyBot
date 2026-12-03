@@ -196,7 +196,58 @@ def probe(run_dir, decisions):
     return out
 
 
+ARMS = (("hid_lat", (1, 2, 3)), ("hid_lat_aa", (1001, 1002, 1003)), ("hid_lat_fpadd", (1, 2, 3)),
+        ("hid_lat_fpreplace", (1, 2, 3)))
+LEARNERS = {("hid_lat_fpadd", 3): "P-T1", ("hid_lat_fpreplace", 2): "P-T2"}
+
+
+def score(root, prefix="cuek"):
+    """ASS-042 section 7's predictions over the 12 probes, each beside its own run's last tenth (cue_check.tenths)."""
+    import cue_check as CC
+    rows, verdict = [], {}
+    for arm, seeds in ARMS:
+        for s in seeds:
+            d = os.path.join(root, f"{prefix}_{arm}_s{s}")
+            p = os.path.join(d, "otprobe.json")
+            t = CC.tenths(CC.rows(d))
+            if not os.path.exists(p):
+                rows.append({"arm": arm, "seed": s, "missing": True})
+                continue
+            o = json.load(open(p))
+            r = o["readings"]
+            last = None if t is None else t["last"]
+            row = {"arm": arm, "seed": s, "instrument_ok": o["instrument_ok"], "train_last": last, "play": r["score"],
+                   "play_minus_train": None if last is None or r["score"] is None else round(r["score"] - last, 3),
+                   "ends": r["ends"], "correct": r["correct"], "at_junction": r["at_junction"],
+                   "act": (r["act_acc"], r["act_floor"]), "h": (r["h_acc"], r["h_floor"]), "z": (r["z_acc"], r["z_floor"]),
+                   "zp": (r["zp_acc"], r["zp_floor"]), "first_action": r["first_action"], "prefix_len": r["prefix_len"],
+                   "matched": r["matched"]}
+            rows.append(row)
+            key = LEARNERS.get((arm, s))
+            if key:
+                verdict[f"P-T0 {arm} s{s}"] = bool(o["instrument_ok"] and row["play_minus_train"] is not None
+                                                  and abs(row["play_minus_train"]) <= 0.2)
+                act_in = r["act_acc"] is not None and r["act_acc"] > r["act_floor"] + 0.10
+                h_in = r["h_acc"] is not None and r["h_acc"] > r["h_floor"] + 0.10
+                # section 7: "If not [P-T0], nothing else is read" for that brain
+                t0 = verdict[f"P-T0 {arm} s{s}"]
+                if key == "P-T1":
+                    verdict["P-T1 add s3: cue in actions AND in h"] = bool(act_in and h_in) if t0 else "not read (P-T0 failed)"
+                else:
+                    verdict["P-T2 replace s2: cue in h, NOT in actions"] = (bool(h_in and not act_in) if t0
+                                                                             else "not read (P-T0 failed)")
+    others = [x for x in rows if not x.get("missing") and (x["arm"], x["seed"]) not in LEARNERS]
+    verdict["P-T3 (descriptive) non-learners play within 0.2 of their last tenth"] = \
+        f"{sum(1 for x in others if x['play_minus_train'] is not None and abs(x['play_minus_train']) <= 0.2)} of {len(others)}"
+    print(json.dumps({"rows": rows, "predictions": verdict}, indent=1))
+    return 0
+
+
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv[:1] == ["--score"]:
+        return score(argv[1], argv[2] if len(argv) > 2 else "cuek")
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir")
     ap.add_argument("--decisions", type=int, default=6144)
