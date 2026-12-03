@@ -92,6 +92,17 @@ def play(ai, episodes):
     n_act = int(ai.action_dim)
     zero = torch.zeros(1, n_act, device=ai.device)
     ox = getattr(ai, "option_executor", None)
+    if ox is not None:
+        # The live loop installs each game's controller mask into the executor when it builds its streams
+        # (developmental_loop._install_stream_masks), so decisions stay on the game's mapped slots. A probe that never runs a
+        # segment must install it itself. Dry run 2026-12-03 (job 421, add seed 3) without it: first actions spread over
+        # slots 0..46 of 48, play score +0.087 against the run's last tenth +0.707.
+        from developmental_ai.environments.universal import find_attr
+        m = find_attr(ai.env, "action_mask")
+        if m is None:
+            raise RuntimeError("the env exposes no controller action_mask: cannot act as the live loop acts")
+        ox.stream_masks = [np.asarray(m, dtype=bool)] * int(ox.num_envs)
+        play.mask_slots = int(np.asarray(m, dtype=bool).sum())
     recs = []
     with torch.no_grad():
         for _ in range(episodes):
@@ -202,8 +213,10 @@ def probe(run_dir, episodes):
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     out = {"run": run_dir, "episodes": episodes, "restored": resumed, "policy_arch": arch, "n_act": n_act,
-           "readings": analyse(recs, n_act)}
-    out["instrument_ok"] = bool("world_model" in resumed and "policy" in resumed   # lint: key-ok (this probe's own keys)
+           "mask_slots": getattr(play, "mask_slots", None), "readings": analyse(recs, n_act)}
+    # the resume record names the policy "policy" or "policy_full" (dry run 2026-12-03: ['world_model', ..., 'policy_full'])
+    pol_ok = any(str(c) in ("policy", "policy_full") for c in resumed)
+    out["instrument_ok"] = bool("world_model" in resumed and pol_ok   # lint: key-ok (this probe's own keys)
                                 and out["readings"]["at_junction"] >= MIN_JUNCTION)
     return out
 

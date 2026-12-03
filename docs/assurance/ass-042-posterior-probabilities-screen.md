@@ -179,3 +179,22 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
 **How the reading is used:**
 - **If P-T1 holds,** the first hidden-maze learner solved it by writing the cue into its own path. That is memory through behaviour, which a fixed-walk probe cannot see, so the fixed walk under-reads what a brain carries.
 - **If P-T1 fails and P-T2 holds,** the two learners used different routes, and the next question is the policy's use of an h that already holds the cue (section 6.1, `replace`).
+
+### 7.1 Pre-flight record
+
+- **Local (Mac, CPU, untrained brains through the same harness).**
+  - First run: `select_action` returned action 69 against an action width of 48, because the policy head includes option columns. The probe now decides through the option executor, as the loop does.
+  - Second run: a timeout was counted as a wrong end, because the adapter reports it as terminated. The outcome is now read from the maze's own record.
+  - After both fixes: an untrained brain reaches an end in 20 % of episodes, as contract E expects of a random player.
+- **Pre-flight on `main`** (`scripts/preflight_main.sh`, tree `/workspace/experiments/ot_preflight_tree_v1`): `_cue_tmaze_smoke` (A to H), `_feed_probs_smoke` and `_dtc_aa_check_smoke`, 3 of 3 pass.
+- **Dry probe 1 (job 421, the copy of `add` seed 3, 150 episodes): FAILED. Recorded before the fix.**
+  - **Instrument check:** it read `restored` for `"policy"`, but the resume record names it `"policy_full"`. That was a defect of the check; the policy was restored.
+  - **P-T0 fails, and the cause is the probe, not the brain.**
+    - The play score was +0.087 against the run's last tenth of +0.707, and the first actions spread over slots 0 to 46 of 48.
+    - The live loop installs each game's controller mask into the option executor when it builds its streams (`_install_stream_masks`), so training decisions stay on the game's 6 mapped slots. The probe never builds streams, so it acted unmasked: most moves became no-ops at the adapter, and the play was not the brain's.
+    - Its other readings are not read.
+  - **Fix:**
+    - the probe installs the env's own `action_mask` into the executor before playing, and refuses to run without one;
+    - the instrument check accepts `policy_full`;
+    - each result records `mask_slots`.
+  - Staged as tree `ot_20261203_code_v2` (only `cue_otprobe.py` differs from `ot_20261203_code`). Dry probe 2 repeats on the same copy before any full probe.

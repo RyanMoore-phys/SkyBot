@@ -173,14 +173,14 @@ line has been recently revalidated.
 
 | ID | Canonical document | State | Scope |
 |---|---|---|---|
-| SEC-001 | [Security policy and threat model](security/sec-001-security-policy.md) | Active reference | Repository security boundaries, handling, and vulnerability reporting. |
+| SEC-001 | [Security policy and threat model](security/sec-001-security-policy.md) | Active reference | Repository security boundaries, handling, and vulnerability reporting; reviewed 2026-12-03 for the public repository. |
 | SEC-002 | [Cluster and AIOps threat model](security/sec-002-cluster-and-aiops-threat-model.md) | Proposed | Trust boundaries, identities, permissions, disclosure controls and incident response. |
 
 ### Operations
 
 | ID | Canonical document | State | Scope |
 |---|---|---|---|
-| OPS-001 | [CI setup](operations/ops-001-ci-setup.md) | Active reference | Self-hosted CI setup and security assumptions. |
+| OPS-001 | [CI setup](operations/ops-001-ci-setup.md) | Active reference | Self-hosted CI setup and security assumptions; the repository public again since 2026-12-03, and the CI repair of that day (dated notes). |
 | OPS-002 | [Game server](operations/ops-002-game-server.md) | Active reference | External Minecraft server setup and connectivity. |
 | OPS-003 | [MineRL build](operations/ops-003-minerl-build.md) | Active reference | MineRL provisioning and build failure diagnosis. |
 | OPS-004 | [Monitoring](operations/ops-004-monitoring.md) | Active reference | Metrics stacks, dashboards, and extension. |
@@ -234,11 +234,11 @@ line has been recently revalidated.
 | ASS-035 | [Protocol and predictions for the lifelong-learning fixes](assurance/ass-035-lifelong-fixes-protocol.md) | Protocol; written before any stage ran | The lifelong wave (7 arms, 4 measures, revisits) and the emotion wave (pain and fear against measured, 10 seeds), the dry run, predictions P-F1 to P-F6. |
 | ASS-036 | [Protocol and predictions for the fast learner](assurance/ass-036-fast-learner-protocol.md) | Protocol; written before any wave ran | Contracts A to I, the truth-world wave (avoidance, one-shot signature, approach, revisit, superstition, cost), predictions P-FL-1 to P-FL-6. |
 | ASS-037 | [Cold audit of the default path, and the reference test](assurance/ass-037-default-path-audit-and-reference-test.md) | Audit read; reference test running | Findings AU-01 to AU-12 on the switches-off path; Stable-Baselines3 PPO against SkyBot on standard ViZDoom scenarios. |
-| ASS-038 | [Reward repair: quick A/B protocol](assurance/ass-038-reward-repair-quick-ab-protocol.md) | Protocol; built, untested; suites first on the cluster | RF-0 and three reward terms (E3B novelty, emotion as pay, progress in control) behind default-off switches; an 8-arm, 5-seed conv-policy A/B on two ViZDoom scenarios with predictions P-RW-1 to P-RW-8. |
+| ASS-038 | [Reward repair: quick A/B protocol](assurance/ass-038-reward-repair-quick-ab-protocol.md) | Protocol and results: quick A/B read 2026-11-29; `defend_the_center` screen read 2026-11-30 (no reward variant beats the default; emotion pay worse); section 4.6 (the map's A/A floor) pre-registered 2026-12-03 | RF-0 and three reward terms (E3B novelty, emotion as pay, progress in control) behind default-off switches; an 8-arm, 5-seed conv-policy A/B on two ViZDoom scenarios with predictions P-RW-1 to P-RW-8. |
 | ASS-039 | [Progress and error review, November 2026](assurance/ass-039-progress-and-error-review-2026-11.md) | Record; read-only review, not independent | Whether SkyBot progressed toward its end goal from late October to 29 November 2026; a catalogue of the month's defects by kind and cost; six ranked causes (above all, no positive control until 26 November); signs of promise; proposals R-1 to R-6, not built. Written for readers outside the project. |
 | ASS-040 | [Learned replay mix (IMP-50, smallest version): build, pre-flight and screen](assurance/ass-040-learned-replay-mix-screen.md) | Protocol and result, 2026-11-30; no claim for the learned mix (the shuffled falsifier matches it); futility stop | GOV-033 IMP-50 in its smallest form: a bandit picks MEM-1's new-data share per world-model block from held-out gain; screened on the MEM-1 harness (CliffWalking) against the control, an A/A twin and MEM-1 at 50 %; predictions P-IM-0 to P-IM-4; the cold review's findings and the pre-flights. |
 | ASS-041 | [Does the world model's latent give the policy memory? The cue T-maze screen](assurance/ass-041-latent-memory-cue-tmaze.md) | Protocol and result, 2026-12-01; the latent gives no usable memory at 4,096 decisions (P-M3 not met) | A new minimal memory task (a cue seen once, a choice after a delay) run through the positive control's harness; `hybrid` with and without the latent, cue visible or hidden, an A/A twin; budget set by a calibration run; predictions P-M0 to P-M4. |
-| ASS-042 | [Does the cue reach h if the GRU is given the posterior's probabilities? The feed_probs screen](assurance/ass-042-posterior-probabilities-screen.md) | Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze); `replace` puts the cue in h | `world_model.feed_probs` (off \| add \| replace, default off): the GRU gets the categorical probabilities as well as, or instead of, the sample; screened on the hidden-cue T-maze against the ASS-041 section 8 wave, with h-probes; predictions P-F0 to P-F3. |
+| ASS-042 | [Does the cue reach h if the GRU is given the posterior's probabilities? The feed_probs screen](assurance/ass-042-posterior-probabilities-screen.md) | Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze); `replace` puts the cue in h; section 7 (own-path probe of the 12 kept brains) pre-registered 2026-12-03 | `world_model.feed_probs` (off \| add \| replace, default off): the GRU gets the categorical probabilities as well as, or instead of, the sample; screened on the hidden-cue T-maze against the ASS-041 section 8 wave, with h-probes; predictions P-F0 to P-F3. |
 
 ### Research
 

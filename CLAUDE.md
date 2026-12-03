@@ -50,8 +50,16 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   `replace`), tree `fp_20261201_code`. **Read: P-F3 not met in either arm, futility stop as a screen**, but 1 of 3 seeds in
   each arm learns the hidden maze (+0.78 `replace`, +0.71 `add`), the first runs ever to (0 of 18 before). `replace` puts
   the cue in h in every brain (also untrained: by construction); `add` does not hold it to the junction. `add` seed 3
-  scores with no cue in h on the fixed-walk probe: likely writes it into h through its own actions (untested). Next, if
-  any: probe h along the agent's OWN trajectories (owner's call). Nothing in flight.
+  scores with no cue in h on the fixed-walk probe: likely writes it into h through its own actions (untested).
+  **Own-path probe in flight** (owner 2026-12-03: "keep working on adjustments right now and do a and b"; ASS-042
+  section 7, predictions P-T0 to P-T3): `tools/reftest/cue_otprobe.py` lets each of the 12 kept brains PLAY and probes the
+  cue in its actions and its h at the junction; `rw/cue_wave.sbatch MODE=otprobe`, tree `ot_20261203_code_v2`. A probe
+  that acts outside the loop must install the game's controller mask (`_install_stream_masks`) and decide through the
+  option executor: dry probe 1 (job 421) acted unmasked and scored +0.09 against +0.71 (ASS-042 7.1).
+- **`defend_the_center` A/A floor in flight** (same instruction; ASS-038 section 4.6, predictions P-AA1 to P-AA3): `base`
+  twins at seeds 1001-1005 (job 422, `rw/dtc_aa_wave.sbatch`, tree `dl_20261129_code`, `main`, 2 at a time), scored by
+  `tools/reftest/dtc_aa_check.py` (its instrument check reproduces 4.5's five `base` values). Decision rule P-AA2: a length
+  floor over 10 decisions or a score floor over 1.0 means the next screen there needs a longer budget or more seeds.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
@@ -72,7 +80,15 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   plans and reports); the GOV-030 phases continue only on the working learner (R-4).
 - **Campaign on `main`:** held after FL-3a (`stop-after`). Active driver: `driver_slurm_20261123/tools/campaign.py`
   (revision 41). CPU waves run on Slurm; GPU and real-time Doom stay in `main`'s campaign. Status: skill `campaign-status`.
-- **Version control:** branch `Adjustments`, catch-up commit `6ac672e` (2026-11-30) holds everything to that date.
+  On 2026-12-03 the board's Start button (pressed by mistake; it starts the campaign, not Slurm) ran FL-3a's report,
+  FL-3b's suites and FL-3b's dry run, which failed its own check (no event records written) and blocked 14 FL-3b stages;
+  the driver then stopped with nothing runnable (ASS-013 section 43). Leave them blocked: FL-3b predates the working
+  learner. The board shows campaign stages only; reference-test waves submitted straight to Slurm do not appear on it.
+- **Version control:** branch `Adjustments`. The repository is PUBLIC as `RyanMoore-phys/SkyBot` (owner, 2026-12-03).
+  Its history was rewritten that day (owner-approved one-off force-push of all four branches: noreply emails, no LAN or
+  tailnet addresses, no home paths), so every commit ID before 2026-12-03 changed: the catch-up commit `6ac672e` is now
+  `a069ae0`; OPS-001's dated note maps the other IDs the docs cite. Fork pull-request workflows need the owner's approval;
+  only GitHub-owned actions are allowed (use the CLI, not a third-party action). CI is green from `d9128fa`.
 
 ## 2. Standing rules (owner)
 

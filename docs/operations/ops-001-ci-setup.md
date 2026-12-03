@@ -46,6 +46,35 @@ ever goes public, deregister the runner first.
 
 **Dated note, 2026-10-28.** The repository is currently public (owner), which breaks this precondition on paper. Mitigations in place today: the `ci` workflow runs on GitHub-hosted runners (`ubuntu-latest`) and is the only workflow that triggers on `pull_request`; every workflow that runs on the self-hosted runner (`deploy`, `host`, `doom`, `minecraft`) is `workflow_dispatch` only, which needs write access to the repository. Automatic deploy after `ci` was turned off on the same date. Still required while public: in the repository's Actions settings, set fork pull-request workflows to require approval for all outside collaborators, never add a `pull_request`, `pull_request_target` or `workflow_run` trigger to a job that uses `runs-on: self-hosted`, and keep secrets and host values out of logs (Actions logs are public). Making the repository private removes this class of risk and is the simpler fix; the owner's decision is recorded here when taken.
 
+**Dated note, 2026-12-03: the owner's decision is to keep the repository PUBLIC, renamed `RyanMoore-phys/SkyBot`, with the self-hosted runner kept.** Before it was made public again, the following was done and checked (the owner asked: "Could we make this repo public again? Is anything exposed…"):
+- **History rewritten** (`git filter-repo`, all four branches, force-pushed with the owner's consent):
+  - commit author and committer emails now use the owner's GitHub noreply address (a personal email address was on 69 commits);
+  - an old LAN address and two tailnet addresses became documentation addresses (`192.0.2.x`);
+  - home-folder paths became `/Users/USER`.
+  - Every commit ID changed. The four old IDs cited in the docs map to new ones: `6ac672e` -> `a069ae0`, `f4164b4` -> `ae9c245`, `5a6484d` -> `8d658a7`, `11277c6` -> `cbc8f35`.
+  - A rescan of a fresh anonymous clone found no key, token, login, LAN or tailnet address, or personal email.
+- **Actions logs:** all 440 runs were scanned. 174 printed a LAN address or the host login (deploy, host, pod, pipeline and game workflows, all 2026-10-17 or earlier); those runs were deleted. Runs since then print the masked target.
+- **Settings checked through the API:**
+  - no repository secrets, variables, webhooks, issues, pull requests, releases or forks;
+  - one collaborator (the owner);
+  - default workflow permission `read`;
+  - allowed actions: GitHub-owned only;
+  - fork pull-request workflows require approval for all outside contributors (`approval_policy: all_external_contributors`; the setting exists only on a public repository).
+  - The deploy key `skybot-deploy` has write access; its private half must stay on the owner's machines.
+- **Self-hosted jobs:**
+  - `deploy`, `host`, `doom` and `minecraft` start by `workflow_dispatch` only;
+  - `campaign-driver` and `deploy` check that a `workflow_run` came from this repository;
+  - `cluster.yml`'s `submit` job needs a dispatch on the default branch, an environment and a trusted-repository variable.
+- **Still open:** GitHub keeps the pre-rewrite commits reachable by their old IDs until GitHub Support runs garbage collection (`eb58e65.patch`, the old `main` tip, still showed the old email on 2026-12-03). The owner was told how to request it.
+
+**Dated note, 2026-12-03: CI repaired (red since about 2026-12-01).** Six faults, each fixed on `Adjustments` and green from `d9128fa`:
+1. `smoke` failed installing `libopenal1` (the runner image's apt index was stale; superseded packages 404): `apt-get update` first.
+2. `documentation` failed on a link from RES-001 to `runlogs/learning.jsonl`, which exists only on hosts (it passed locally because `runlogs/` exists there): the link is now plain text.
+3. `cluster-infrastructure` failed at startup: `docker/login-action` and `docker/build-push-action` are not GitHub-owned, so the allowed-actions policy refused the whole workflow. The publish job now uses the `docker` CLI (same image, provenance and SBOM).
+4. The smoke step ran under `bash -e` with `pipefail`, so the first failing suite ended the step and hid every later one: `set +e`; the loop collects failures itself.
+5. `_throughput_wave_smoke` contract A3 counted `.tolist()` between `select_action` and `compute_last_value`, a window that had grown to include `_select_exploring` (3 against 2). It now reads `select_action`'s own body; a planted third call still fails it.
+6. `_incident_bundle_smoke` contract F (about 1 run in 5) exposed a real race in `scripts/launch_skybot.sh`. A manual launch removed `runlogs/CRASHLOOP` before the new agent's pid file existed, so a polling supervisor could launch a second agent. The latch is now removed after the pid file is written. With a 3-second gap forced on manual launches, the old order failed F and the new one passed. A refused manual launch now leaves the latch in place.
+
 ---
 
 ## 1. Install the runner
