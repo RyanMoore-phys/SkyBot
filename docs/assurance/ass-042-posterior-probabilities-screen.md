@@ -261,3 +261,25 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
   - The world model's latent is not yet a memory of what was SEEN. The learners found a workaround that the latent can carry: what was DONE.
   - A future memory test must stop actions from carrying the cue, for example with a delay in which every action is forced, or a cue shown away from the agent's control. Otherwise it measures this workaround. That design is the owner's call.
   - Section 6.1's futility stop stands: the screen's rule is unchanged by this probe.
+
+### 7.3 What this means in plain terms, and the next actions (owner 2026-12-04: "can you please record these results in the docs as well as the actions to take next")
+
+**In plain terms.**
+- **The task:** the maze shows a red or blue strip on the first frame only. The agent then walks up a corridor of identical frames to a junction, where red means left and blue means right.
+- **What was hoped:** the world model's running memory (h) would store the colour.
+- **What the learners did instead:** they make a marker with their own body. On red they waste the first move (a wait or a bump into the wall), on blue they go up at once, and h remembers the move, not the colour. It is like holding up two fingers to remember the digit 2.
+- **Why the earlier probe missed it:** the fixed-walk probe forced the same moves on both colours, which deleted the marker, so it read nothing.
+- **Is anything broken? No.**
+  - **The learner learns.** The trick is genuine, learned behaviour; nothing scripted it.
+  - **The world model still does not keep a briefly seen cue on its own.** That is the same finding as ASS-041 8.2, not a new failure. The agent works around it.
+  - **The two failed dry probes (section 7.1) were defects of the probe tool,** caught by P-T0 before anything was read. They are not defects of SkyBot.
+
+**Next actions, in order (proposed; each is the owner's call):**
+1. **M-1, a memory test the workaround cannot pass.**
+   - Add a variant of the cue T-maze, behind its own variant name (the `hidden` and `visible` variants are untouched): during the delay the maze IGNORES the agent's moves and walks it up the corridor itself, and the agent chooses only at the junction. Then no action before the junction can depend on the cue, so only a remembered cue can score.
+   - Contracts: a remembering oracle scores +1; a current-frame agent scores about 0; the junction frames are identical for both colours; the agent's moves during the delay change nothing.
+   - Pre-register, dry run, then a 3-seed screen: `hid_lat` (`feed_probs` off) against `hid_lat_fpreplace`, with the A/A twin.
+   - `replace` already puts the cue in h on a fixed walk (section 6.1), so this is the decisive question: can the policy USE an h that holds the cue when the body cannot carry it?
+2. **M-2, only if M-1's `replace` arm fails although h holds the cue:** the next work is policy-side (how the policy reads h), not the world model.
+3. **M-3, only if M-1's `replace` arm learns:** the world model's objective (ASS-041 8.2: small, unpredictable cues) is the route to a memory of what was SEEN, and `feed_probs: replace` is its first candidate for the claim rule (five seeds).
+- **Not proposed:** more work on `replace` seed 2's probe (it failed P-T0 by 0.03 beyond the limit), or on the `add` arm (it does not hold the cue in h).

@@ -63,6 +63,16 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   floor is 17.97 decisions in length and 1.67 in score, above the paid arm's own gap over `base` (+13, +1.6). P-AA2: the
   next reward screen there needs a longer budget or more seeds (owner's call). `base` seeds 4 and 5 were noise (twins
   0.85 and 1.65 against 2.88 and 2.06). Scorer `tools/reftest/dtc_aa_check.py`. Nothing in flight.
+- **Next actions, proposed, each the owner's call** (recorded 2026-12-04: ASS-042 7.3, ASS-038 4.7):
+  - **M-1:** a forced-walk variant of the cue T-maze (the maze walks the agent up the corridor; it chooses only at the
+    junction), so no action can carry the cue. Then a screen of `hid_lat` against `hid_lat_fpreplace` with its A/A twin.
+    That decides whether the policy can USE an h that holds the cue. M-2 (policy side) or M-3 (world-model objective)
+    follows from its answer.
+  - **D-1:** `paid` and `base` at 32,768 decisions, 3 seeds each, before any further reward screen on
+    `defend_the_center`. At 16,384 decisions and 5 seeds, a paid-sized effect passes the claim rule only 6 % (length) to
+    17 % (score) of the time.
+  - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
+    pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
   present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
