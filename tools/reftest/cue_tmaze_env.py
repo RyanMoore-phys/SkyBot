@@ -32,7 +32,7 @@ OPEN = {(5, y) for y in range(2, 7)} | {(x, 1) for x in range(2, 9)}
 COLOR = {"bg": (20, 20, 30), "wall": (110, 110, 110), "agent": (240, 240, 240), "goal": (230, 210, 40),
          "red": (220, 40, 40), "blue": (50, 80, 230), "right": (60, 220, 80), "wrong": (200, 30, 30)}
 MOVES = {1: (0, -1), 2: (0, 1), 3: (-1, 0), 4: (1, 0)}
-VARIANTS = ("hidden", "visible")
+VARIANTS = ("hidden", "visible", "forced", "forced_visible")
 
 
 class CueTMazeEnv(gym.Env):
@@ -62,7 +62,8 @@ class CueTMazeEnv(gym.Env):
             fill(c, "bg")
         fill(LEFT, "goal")
         fill(RIGHT, "goal")
-        if self.variant == "visible" or self.t < CUE_FRAMES:
+        if (self.variant in ("visible", "forced_visible") or (self.variant == "forced" and self.t == 1)
+                or (self.variant == "hidden" and self.t < CUE_FRAMES)):
             for x in range(GRID):
                 fill((x, GRID - 1), self.cue)
         fill(self.agent, self.outcome if self.outcome is not None else "agent")
@@ -78,6 +79,12 @@ class CueTMazeEnv(gym.Env):
 
     def step(self, action):
         a = int(action)
+        if self.variant in ("forced", "forced_visible"):
+            if self.t < 5:
+                a = 1
+            elif a in (3, 4):
+                self.agent = LEFT if a == 3 else RIGHT
+                a = 0
         if a in MOVES:
             nx, ny = self.agent[0] + MOVES[a][0], self.agent[1] + MOVES[a][1]
             if (nx, ny) in OPEN:

@@ -155,6 +155,7 @@ def probe(run_dir, episodes, untrained):
         resumed = list(getattr(ai, "_resumed_ok", None) or [])
         if not untrained and "world_model" not in resumed:
             raise RuntimeError(f"the world model was not restored (restored: {resumed})")
+        cue_delay = 1 if find_maze(ai.env).variant == "forced" else 0
         H, E, P, y, path_ok = collect(ai, episodes)
         BP._close(ai)
     finally:
@@ -162,7 +163,7 @@ def probe(run_dir, episodes, untrained):
     out = {"run": run_dir, "untrained": untrained, "episodes": episodes, "red_share": round(float(y.mean()), 3),
            "at_junction": path_ok, "restored": resumed, "h_dim": int(H[0].shape[1]), "enc_dim": int(E[0].shape[1]),
            "delays": readings(H, E, P, y)}
-    out["instrument_ok"] = bool(out["delays"][0]["enc_acc"] >= 0.9)   # lint: key-ok (this probe's own keys)
+    out["instrument_ok"] = bool(out["delays"][cue_delay]["enc_acc"] >= 0.9)   # lint: key-ok (this probe's own keys)
     out["junction"] = out["delays"][-1]
     return out
 

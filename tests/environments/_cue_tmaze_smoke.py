@@ -66,7 +66,9 @@ def plan(direction):
 
 
 def oracle(obs, mem, steps):                       # remembers the first frame's cue
-    side = "left" if cue_in(mem["first"]) == "red" else "right"
+    if cue_in(obs) is not None:
+        mem["seen"] = cue_in(obs)
+    side = "left" if mem.get("seen") == "red" else "right"
     return plan(side)(steps)
 
 
@@ -81,6 +83,31 @@ def main():
         env = CT.CueTMazeEnv(v)
         scores = [episode(env, oracle, s)[0] for s in range(200)]
         check("A", min(scores) == 1.0, f"{v}: the remembering agent scores {np.mean(scores):+.2f} (min {min(scores)})")
+
+    forced = [episode(CT.CueTMazeEnv("forced"), memoryless, s)[0] for s in range(400)]
+    visible_forced = [episode(CT.CueTMazeEnv("forced_visible"), memoryless, s)[0] for s in range(400)]
+    check("M1", abs(np.mean(forced)) < 0.15 and min(visible_forced) == 1,
+          f"forced hidden memoryless {np.mean(forced):+.3f}, visible {np.mean(visible_forced):+.3f}")
+    frames = {}
+    for seed in range(20):
+        env, ref = CT.CueTMazeEnv("forced"), CT.CueTMazeEnv("forced")
+        env.reset(seed=seed)
+        ref.reset(seed=seed)
+        for t in range(5):
+            actual = env.step((seed + t) % 5)
+            fixed = ref.step(1)
+            assert np.array_equal(actual[0], fixed[0]) and actual[1:4] == (0.0, False, False)
+        frames[env.cue] = actual[0]
+    check("M1", np.array_equal(frames["red"], frames["blue"]), "junction is pixel-identical after arbitrary moves")
+    from forced_walk import require_action
+    good = np.eye(6)[2]
+    require_action(good, 2)
+    try:
+        require_action(np.eye(6)[3], 2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("RSSM action falsifier was accepted")
 
     hid = [episode(CT.CueTMazeEnv("hidden"), memoryless, s)[0] for s in range(400)]
     vis = [episode(CT.CueTMazeEnv("visible"), memoryless, s)[0] for s in range(400)]

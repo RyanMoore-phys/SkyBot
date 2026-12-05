@@ -64,11 +64,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   next reward screen there needs a longer budget or more seeds (owner's call). `base` seeds 4 and 5 were noise (twins
   0.85 and 1.65 against 2.88 and 2.06). Slurm verification 441 reproduced both floors from retained logs.
 - **Next actions, proposed, each the owner's call** (recorded 2026-12-04: ASS-042 7.3, ASS-038 4.7):
-  - **M-1:** a forced-walk variant of the cue T-maze (the maze walks the agent up the corridor; it chooses only at the
+  - **M-1 pre-flight:** [ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md) implements a forced-walk variant of the cue T-maze (the maze walks the agent up the corridor; it chooses only at the
     junction), so no action can carry the cue. Then a screen of `hid_lat` against `hid_lat_fpreplace` with its A/A twin.
     That decides whether the policy can USE an h that holds the cue. M-2 (policy side) or M-3 (world-model objective)
     follows from its answer.
-  - **D-1 queued 2026-12-04:** Slurm array 445, with report 447 dependent on all six runs succeeding. It waits for GPU node `main` (DOWN after reboot at submission). Two concurrent runs, `paid` and `base` at 32,768 decisions, 3 seeds each, before any further reward screen on
+  - **D-1 queued 2026-12-04:** Slurm array 445, with report 447 dependent on all six runs succeeding. The node passed GPU, Slurm, NFS and gaming-mode checks on Dec 4, resumed, and began running the array. Two concurrent runs, `paid` and `base` at 32,768 decisions, 3 seeds each, before any further reward screen on
     `defend_the_center`. At 16,384 decisions and 5 seeds, a paid-sized effect passes the claim rule only 6 % (length) to
     17 % (score) of the time.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the

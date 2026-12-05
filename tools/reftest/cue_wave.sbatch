@@ -52,6 +52,14 @@ if [ -n "$FEED" ]; then
   ARM=${ARM}_fp${FEED}; WMO=',"world_model":{"feed_probs":"'$FEED'"}'
 fi
 MODE=${MODE:-full}
+driver_args=()
+if [[ ${FORCED_WALK:-0} == 1 ]]; then
+  case "$MODE" in keep|probe) ;; *) echo "forced walk requires keep or probe"; exit 2;; esac
+  case "$VAR" in hidden) VAR=forced;; visible) VAR=forced_visible;; *) exit 2;; esac
+  : "${PFX:?choose a separate forced-walk output prefix}"
+  seed=$(( seed + ${FORCED_SEED_OFFSET:-0} ))
+  driver_args=(tools/reftest/forced_walk.py)
+fi
 case $MODE in
   calib) SEGS=${SEGS:-64}; P=cuecal;;
   dry)   SEGS=4; P=cuedry;;
@@ -74,7 +82,8 @@ if [ $MODE = probe ] || [ $MODE = otprobe ]; then
   test -d $out/tour/brain/logs/checkpoints || { echo "probe: $out has no kept brain"; exit 2; }
   mkdir -p $W/games
 else
-  rm -rf $out; mkdir -p $W/games $out
+  if [[ ${FORCED_WALK:-0} == 1 ]]; then mkdir "$out"; else rm -rf "$out"; mkdir -p "$out"; fi
+  mkdir -p "$W/games"
 fi
 RETLOG="  return_log: $out/returns.jsonl"; { [ $MODE = probe ] || [ $MODE = otprobe ]; } && RETLOG=""
 cat > $W/games/ref_cue.yaml <<EOG
@@ -134,7 +143,7 @@ echo "$OVL" > $out/overlay.json
 KEEP=""; [ $MODE = keep ] && KEEP=--keep
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \
 PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO PORT_OVERLAY="$OVL" \
-/usr/bin/time -v -o $out/time.txt $PY $W/probe.py tour --order ref_cue --seed $seed --out $out/tour $KEEP || rc=$?
+/usr/bin/time -v -o $out/time.txt $PY "${driver_args[@]}" $W/probe.py tour --order ref_cue --seed $seed --out $out/tour $KEEP || rc=$?
 grep -E "Maximum resident" $out/time.txt > $out/peak_rss.txt || true
 if [ $MODE = keep ]; then   # the probe needs the weights, not the replay
   rm -rf $out/tour/brain/logs/checkpoints/replay_buffer

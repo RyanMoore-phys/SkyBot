@@ -447,4 +447,5 @@ Report job 447 depends on all six tasks exiting successfully. It runs `dtc_aa_ch
 - [ASS-035](ass-035-lifelong-fixes-protocol.md): Protocol and predictions for the lifelong-learning fixes
 - [ASS-036](ass-036-fast-learner-protocol.md): Protocol and predictions for the fast learner
 - [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-043](ass-043-forced-walk-memory-screen.md): Can the policy use a cue after five forced moves?
 <!-- backlinks:end -->
