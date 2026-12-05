@@ -33,6 +33,8 @@ Contracts:
     9. The reference adapter defaults to `info`; the ViZDoom scenario env reports `is_player_dead()` (source), and, only if
        `vizdoom` imports, in real `basic` no finished episode is ever a death (the player cannot die there; a kill and a
        timeout are not deaths).
+   11. NO-TIMEOUT SCENARIOS (ASS-013 section 46): in `take_cover` and `defend_the_line` (no episode_timeout) a death is a
+       termination with died True, not a truncation; `defend_the_center` (timeout 2100) reads as before. Needs vizdoom.
    10. MINIMAL WORLDS UNCHANGED: hazard's death is a death, its step limit is not; `minimal_worlds.py` names no `game.death`
        and does not use gym_pixels.
 
@@ -275,6 +277,38 @@ def main():
         assert ends["died"] == 0, f"basic: the player cannot die, so no end may be a death: {ends}"
         msg = f"real basic, 4 episodes {ends}: no death"
     ok(f"9: the reference adapter reads info['died']; the scenario env reports is_player_dead(); {msg}")
+
+    # 11 --------------------------------------------------------------------------------------------------------------------
+    # ASS-013 section 46 / ASS-038 4.11: scenarios with no episode_timeout (get_episode_timeout() == 0). Before the fix every
+    # death there came back truncated=True, terminated=False (take_cover, defend_the_line, one random episode each), so the
+    # adapter never saw a death. A death must be a TERMINATION with died True; a scenario WITH a timeout keeps its reading.
+    try:
+        import vizdoom  # noqa: F401
+        have_vzd = True
+    except Exception:
+        have_vzd = False
+    if have_vzd:
+        from vizdoom_scenario_env import VizdoomScenarioEnv
+        for scen in ("take_cover", "defend_the_line", "defend_the_center"):
+            env = VizdoomScenarioEnv(scen, seed=3)
+            try:
+                env.reset(seed=3)
+                for _ in range(20000):
+                    _, _, te, tr, info = env.step(env.action_space.sample())
+                    if te or tr:
+                        break
+                timeout_set = env.game.get_episode_timeout() > 0
+                if info["died"]:
+                    assert te and not tr, f"{scen}: a death must be a termination, got terminated={te} truncated={tr}"
+                else:
+                    assert timeout_set and tr, f"{scen}: a non-death end needs a set timeout: {te} {tr} {info}"
+            finally:
+                env.close()
+        assert "T > 0" in open(os.path.join(ROOT, "tools", "reftest", "vizdoom_scenario_env.py")).read()
+        msg11 = "take_cover, defend_the_line: deaths are terminations; defend_the_center unchanged"
+    else:
+        msg11 = "vizdoom not importable: real path skipped"
+    ok(f"11: no-timeout scenarios: {msg11}")
 
     # 10 --------------------------------------------------------------------------------------------------------------------
     from developmental_ai.environments import minimal_worlds as MW

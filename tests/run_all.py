@@ -152,6 +152,7 @@ CONTRACT = [
     "tests/environments/_cue_tmaze_smoke.py",
     "tests/environments/_forced_walk_score_smoke.py",
     "tests/audits/_dtc_aa_check_smoke.py",
+    "tests/audits/_rung_survey_check_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
     # 2026-10-17: PPO warm start — features resume, action head fresh, explore.

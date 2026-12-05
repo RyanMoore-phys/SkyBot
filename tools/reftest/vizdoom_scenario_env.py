@@ -25,7 +25,9 @@ import numpy as np
 
 SCENARIOS = ("basic", "defend_the_center", "health_gathering",
              # owner 2026-11-27 (reward A/B, ASS-038): the sparse-reward maze, the standard curiosity test (+1 at the goal only)
-             "my_way_home")
+             "my_way_home",
+             # owner 2026-12-05 (ASS-038 4.11, the reward-rung survey): success does not end these episodes; death does
+             "take_cover", "defend_the_line")
 
 
 def _resize(img: np.ndarray, h: int, w: int) -> np.ndarray:
@@ -104,7 +106,10 @@ class VizdoomScenarioEnv(gym.Env):
         obs = self._last if done else self._obs()
         # A timeout ends an episode without a terminal state: a truncation (the value
         # of the last state is not zero). Death, or basic's kill, is a real terminal.
-        timeout = done and self.game.get_episode_time() >= self.game.get_episode_timeout() - 1
+        # A scenario without episode_timeout reports 0 (take_cover, defend_the_line): then nothing is a timeout. Without this
+        # guard every death there read as a truncation (ASS-013 section 46, caught by review before the survey ran).
+        T = self.game.get_episode_timeout()
+        timeout = done and T > 0 and self.game.get_episode_time() >= T - 1
         terminated = done and not timeout
         truncated = done and timeout
         # The game's own death flag on every finished step (owner 2026-11-29, ASS-038 section 4.3): a kill that ends `basic`,
