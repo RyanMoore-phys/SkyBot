@@ -70,8 +70,7 @@ def lookahead_latent(rssm, state: Dict[str, Any], rows: Sequence[int],
     if not rows:
         return lat, False
     idx = torch.as_tensor(list(rows), dtype=torch.long, device=lat.device)
-    sub = {"h": state["h"].index_select(0, idx),
-           "z": state["z"].index_select(0, idx)}
+    sub = {k: state[k].index_select(0, idx) for k in ("h", "z", "zp") if k in state}
     a = torch.zeros(len(rows), int(action_dim), device=lat.device,
                     dtype=sub["h"].dtype)
     for i, s in enumerate(held):

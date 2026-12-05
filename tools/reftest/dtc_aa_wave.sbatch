@@ -15,23 +15,39 @@
 # (dl_20261129_code, whose positive control passed as job 304), same overlay, same budget (64 segments x 256 = 16,384
 # decisions), same harness, `main` only (its GPU; the five `base` seeds ran there). Peak RSS is recorded (time.txt).
 #   sbatch --array=0-4 rw/dtc_aa_wave.sbatch          (index i -> seed 1001 + i; out runs/dtc_base_defend_the_center_s100N)
+# D-1 (ASS-038 4.7): sbatch --array=0-5%2 --mem=6300 --export=ALL,MODE=sizing tools/reftest/dtc_aa_wave.sbatch
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 i=$SLURM_ARRAY_TASK_ID
 SCEN=defend_the_center; NB=3
 CTRL="  - {}"; for k in $(seq 0 $NB); do CTRL="$CTRL
   - {A$k: 1}"; done; CTRL=$(printf "$CTRL")
-ARM=base
-EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'    # rw/dtc_s45_arms.txt line 1, verbatim
-seed=$(( 1001 + i ))
-SEGS=64; P=dtc
+case ${MODE:-aa} in
+  aa)
+    (( i >= 0 && i < 5 )) || exit 2
+    ARM=base; seed=$((1001 + i)); SEGS=64; P=dtc ;;
+  sizing)
+    (( i >= 0 && i < 6 )) || exit 2
+    if (( i < 3 )); then ARM=paid; else ARM=base; fi
+    seed=$((1 + i % 3)); SEGS=128; P=dtc32k ;;
+  *) echo "unknown mode: $MODE" >&2; exit 2 ;;
+esac
+if [[ $ARM == paid ]]; then
+  EXTRA='{"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0}}'
+else
+  EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'
+fi
 if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [[ ${MODE:-aa} == sizing ]]; then
+  "$PY" -c 'import torch; assert torch.cuda.is_available(), "sizing requires the historical CUDA backend"'
+fi
 W=$(mktemp -d /tmp/rwaa_XXXX)
 cp -r /srv/openmc/skybot/code/dl_20261129_code $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $B/ladder/probe.py $W/
 out=$B/runs/${P}_${ARM}_${SCEN}_s${seed}
-rm -rf $out; mkdir -p $W/games $out
+mkdir "$out"  # retain evidence if the same arm and seed already exist
+mkdir -p "$W/games"
 cat > $W/games/ref_${SCEN}.yaml <<EOG
 game:
   name: ref_${SCEN}
@@ -54,7 +70,7 @@ def m(a,c):
   for k,v in c.items(): a[k]=m(a.get(k,{}),v) if isinstance(v,dict) and isinstance(a.get(k),dict) else v
   return a
 print(json.dumps(m(b,e)))" "$EXTRA")
-echo "host $(hostname) arm $ARM scen $SCEN seed $seed mode aa overlay $OVL"
+echo "host $(hostname) arm $ARM scen $SCEN seed $seed mode ${MODE:-aa} segments $SEGS overlay $OVL"
 echo "$OVL" > $out/overlay.json
 cd $W/code
 rc=0

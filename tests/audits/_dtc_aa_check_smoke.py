@@ -34,8 +34,8 @@ def check(name, cond, msg):
         FAILS.append(name)
 
 
-def plant(root, seed, score_last, len_last, n=100):
-    d = os.path.join(root, f"dtc_base_defend_the_center_s{seed}")
+def plant(root, seed, score_last, len_last, n=100, prefix="dtc", arm="base"):
+    d = os.path.join(root, f"{prefix}_{arm}_defend_the_center_s{seed}")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "returns.jsonl"), "w") as f:
         for e in range(n):
@@ -89,6 +89,26 @@ def main():
     check("C", all(x > 0 for x in oh["length"]["twin_vs_base_better"] + oh["score"]["twin_vs_base_better"])
           and all(x < 0 for x in ol["length"]["twin_vs_base_better"] + ol["score"]["twin_vs_base_better"]),
           f"twins higher read {oh['length']['twin_vs_base_better']}; falsifier (lower) {ol['length']['twin_vs_base_better']}")
+    os.remove(DC.run_dir(root, "base", 1005))
+    rc, partial = run(root)
+    check("D", rc == 1 and partial["missing_twins"] == [1005] and "length" not in partial,
+          "four pairs cannot produce the registered five-pair floor")
+    with tempfile.TemporaryDirectory() as sizing_root:
+        for prefix, budget in (("dtc", 16384), ("dtc32k", 32768)):
+            for arm in ("paid", "base"):
+                for seed in (1, 2, 3):
+                    plant(sizing_root, seed, seed + (2 if arm == "paid" else 0), 80 + seed, prefix=prefix, arm=arm)
+                    target = os.path.join(sizing_root, f"{prefix}_{arm}_{DC.SCEN}_s{seed}")
+                    os.makedirs(os.path.join(target, "tour"), exist_ok=True)
+                    with open(os.path.join(target, "tour", "result.json"), "w") as f:
+                        json.dump({"pass": True, "seed": seed, "order": [f"ref_{DC.SCEN}"], "streams": 2,
+                                   "seg": 256, "segs": budget // 256, "legs": [{"steps": budget * 2}]}, f)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            DC.sizing(sizing_root)
+        measures = json.loads(buf.getvalue())
+        check("E", all(m["score_last"]["gap_in_sd"] == 2 for m in measures.values()),
+              "paid minus base is two within-arm SDs at both budgets")
     print(f"[dtc-aa-check] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

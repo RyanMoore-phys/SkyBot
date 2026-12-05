@@ -304,7 +304,10 @@ class DevelopmentalAI:
                 pass
             logger.info(f"Deterministic seed set: {self.seed}")
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        requested_device = self.config.get("device")
+        if requested_device is None or requested_device == "auto":
+            requested_device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(requested_device)
         logger.info(f"Using device: {self.device}")
 
         # ---- Create environment ----
@@ -5452,7 +5455,7 @@ class DevelopmentalAI:
                 world_model=self.world_model, wm_lock=self._wm_param_lock,
                 wm_proprio_fn=self._wm_proprio_batch, device=self.device,
                 action_dim=P,
-                beliefs={e: {"h": st["h"][e:e + 1], "z": st["z"][e:e + 1]}
+                beliefs={e: {k: st[k][e:e + 1] for k in ("h", "z", "zp") if k in st}
                          for e in rt},
                 obs={e: self._stream_obs[e] for e in rt},
                 infos={e: (step_infos[e] if e < len(step_infos) else {})
@@ -5494,8 +5497,9 @@ class DevelopmentalAI:
             self._stream_obs[e] = r["obs"]
             if st is not None:
                 with torch.no_grad():
-                    st["h"][e] = r["h"][0]
-                    st["z"][e] = r["z"][0]
+                    for key in ("h", "z", "zp"):
+                        if key in st:
+                            st[key][e] = r[key][0]
             if pp is not None and e < len(pp) and r["aug"] is not None:
                 pp[e] = r["aug"]
             # replay: the next stored row starts a new sequence

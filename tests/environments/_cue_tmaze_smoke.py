@@ -189,6 +189,28 @@ def main():
           and wr["at_junction"] == 400 and wr["matched"]["n_red"] + wr["matched"]["n_blue"] > 0,
           f"own-path analysis: cue in actions -> act {wr['act_acc']} (floor {wr['act_floor']}), h {wr['h_acc']} "
           f"(floor {wr['h_floor']}); falsifier (actions blind) -> act {bl['act_acc']} (floor {bl['act_floor']})")
+    with tempfile.TemporaryDirectory() as root:
+        def read_score():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                status = OT.score(root)
+            return status, json.loads(buf.getvalue())
+
+        status, incomplete = read_score()
+        check("I", status == 1 and len(incomplete["missing_readings"]) == 12 and "predictions" not in incomplete,
+              "missing own-path probes cannot yield a wave verdict")
+        for arm, seeds in OT.ARMS:
+            for seed in seeds:
+                d = os.path.join(root, f"cuek_{arm}_s{seed}")
+                os.makedirs(d)
+                with open(os.path.join(d, "returns.jsonl"), "w") as f:
+                    f.write((json.dumps({"return": 1, "steps": 20}) + "\n") * 10)
+                readings = dict(wr, act_acc=0.3, act_floor=0.55, h_acc=0.95, h_floor=0.55)
+                with open(os.path.join(d, "otprobe.json"), "w") as f:
+                    json.dump({"instrument_ok": True, "readings": readings}, f)
+        status, report = read_score()
+        check("I", status == 0 and report["predictions"]["P-T2 replace s2: cue in h, NOT in actions"] is False,
+              "action accuracy far below the floor is outside the registered tolerance")
     print(f"[cue-tmaze] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

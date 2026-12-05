@@ -56,7 +56,7 @@ class StandbyActor:
         self.wm_proprio_fn = wm_proprio_fn
         self.device = device
         self.action_dim = int(action_dim)
-        self.state = {e: {"h": b["h"].clone(), "z": b["z"].clone()}
+        self.state = {e: {key: value.clone() for key, value in b.items()}
                       for e, b in beliefs.items()}
         self.obs = {e: np.asarray(o, dtype=np.float32) for e, o in obs.items()}
         self.infos = dict(infos)
@@ -103,7 +103,7 @@ class StandbyActor:
         out = {}
         for e in self.envs:
             out[e] = {"obs": self.obs[e], "info": self.infos.get(e) or {},
-                      "h": self.state[e]["h"], "z": self.state[e]["z"],
+                      **self.state[e],
                       "aug": self.aug.get(e), "boundary": self.boundary[e],
                       "decisions": self.decisions[e]}
         return out
@@ -144,7 +144,7 @@ class StandbyActor:
         with self.lock, torch.no_grad():
             emb = self.world_model.embed(x, self.wm_proprio_fn([info], 1))
             st, _ = self.world_model.rssm.observe_step(self.state[e], a, emb)
-        self.state[e] = {"h": st["h"].detach(), "z": st["z"].detach()}
+        self.state[e] = {k: st[k].detach() for k in ("h", "z", "zp") if k in st}
 
     def _zero_belief(self, e: int) -> None:
         self.state[e] = {k: torch.zeros_like(v) for k, v in self.state[e].items()}

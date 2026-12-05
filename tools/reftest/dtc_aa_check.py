@@ -4,6 +4,7 @@ and b"). Runs come from tools/reftest/dtc_aa_wave.sbatch (the `base` arm at seed
 ASS-038 4.5 (seeds 1..5, jobs 292 and 321, same tree, overlay, budget and harness).
 
     python3 tools/reftest/dtc_aa_check.py RUNS_ROOT [--power-plan PATH_TO_tools]
+    python3 tools/reftest/dtc_aa_check.py RUNS_ROOT --sizing
 
 Per run, as ASS-038 4.5 read them (file order, first and last tenth of episodes, n = max(1, episodes // 10)):
     score   `return` (kills minus deaths)          length  `len` (decisions per life)
@@ -62,6 +63,10 @@ def score(root, kofn):
     out["instrument_mismatch"] = inst
     ready = [s for s in SEEDS if base[s] is not None and twin[s] is not None]
     out["pairs"] = len(ready)
+    out["missing_twins"] = [s + 1000 for s in SEEDS if twin[s] is None]
+    if inst or len(ready) != len(SEEDS):
+        print(json.dumps(out, indent=1))
+        return 1
     for meas, key, i in (("length", "len_last", 1), ("score", "score_last", 0)):
         aa = [twin[s][key] - base[s][key] for s in ready]
         res = {"twin_vs_base_better": [round(x, 2) for x in aa]}
@@ -82,6 +87,36 @@ def score(root, kofn):
     return 0 if out["instrument_ok"] else 1
 
 
+def sizing(root):
+    """Compare paid versus base at two budgets using the same three seeds (ASS-038 4.7)."""
+    report = {}
+    for prefix, budget in (("dtc", 16384), ("dtc32k", 32768)):
+        runs = {"paid": [], "base": []}
+        for arm, readings in runs.items():
+            for seed in (1, 2, 3):
+                directory = os.path.join(root, f"{prefix}_{arm}_{SCEN}_s{seed}")
+                with open(os.path.join(directory, "tour", "result.json")) as f:
+                    result = json.load(f)
+                readings_for_seed = tenths(os.path.join(directory, "returns.jsonl"))
+                if not (result.get("pass") and result["seed"] == seed and result["streams"] == 2
+                        and result["order"] == [f"ref_{SCEN}"] and result["seg"] * result["segs"] == budget
+                        and result["legs"][0]["steps"] == budget * 2 and readings_for_seed):
+                    raise ValueError(f"Incomplete or mismatched sizing run: {directory}")
+                readings.append(readings_for_seed)
+        measures = {}
+        for key in ("len_last", "score_last"):
+            paid = [r[key] for r in runs["paid"]]
+            base = [r[key] for r in runs["base"]]
+            gaps = [p - b for p, b in zip(paid, base)]
+            spread = ((st.variance(paid) + st.variance(base)) / 2) ** 0.5
+            measures[key] = {"paid": paid, "base": base, "paid_vs_base_better": gaps,
+                             "mean_gap": st.mean(gaps), "pooled_within_arm_sd": spread,
+                             "gap_in_sd": st.mean(gaps) / spread if spread else None}
+        report[budget] = measures
+    print(json.dumps(report, indent=2))
+    return 0
+
+
 def load_kofn(tools_dir=None):
     here = os.path.dirname(os.path.abspath(__file__))
     for d in ([tools_dir] if tools_dir else []) + [os.path.dirname(here), here]:
@@ -96,5 +131,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(2)
+    if "--sizing" in sys.argv:
+        sys.exit(sizing(sys.argv[1]))
     pp = sys.argv[sys.argv.index("--power-plan") + 1] if "--power-plan" in sys.argv else None
     sys.exit(score(sys.argv[1], load_kofn(pp)))

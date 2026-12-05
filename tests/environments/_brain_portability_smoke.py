@@ -177,7 +177,10 @@ def contract_b(bp, tmp):
     ok("B. no bare _proprio_source.PROPRIO_KEYS read left (getattr form: %d)"
        % src.count('getattr(self._proprio_source, "PROPRIO_KEYS"'))
     try:
-        ai = arm(bp, "frozenlake", os.path.join(tmp, "b"), 0, portable=False)
+        # An indexed CPU exercises explicit placement even on hosts without a GPU.
+        ai = arm(bp, "frozenlake", os.path.join(tmp, "b"), 0, portable=False,
+                 mutate=lambda cfg: cfg.update(device="cpu:0"))
+        check(str(ai.device) == "cpu:0", "B: the trainer ignored the explicitly requested device")
     except AttributeError as e:
         _fail("B: the real trainer raised AttributeError on a template game (F-1 is back): %s" % e)
     bp._close(ai)

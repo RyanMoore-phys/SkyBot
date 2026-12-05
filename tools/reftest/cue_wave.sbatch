@@ -28,8 +28,7 @@
 #   architecture untrained), writing hprobe.json and hprobe_untrained.json beside it.
 #   sbatch --array=6-14 --export=ALL,MODE=probe rw/cue_wave.sbatch
 #   PROBE_VAR=visible: the same kept brain probed on the VISIBLE maze (cue on every frame), trained brain only, written as
-#   hprobe_visible.json: the positive control that h takes up frame content at all (ASS-041 section 8). Run it AFTER the
-#   plain probe of the same run (both write hprobe.json first).
+#   hprobe_visible.json: the positive control that h takes up frame content at all (ASS-041 section 8).
 # FEED=add|replace (ASS-042; owner 2026-12-01: "go ahead with the posterior-probabilities screen"): adds
 #   world_model.feed_probs to the arm's overlay and names the arm <arm>_fp<FEED> (e.g. runs/cuek_hid_lat_fpadd_s1). Needs a
 #   tree holding the switch (CODE=fp_20261201_code). Probe mode reads the run's own overlay, so the probe builds the same RSSM.
@@ -117,15 +116,16 @@ if [ $MODE = otprobe ]; then
 fi
 if [ $MODE = probe ]; then
   # the run's own overlay (cue_hprobe.py reads it); evaluation only, nothing trains
-  UNT=--untrained; [ -n "$PROBE_VAR" ] && { UNT=""; test -s $out/hprobe.json && cp -p $out/hprobe.json $out/hprobe_hidden.keep; }
+  UNT=--untrained
+  output_args=()
+  if [ -n "$PROBE_VAR" ]; then
+    UNT=""
+    output_args=(--output "$out/hprobe_${PROBE_VAR}.json")
+  fi
   for u in "" $UNT; do
     PYTHONPATH=$W/code:$W:$W/code/tools:$W/code/tools/reftest PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=1 PORT_STREAMS=2 \
-    PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY tools/reftest/cue_hprobe.py $out $u || rc=$?
+    PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY tools/reftest/cue_hprobe.py "$out" $u "${output_args[@]}" || rc=$?
   done
-  if [ -n "$PROBE_VAR" ]; then   # the variant's reading under its own name; the plain probe's file restored
-    mv $out/hprobe.json $out/hprobe_$PROBE_VAR.json
-    test -s $out/hprobe_hidden.keep && mv $out/hprobe_hidden.keep $out/hprobe.json
-  fi
   rm -rf $W
   echo "rc=$rc"
   exit $rc

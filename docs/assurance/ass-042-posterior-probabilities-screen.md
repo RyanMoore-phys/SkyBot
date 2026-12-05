@@ -283,3 +283,13 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
 2. **M-2, only if M-1's `replace` arm fails although h holds the cue:** the next work is policy-side (how the policy reads h), not the world model.
 3. **M-3, only if M-1's `replace` arm learns:** the world model's objective (ASS-041 8.2: small, unpredictable cues) is the route to a memory of what was SEEN, and `feed_probs: replace` is its first candidate for the claim rule (five seeds).
 - **Not proposed:** more work on `replace` seed 2's probe (it failed P-T0 by 0.03 beyond the limit), or on the `add` arm (it does not hold the cue in h).
+
+### 7.4 Verification and standby repair, 2026-12-04
+
+Slurm array 441 re-scored the retained runs. For `add` seed 3, play was +0.675 against +0.707 in training, and both the action and h probes read the colour at 0.939. For `replace` seed 2 the play check failed again, leaving P-T2 unread. All ten other brains played within 0.2 of their training last tenth. Job 450 repeated the own-path score after adding regression cases for missing probes and the two-sided P-T2 tolerance. Array 446 passed the full unit tier and the updated posterior and Doom scorer suites. The local portability suite passed all 14 contracts with an explicit CPU device.
+
+The real-time standby actor now receives the posterior probabilities with h and z, uses them in the held-action lookahead, and hands back the updated probabilities. The standby regression exercises this with real-time credit on and off. The section 7 runs used synchronous stepping. M-1 still needs a control that forces the action represented in the learner's history during the delay. Ignoring moves only inside the maze would still let a cue-dependent policy choice enter h.
+
+### 7.5 Review before the forced-walk screen
+
+Cold review found that the older fixed-walk probe parser lacks the alternate-output option, the own-path descriptive score accepts a failed restore, and ten episode rows alone cannot establish a complete training run. M-1 will use a matched immutable script and probe, with per-stream coverage and completed-tour checks. The existing results are from retained runs; these findings limit reuse of the older scorers on partial runs.

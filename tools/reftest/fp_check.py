@@ -44,6 +44,12 @@ def probe(d, name):
     return json.load(open(p)) if os.path.exists(p) else None
 
 
+def valid_probe(pr, untrained=False):
+    return bool(pr and pr.get("instrument_ok") and pr.get("episodes", 0) > 0
+                and pr.get("at_junction") == pr["episodes"] and pr.get("untrained") is untrained
+                and (untrained or "world_model" in (pr.get("restored") or [])))
+
+
 def dry(root, prefix="cuekfpdry"):
     probs, seen = [], {}
     for f in FEEDS:
@@ -69,8 +75,7 @@ def dry(root, prefix="cuekfpdry"):
             pr = probe(d, name)
             if pr is None:
                 probs.append(f"{f}: no {name}")
-            elif not (pr.get("instrument_ok") and pr.get("at_junction") == pr.get("episodes")
-                      and "world_model" in (pr.get("restored") or [])):
+            elif not valid_probe(pr):
                 probs.append(f"{f}: {name} instrument_ok {pr.get('instrument_ok')} junction {pr.get('at_junction')} "
                              f"restored {pr.get('restored')}")
     print(("FPDRY PASS " if not probs else "FPDRY FAIL ") + json.dumps({"problems": probs, "feed_probs": seen}))
@@ -83,6 +88,11 @@ def score(root, prefix="cuek"):
         for k, s in enumerate(SEEDS):
             sd = s + (1000 if a == "hid_lat_aa" else 0)
             last[(a, k)] = CC.tenths(CC.rows(os.path.join(root, f"{prefix}_{a}_s{sd}")))
+    missing = [f"{arm}_s{SEEDS[k] + (1000 if arm == 'hid_lat_aa' else 0)}"
+               for (arm, k), reading in last.items() if reading is None]
+    if missing:
+        print(json.dumps({"missing_runs": missing}, indent=1))
+        return 1
     val = lambda a, k: None if last[(a, k)] is None else last[(a, k)]["last"]   # noqa: E731
     aa = {k + 1: round(val("hid_lat_aa", k) - val("hid_lat", k), 3) for k in range(3)
           if val("hid_lat_aa", k) is not None and val("hid_lat", k) is not None}
@@ -97,18 +107,28 @@ def score(root, prefix="cuek"):
         for k, s in enumerate(SEEDS):
             d = os.path.join(root, f"{prefix}_{arm}_s{s}")
             hid, vis, unt = probe(d, "hprobe.json"), probe(d, "hprobe_visible.json"), probe(d, "hprobe_untrained.json")
+            for name, pr in (("hidden", hid), ("visible", vis), ("untrained", unt)):
+                if not valid_probe(pr, untrained=name == "untrained"):
+                    missing.append(f"{arm}_s{s}: {name} probe")
             j = lambda pr, key: None if pr is None else pr["junction"][key]   # noqa: E731
             rd[s] = {"last": val(arm, k), "goal_rate": None if last[(arm, k)] is None else last[(arm, k)]["last_goal_rate"],
                      "hidden_h5": j(hid, "h_acc"), "hidden_floor5": j(hid, "h_floor"),
                      "hidden_h1": None if hid is None else hid["delays"][1]["h_acc"],
                      "visible_h5": j(vis, "h_acc"), "untrained_hidden_h5": j(unt, "h_acc"),
-                     "instrument_ok": all(pr is not None and pr.get("instrument_ok") for pr in (hid, vis))}
+                     "instrument_ok": valid_probe(hid) and valid_probe(vis)}
         p1 = sum(1 for r in rd.values() if (r["visible_h5"] or 0) >= 0.9) >= 2   # lint: key-ok (this check's own keys)
         p2 = sum(1 for r in rd.values() if r["hidden_h5"] is not None and r["hidden_h5"] > r["hidden_floor5"] + 0.10) >= 2   # lint: key-ok (this check's own keys)
         out[arm] = {"seeds": rd, f"{arm}_vs_hid_lat_better": better, "P-F1_cue_reaches_h": p1,
                     "P-F2_h_holds_one_frame_cue": p2, "P-F3_policy_uses_it": p3}
+    if missing:
+        out["invalid_probes"] = missing
+        for f in FEEDS:
+            arm = f"hid_lat_fp{f}"
+            if any(item.startswith(f"{arm}_") for item in missing):
+                out[arm]["P-F1_cue_reaches_h"] = None
+                out[arm]["P-F2_h_holds_one_frame_cue"] = None
     print(json.dumps(out, indent=1))
-    return 0
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

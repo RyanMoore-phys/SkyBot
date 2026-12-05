@@ -172,10 +172,11 @@ def main(argv=None):
     ap.add_argument("run_dir")
     ap.add_argument("--episodes", type=int, default=400)
     ap.add_argument("--untrained", action="store_true")
+    ap.add_argument("--output", help="result file for an alternate probe variant")
     a = ap.parse_args(argv)
     res = probe(a.run_dir, a.episodes, a.untrained)
     name = "hprobe_untrained.json" if a.untrained else "hprobe.json"
-    with open(os.path.join(a.run_dir, name), "w") as f:
+    with open(a.output or os.path.join(a.run_dir, name), "w") as f:
         json.dump(res, f, indent=1)
     print("HPROBE " + json.dumps({k: res[k] for k in ("run", "untrained", "at_junction", "instrument_ok", "junction")}))
     return 0 if res["instrument_ok"] and res["at_junction"] == a.episodes else 1
