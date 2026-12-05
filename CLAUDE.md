@@ -74,7 +74,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     **M-1b** if both fail, a universal default-off switch averaging entropy over rows with 2+ allowed actions.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
-    Where reward work goes next is open.
+    Next for reward work, proposed (ASS-038 4.11, owner's call): a survey of `take_cover` and `defend_the_line`
+    (`paid` against `base`, 3 seeds, 16,384, about 2.5 h) with its pass rules fixed before any run.
+  - **M-1a in flight** (owner 2026-12-05; ASS-043 6.1): forced-visible control seeds 2 and 3, jobs 469 and score 470
+    (`m1_47f878f_dispatch/m1a_visible.json`). Both pass: seed 1 was luck. One or neither: M-1b.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
