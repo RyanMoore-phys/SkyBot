@@ -56,3 +56,10 @@ All 1,212 manifest file hashes matched on the local preflight copy. Detached CPU
 **Next, each the owner's call:**
 - **M-1a (cheapest, about 40 minutes):** run the forced-visible control on seeds 2 and 3 of the same tree. If either passes, the failure was seed luck and the screen can proceed under a 2-of-3 visible rule (a protocol amendment, recorded before the runs). If both fail, the failure is systematic.
 - **M-1b (if systematic):** a universal, default-off policy switch that averages entropy only over rows with two or more allowed actions. Rows with one allowed action carry no decision in any game, so this is not game-specific. It needs its own pre-flight, dry run with an effect counter, and positive control before the visible control is rerun.
+
+### 6.1 M-1a registered before the runs (owner 2026-12-05: "M-1 fixes + (c)")
+
+The forced-visible control on seeds 2 and 3 (`cue_wave.sbatch` array indices 1 and 2, tree `m1_47f878f_code`, `FORCED_WALK=1`, `PFX=m1_47f878f`, `MODE=keep`, 64 segments, the same settings as job 458). The tree's positive control (job 457) already passed, so R-1 is met. Each seed is read with the unchanged `forced_check.read_run(..., visible=True)` at 16,384 decisions, against the same bar: last-tenth score above +0.5. This replaces the "if either passes" wording of section 6:
+- **Both seeds pass** (2 of 3 with seed 1, ASS-041's P-M1 standard): seed 1 is read as a seed failure. The hidden screen may proceed under a 2-of-3 visible rule, recorded as an amendment before it runs, and is the owner's call.
+- **One or neither passes:** the failure is treated as systematic. Next is M-1b, a universal default-off switch averaging entropy over rows with 2+ allowed actions, with its own pre-flight.
+- **Descriptive, every seed:** the update at which the mean entropy first reaches 0.01 or below, and whether the choice depends on the cue (correct rate by colour).
