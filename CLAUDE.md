@@ -69,10 +69,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     the junction) with the cue VISIBLE failed the registered +0.5 in 3 of 3 seeds (+0.02, -0.07, -0.10; jobs 458, 469),
     so the hidden screen never ran and M-1 says nothing about memory. All three LEARNED the cue by update 3 (about +82 of
     84 choices), went deterministic while correct (entropy 0.007), and one large update (KL 0.38-0.65) turned them into
-    a fixed side they could not recover from (critic explained variance about 1.0, zero advantage). Suspects: 5 of 6
-    rows are forced and add zero entropy to the mean (the choice's entropy bonus is about a sixth), and the update
-    size. Next (owner 2026-12-05 approved "M-1 fixes"): **M-1b**, a universal default-off switch averaging entropy over
-    rows with 2+ allowed actions; read by whether the visible control keeps its early score (above +0.5 in 2 of 3).
+    a fixed side they could not recover from (critic explained variance about 1.0, zero advantage). **M-1b withdrawn**
+    before any run (ASS-043 6.3): forced rows dilute the policy gradient and the entropy bonus EQUALLY, so the bonus was
+    never weak (the switch was just a 6x entropy coefficient; no local effect). Remaining suspect, not established:
+    per-update advantage normalisation scales a solved task's flat advantages (raw SD 0.02-0.07) into large steps
+    (KL 0.5-4.4) in 2 of the breaks. Proposed, owner's call: **M-1c**, a default-off floor on the normalising SD.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     Next for reward work, proposed (ASS-038 4.11, owner's call): a survey of `take_cover` and `defend_the_line`

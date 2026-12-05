@@ -75,3 +75,19 @@ The forced-visible control on seeds 2 and 3 (`cue_wave.sbatch` array indices 1 a
 - **And it could not recover:** with no entropy left and a critic that predicts every outcome from the cue (explained variance about 1.0), the advantage is about zero, as section 6 described.
 
 **What this changes for M-1b.** The diluted entropy bonus (section 6) remains the most direct suspect for the policy having no exploration left to recover with. The large KL updates are a second suspect for the collapse itself. M-1b tests the first and is read by one question: does the forced-visible control keep its early score to the last tenth (above +0.5 in 2 of 3 seeds)? If M-1b does not hold it, the update size is next (owner's call).
+
+### 6.3 M-1b withdrawn before any run (2026-12-05; owner: "yes go ahead with both, M-1b first")
+
+M-1b was built locally (a default-off `policy.entropy_over_choices`, its loop line, and a contract suite) and falsified before staging. Nothing ran on the cluster. The code was taken back out.
+
+**Why the premise was wrong.** In a masked forced row the only allowed action has probability 1, so its policy-gradient term is exactly zero as well as its entropy. Forced rows therefore dilute the policy-gradient term and the entropy bonus by the same sixth. The bonus RELATIVE to learning was never weakened; sections 6 and 6.2 were wrong to call it "about a sixth of its usual strength". One Adam optimiser updates the actor, so the uniform sixfold scale largely cancels.
+
+**What the switch actually was (measured locally, CPU, standalone policy, 8 actions, 5 forced rows to 1 two-way choice).** Switch on with bonus 0.03 gave bit-identical weights to switch off with bonus 0.18: the switch is a sixfold entropy coefficient on choices, and only in games with forced rows. From a sharpened choice (entropy 0.22), six paid updates left choice entropy at 0.13-0.17 (off), 0.11-0.18 (on) and 0.11-0.18 (off, 0.18) over 3 repeats each: no separable effect. Its counter and no-op contracts passed (120 of 720 rows; bit-identical when every row is a choice). The effect contract failed (+0.0118 against +0.0120 from an unsharpened start), which is what exposed the premise.
+
+**The remaining suspect, read from the three runs' retained `probe.jsonl`.** PPO normalises the advantages to unit spread every update (`developmental_ai/policy/actor_critic.py`, `(advantages - mean) / (std + 1e-8)`). Two of the breaking updates came when the task was already solved and the raw advantages were nearly flat:
+- seed 2, update 18: raw advantage SD 0.024, KL 0.75; update 19 KL 4.35 (85 of 86 choices one side after);
+- seed 3, update 13: raw SD 0.074, KL 0.50.
+
+Normalisation scales such leftover noise up to a full-size signal in a random direction. Not every break fits: seed 1 update 3 (raw SD 0.73, KL 0.63) and seed 3 update 3 (0.29, KL 0.66) broke with ordinary advantages. In every break the KL check tripped at its first reading (16 minibatch steps), after the damage. This is a suspect, not an established cause.
+
+**Next, the owner's call (M-1c, proposed):** a universal default-off switch that stops normalisation from scaling advantages UP (divide by max(SD, a floor) rather than SD), tested first by a local contract that it removes the large-KL step on a solved, flat-advantage rollout. Then a visible control on 3 seeds. The hidden memory screen still waits on a passing visible control.
