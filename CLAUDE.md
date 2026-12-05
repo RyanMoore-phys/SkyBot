@@ -76,8 +76,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     (KL 0.5-4.4) in 2 of the breaks. Proposed, owner's call: **M-1c**, a default-off floor on the normalising SD.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
-    Next for reward work, proposed (ASS-038 4.11, owner's call): a survey of `take_cover` and `defend_the_line`
-    (`paid` against `base`, 3 seeds, 16,384, about 2.5 h) with its pass rules fixed before any run.
+    **Reward-rung survey in flight** (owner 2026-12-05; ASS-038 4.11, 4.11.1): `take_cover` and `defend_the_line`,
+    `paid` against `base`, 3 seeds, 16,384, 2 at a time (about 3.5 h), tree `rs_20261205_code`; chain 472 pre-flight,
+    473 posctl, 474-475 dry, 476 survey, 477 reading (`runs/rs_20261205_dispatch/survey.json`). Pass rules fixed
+    before any run. A no-timeout death-label defect was caught by cold review before staging (ASS-013 section 46).
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
