@@ -64,18 +64,17 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   next reward screen there needs a longer budget or more seeds (owner's call). `base` seeds 4 and 5 were noise (twins
   0.85 and 1.65 against 2.88 and 2.06). Slurm verification 441 reproduced both floors from retained logs.
 - **Next actions, proposed, each the owner's call** (recorded 2026-12-04: ASS-042 7.3, ASS-038 4.7):
-  - **M-1 pre-flight:** [ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md) implements a forced-walk variant of the cue T-maze (the maze walks the agent up the corridor; it chooses only at the
-    junction), so no action can carry the cue. Then a screen of `hid_lat` against `hid_lat_fpreplace` with its A/A twin.
-    That decides whether the policy can USE an h that holds the cue. M-2 (policy side) or M-3 (world-model objective)
-    follows from its answer.
-  - **D-1 read 2026-12-05** (ASS-038 4.9; array 445, report 447, all six runs passed): `paid` minus `base` at 32,768
-    decisions against 16,384, 3 seeds. Length: gap +19.7 against +19.4 decisions, but less spread, so 2.45 against 1.83
-    SDs (improved). Score: +1.7 against +2.3, 2.37 against 3.11 SDs (not improved). By 4.8's rule this favours measuring
-    the A/A floor at 32,768 on length only (`dtc_aa_wave.sbatch MODE=floor32k`, 7 runs, about 8 h). Owner's call:
-    (a) stay at 16,384 and drop this map for reward screens, (b) run `floor32k`, (c) move reward work to another rung.
-    D-2 stands until then: no reward screen on `defend_the_center`.
-  - **M-1 in flight** (ASS-043): pre-flight and dry runs passed (453-456); positive control 457, then the visible control
-    (458-459), the hidden screen (460-462) and the memory probes and report (463-464), each gated on the step before.
+  - **M-1 stopped at its positive control** (read 2026-12-05; [ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md)
+    section 6, ASS-013 section 45): the forced-walk maze (it walks the agent up the corridor; it chooses only at the
+    junction) with the cue VISIBLE scored +0.02 against the registered +0.5 (job 458), so the hidden screen (460-464)
+    never ran and M-1 says nothing about memory. The policy went deterministic by update 6 (entropy 0.007, one fixed
+    side) while the critic read the cue (explained variance about 1.0), so the advantage was zero. Likely cause, not
+    established: 5 of 6 rows are forced with one allowed action and add zero entropy to the mean, so the choice's
+    entropy bonus is about a sixth. Proposed, owner's call: **M-1a** visible control on seeds 2 and 3 (about 40 min);
+    **M-1b** if both fail, a universal default-off switch averaging entropy over rows with 2+ allowed actions.
+  - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
+    `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
+    Where reward work goes next is open.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

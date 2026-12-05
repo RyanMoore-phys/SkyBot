@@ -1,6 +1,6 @@
 # Can the policy use a cue after five forced moves?
 
-> **Document control:** ASS-043 · Assurance / experiment protocol · **State:** Registered before training · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** ASS-043 · Assurance / experiment protocol · **State:** Registered before training; 2026-12-05: the forced-visible positive control FAILED, interpretation stopped (section 6) · **Custodian:** Repository maintainer · Revision history: Git.
 
 ## 1. Question and implementation plan
 
@@ -37,3 +37,22 @@ The first preflight copy stopped before suite launch: preserving NFS permissions
 ### 5.2 Host pre-flight and submission
 
 All 1,212 manifest file hashes matched on the local preflight copy. Detached CPU suites passed on the GPU host: scorer (under one second), maze (8 s), posterior (3 s). Slurm jobs 453–456 run the three dry arms, their score and the trained/untrained replace probe. Jobs 457–459 check paid basic and the forced-visible positive control. Only after those succeed can jobs 460–462 run and score the hidden screen. Jobs 463–464 run the two fixed-walk probes per replace seed and read the primary stream's live memory. Failed dependencies cancel later stages. See the [submission receipt](../../experiments/forced_walk_20261204/queue_receipt_v1.json).
+
+## 6. Result: the positive control failed (read 2026-12-05)
+
+**What ran.** Dry runs and probes 453-456 passed, and the paid `basic` control 457 passed (`POSCTL PASS`, 8,190 decisions, 582 episodes). The forced-visible control (job 458, `vis_lat` seed 1, 16,384 decisions per stream, 5,460 episodes, `rc=0`, 2,129 s) completed and was scored by job 459 (`m1_47f878f_dispatch/visible.json`).
+
+**Result.** Its last-tenth score was **+0.022** (first tenth +0.172). It reached an end in every last-tenth episode (goal rate 1.0) but chose the correct end 51.1 % of the time. The registered rule (section 3) needs more than +0.5. **The positive control failed, so by section 3 interpretation stops.** Jobs 460-464 (the hidden screen, its score and the memory probes) never ran: their dependencies failed, as designed. M-1 gives no answer about memory.
+
+**What the run shows** (read from its retained `forced_actions.json` and `probe.jsonl`; descriptive, one seed):
+- Over the whole run the choice ignores the cue. Red trials chose right (slot 5) in 726 of 1,341, blue in 758 of 1,389 (stream 0).
+- The policy went deterministic early. Mean entropy fell from 0.088 at update 0 to 0.007 by update 6 and stayed there. After that, each 512-row update shows one side only (for example 84 left, 0 right; later 0 left, 84 right), with KL 0.000 and clip fraction 0.000.
+- The critic reads the cue: explained variance 0.9 to 1.0 while the side is fixed. With the action fixed, the colour on screen predicts the outcome exactly, so the advantage is about zero and no gradient can turn the policy toward the cue. One disturbance (update 24: KL 0.25, KL stop, explained variance -0.005) flipped the fixed side without learning the cue.
+
+**Likely cause, NOT established.** In this variant five of every six training rows are forced steps with one allowed action. The PPO loss masks invalid actions and averages entropy over all rows (`developmental_ai/policy/actor_critic.py`, the masked `Categorical` and `dist.entropy().mean()`), so each forced row adds zero entropy. The entropy bonus on the one real choice therefore acts at about a sixth of its usual strength. That dilution is certain from the code; that it CAUSED the collapse is a hypothesis. The free maze's visible control also lost one seed in three (ASS-041: `vis_lat` seed 3, -0.13), so seed luck is not excluded with one seed.
+
+**Also seen.** Both streams drew the same cue sequence again (stream 0 and stream 1: 1,341 red each), as section 5.1 recorded for the plumbing run. Each seed is effectively one stream of independent trials.
+
+**Next, each the owner's call:**
+- **M-1a (cheapest, about 40 minutes):** run the forced-visible control on seeds 2 and 3 of the same tree. If either passes, the failure was seed luck and the screen can proceed under a 2-of-3 visible rule (a protocol amendment, recorded before the runs). If both fail, the failure is systematic.
+- **M-1b (if systematic):** a universal, default-off policy switch that averages entropy only over rows with two or more allowed actions. Rows with one allowed action carry no decision in any game, so this is not game-specific. It needs its own pre-flight, dry run with an effect counter, and positive control before the visible control is rerun.
