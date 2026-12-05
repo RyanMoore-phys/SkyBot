@@ -65,19 +65,18 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   0.85 and 1.65 against 2.88 and 2.06). Slurm verification 441 reproduced both floors from retained logs.
 - **Next actions, proposed, each the owner's call** (recorded 2026-12-04: ASS-042 7.3, ASS-038 4.7):
   - **M-1 stopped at its positive control** (read 2026-12-05; [ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md)
-    section 6, ASS-013 section 45): the forced-walk maze (it walks the agent up the corridor; it chooses only at the
-    junction) with the cue VISIBLE scored +0.02 against the registered +0.5 (job 458), so the hidden screen (460-464)
-    never ran and M-1 says nothing about memory. The policy went deterministic by update 6 (entropy 0.007, one fixed
-    side) while the critic read the cue (explained variance about 1.0), so the advantage was zero. Likely cause, not
-    established: 5 of 6 rows are forced with one allowed action and add zero entropy to the mean, so the choice's
-    entropy bonus is about a sixth. Proposed, owner's call: **M-1a** visible control on seeds 2 and 3 (about 40 min);
-    **M-1b** if both fail, a universal default-off switch averaging entropy over rows with 2+ allowed actions.
+    sections 6 to 6.2, ASS-013 section 45): the forced-walk maze (it walks the agent up the corridor; it chooses only at
+    the junction) with the cue VISIBLE failed the registered +0.5 in 3 of 3 seeds (+0.02, -0.07, -0.10; jobs 458, 469),
+    so the hidden screen never ran and M-1 says nothing about memory. All three LEARNED the cue by update 3 (about +82 of
+    84 choices), went deterministic while correct (entropy 0.007), and one large update (KL 0.38-0.65) turned them into
+    a fixed side they could not recover from (critic explained variance about 1.0, zero advantage). Suspects: 5 of 6
+    rows are forced and add zero entropy to the mean (the choice's entropy bonus is about a sixth), and the update
+    size. Next (owner 2026-12-05 approved "M-1 fixes"): **M-1b**, a universal default-off switch averaging entropy over
+    rows with 2+ allowed actions; read by whether the visible control keeps its early score (above +0.5 in 2 of 3).
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     Next for reward work, proposed (ASS-038 4.11, owner's call): a survey of `take_cover` and `defend_the_line`
     (`paid` against `base`, 3 seeds, 16,384, about 2.5 h) with its pass rules fixed before any run.
-  - **M-1a in flight** (owner 2026-12-05; ASS-043 6.1): forced-visible control seeds 2 and 3, jobs 469 and score 470
-    (`m1_47f878f_dispatch/m1a_visible.json`). Both pass: seed 1 was luck. One or neither: M-1b.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

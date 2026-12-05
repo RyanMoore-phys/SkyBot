@@ -63,3 +63,15 @@ The forced-visible control on seeds 2 and 3 (`cue_wave.sbatch` array indices 1 a
 - **Both seeds pass** (2 of 3 with seed 1, ASS-041's P-M1 standard): seed 1 is read as a seed failure. The hidden screen may proceed under a 2-of-3 visible rule, recorded as an amendment before it runs, and is the owner's call.
 - **One or neither passes:** the failure is treated as systematic. Next is M-1b, a universal default-off switch averaging entropy over rows with 2+ allowed actions, with its own pre-flight.
 - **Descriptive, every seed:** the update at which the mean entropy first reaches 0.01 or below, and whether the choice depends on the cue (correct rate by colour).
+
+### 6.2 M-1a result (read 2026-12-05; jobs 469, score 470)
+
+**Both seeds fail the bar:** seed 2 last tenth -0.073 (first +0.711), seed 3 -0.095 (first +0.451); goal rate 1.0, correct 46 % and 45 %. By 6.1's rule (one or neither passes) the failure is **systematic**: M-1b is next.
+
+**Correction to section 6.** Section 6 read seed 1 as never learning the cue. The update-by-update record shows otherwise, and the same pattern holds in all three seeds:
+- **Learned fast:** by update 3 each seed scored +80 to +86 over about 84 choices with both sides used (seed 1 at update 3: +82, 41 left / 43 right). The visible task is learned; the learner is not the problem.
+- **Then went deterministic while correct:** entropy fell to its floor 0.007 (max probability 0.999) at updates 3 to 7.
+- **Then one large update broke it:** a KL of 0.38 to 0.65, past where the KL stop fires (seed 1 update 3 to 4, seed 2 about update 20, seed 3 updates 3 to 8), turned the cue-to-side mapping into one fixed side.
+- **And it could not recover:** with no entropy left and a critic that predicts every outcome from the cue (explained variance about 1.0), the advantage is about zero, as section 6 described.
+
+**What this changes for M-1b.** The diluted entropy bonus (section 6) remains the most direct suspect for the policy having no exploration left to recover with. The large KL updates are a second suspect for the collapse itself. M-1b tests the first and is read by one question: does the forced-visible control keep its early score to the last tenth (above +0.5 in 2 of 3 seeds)? If M-1b does not hold it, the update size is next (owner's call).
