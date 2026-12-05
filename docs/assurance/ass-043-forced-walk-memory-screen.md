@@ -31,3 +31,9 @@ The corrected 128-decision-per-stream local tour passed the normal tour check an
 ### 5.1 Independent observations for the live h reading
 
 Before staging the memory report, cold review found that all 21 pairs of terminal trials in the two-stream plumbing run shared a cue. Both streams reset on the same schedule with the same cue seed. Pooling paired rows across cross-validation folds would leak the other stream's cue label into training, and a row-wise shuffle would break the pairing. Retain the last 400 visits as evidence, and use the primary stream's 200 successive junctions for both the live accuracy and its shuffle floor. The native scores still describe actual play on both streams; the experimental replicate is the training seed. The optional confirmation reader also needs the parent tree's power-plan module directly; the parent lacks the later Doom scorer.
+
+The first preflight copy stopped before suite launch: preserving NFS permissions on the local preflight filesystem returned “Operation not supported”. The immutable tree passed its seven-file parent diff. Verify the local copy by SHA-256 before launching the CPU suites. The authoritative final manifest digest starts with `67b43e70a963`; the legacy short receipt was written before manifest regeneration.
+
+### 5.2 Host pre-flight and submission
+
+All 1,212 manifest file hashes matched on the local preflight copy. Detached CPU suites passed on the GPU host: scorer (under one second), maze (8 s), posterior (3 s). Slurm jobs 453–456 run the three dry arms, their score and the trained/untrained replace probe. Jobs 457–459 check paid basic and the forced-visible positive control. Only after those succeed can jobs 460–462 run and score the hidden screen. Jobs 463–464 run the two fixed-walk probes per replace seed and read the primary stream's live memory. Failed dependencies cancel later stages. See the [submission receipt](../../experiments/forced_walk_20261204/queue_receipt_v1.json).

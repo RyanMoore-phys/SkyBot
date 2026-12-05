@@ -68,9 +68,14 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     junction), so no action can carry the cue. Then a screen of `hid_lat` against `hid_lat_fpreplace` with its A/A twin.
     That decides whether the policy can USE an h that holds the cue. M-2 (policy side) or M-3 (world-model objective)
     follows from its answer.
-  - **D-1 queued 2026-12-04:** Slurm array 445, with report 447 dependent on all six runs succeeding. The node passed GPU, Slurm, NFS and gaming-mode checks on Dec 4, resumed, and began running the array. Two concurrent runs, `paid` and `base` at 32,768 decisions, 3 seeds each, before any further reward screen on
-    `defend_the_center`. At 16,384 decisions and 5 seeds, a paid-sized effect passes the claim rule only 6 % (length) to
-    17 % (score) of the time.
+  - **D-1 read 2026-12-05** (ASS-038 4.9; array 445, report 447, all six runs passed): `paid` minus `base` at 32,768
+    decisions against 16,384, 3 seeds. Length: gap +19.7 against +19.4 decisions, but less spread, so 2.45 against 1.83
+    SDs (improved). Score: +1.7 against +2.3, 2.37 against 3.11 SDs (not improved). By 4.8's rule this favours measuring
+    the A/A floor at 32,768 on length only (`dtc_aa_wave.sbatch MODE=floor32k`, 7 runs, about 8 h). Owner's call:
+    (a) stay at 16,384 and drop this map for reward screens, (b) run `floor32k`, (c) move reward work to another rung.
+    D-2 stands until then: no reward screen on `defend_the_center`.
+  - **M-1 in flight** (ASS-043): pre-flight and dry runs passed (453-456); positive control 457, then the visible control
+    (458-459), the hidden screen (460-462) and the memory probes and report (463-464), each gated on the step before.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

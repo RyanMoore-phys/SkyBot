@@ -109,6 +109,32 @@ def main():
         measures = json.loads(buf.getvalue())
         check("E", all(m["score_last"]["gap_in_sd"] == 2 for m in measures.values()),
               "paid minus base is two within-arm SDs at both budgets")
+    import dtc_budget_check as budget_check
+    report = {"16384": {"len_last": {"gap_in_sd": 1.1}, "score_last": {"gap_in_sd": 2.0}},
+              "32768": {"len_last": {"gap_in_sd": 0.9}, "score_last": {"gap_in_sd": 2.2}}}
+    check("F", budget_check.decision(report) == {"len_last": False, "score_last": True},
+          "mixed budget response keeps the measures separate")
+    with tempfile.TemporaryDirectory() as root:
+        from pathlib import Path
+        root = Path(root)
+        d = root / f"dtc32k_base_{DC.SCEN}_s1"
+        (d / "tour").mkdir(parents=True)
+        result = {"pass": True, "order": [f"ref_{DC.SCEN}"], "seed": 1, "streams": 2, "seg": 256,
+                  "segs": 128, "legs": [{"steps": 65536}]}
+        (d / "tour/result.json").write_text(json.dumps(result))
+        rows = [{"stream": e, "steps": step, "len": 128, "return": 1}
+                for step in range(128, 32769, 128) for e in (0, 1)]
+        path = d / "returns.jsonl"
+        path.write_text("\n".join(map(json.dumps, rows)))
+        check("G", budget_check.verify_run(root, "dtc32k", "base", 1, 32768)["len_last"] == 128,
+              "complete per-stream returns accepted")
+        path.write_text("\n".join(json.dumps(r) for r in rows if r["stream"] == 0 or r["steps"] < 16000))
+        try:
+            budget_check.verify_run(root, "dtc32k", "base", 1, 32768)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("truncated stream accepted")
     print(f"[dtc-aa-check] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

@@ -47,10 +47,23 @@ goes near GitHub.
 
 ```bash
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
-# copy skybot_ed25519 across from the dev Mac, then:
-chmod 600 ~/.ssh/skybot_ed25519
-ssh -i ~/.ssh/skybot_ed25519 -p <MAIN_SSH_PORT> <MAIN_USER>@<MAIN_HOST> hostname   # values: runner .env; see OPS-008
+# the runner's own key, made HERE (2026-12-03; it is never copied between machines):
+ssh-keygen -t ed25519 -a 100 -N "" -C "skybot runner (node1)" -f ~/.ssh/skybot_runner_ed25519
+# then have the owner trust its .pub on the training host through the homelab-infra
+# inventory (one entry, from= this host only); a key added by hand is removed by
+# its next deploy (OPS-008 section 5). Then:
+ssh -i ~/.ssh/skybot_runner_ed25519 -p <MAIN_SSH_PORT> <MAIN_USER>@<MAIN_HOST> hostname   # values: runner .env; see OPS-008
 ```
+
+The container sees the key at `/home/runner/.ssh/skybot_ed25519` (the mount target in
+`docker-compose.yml`); `MAIN_SSH_KEYFILE` in `.env` names that inside path.
+
+**Registration lives inside the container** (`/home/runner/.runner`, no volume): `restart` keeps it,
+but recreating the container (`docker compose up -d` after an `.env` change, `down`) registers again
+and needs a working `GITHUB_PAT` or a fresh one-time `RUNNER_TOKEN`. On 2026-12-03 a recreate for the
+key change found the stored token rejected (401) and the runner went offline until the owner registers
+it again; prefer the one-time token, since anything in the container's environment is readable by
+every job the runner runs.
 
 Do that last check **before** building anything — it isolates "key/network is
 wrong" from "container is wrong", which otherwise present identically.

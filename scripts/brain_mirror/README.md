@@ -1,5 +1,12 @@
 # brain_mirror — SkyBot's brain, copied to node2 every 5 minutes
 
+> **Retired 2026-12-03 (owner's decision).** It had failed every run: the training host never trusted its
+> key, which the homelab-infra inventory owns. No live run had written a brain since 2026-10-18. On node2
+> the timer is disabled (`skybot-brain-mirror.timer`) and the key `skybot_brain_mirror_ed25519` is deleted;
+> the code, units and `brain_mirror.env` stay. To bring it back: make a new key on node2, have it trusted on
+> the training host through the homelab-infra inventory (from node2 only), point `MAIN_SSH_KEYFILE` at it, and
+> `sudo systemctl enable --now skybot-brain-mirror.timer`.
+
 The brain lives only on the training host's single NVMe (CLAUDE.md §6,
 "Backups"). This pulls it to node2's hard drive. **node2 does all the work**: it
 starts the copy, and it does the hashing, verification, rotation and pruning.

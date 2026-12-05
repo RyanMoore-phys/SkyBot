@@ -30,6 +30,10 @@ case ${MODE:-aa} in
     (( i >= 0 && i < 6 )) || exit 2
     if (( i < 3 )); then ARM=paid; else ARM=base; fi
     seed=$((1 + i % 3)); SEGS=128; P=dtc32k ;;
+  floor32k)
+    (( i >= 0 && i < 7 )) || exit 2
+    ARM=base; P=dtc32k; SEGS=128
+    if (( i < 2 )); then seed=$((4+i)); else seed=$((999+i)); fi ;;
   *) echo "unknown mode: $MODE" >&2; exit 2 ;;
 esac
 if [[ $ARM == paid ]]; then
@@ -38,7 +42,7 @@ else
   EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'
 fi
 if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
-if [[ ${MODE:-aa} == sizing ]]; then
+if [[ ${MODE:-aa} != aa ]]; then
   "$PY" -c 'import torch; assert torch.cuda.is_available(), "sizing requires the historical CUDA backend"'
 fi
 W=$(mktemp -d /tmp/rwaa_XXXX)
