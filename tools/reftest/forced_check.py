@@ -85,7 +85,11 @@ def main():
                 x, y = data["h"], data["y"]
                 if len(y) != 400 or len(x) != 400 or len(set(y)) != 2:
                     raise ValueError("incomplete live junction sample")
-                readings[seed] = {"live_h": cv_acc(x, y), "live_floor": floor(x, y),
+                # Rows alternate primary/scout. They share cue draws, so keep one observation per trial.
+                x, y = x[::2], y[::2]
+                if len(set(y)) != 2:
+                    raise ValueError("primary stream did not observe both colours")
+                readings[seed] = {"primary_trials": len(y), "live_h": cv_acc(x, y), "live_floor": floor(x, y),
                                   "fixed": trained["junction"], "untrained": untrained["junction"]}
         print(json.dumps(readings, indent=2))
         return 0
@@ -101,9 +105,11 @@ def main():
         results[seed] = {"base": base["last"], "twin": twin["last"], "replace": rep["last"]}
     if a.phase == "confirm":
         import statistics
-        from dtc_aa_check import load_kofn
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from power_plan import kofn_verdict
         sd = statistics.stdev(r["twin"] - r["base"] for r in results.values())
-        verdict = load_kofn()([r["replace"] - r["base"] for r in results.values()], sd,
+        verdict = kofn_verdict([r["replace"] - r["base"] for r in results.values()], sd,
                               alpha=0.05, family=10, floor_rule="t", aa_df=4)
         print(json.dumps({"results": results, "verdict": verdict}, indent=2))
         return 0
