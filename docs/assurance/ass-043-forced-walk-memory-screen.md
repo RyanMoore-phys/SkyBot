@@ -195,3 +195,26 @@ that is above +0.5 in at least 2 of 3 seeds** (6.1's bar).
 - **Does not hold:** the task's setup, not SkyBot's PPO, is the first suspect.
 - **Descriptive:** the mean over trials 4,915-5,460 (SkyBot's matched last tenth), the first 512-trial block above
   +0.9, and how many later 512-trial blocks fall below +0.5.
+
+#### 6.6.1 Result (read 2026-12-06; jobs 517-519, `runs/sb3maze_dispatch/score.json`)
+
+Pre-flight 517 ALL PASS. SB3 2.9.2, torch 2.11, CPU on `main`; about 150 s and 0.95 GB per seed.
+
+**Registered reading: standard PPO HOLDS the control, 3 of 3 seeds.**
+
+| Seed | First tenth | Last tenth | Trials 4,915-5,460 (SkyBot's matched last tenth) | First 512-trial block above +0.9 | Later blocks below +0.5 |
+|---|---|---|---|---|---|
+| 1 | +0.01 | **+1.00** | +0.55 | trial 7,168 | 0 |
+| 2 | +0.05 | **+1.00** | +0.72 | trial 6,144 | 0 |
+| 3 | +0.04 | **+1.00** | +0.66 | trial 6,656 | 0 |
+
+**What it says.** The forced-visible maze is learnable and holdable by a standard PPO: once learned, no seed broke in
+about 26,000 more trials. Per the registered branch, **the breaks are in SkyBot's learner**, not the task.
+
+**Descriptive.**
+- SB3 learns more slowly than SkyBot did: SkyBot's runs had the cue by update 3 (a few hundred trials). SB3 needs about
+  6,000-7,000 trials, yet it is still above +0.5 at SkyBot's matched budget in all 3 seeds.
+- SkyBot learns fast and then breaks; SB3 learns slowly and holds. The differences that could explain it, none
+  isolated: SkyBot's settings (entropy 0.03 against 0.01, minibatch 32 against 256, logit bound 5.0, target KL),
+  its `hybrid` network, and its forced rows (5 of 6 rows in each batch, never seen by SB3). Which to isolate first is
+  the owner's call.

@@ -85,10 +85,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     before). Descriptive: whole-rollout KL now stays small (2 of 192 updates above 0.3), but single 32-row minibatch steps
     still reach KL 4-5 at entropy about 0.01, which no after-the-step check can undo. Remaining suspect, not established:
     saturation at the logit bound / single-step size. Next step is the owner's call.
-    **SB3 PPO on the forced-visible maze in flight** (owner 2026-12-06: "go ahead with the SB3 PPO run on the maze";
-    ASS-043 6.6): the reference recipe on a junction-only wrapper (`tools/reftest/sb3_maze.py`), seeds 1-3, 32,768
-    junction decisions; jobs 517-519 (`runs/sb3maze_dispatch/score.json`). Holds if the last tenth is above +0.5 in 2
-    of 3: then the breaks are in SkyBot's learner; if not, the task's setup is the first suspect.
+    **SB3 PPO on the forced-visible maze, read: HOLDS 3 of 3** (owner 2026-12-06: "go ahead with the SB3 PPO run on the
+    maze"; ASS-043 6.6.1; jobs 517-519): last tenth +1.00 in every seed, no break in about 26,000 trials after learning
+    (learned by trials 6,144-7,168; +0.55 to +0.72 at SkyBot's matched budget). The task is fine: **the breaks are in
+    SkyBot's learner**. Candidates, none isolated: its PPO settings (entropy 0.03, minibatch 32, logit bound 5.0), the
+    `hybrid` network, or the forced rows in its batches. Which first is the owner's call.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
