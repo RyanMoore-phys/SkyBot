@@ -51,6 +51,14 @@ if [ -n "$FEED" ]; then
   case $FEED in add|replace) ;; *) echo "FEED must be add or replace"; exit 2;; esac
   ARM=${ARM}_fp${FEED}; WMO=',"world_model":{"feed_probs":"'$FEED'"}'
 fi
+# KLE=n (ASS-043 6.5, M-1d; owner 2026-12-06: "go ahead with both, the floor wave first"): adds policy.kl_check_every n
+#   to the arm's overlay and names the arm <arm>_kle<n> (e.g. runs/m1d_vis_lat_kle1_s1). An existing key; no code change.
+#   sbatch --array=0-2 --mem=6000 --export=ALL,CODE=m1_47f878f_code,FORCED_WALK=1,PFX=m1d,MODE=keep,KLE=1 cue_wave.sbatch
+KLE=${KLE:-}; POLX=""
+if [ -n "$KLE" ]; then
+  [[ $KLE =~ ^[1-9][0-9]*$ ]] || { echo "KLE must be a positive integer"; exit 2; }
+  ARM=${ARM}_kle${KLE}; POLX=',"kl_check_every":'$KLE
+fi
 MODE=${MODE:-full}
 driver_args=()
 if [[ ${FORCED_WALK:-0} == 1 ]]; then
@@ -108,7 +116,7 @@ game:
 $RETLOG
 primary: {}
 EOG
-OVL='{"diagnostic":{"enabled":true,"label":"cue_'$ARM'"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":'$LAT',"latent_dropout":0.0}}'"$WMO"'}'
+OVL='{"diagnostic":{"enabled":true,"label":"cue_'$ARM'"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":'$LAT',"latent_dropout":0.0}'"$POLX"'}'"$WMO"'}'
 echo "cue host $(hostname) code $CODE arm $ARM variant $VAR latent $LAT seed $seed mode $MODE segs $SEGS feed ${FEED:-off}"
 cd $W/code
 rc=0

@@ -121,3 +121,22 @@ M-1c was built locally: a default-off `policy.adv_std_floor`, so the critic's ad
 - the rollout KL check fired at its first reading, 16 minibatch steps in, after the damage.
 
 **Next, the owner's call (M-1d, proposed):** the forced-visible control with the trust region checked more often. The existing `policy.kl_check_every` key goes in the arm's overlay (no code change, one difference), so a large step is stopped after a few minibatch steps rather than 16. It needs a positive control on its tree and is read by the same bar: last tenth above +0.5 in 2 of 3 seeds.
+
+### 6.5 M-1d registered before any run (2026-12-06; owner: "go ahead with both, the floor wave first")
+
+**One difference from M-1's forced-visible control:** `policy.kl_check_every: 1` in the arm's overlay, an existing key, with no code change.
+- In M-1 the whole-rollout KL check ran every 32 minibatch steps or at each epoch end. An epoch here is 16 steps, so it fired at 16 in practice. Every break passed its first check already broken (0.38-4.35).
+- Checked after every step, an update stops one step after the rollout KL first exceeds 0.05.
+- 1 is the strongest form of the lever: if it does not hold the control, the cadence is not the fix.
+
+**Setup:**
+- Tree `m1_47f878f_code`, unchanged; its positive control passed as job 457.
+- Wave script: the repository's `tools/reftest/cue_wave.sbatch` with the new `KLE` option. Its training path is identical to the tree's copy, and without `KLE` the overlay is byte-identical.
+- Seeds 1-3, the same as M-1, at 16,384 decisions, `MODE=keep`, 2 at a time on `main`. Queued behind the `defend_the_line` floor wave (ASS-038 4.12).
+
+**Effect check (dry, 4 segments, seed 1).** The overlay carries the key, and at least one KL stop fires at a step that is not a multiple of 16. Under M-1's cadence that cannot happen. Reader: `tools/reftest/m1d_check.py`, contracts in `tests/audits/_m1d_check_smoke.py`.
+
+**Registered reading.** Each seed is read by the unchanged `forced_check.read_run(..., visible=True)`. **The control passes if its last-tenth score is above +0.5 in at least 2 of 3 seeds.**
+- **If it passes:** the hidden-cue memory screen may follow, under 6.1's 2-of-3 visible rule (owner's call).
+- **If it fails:** the KL check's cadence is not the fix, and the remaining lever named by the breaks is the logit bound's saturation (owner's call).
+- **Descriptive, per seed:** updates with whole-rollout KL above 0.3, the largest minibatch KL, and KL stops off the 16-step cadence.

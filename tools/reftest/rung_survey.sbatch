@@ -19,18 +19,37 @@
 #   dry:    sbatch --array=0,3,6,9%2 --export=ALL,MODE=dry tools/reftest/rung_survey.sbatch      (4 segments, prefix rsdry)
 #   survey: sbatch --array=0-11%2 --export=ALL,MODE=survey tools/reftest/rung_survey.sbatch     (prefix rs)
 #   score:  python3 tools/reftest/rung_survey_check.py RUNS_ROOT dry|survey
+# THE A/A FLOOR ON defend_the_line (ASS-038 4.12; owner 2026-12-06: "go ahead with both, the floor wave first"), tree
+# aa_20261206_code = rs_20261205_code + the adapter's per-episode `end` field (R3 measured) + the reader's held-out skip:
+#   neutral:  sbatch --array=0-1%1 --exclude=node1,node2,main --mem=5000 --export=ALL,MODE=neutral (CPU on skybot, 2 segments, base seed 1;
+#             index 0 on rs_20261205_code, 1 on aa_20261206_code; their episodes must match: the change is telemetry)
+#   floordry: sbatch --array=0 --export=ALL,MODE=floordry          (base seed 4, 4 segments, prefix rsaadry)
+#   floor:    sbatch --array=0-6%2 --export=ALL,MODE=floor         (0,1: base seeds 4,5, prefix rs; 2-6: base seeds
+#             1001-1005, prefix rsaa)
+#   score:    python3 tools/reftest/rung_survey_check.py RUNS_ROOT floordry|floor
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=rs_20261205_code
 i=$SLURM_ARRAY_TASK_ID
-(( i >= 0 && i < 12 )) || exit 2
-MAPS=(take_cover defend_the_line); NBS=(2 3)
-SCEN=${MAPS[$(( i / 6 ))]}; NB=${NBS[$(( i / 6 ))]}
-if (( (i % 6) / 3 == 0 )); then ARM=paid; else ARM=base; fi
-seed=$(( i % 3 + 1 ))
-case ${MODE:?MODE must be dry or survey} in
-  dry)    SEGS=4;  P=rsdry ;;
-  survey) SEGS=64; P=rs ;;
+case ${MODE:?MODE must be dry, survey, neutral, floordry or floor} in
+  dry|survey)
+    (( i >= 0 && i < 12 )) || exit 2
+    MAPS=(take_cover defend_the_line); NBS=(2 3)
+    SCEN=${MAPS[$(( i / 6 ))]}; NB=${NBS[$(( i / 6 ))]}
+    if (( (i % 6) / 3 == 0 )); then ARM=paid; else ARM=base; fi
+    seed=$(( i % 3 + 1 ))
+    if [[ $MODE == dry ]]; then SEGS=4; P=rsdry; else SEGS=64; P=rs; fi ;;
+  neutral)
+    (( i >= 0 && i < 2 )) || exit 2
+    SCEN=defend_the_line; NB=3; ARM=base; seed=1; SEGS=2; P=rsnc$i
+    if (( i == 1 )); then CODE=aa_20261206_code; fi ;;
+  floordry)
+    (( i == 0 )) || exit 2
+    CODE=aa_20261206_code; SCEN=defend_the_line; NB=3; ARM=base; seed=4; SEGS=4; P=rsaadry ;;
+  floor)
+    (( i >= 0 && i < 7 )) || exit 2
+    CODE=aa_20261206_code; SCEN=defend_the_line; NB=3; ARM=base; SEGS=64
+    if (( i < 2 )); then seed=$((4 + i)); P=rs; else seed=$((999 + i)); P=rsaa; fi ;;
   *) echo "unknown mode: $MODE" >&2; exit 2 ;;
 esac
 CTRL="  - {}"; for k in $(seq 0 $NB); do CTRL="$CTRL
@@ -41,12 +60,20 @@ else
   EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'
 fi
 if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
-"$PY" -c 'import torch; assert torch.cuda.is_available(), "the survey runs on the CUDA backend (main)"'
+if [[ $MODE != neutral ]]; then
+  unset PORT_DEVICE        # never inherit a CPU request into a GPU run
+  "$PY" -c 'import torch; assert torch.cuda.is_available(), "the survey runs on the CUDA backend (main)"'
+else
+  export PORT_DEVICE=cpu   # neutrality is read on the deterministic CPU backend (CLAUDE.md: a CPU tour is deterministic)
+fi
 W=$(mktemp -d /tmp/rs_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +
 grep -q '"take_cover", "defend_the_line"' $W/code/tools/reftest/vizdoom_scenario_env.py || { echo "rs: $CODE lacks the survey scenarios"; exit 2; }
 grep -q 'timeout = done and T > 0 and' $W/code/tools/reftest/vizdoom_scenario_env.py || { echo "rs: $CODE lacks the no-timeout death fix (ASS-013 46)"; exit 2; }
+if [[ $CODE == aa_20261206_code ]]; then
+  grep -q '"end": ((out or {}).get("events")' $W/code/tools/reftest/ref_gym_adapter.py || { echo "rs: $CODE lacks the end field"; exit 2; }
+fi
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $B/ladder/probe.py $W/
 out=$B/runs/${P}_${ARM}_${SCEN}_s${seed}
 mkdir "$out"  # retain evidence if the same arm and seed already exist
@@ -74,7 +101,8 @@ def m(a,c):
   for k,v in c.items(): a[k]=m(a.get(k,{}),v) if isinstance(v,dict) and isinstance(a.get(k),dict) else v
   return a
 print(json.dumps(m(b,e)))" "$EXTRA")
-echo "host $(hostname) code $CODE arm $ARM scen $SCEN nb $NB seed $seed mode $MODE segments $SEGS overlay $OVL"
+"$PY" -c 'import torch, vizdoom; print("versions torch", torch.__version__, "vizdoom", vizdoom.__version__)'
+echo "host $(hostname) code $CODE arm $ARM scen $SCEN nb $NB seed $seed mode $MODE segments $SEGS device ${PORT_DEVICE:-auto} overlay $OVL"
 echo "$OVL" > $out/overlay.json
 cd $W/code
 rc=0

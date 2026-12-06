@@ -15,6 +15,16 @@
   E  Signs: paid_vs_base_better is paid minus base (positive when paid is higher).
   F  Malformed runs (empty legs, a null return) are named incomplete, not a crash; zero spread with a positive gap
      passes the SD bar (gap_in_sd inf), zero spread with no gap does not.
+  G  Held-out episodes (ASS-013 section 47): a leading block of stream-0 episodes 1..k followed later by a stream-0
+     restart at episode 1 is dropped, with training's stream 1 allowed to log before training's stream 0. Falsifier: no
+     restart (stream 0 keeps counting) drops nothing.
+  H  Floor mode (ASS-038 4.12): with planted twins the A/A SD and floor equal power_plan.kofn_verdict's (t, df 4,
+     family 10) on the paired differences; `can_carry_screen` follows floor < survey mean gap both ways; the instrument
+     check fails when base seed 1 moves by 0.01; a new run whose log has an `exit` end fails death_counter_ok; a new run
+     with no `end` field is named in death_counter_missing.
+  I  Neutral mode: identical episodes and updates (a NaN field equal, train_s and t ignored) with `end` only in the new
+     log, both on CPU, trained episodes on both streams, pass. Falsifiers: a changed return, a changed policy_loss, an
+     `end` in the old log, a CUDA device line, and held-out episodes only each fail.
 
 Run:
     PYTHONPATH=. ./venv/bin/python tests/audits/_rung_survey_check_smoke.py
@@ -143,6 +153,121 @@ def main():
     check("F", rc5 == 1 and sorted(o5["incomplete"]) == ["base_defend_the_line_s1", "paid_take_cover_s1"]
           and flat["passes"] and flat["gap_in_sd"] == float("inf") and not tie["passes"],
           f"malformed named {o5['incomplete']}; zero spread: gap>0 passes {flat['passes']}, no gap passes {tie['passes']}")
+    # G
+    hd = [{"stream": 0, "episode": e, "return": 99.0, "len": 9} for e in (1, 2, 3)]
+    tr = [{"stream": 1, "episode": 1, "return": 1.0, "len": 5}, {"stream": 0, "episode": 1, "return": 2.0, "len": 5},
+          {"stream": 0, "episode": 2, "return": 3.0, "len": 5}]
+    kept, dropped = RS.trained_rows(hd + tr)
+    cont = hd + [{"stream": 1, "episode": 1, "return": 1.0, "len": 5}, {"stream": 0, "episode": 4, "return": 2.0, "len": 5}]
+    kept2, dropped2 = RS.trained_rows(cont)
+    check("G", dropped == 3 and kept == tr and dropped2 == 0 and kept2 == cont,
+          f"held-out block dropped ({dropped}); falsifier, no restart: dropped {dropped2}")
+    # H
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from power_plan import kofn_verdict
+
+    def plant_floor(root, base_last, twin_last, paid_last, end="died", no_end=()):
+        for pre, arm, seed, last in ([("rs", "base", s_, base_last[s_ - 1]) for s_ in range(1, 6)]
+                                     + [("rsaa", "base", s_ + 1000, twin_last[s_ - 1]) for s_ in range(1, 6)]
+                                     + [("rs", "paid", s_, paid_last[s_ - 1]) for s_ in range(1, 4)]):
+            d = os.path.join(root, f"{pre}_{arm}_defend_the_line_s{seed}")
+            os.makedirs(os.path.join(d, "tour"), exist_ok=True)
+            json.dump({"pass": True, "order": ["ref_defend_the_line"], "seed": seed, "streams": 2, "seg": 256,
+                       "segs": 64, "legs": [{"steps": 2 * 64 * 256}]}, open(os.path.join(d, "tour", "result.json"), "w"))
+            new = not (pre == "rs" and seed <= 3)
+            with open(os.path.join(d, "returns.jsonl"), "w") as f:
+                for e in range(40):
+                    sc, ln = last if e >= 36 else (1.0, 100.0)
+                    row = {"stream": e % 2, "episode": e // 2 + 1, "return": sc, "len": ln, "steps": e * 100}
+                    if new and (pre, seed) not in no_end:
+                        row["end"] = end if (e == 7 and end != "died") else "died"
+                    f.write(json.dumps(row) + "\n")
+
+    BASE = [(8.875, 147.208), (10.478, 148.739), (10.913, 158.0), (9.0, 150.0), (11.0, 152.0)]
+    TWIN = [(9.5, 150.0), (10.0, 146.0), (11.5, 160.0), (8.0, 149.0), (11.2, 151.0)]
+    PAID = [(15.5, 190.0), (15.25, 189.0), (12.9, 170.0)]
+
+    def floor_run(root):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_ = RS.main(root, "floor")
+        return rc_, json.loads(buf.getvalue())
+
+    r6 = tempfile.mkdtemp()
+    plant_floor(r6, BASE, TWIN, PAID)
+    rc6, o6 = floor_run(r6)
+    aa = [t[0] - b[0] for t, b in zip(TWIN, BASE)]
+    v = kofn_verdict(aa, st.stdev(aa), alpha=0.05, family=10, floor_rule="t", aa_df=4)
+    gap = st.mean([p[0] - b[0] for p, b in zip(PAID, BASE[:3])])
+    check("H", rc6 == 0 and o6["instrument_ok"] and o6["death_counter_ok"]
+          and abs(o6["score"]["aa_sd"] - round(st.stdev(aa), 3)) < 1e-9
+          and abs(o6["score"]["floor"] - round(v["floor"], 3)) < 1e-9
+          and o6["can_carry_screen"] == (v["floor"] < gap),
+          f"floor {o6['score']['floor']} (kofn {v['floor']:.3f}) vs gap {gap:.3f}: carries {o6['can_carry_screen']}")
+    r7 = tempfile.mkdtemp()                # a wide A/A: the floor is above the gap, so it cannot carry a screen
+    plant_floor(r7, BASE, [(14.0, 150.0), (6.0, 146.0), (16.5, 160.0), (4.0, 149.0), (15.0, 151.0)], PAID)
+    _, o7 = floor_run(r7)
+    r8 = tempfile.mkdtemp()
+    plant_floor(r8, [(8.885, 147.208)] + BASE[1:], TWIN, PAID)
+    rc8, o8 = floor_run(r8)
+    r9 = tempfile.mkdtemp()
+    plant_floor(r9, BASE, TWIN, PAID, end="exit")
+    rc9, o9 = floor_run(r9)
+    r9b = tempfile.mkdtemp()
+    plant_floor(r9b, BASE, TWIN, PAID, end="life_end")
+    rc9b, o9b = floor_run(r9b)
+    r9c = tempfile.mkdtemp()
+    plant_floor(r9c, BASE, TWIN, PAID, no_end=(("rsaa", 1002),))
+    rc9c, o9c = floor_run(r9c)
+    check("H-falsifiers", (not o7["can_carry_screen"]) and o7["score"]["floor"] > o7["score"]["survey_mean_gap"]
+          and rc8 == 1 and o8["instrument_mismatch"] == [1]
+          and rc9 == 1 and not o9["death_counter_ok"] and not o9["death_counter_missing"]
+          and rc9b == 1 and not o9b["death_counter_ok"]
+          and rc9c == 1 and not o9c["death_counter_ok"] and o9c["death_counter_missing"] == ["rsaa_base_s1002"],
+          f"wide A/A carries {o7['can_carry_screen']}; base s1 +0.01 mismatch {o8['instrument_mismatch']}; "
+          f"one exit end ok {o9['death_counter_ok']}; one life_end ok {o9b['death_counter_ok']}; "
+          f"missing field named {o9c['death_counter_missing']}")
+    # I
+    def plant_nc(root, i, ret2=2.0, loss=0.5, old_end=False, device="cpu", heldout_only=False):
+        """The producers' shapes: returns rows as ref_gym_adapter writes them (held-out stream-0 episodes 1..3 first),
+        probe rows as ladder/probe.py writes them (train_s the only wall-clock field; strings for None; a NaN)."""
+        d = os.path.join(root, f"rsnc{i}_base_defend_the_line_s1")
+        os.makedirs(os.path.join(d, "tour"), exist_ok=True)
+        rows = [(0, 1, 2.0), (0, 2, 8.0), (0, 3, 6.0)]
+        if not heldout_only:
+            rows += [(1, 1, 1.0), (0, 1, ret2), (1, 2, 3.0)]
+        with open(os.path.join(d, "returns.jsonl"), "w") as f:
+            for st_, ep_, rr in rows:
+                row = {"t": 1000.0 + ep_ + i, "stream": st_, "episode": ep_, "return": rr, "len": 5, "steps": 5}
+                if i == 1 or old_end:
+                    row["end"] = "died"
+                f.write(json.dumps(row) + "\n")
+        with open(os.path.join(d, "probe.jsonl"), "w") as f:
+            f.write(json.dumps({"arch": "hybrid", "policy_loss": loss, "train_s": 1.0 + i, "kl_trip_update": "None",
+                                "args": ["n_epochs=10", "last_value={0: 0.13}"], "explained_variance": float("nan"),
+                                "act_hist": [1, 2, 3]}) + "\n")
+        with open(os.path.join(d, "tour", "run.log"), "w") as f:
+            f.write(f"INFO:developmental_ai.core.developmental_loop:Using device: {device}\n")
+
+    def nc_run(root):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_ = RS.main(root, "neutral")
+        return rc_, json.loads(buf.getvalue())
+    r10, r11 = tempfile.mkdtemp(), tempfile.mkdtemp()
+    plant_nc(r10, 0); plant_nc(r10, 1)
+    plant_nc(r11, 0); plant_nc(r11, 1, ret2=2.5)
+    rc10, o10 = nc_run(r10)
+    rc11, o11 = nc_run(r11)
+    fals = {}
+    for name, kw0, kw1 in (("loss", {}, {"loss": 0.51}), ("old_end", {"old_end": True}, {}),
+                           ("gpu", {}, {"device": "cuda"}), ("heldout_only", {"heldout_only": True}, {"heldout_only": True})):
+        rr = tempfile.mkdtemp()
+        plant_nc(rr, 0, **kw0); plant_nc(rr, 1, **kw1)
+        fals[name] = nc_run(rr)[1]["neutral"]
+    check("I", rc10 == 0 and o10["neutral"] and rc11 == 1 and not o11["episodes_equal"] and not any(fals.values()),
+          f"identical runs (NaN field, train_s differing) neutral {o10['neutral']}; falsifiers neutral: "
+          f"return changed {o11['neutral']}, {fals}")
     print(f"[rung-survey-check] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

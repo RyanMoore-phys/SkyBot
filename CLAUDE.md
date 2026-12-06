@@ -79,6 +79,9 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     it in 3. The local stand-in never reaches the live break's size. Common to every break: the policy at the logit
     bound, and the rollout KL check firing at its first reading (16 minibatch steps), after the damage. Proposed, owner's
     call: **M-1d**, the forced-visible control with `policy.kl_check_every` lowered in the arm's overlay (no code).
+    **M-1d queued behind the floor wave** (same instruction; ASS-043 6.5): `kl_check_every: 1`, tree `m1_47f878f_code`
+    (posctl 457), jobs 500-501 dry, 502 runs (seeds 1-3), 503 reading (`runs/m1d_dispatch/score.json`); passes if the
+    last tenth is above +0.5 in 2 of 3 seeds.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
@@ -89,9 +92,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     - the score mostly follows survival (lives 27 % longer, kills 12 % faster);
     - the runs carry no death counter, so R3 was not measured.
 
-    Next, owner's call: an A/A floor wave on `defend_the_line` (5 base twins plus base seeds 4 and 5). First, fix the
-    reader: it counts the harness's held-out random-play episodes in the first tenth (ASS-013 section 47; no verdict
-    changed).
+    **A/A floor wave in flight** (owner 2026-12-06: "go ahead with both, the floor wave first"; ASS-038 4.12): tree
+    `aa_20261206_code` (rs + a per-episode `end` field for R3 + the reader's held-out skip). Chain: 492 pre-flight;
+    493-494 CPU neutrality (old vs new tree on `skybot`); 495 posctl; 496-497 dry; 498 the 7 runs (base 4-5, twins
+    1001-1005); 499 reading (`runs/aa_20261206_dispatch/floor.json`). Readings registered and cold-reviewed first.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
