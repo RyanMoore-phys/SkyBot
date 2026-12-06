@@ -73,13 +73,25 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     before any run (ASS-043 6.3): forced rows dilute the policy gradient and the entropy bonus EQUALLY, so the bonus was
     never weak (the switch was just a 6x entropy coefficient; no local effect). Remaining suspect, not established:
     per-update advantage normalisation scales a solved task's flat advantages (raw SD 0.02-0.07) into large steps
-    (KL 0.5-4.4) in 2 of the breaks. Proposed, owner's call: **M-1c**, a default-off floor on the normalising SD.
+    (KL 0.5-4.4) in 2 of the breaks. **M-1c withdrawn** before any run (owner 2026-12-05: "yes go ahead with M-1c";
+    ASS-043 6.4): a floor on the normalising SD failed its local gate. Under Adam, shrinking a flat batch does not
+    reliably shrink its step: in a check registered before fresh seeds, the floor cut the loss in 7 of 10 seeds and raised
+    it in 3. The local stand-in never reaches the live break's size. Common to every break: the policy at the logit
+    bound, and the rollout KL check firing at its first reading (16 minibatch steps), after the damage. Proposed, owner's
+    call: **M-1d**, the forced-visible control with `policy.kl_check_every` lowered in the arm's overlay (no code).
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
-    **Reward-rung survey in flight** (owner 2026-12-05; ASS-038 4.11, 4.11.1): `take_cover` and `defend_the_line`,
-    `paid` against `base`, 3 seeds, 16,384, 2 at a time (about 3.5 h), tree `rs_20261205_code`; chain 472 pre-flight,
-    473 posctl, 474-475 dry, 476 survey, 477 reading (`runs/rs_20261205_dispatch/survey.json`). Pass rules fixed
-    before any run. A no-timeout death-label defect was caught by cold review before staging (ASS-013 section 46).
+    **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
+    `runs/rs_20261205_dispatch/survey.json`). `defend_the_line` PASSES the screen: paid above base 3 of 3, gap 3.57
+    pooled SDs (paid 15.4/15.2/12.9 kills, base 8.9/10.5/10.9). `take_cover` fails (2 of 3, 0.42 SD; base learns it too).
+    The audit confirmed every number, but the pass is fragile:
+    - with 3 seeds the gap is 1.2-6.0 SDs (95 %), and dropping seed 1 or 2 gives 2.88 or 2.65;
+    - the score mostly follows survival (lives 27 % longer, kills 12 % faster);
+    - the runs carry no death counter, so R3 was not measured.
+
+    Next, owner's call: an A/A floor wave on `defend_the_line` (5 base twins plus base seeds 4 and 5). First, fix the
+    reader: it counts the harness's held-out random-play episodes in the first tenth (ASS-013 section 47; no verdict
+    changed).
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

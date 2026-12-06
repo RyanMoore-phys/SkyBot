@@ -1,6 +1,6 @@
 # Can the policy use a cue after five forced moves?
 
-> **Document control:** ASS-043 · Assurance / experiment protocol · **State:** Registered before training; 2026-12-05: the forced-visible positive control FAILED, interpretation stopped (section 6) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** ASS-043 · Assurance / experiment protocol · **State:** Registered before training; 2026-12-05: the forced-visible positive control FAILED, interpretation stopped (section 6); M-1b and M-1c withdrawn before any run (6.3, 6.4) · **Custodian:** Repository maintainer · Revision history: Git.
 
 ## 1. Question and implementation plan
 
@@ -91,3 +91,33 @@ M-1b was built locally (a default-off `policy.entropy_over_choices`, its loop li
 Normalisation scales such leftover noise up to a full-size signal in a random direction. Not every break fits: seed 1 update 3 (raw SD 0.73, KL 0.63) and seed 3 update 3 (0.29, KL 0.66) broke with ordinary advantages. In every break the KL check tripped at its first reading (16 minibatch steps), after the damage. This is a suspect, not an established cause.
 
 **Next, the owner's call (M-1c, proposed):** a universal default-off switch that stops normalisation from scaling advantages UP (divide by max(SD, a floor) rather than SD), tested first by a local contract that it removes the large-KL step on a solved, flat-advantage rollout. Then a visible control on 3 seeds. The hidden memory screen still waits on a passing visible control.
+
+### 6.4 M-1c withdrawn before any run (2026-12-05/06; owner: "yes go ahead with M-1c")
+
+M-1c was built locally: a default-off `policy.adv_std_floor`, so the critic's advantages are divided by max(SD, floor) rather than SD, plus its loop line, an effect counter `adv_floor_bound`, and a contract suite. Section 6.3 set the gate: a local contract must show it removes the large step on a solved, flat-advantage rollout before any cluster run. It did not pass, so nothing was staged and the code was taken back out. The diff, the suite and the scripts are kept outside the repository; this section records their numbers.
+
+**Choosing the floor (from the three runs' `probe.jsonl`).** Leftover noise in solved segments had raw advantage SD 0.004-0.094. One wrong choice in 86 gave 0.19 or more, and learning segments 0.29-0.98. The floor was set at 0.2. Seed 2's break also fits the suspect. Its actor gradient was about 0.0003 through the solved stretch. At update 18, at raw SD 0.024, the gradient rose about 60x to 0.019 and the rollout KL reached 0.42.
+
+**The suite.** These contracts passed:
+- absent and 0.0 give bit-identical weights;
+- with ordinary spreads (raw SD 0.86) on and off stay bit-identical over three updates, counter 0;
+- a floor above the SD changes the weights, counter 1;
+- the loop passes the key once.
+
+**The effect gate failed three ways:**
+1. **Fresh optimiser, two full-batch steps.** The floor gave KL 5.3e-3 against 1.0e-3 without it. Adam scales each step to the running gradient size, and with only six earlier steps the step is mostly momentum. The entropy bonus is not the cause: 0.0 and 0.01 gave the same numbers. This test was at the wrong shape (the change-preflight live-shape rule).
+2. **Live PPO shape, seeds 0-4.** Settings: minibatch 32, 10 epochs, 64 steps, rollout KL check every 16 against 0.05, logit bound 5.0, entropy 0.03, learning rate 3e-4, 40 paid warm-up updates, then one flat batch (critic zeroed, reward noise 0.01).
+   - The floor cut the two large damaging steps about 10x (correct-side probability loss 0.025 to 0.0024, 0.012 to 0.0015).
+   - It gave a larger KL in two seeds (1.7x, 2.9x).
+   - Without the floor, the KL was identical at noise 0.01 and 0.03, which confirms that normalisation makes the noise's scale irrelevant.
+3. **Registered before seeds 5-9 were run:** pass if the largest correct-side loss with the floor is at most half the largest without it. Without the floor the largest loss was 0.0103 (seed 5); with it, 0.0065 (seed 9, where the floor doubled the loss from 0.0031). 0.0065 > 0.0052: **fail.** Over all ten seeds the floor reduced the loss in 7 and raised it in 3.
+
+**Reading.** Normalisation does scale a flat batch up: that part of the suspect holds. But with Adam, dividing a batch's advantages by a larger number does not reliably shrink the step it takes. M-1c is not the fix as built.
+
+**Limit of this test.** The local stand-in never reaches the live breaks' size. Its flat-batch KL stays at or below 0.04, against 0.4-4.4 live, so it does not rule the floor out at the live magnitude either.
+
+**What is common to every break (sections 6.2, 6.3):**
+- the policy sat at the logit bound (max probability 0.9989);
+- the rollout KL check fired at its first reading, 16 minibatch steps in, after the damage.
+
+**Next, the owner's call (M-1d, proposed):** the forced-visible control with the trust region checked more often. The existing `policy.kl_check_every` key goes in the arm's overlay (no code change, one difference), so a large step is stopped after a few minibatch steps rather than 16. It needs a positive control on its tree and is read by the same bar: last tenth above +0.5 in 2 of 3 seeds.
