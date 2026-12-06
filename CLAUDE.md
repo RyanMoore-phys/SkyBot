@@ -95,6 +95,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     entropy 0.01, gamma 0.99, no KL stop, no logit bound), tree `m1_47f878f_code`; jobs 522 pre-flight, 523-524 dry and
     effect check, 525 seeds 1-3, 526 reading (`runs/m1s_dispatch/score.json`). Holds if the last tenth is above +0.5 in
     2 of 3.
+    **PPO code audit** (owner 2026-12-06; [RES-019](docs/research/res-019-ppo-code-audit-2026-12.md)): no rebuild; F-1
+    confirmed: `policy.logit_range` RESCALES, so a saturated row gets zero gradient with two valid actions (none along
+    the spread with more), and a break flips the choice whole (KL 4.93 at range 5; 11 of 12 M-1d flips followed an
+    update at the cap). Witness `tests/policy/_logit_cap_gradient_smoke.py`. F-2: 8x more gradient steps per sample
+    than SB3. Tests T-1 (running) to T-6 proposed; next after T-1 is the owner's call.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,

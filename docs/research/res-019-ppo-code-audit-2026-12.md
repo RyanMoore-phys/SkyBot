@@ -1,0 +1,171 @@
+# SkyBot's PPO: code audit, defects and the tests that would confirm the fixes
+
+> **Document control:** [RES-019](../README.md#research) · Research / code audit · **State:** Audit read 2026-12-06; one defect confirmed by a witness test (F-1), the others proposed for test; nothing changed in the learner · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Date:** 2026-12-06. **Authority:** the owner, 2026-12-06: "Please look through SkyBot's PPO, if there is anything
+clearly flawed please document and propose tests comparing different settings that may be flawed. If there doesn't
+immediately appear like anything is flawed, perhaps we need to consider an alternative to SkyBot's PPO which might be a
+better fit? Or perhaps do we need a rebuild."
+
+**Why now.** On the forced-visible maze, SkyBot's policy learns the cue within a few hundred trials and then breaks in
+8 of 9 seeds ([ASS-043](../assurance/ass-043-forced-walk-memory-screen.md) sections 6, 6.2, 6.5.1); Stable-Baselines3's
+PPO learns the same task more slowly and holds it 3 of 3 with no break (ASS-043 6.6.1). The fault is in SkyBot's learner.
+This audit reads the PPO (`developmental_ai/policy/actor_critic.py`, `StandaloneActorCritic`, about 1,700 lines) and the
+loop code that feeds it. It corrects one line of [RES-015](res-015-ppo-investigation-and-policy-improvement-register.md)
+(F-8).
+
+## 1. Verdict
+
+**No rebuild.** The PPO itself is textbook and mostly correct: clipped objective, per-stream GAE with the right
+bootstrap, log-probabilities stored at act time and recomputed on the same masked, bounded distribution, separate actor
+and critic gradient clipping, a k3 KL estimate, symlog values decoded at one site. RES-015's reading of these parts
+(section "What is not wrong") stands.
+
+**One clear design defect (F-1), the confidence cap.** It explains the breaks quantitatively, and it runs in every game.
+Most of the rest are settings far more aggressive than standard PPO (F-2), and a few smaller issues. An alternative
+learner is not indicated until F-1 and F-2 are tested; if both fixes fail, section 5 says what to try next.
+
+## 2. Findings, most severe first
+
+### F-1 (defect, confirmed): the logit cap kills the gradient at saturation and makes breaks all-or-nothing
+
+**Where:** `StandaloneActorCritic._bound_logits` (`policy.logit_range: 5.0`, `logit_bound_valid_only: true`,
+`configs/minecraft_skybot.yaml` and `configs/universal.yaml`; every game).
+
+**What it does.** When the spread of the valid logits exceeds the range R, it RESCALES them: `c * R / spread`. The
+output is then independent of the spread, so:
+- **Two valid actions** (the maze junction; any binary choice): the output is a constant (+-R/2) past the cap, so the
+  row gives the network **zero gradient**, from the PPO term AND from the entropy bonus. Measured: gradient 6.3e-3 at a
+  gap of 4.9, exactly 0 at 5.1, 8 and 40 (`tests/policy/_logit_cap_gradient_smoke.py`, contract A).
+- **More valid actions** (the Doom maps): the gradient along the spread direction is zero, so the gap between the best
+  and worst action can neither grow nor be pushed back by that row; the other directions keep a gradient (contract C).
+
+**Why that breaks learning.** The code's own rationale says the cap keeps "the entropy gradient never vanishes and a
+collapsed policy can always recover". For two actions the opposite holds. Once a state saturates, nothing in its own
+rows holds its raw logits in place. But the shared conv encoder keeps moving: the critic's loss trains it every step,
+other states' rows train it, and Adam's momentum carries on. The raw gap drifts with no restoring force; when its sign
+changes, the choice flips WHOLE, from 0.993 to 0.007. That flip has KL 4.93 at R = 5 (contract B).
+
+**Evidence that this is what happened.**
+- Every M-1d single-step break had minibatch KL 4.27-5.45 (ASS-043 6.5.1), the size of a full flip at the cap.
+- In M-1d's probe rows (`max_prob` is a mean over rows; 5 of 6 are forced rows at 1.0, so junction rows at the cap
+  read (5 + 0.9933) / 6 = 0.9989): the junction rows sat at the cap in 44, 40 and 60 of 64 updates. **11 of the 12 flips
+  (minibatch KL above 3) came in the update right after one at the cap.**
+- SB3, which has no such cap, held the same task with no break in about 26,000 trials (ASS-043 6.6.1).
+
+**Recommended action.** Replace the rescale with a cap that keeps a gradient, behind a default-off switch
+(`policy.logit_bound_mode: rescale` (today) | `tanh`, where `tanh` = `R/2 * tanh(2c / R)` on the centred valid logits:
+the same bound, smooth, with a gradient everywhere). Or remove the cap and keep only the entropy bonus, as SB3 does.
+The tests (T-2, T-3) decide which; changing the default is the owner's call.
+
+### F-2 (settings, strong suspect): updates far more aggressive than standard PPO
+
+| Setting | SkyBot live | SB3 / CleanRL standard |
+|---|---|---|
+| Gradient steps per rollout sample | 64 steps over 512 rows (1 per 8 rows) | 16 over 1,024 (1 per 64) |
+| Minibatch | 32 rows | 256 |
+| Clip range | 0.2 | 0.1 (SB3 Atari) |
+| Learning rate | 3e-4 | 2.5e-4 |
+| `n_epochs` | 10 requested, 4 run (the 64-step cap) | 4 |
+| Adam epsilon | 1e-8 (PyTorch default) | 1e-5 |
+
+About 8 times more gradient steps per sample, on minibatches 8 times smaller and noisier. On a solved task the
+normalised advantages are mostly noise, so the extra steps are noise steps; with F-1 they also push states toward the
+cap faster. The KL guard (`target_kl` 0.05, actor frozen after the trip) is checked only after a step, so it cannot stop
+the step that flips (ASS-043 6.5.1).
+
+**Recommended action.** Test (T-1 is running; T-4 isolates the step count from the cap).
+
+### F-3 (suspect): the world-model latent moves under the policy between updates
+
+`policy.arch: hybrid` reads the world model's latent beside its own conv (`HybridEncoder`), detached. The world model
+trains every 32 decisions, so the same state's latent changes between policy updates. A policy that relies on latent
+features can change its choices with no policy update at all, and with F-1 a saturated row cannot correct it. The
+whole-rollout KL check compares against STORED latents, so it never sees this drift.
+
+**Recommended action.** Test T-5: `hybrid.latent: false` (an existing switch) on the forced-visible control.
+
+### F-4 (minor): stored frames are rounded, acted frames are not
+
+`store_transition` keeps pixel observations as uint8 (`round(obs * 255)`); `select_action` acts on full precision.
+The first update step therefore starts with ratios slightly different from 1. Small (1/255 per pixel), and bounded by
+the cap, but non-zero, and it adds noise to every first minibatch. **Action:** log the whole-rollout KL before the first
+step (it should be about 0); if it is not negligible, act on the rounded frame too.
+
+### F-5 (minor): the shared encoder's gradient is clipped with the actor's
+
+The conv encoder serves the actor and the critic but sits in the ACTOR's clip group (`_clip_actor`), so a critic-loss
+spike through the encoder uses the actor's norm budget. This is the effect the two-clip design (2026-09-01) was meant to
+prevent. **Action:** none until T-1 to T-5 are read; then measure the encoder's share of the actor norm.
+
+### F-6 (minor): initialisation
+
+The action head uses PyTorch's default init. SB3 and CleanRL use orthogonal init with gain 0.01 on the action head, so
+the first policy is near uniform. SkyBot starts with uneven logits. **Action:** low priority; test only if T-1 to T-5
+leave a gap.
+
+### F-7 (to verify): a time-truncation does not cut the advantage trace
+
+In the live segment body (`_collect_segment`), the stored `done` is `terminated or restart`; a truncation "carries on
+unbroken" by design (lifelong). For an env that resets itself after a truncation, the trace would then run from the old
+episode's last state into the new episode's first. The maze and the Doom maps used so far have no truncation inside the
+budget, so no result read so far is affected. **Action:** check which adapters reset on truncation; if any does, bootstrap
+with V(s) and cut there instead.
+
+### F-8 (documentation): two code comments state the opposite of what the code does
+
+- The `_bound_logits` docstring and the startup log say the entropy gradient "never vanishes" and "a collapsed policy can
+  always recover"; with two valid actions both are false (F-1).
+- RES-015 (section "What is not wrong") lists "the mask-aware logit bound" as reading correctly; it does what it says,
+  but what it says is the defect.
+
+**Action:** correct both when F-1's fix lands (the witness test turns red in the same edit).
+
+## 3. Tests: compare the suspect settings, one difference each
+
+All on the forced-visible maze, exactly as ASS-043 6.7 (tree `m1_47f878f_code`, `hybrid` latent on, seeds 1-3,
+16,384 decisions, `cue_wave.sbatch` with `FORCED_WALK=1`): a dry run whose check asks for the switch's effect, then 3
+seeds; **holds = last tenth above +0.5 in at least 2 of 3** (ASS-043 6.1's bar). Baseline: M-1 / M-1a / M-1d, 1 of 9.
+
+| Test | One difference from M-1 | What it isolates | Effect counter for the dry check | Cost |
+|---|---|---|---|---|
+| **T-1** (running, jobs 525-526) | all of SB3's settings, cap off | settings + cap together | overlay; entropy 0.01, 4 epochs, no KL stop, `max_prob` above the cap | config only |
+| **T-2** | `logit_range: 0` only | F-1, by removing the cap | `max_prob` of junction rows above 0.9933 | config only |
+| **T-3** | `logit_bound_mode: tanh` (new switch, default off) | F-1, a cap that keeps a gradient | gradient at saturation > 0 (contract); junction `max_prob` near but under the bound | small code change |
+| **T-4** | `minibatch_size: 256`, `n_epochs: 4` only, cap on | F-2, update aggressiveness | steps per update 8 (probe `n_updates`) | config only |
+| **T-5** | `hybrid.latent: false` only | F-3, latent drift | the overlay; the latent-free arm's input width | config only |
+
+**Order.** Read T-1 first.
+- **If T-1 holds:** run T-2 and T-4 together (two arms, one wave), to tell the cap from the step count.
+- **If T-1 fails:** run T-5 next, then the forced-row question (T-6 below).
+
+T-3 only after T-2 says the cap matters.
+
+**T-6 (only if T-1 to T-5 all fail):** the forced rows. Rows with one valid action carry no policy gradient but still
+set the advantage mean and SD. Test by normalising advantages over rows with at least 2 valid actions only (a new
+default-off switch).
+
+## 4. Verifying a fix before it becomes a default
+
+1. **Unit:** the witness test turns red, and a new contract shows a gradient at saturation (the cap's two-action case).
+   A falsifier shows the old rescale still fails it.
+2. **The maze, 3 seeds:** the forced-visible control holds (2 of 3 above +0.5) with the fix as the only change from M-1.
+3. **No regression where SkyBot already learns:** ViZDoom `basic` with `hybrid` (ASS-037 3.6: last tenth +72 to +78,
+   3 of 3) and the positive control `rw/posctl.sbatch` (8,192 decisions) still pass.
+4. **The claim rule:** 5 seeds, 4 of 5 beyond a calibrated A/A floor, positive mean (ASS-007), on the maze.
+5. **Then the question the maze was built for:** the hidden-cue memory screen (ASS-043), which never ran because its
+   control kept failing.
+6. **Default change:** the owner's call, with the claim behind it.
+
+## 5. If the fixes do not hold: alternatives, in order of cost
+
+1. **Match SB3 further** inside SkyBot's loop: rollout size (1,024 rows), reward normalisation instead of symlog values,
+   orthogonal init, Adam epsilon 1e-5. Each is a switch or a config value.
+2. **A reference PPO inside the loop:** a single-file, CleanRL-style update (about 150 lines) behind `policy.trainer:
+   reference`. It takes the same rollout and replaces only the update, giving an in-loop control for every later change.
+3. **A different policy learner** (for example V-trace / IMPALA-style off-policy correction, or a Dreamer-style actor
+   trained in imagination: RES-015, ASS-037 3.5 (d)). Only if the in-loop reference PPO also fails, because the loop
+   rather than the update would then be the suspect.
+
+A full rebuild is not justified by anything found here: the loop, the GAE, the bookkeeping and the masking read correctly,
+and the defect found is local to about 20 lines.
