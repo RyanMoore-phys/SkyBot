@@ -169,3 +169,49 @@ default-off switch).
 
 A full rebuild is not justified by anything found here: the loop, the GAE, the bookkeeping and the masking read correctly,
 and the defect found is local to about 20 lines.
+
+## 6. Investigation and run plan (2026-12-06; owner: "Please look into everything and see if you can determine the issue. F-1 to F-8. Do all of T-1 to T-6 in order of your recommended. Make sure to update the docs and please place these tests at high priority once the current test is done")
+
+**What reading the code settled, before any run:**
+- **F-1:** confirmed (section 2; witness test). The probe's `max_prob` is a mean over rows. On the forced maze, junction
+  confidence = 6 x `max_prob` - 5 (the 5 forced rows sit at 1.0).
+- **F-6:** confirmed by reading: `ActorNetwork` and `CriticNetwork` use PyTorch's default init. No test planned (low).
+- **F-7: resolved, and not as suspected.** The game template (`game_template/adapter_template.py`) sets
+  `terminated = bool(events)`, so a time-out (`life_end`) is stored as a TERMINAL. The advantage trace is cut with a zero
+  bootstrap; nothing leaks into the next episode. The real issue is the opposite, smaller one: a time-out is treated as
+  a true end (time-limit bias), so the critic learns that states near a time limit are worth nothing more. It cannot
+  affect the forced maze (every trial ends at 6 steps). Fix when a map with a time limit is used: bootstrap on `life_end`.
+- **F-8:** stands; correct with F-1's fix.
+
+**What needs measurement, built into tree `rf_20261206_code`:** `m1_47f878f_code` plus `actor_critic.py` and
+`developmental_loop.py` (51 lines added, 1 removed; the same patch applied to the repository). Three default-off switches:
+- `policy.logit_bound_mode` (T-3);
+- `policy.adv_norm_scope` (T-6);
+- `policy.telemetry.ppo_extra`: F-4's whole-rollout KL before the first step (`kl_pre`), and F-5's encoder gradient
+  split into its value and policy parts plus how often the actor clip binds.
+
+Contracts `tests/policy/_res019_switches_smoke.py` A-D:
+- tanh keeps a gradient where rescale has none;
+- `valid` uses only multi-action rows and is bit-identical with no masks;
+- the telemetry leaves weights and Adam state bit-identical;
+- the defaults are unchanged.
+
+All policy suites pass locally (`_options_smoke` needs `crafter`, absent on the Mac).
+
+**Runs, in the recommended order, at high priority behind T-1** (one wave; `cue_wave.sbatch` `FORCED_WALK=1 TEL=1`,
+`PFX=rf`, 2 at a time on `main`; jobs 529-542, `runs/rf_dispatch/`). The chain:
+1. Pre-flight suites on `main`.
+2. The positive control on the new tree (R-1).
+3. One dry run per arm.
+4. One effect check for all arms.
+5. The arms, each 3 seeds at 16,384 decisions:
+   - **T-2** `nocap`, **T-4** `mb256` (together);
+   - then **T-5** `nolat`;
+   - then **T-3** `tanh`;
+   - then **T-6** `advvalid`.
+6. The reading (`tools/reftest/rf_check.py`, contracts `tests/audits/_rf_check_smoke.py` A-D with falsifiers).
+
+The owner asked for all of them, so the conditional order of section 3 is kept only as run order.
+- **Telemetry in every arm.** It is on in every arm, so each also measures F-4 and F-5.
+- **Baseline.** Measured as M-1/M-1a/M-1d (1 of 9, no telemetry).
+- **Registered reading:** [ASS-043](../assurance/ass-043-forced-walk-memory-screen.md) 6.8.
