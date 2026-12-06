@@ -104,10 +104,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     posctl 495, deaths only). Score floor **3.29** (A/A SD 2.46, the A/A does not claim) is below the survey's mean
     paid-minus-base gap **+4.46**, so `defend_the_line` CAN carry a reward screen; 2 of 3 survey gaps lie beyond the floor
     (seed 3's +1.99 does not): a 5-seed screen there is plausible, not assured. R3 measured: every episode ends `died`.
-    **5-seed screen in flight** (owner 2026-12-06: "go ahead with the 5-seed reward screen on defend_the_line"; ASS-038
-    4.13): `paid` seeds 4-5 on `aa_20261206_code` (jobs 513-515, `runs/screen_20261206_dispatch/screen.json`); claims if
-    4 of 5 paid-minus-base pairs lie beyond 3.29 with a positive mean (seeds 1-3: +6.63, +4.77, +1.99, so both new
-    seeds must clear it).
+    **5-seed screen, read: NO CLAIM** (owner 2026-12-06: "go ahead with the 5-seed reward screen on defend_the_line";
+    ASS-038 4.13.1; jobs 513-515): paid minus base +6.63, +4.77, +1.99, +3.87, +0.69, mean +3.59, 3 of 5 beyond the
+    floor 3.29 (4 needed). Paid is above base 5 of 5 but not beyond noise: `defend_the_line` cannot carry a reward
+    screen at 16,384 decisions; per the registered branch, next is a designed pixel rung (owner's call).
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
