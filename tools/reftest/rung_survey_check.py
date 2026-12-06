@@ -7,6 +7,7 @@ Runs come from tools/reftest/rung_survey.sbatch: runs/<prefix>_<arm>_<map>_s<see
     python3 tools/reftest/rung_survey_check.py RUNS_ROOT neutral  # the end field changes nothing (CPU, old vs new tree)
     python3 tools/reftest/rung_survey_check.py RUNS_ROOT floordry # 1 dry floor run (base seed 4, 4 segments)
     python3 tools/reftest/rung_survey_check.py RUNS_ROOT floor    # the A/A floor on defend_the_line (ASS-038 4.12)
+    python3 tools/reftest/rung_survey_check.py RUNS_ROOT screen   # paid vs base, 5 seeds, the claim rule (ASS-038 4.13)
 
 A run is complete when its tour passed with the expected order, seed, two streams and budget (segments x 256 decisions,
 legs[0].steps = 2 x budget), and its returns.jsonl holds episodes from both streams (survey: at least 20 in all). These
@@ -27,6 +28,13 @@ the defend_the_center floor of 4.6). P-AA1: the A/A itself must not claim. The r
 reward screen if the score floor is below the survey's mean paid - base gap on score, as this reader computes it from
 the survey runs (trained episodes only: +4.46); length is descriptive.
 
+SCREEN MODE (ASS-038 4.13, registered before its runs; owner 2026-12-06: "go ahead with the 5-seed reward screen on
+defend_the_line"): `paid` seeds 1..5 (1..3 the survey's, 4 and 5 new on aa_20261206_code) against `base` seeds 1..5, the
+twins as in floor mode. Instrument: base 1..3 and paid 1..3 reproduce the survey (BASE_SURVEY, PAID_SURVEY, to 0.0005) and
+the recomputed score floor equals the registered 3.292 (to 0.001). New paid runs must end every episode in `died`. The
+CLAIM, on last-tenth score: power_plan.kofn_verdict(paid(s) - base(s), A/A SD, alpha 0.05, family 10, floor_rule "t",
+df 4) -> at least k of 5 beyond the floor and a positive mean. Length is descriptive under the same rule.
+
 REGISTERED READING (ASS-038 4.11, written before any run), per map, on the last-tenth score:
   passes  = paid above base in 3 of 3 seeds (R1, R5)
             and paid's last tenth above its first tenth in at least 2 of 3 (R1)
@@ -45,12 +53,15 @@ MAPS = ("take_cover", "defend_the_line")
 ARMS = ("paid", "base")
 SEG = 256
 MODES = {"dry": ("rsdry", 4, (1,)), "survey": ("rs", 64, (1, 2, 3))}
-MIN_EPISODES = {"dry": 2, "survey": 20, "floordry": 2, "floor": 20, "neutral": 0}
+MIN_EPISODES = {"dry": 2, "survey": 20, "floordry": 2, "floor": 20, "neutral": 0, "screen": 20}
 GAP_SD = 3.0
 FLOOR_MAP = "defend_the_line"
 FLOOR_SEEDS = (1, 2, 3, 4, 5)
 # the survey's `base` last tenth on defend_the_line, seeds 1..3 (survey.json, 2026-12-06): the floor reader's instrument check
 BASE_SURVEY = {1: (8.875, 147.208), 2: (10.478, 148.739), 3: (10.913, 158.0)}
+# the survey's `paid` last tenth (trained episodes; floor.json 2026-12-06) and the registered score floor (ASS-038 4.12.1)
+PAID_SURVEY = {1: (15.5, 193.85), 2: (15.25, 189.65), 3: (12.905, 170.857)}
+FLOOR_REGISTERED = 3.292
 
 
 def trained_rows(rows):
@@ -171,6 +182,55 @@ def floor_main(root, mode, kofn):
     return 0 if (out["instrument_ok"] and out["death_counter_ok"] and out["p_aa1_no_claim"]) else 1
 
 
+def screen_main(root, kofn):
+    """paid vs base on defend_the_line at 5 seeds under the claim rule (ASS-038 4.13)."""
+    out, bad, got = {"mode": "screen", "runs": {}}, [], {}
+    want = ([("rs", a, s) for a in ("paid", "base") for s in FLOOR_SEEDS]
+            + [("rsaa", "base", s + 1000) for s in FLOOR_SEEDS])
+    for prefix, arm, seed in want:
+        key = f"{prefix}_{arm}_s{seed}"
+        try:
+            r = read_run(root, prefix, arm, FLOOR_MAP, seed, 64, MIN_EPISODES["screen"])
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+            bad.append(key)
+            out["runs"][key] = {"error": str(e)}
+            continue
+        r["peak_mb"] = peak_mb(root, prefix, arm, FLOOR_MAP, seed)
+        out["runs"][key] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()}
+        got[key] = r
+    out["incomplete"] = bad
+    if bad:
+        print(json.dumps(out, indent=1))
+        return 1
+    new = [f"rs_paid_s{s}" for s in (4, 5)]
+    out["death_counter"] = {k: got[k]["ends"] for k in new}
+    out["death_counter_ok"] = all(got[k]["ends"] and got[k]["ends"].get("died", 0) == sum(got[k]["ends"].values())
+                                  for k in new)   # lint: key-ok (this check's own keys)
+    inst = [f"{arm}_s{s}" for arm, ref in (("base", BASE_SURVEY), ("paid", PAID_SURVEY)) for s in (1, 2, 3)
+            if abs(got[f"rs_{arm}_s{s}"]["score_last"] - ref[s][0]) > 0.0005 + 1e-9
+            or abs(got[f"rs_{arm}_s{s}"]["len_last"] - ref[s][1]) > 0.0005 + 1e-9]
+    for meas, key in (("score", "score_last"), ("length", "len_last")):
+        aa = [got[f"rsaa_base_s{s + 1000}"][key] - got[f"rs_base_s{s}"][key] for s in FLOOR_SEEDS]
+        sd = st.stdev(aa)
+        d = [got[f"rs_paid_s{s}"][key] - got[f"rs_base_s{s}"][key] for s in FLOOR_SEEDS]
+        v = kofn(d, sd, alpha=0.05, family=10, floor_rule="t", aa_df=len(aa) - 1)
+        out[meas] = {"paid_vs_base_better": [round(x, 3) for x in d], "mean": round(st.mean(d), 3),
+                     "aa_sd": round(sd, 3), "floor": round(v["floor"], 3), "k": v["k"], "beyond": v["beyond"],
+                     "claim": bool(v["claim"])}
+    if abs(out["score"]["floor"] - FLOOR_REGISTERED) > 0.001 + 1e-9:
+        inst.append("floor")
+    out["instrument_ok"] = not inst      # lint: key-ok (this check's own keys)
+    out["instrument_mismatch"] = inst
+    ok = out["instrument_ok"] and out["death_counter_ok"]
+    out["claim"] = bool(ok and out["score"]["claim"])
+    out["next"] = ("defend_the_line separates paid from base under the claim rule: reward terms can be screened on it "
+                   "(owner's call)" if out["claim"] else
+                   "no claim: paid does not separate from base beyond the A/A floor at 5 seeds" if ok
+                   else "reading invalid: instrument or death counter failed")
+    print(json.dumps(out, indent=1))
+    return 0 if ok else 1
+
+
 TIMING_KEYS = ("train_s", "t")       # wall-clock fields the producers write (ladder/probe.py: train_s; returns: t)
 
 
@@ -246,6 +306,8 @@ def main(root, mode):
         return neutral_main(root)
     if mode in ("floordry", "floor"):
         return floor_main(root, mode, load_kofn())
+    if mode == "screen":
+        return screen_main(root, load_kofn())
     prefix, segs, seeds = MODES[mode]
     out, bad = {"mode": mode, "runs": {}}, []
     readings = {m: {a: [] for a in ARMS} for m in MAPS}

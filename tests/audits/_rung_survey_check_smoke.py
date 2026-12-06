@@ -268,6 +268,58 @@ def main():
     check("I", rc10 == 0 and o10["neutral"] and rc11 == 1 and not o11["episodes_equal"] and not any(fals.values()),
           f"identical runs (NaN field, train_s differing) neutral {o10['neutral']}; falsifiers neutral: "
           f"return changed {o11['neutral']}, {fals}")
+    # J
+    def plant_screen(root, paid_last, twin_last=None, paid_end="died"):
+        rows = ([("rs", "base", s_, b) for s_, b in enumerate(REAL_BASE, 1)]
+                + [("rsaa", "base", s_ + 1000, t) for s_, t in enumerate(twin_last or REAL_TWIN, 1)]
+                + [("rs", "paid", s_, p_) for s_, p_ in enumerate(paid_last, 1)])
+        for pre, arm, seed, last in rows:
+            d = os.path.join(root, f"{pre}_{arm}_defend_the_line_s{seed}")
+            os.makedirs(os.path.join(d, "tour"), exist_ok=True)
+            json.dump({"pass": True, "order": ["ref_defend_the_line"], "seed": seed, "streams": 2, "seg": 256,
+                       "segs": 64, "legs": [{"steps": 2 * 64 * 256}]}, open(os.path.join(d, "tour", "result.json"), "w"))
+            new = not (pre == "rs" and seed <= 3)
+            with open(os.path.join(d, "returns.jsonl"), "w") as f:
+                for e in range(40):
+                    sc, ln = last if e >= 36 else (1.0, 100.0)
+                    row = {"stream": e % 2, "episode": e // 2 + 1, "return": sc, "len": ln, "steps": e * 100}
+                    if new:
+                        row["end"] = paid_end if (arm == "paid" and e == 7) else "died"
+                    f.write(json.dumps(row) + "\n")
+
+    def screen_run(root):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_ = RS.main(root, "screen")
+        return rc_, json.loads(buf.getvalue())
+
+    # the retained runs' last tenths (floor.json, 2026-12-06): the recomputed floor must be the registered 3.292
+    REAL_BASE = [(8.875, 147.208), (10.478, 148.739), (10.913, 158.0), (9.13, 143.087), (8.261, 146.435)]
+    REAL_TWIN = [(7.68, 141.12), (5.909, 111.545), (12.455, 174.091), (7.826, 138.783), (9.478, 153.739)]
+    PAID3 = [(15.5, 193.85), (15.25, 189.65), (12.905, 170.857)]
+    rj = tempfile.mkdtemp(); plant_screen(rj, PAID3 + [(14.0, 190.0), (13.0, 185.0)])
+    rcj, oj = screen_run(rj)
+    dj = [p_[0] - b[0] for p_, b in zip(PAID3 + [(14.0, 0), (13.0, 0)], REAL_BASE)]
+    aaj = [t[0] - b[0] for t, b in zip(REAL_TWIN, REAL_BASE)]
+    vj = kofn_verdict(dj, st.stdev(aaj), alpha=0.05, family=10, floor_rule="t", aa_df=4)
+    check("J", rcj == 0 and oj["claim"] and vj["claim"] and oj["score"]["beyond"] == vj["beyond"] == 4
+          and oj["instrument_ok"] and oj["death_counter_ok"],
+          f"paid 4,5 = 14, 13: claim {oj['claim']} ({oj['score']['beyond']} of 5 beyond {oj['score']['floor']})")
+    fj = {}
+    for name, kw in (("weak", {"paid_last": PAID3 + [(10.0, 150.0), (9.0, 150.0)]}),
+                     ("exit", {"paid_last": PAID3 + [(14.0, 190.0), (13.0, 185.0)], "paid_end": "exit"}),
+                     ("paid_inst", {"paid_last": [(15.6, 193.85)] + PAID3[1:] + [(14.0, 190.0), (13.0, 185.0)]}),
+                     ("floor_inst", {"paid_last": PAID3 + [(14.0, 190.0), (13.0, 185.0)],
+                                     "twin_last": [(7.0, 141.12)] + REAL_TWIN[1:]})):
+        rr = tempfile.mkdtemp(); plant_screen(rr, **kw)
+        fj[name] = screen_run(rr)
+    check("J-falsifiers", fj["weak"][0] == 0 and not fj["weak"][1]["claim"]
+          and fj["exit"][0] == 1 and not fj["exit"][1]["claim"] and not fj["exit"][1]["death_counter_ok"]
+          and fj["paid_inst"][0] == 1 and fj["paid_inst"][1]["instrument_mismatch"] == ["paid_s1"]
+          and fj["floor_inst"][0] == 1 and "floor" in fj["floor_inst"][1]["instrument_mismatch"]
+          and not fj["floor_inst"][1]["claim"],
+          f"weak paid 4,5 claim {fj['weak'][1]['claim']}; exit end ok {fj['exit'][1]['death_counter_ok']}; "
+          f"paid s1 +0.1 {fj['paid_inst'][1]['instrument_mismatch']}; twin moved {fj['floor_inst'][1]['instrument_mismatch']}")
     print(f"[rung-survey-check] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

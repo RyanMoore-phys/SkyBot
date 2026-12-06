@@ -27,11 +27,15 @@
 #   floor:    sbatch --array=0-6%2 --export=ALL,MODE=floor         (0,1: base seeds 4,5, prefix rs; 2-6: base seeds
 #             1001-1005, prefix rsaa)
 #   score:    python3 tools/reftest/rung_survey_check.py RUNS_ROOT floordry|floor
+# THE 5-SEED SCREEN, paid vs base on defend_the_line (ASS-038 4.13; owner 2026-12-06: "go ahead with the 5-seed reward
+# screen on defend_the_line"): the claim rule's seeds 4 and 5 for the arm that leaned favourably (paid 1..3 and base 1..5 exist)
+#   screen:   sbatch --array=0-1%2 --export=ALL,MODE=screen        (paid seeds 4,5, prefix rs, tree aa_20261206_code)
+#   score:    python3 tools/reftest/rung_survey_check.py RUNS_ROOT screen
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=rs_20261205_code
 i=$SLURM_ARRAY_TASK_ID
-case ${MODE:?MODE must be dry, survey, neutral, floordry or floor} in
+case ${MODE:?MODE must be dry, survey, neutral, floordry, floor or screen} in
   dry|survey)
     (( i >= 0 && i < 12 )) || exit 2
     MAPS=(take_cover defend_the_line); NBS=(2 3)
@@ -50,6 +54,9 @@ case ${MODE:?MODE must be dry, survey, neutral, floordry or floor} in
     (( i >= 0 && i < 7 )) || exit 2
     CODE=aa_20261206_code; SCEN=defend_the_line; NB=3; ARM=base; SEGS=64
     if (( i < 2 )); then seed=$((4 + i)); P=rs; else seed=$((999 + i)); P=rsaa; fi ;;
+  screen)
+    (( i >= 0 && i < 2 )) || exit 2
+    CODE=aa_20261206_code; SCEN=defend_the_line; NB=3; ARM=paid; SEGS=64; seed=$((4 + i)); P=rs ;;
   *) echo "unknown mode: $MODE" >&2; exit 2 ;;
 esac
 CTRL="  - {}"; for k in $(seq 0 $NB); do CTRL="$CTRL
