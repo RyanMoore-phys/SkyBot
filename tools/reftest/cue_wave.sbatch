@@ -59,6 +59,14 @@ if [ -n "$KLE" ]; then
   [[ $KLE =~ ^[1-9][0-9]*$ ]] || { echo "KLE must be a positive integer"; exit 2; }
   ARM=${ARM}_kle${KLE}; POLX=',"kl_check_every":'$KLE
 fi
+# PPO=sb3 (ASS-043 6.7; owner 2026-12-06: "go ahead with SkyBot on the maze using SB3's settings"): the arm's PPO settings
+#   become tools/reftest/sb3_reference.py's (lr 2.5e-4, clip 0.1, 4 epochs, minibatch 256, entropy 0.01, gamma 0.99, no
+#   KL stop, no logit bound); arm <arm>_sb3ppo. Existing keys only; no code change. Off (unset) = the overlay unchanged.
+if [ -n "${PPO:-}" ]; then
+  [[ $PPO == sb3 ]] || { echo "PPO must be sb3"; exit 2; }
+  ARM=${ARM}_sb3ppo
+  POLX=$POLX',"learning_rate":0.00025,"clip_range":0.1,"n_epochs":4,"minibatch_size":256,"entropy_coef":0.01,"gamma":0.99,"target_kl":0.0,"logit_range":0.0'
+fi
 MODE=${MODE:-full}
 driver_args=()
 if [[ ${FORCED_WALK:-0} == 1 ]]; then

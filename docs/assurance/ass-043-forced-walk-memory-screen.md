@@ -218,3 +218,37 @@ about 26,000 more trials. Per the registered branch, **the breaks are in SkyBot'
   isolated: SkyBot's settings (entropy 0.03 against 0.01, minibatch 32 against 256, logit bound 5.0, target KL),
   its `hybrid` network, and its forced rows (5 of 6 rows in each batch, never seen by SB3). Which to isolate first is
   the owner's call.
+
+### 6.7 SkyBot on the forced-visible maze with SB3's PPO settings (registered 2026-12-06 before any run; owner: "go ahead with SkyBot on the maze using SB3's settings")
+
+**Question:** SB3's PPO holds this maze 3 of 3 (6.6.1); SkyBot's held it in 1 of 9. Are SkyBot's PPO settings the
+cause?
+
+**One difference from M-1's forced-visible control** (tree `m1_47f878f_code` unchanged, posctl 457; `hybrid`, latent on):
+the arm's overlay sets SB3's values (`cue_wave.sbatch` option `PPO=sb3`; existing keys, no code change; the tree reads
+all eight).
+
+| Key | SkyBot live | SB3 (this arm) |
+|---|---|---|
+| `learning_rate` | 3e-4 | 2.5e-4 |
+| `clip_range` | 0.2 | 0.1 |
+| `n_epochs` | 10 (4 run: 64-step cap at minibatch 32) | 4 (8 steps per update) |
+| `minibatch_size` | 32 | 256 |
+| `entropy_coef` | 0.03 | 0.01 |
+| `gamma` | 0.995 | 0.99 |
+| `target_kl` | 0.05 | 0 (off) |
+| `logit_range` | 5.0 | 0 (off) |
+
+**Not matched**, so a fail here points at them (or at the network): the rollout (512 rows of 2 streams, against
+SB3's 1,024 of 8 environments), symlog values against SB3's reward normalisation, and the forced rows (5 of 6 per batch).
+
+**Chain:** pre-flight contracts on `main`; a dry run (seed 1, 4 segments) whose EFFECT check
+(`tools/reftest/sb3ppo_check.py dry`) needs the overlay to carry all eight values and every update's probe row to show
+entropy 0.01, 4 epochs requested, minibatched and no KL stop; then seeds 1-3 at 16,384 decisions, 2 at a time on `main`.
+Contracts A-C (with falsifiers) in `tests/audits/_sb3ppo_check_smoke.py`.
+
+**Registered reading** (`sb3ppo_check.py score`, each seed by the unchanged `forced_check.read_run(..., visible=True)`):
+**SkyBot HOLDS the control with SB3's settings if its last tenth is above +0.5 in at least 2 of 3 seeds.**
+- **Holds:** the settings are the cause; a next run splits them (owner's call).
+- **Does not hold:** the settings are not enough; the network or the forced rows are next (owner's call).
+- **Descriptive:** updates whose largest minibatch KL exceeds 1.0, the largest minibatch KL, the largest `max_prob`.

@@ -90,6 +90,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     (learned by trials 6,144-7,168; +0.55 to +0.72 at SkyBot's matched budget). The task is fine: **the breaks are in
     SkyBot's learner**. Candidates, none isolated: its PPO settings (entropy 0.03, minibatch 32, logit bound 5.0), the
     `hybrid` network, or the forced rows in its batches. Which first is the owner's call.
+    **SkyBot with SB3's PPO settings on the same maze in flight** (owner 2026-12-06: "go ahead with SkyBot on the maze
+    using SB3's settings"; ASS-043 6.7): `cue_wave.sbatch PPO=sb3` (lr 2.5e-4, clip 0.1, 4 epochs, minibatch 256,
+    entropy 0.01, gamma 0.99, no KL stop, no logit bound), tree `m1_47f878f_code`; jobs 522 pre-flight, 523-524 dry and
+    effect check, 525 seeds 1-3, 526 reading (`runs/m1s_dispatch/score.json`). Holds if the last tenth is above +0.5 in
+    2 of 3.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
