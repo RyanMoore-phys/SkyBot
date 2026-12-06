@@ -79,9 +79,12 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     it in 3. The local stand-in never reaches the live break's size. Common to every break: the policy at the logit
     bound, and the rollout KL check firing at its first reading (16 minibatch steps), after the damage. Proposed, owner's
     call: **M-1d**, the forced-visible control with `policy.kl_check_every` lowered in the arm's overlay (no code).
-    **M-1d running** (same instruction; ASS-043 6.5): `kl_check_every: 1`, tree `m1_47f878f_code` (posctl 457). Dry
-    500-501 shows the effect (4 of 4 updates stopped off the 16-step cadence, at steps 4-47). 502 runs (seeds 1-3), 503
-    reading (`runs/m1d_dispatch/score.json`); passes if the last tenth is above +0.5 in 2 of 3 seeds.
+    **M-1d failed its control** (same instruction; ASS-043 6.5.1; jobs 500-503, `runs/m1d_dispatch/score.json`):
+    `kl_check_every: 1` (effect present in the dry run). Last tenth +0.99, -0.07, +0.12: 1 of 3 above +0.5, so the cadence
+    is not the fix and the hidden screen does not run. Seed 1 is the first forced-visible run to hold the cue (0 of 6
+    before). Descriptive: whole-rollout KL now stays small (2 of 192 updates above 0.3), but single 32-row minibatch steps
+    still reach KL 4-5 at entropy about 0.01, which no after-the-step check can undo. Remaining suspect, not established:
+    saturation at the logit bound / single-step size. Next step is the owner's call.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,

@@ -1,6 +1,6 @@
 # Can the policy use a cue after five forced moves?
 
-> **Document control:** ASS-043 · Assurance / experiment protocol · **State:** Registered before training; 2026-12-05: the forced-visible positive control FAILED, interpretation stopped (section 6); M-1b and M-1c withdrawn before any run (6.3, 6.4) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** ASS-043 · Assurance / experiment protocol · **State:** Registered before training; 2026-12-05: the forced-visible positive control FAILED, interpretation stopped (section 6); M-1b and M-1c withdrawn before any run (6.3, 6.4); 2026-12-06: M-1d (KL check every step) FAILED its control, 1 of 3 (6.5.1) · **Custodian:** Repository maintainer · Revision history: Git.
 
 ## 1. Question and implementation plan
 
@@ -140,3 +140,29 @@ M-1c was built locally: a default-off `policy.adv_std_floor`, so the critic's ad
 - **If it passes:** the hidden-cue memory screen may follow, under 6.1's 2-of-3 visible rule (owner's call).
 - **If it fails:** the KL check's cadence is not the fix, and the remaining lever named by the breaks is the logit bound's saturation (owner's call).
 - **Descriptive, per seed:** updates with whole-rollout KL above 0.3, the largest minibatch KL, and KL stops off the 16-step cadence.
+
+#### 6.5.1 M-1d result (read 2026-12-06; jobs 500-503, `runs/m1d_dispatch/score.json`)
+
+**Effect (dry, 500-501): present.** The overlay carries `kl_check_every: 1`; all 4 updates stopped off the 16-step
+cadence (at minibatch steps 47, 6, 4 and 7), all on 512-row whole-rollout updates. Peak 3.42 GB.
+
+**Registered reading: the control FAILS, 1 of 3 seeds.**
+
+| Seed | First tenth | Last tenth | Correct, last tenth | KL stops (off cadence) | Rollout KL > 0.3 | Largest minibatch KL |
+|---|---|---|---|---|---|---|
+| 1 | +0.22 | **+0.99** (pass) | 0.996 | 27 (26) | 0 | 5.45 |
+| 2 | +0.39 | -0.07 | 0.463 | 32 (30) | 0 | 5.09 |
+| 3 | +0.39 | +0.12 | 0.559 | 8 (7) | 2 (0.37, 0.34) | 4.27 |
+
+Every run reached the goal on every last-tenth trial (rate 1.0); seeds 2 and 3 chose a side at about chance. No
+`step hung` lines; peaks 4.31-4.91 GB. Per the registered rule, the KL check's cadence is not the fix, and the hidden
+screen does not run.
+
+**Descriptive (not registered; no claim):**
+- Seed 1 is the first forced-visible run to hold the cue to the end (M-1 and M-1a: 0 of 6).
+- The cadence did what it was built for on the WHOLE rollout: only 2 updates in 192 exceeded 0.3 (M-1's breaks were
+  0.38-4.35). But single minibatch steps still reached KL 4-5 on their own 32 rows, in all three seeds, at entropies
+  of about 0.01-0.02. A check that runs after a step cannot undo that step. Under a near-deterministic policy at the
+  logit bound, one 32-row step can flip the minibatch's choices while moving the rollout average little.
+- This points at the same remaining lever as 6.5's fail branch: the saturation at the logit bound, or the size of a
+  single step there, not the check's cadence. Not established; any next step is the owner's call.
