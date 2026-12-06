@@ -85,6 +85,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     before). Descriptive: whole-rollout KL now stays small (2 of 192 updates above 0.3), but single 32-row minibatch steps
     still reach KL 4-5 at entropy about 0.01, which no after-the-step check can undo. Remaining suspect, not established:
     saturation at the logit bound / single-step size. Next step is the owner's call.
+    **SB3 PPO on the forced-visible maze in flight** (owner 2026-12-06: "go ahead with the SB3 PPO run on the maze";
+    ASS-043 6.6): the reference recipe on a junction-only wrapper (`tools/reftest/sb3_maze.py`), seeds 1-3, 32,768
+    junction decisions; jobs 517-519 (`runs/sb3maze_dispatch/score.json`). Holds if the last tenth is above +0.5 in 2
+    of 3: then the breaks are in SkyBot's learner; if not, the task's setup is the first suspect.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
@@ -100,7 +104,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     posctl 495, deaths only). Score floor **3.29** (A/A SD 2.46, the A/A does not claim) is below the survey's mean
     paid-minus-base gap **+4.46**, so `defend_the_line` CAN carry a reward screen; 2 of 3 survey gaps lie beyond the floor
     (seed 3's +1.99 does not): a 5-seed screen there is plausible, not assured. R3 measured: every episode ends `died`.
-    Any reward screen there is a new proposal (owner's call).
+    **5-seed screen in flight** (owner 2026-12-06: "go ahead with the 5-seed reward screen on defend_the_line"; ASS-038
+    4.13): `paid` seeds 4-5 on `aa_20261206_code` (jobs 513-515, `runs/screen_20261206_dispatch/screen.json`); claims if
+    4 of 5 paid-minus-base pairs lie beyond 3.29 with a positive mean (seeds 1-3: +6.63, +4.77, +1.99, so both new
+    seeds must clear it).
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

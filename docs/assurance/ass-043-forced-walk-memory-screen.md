@@ -166,3 +166,32 @@ screen does not run.
   logit bound, one 32-row step can flip the minibatch's choices while moving the rollout average little.
 - This points at the same remaining lever as 6.5's fail branch: the saturation at the logit bound, or the size of a
   single step there, not the check's cadence. Not established; any next step is the owner's call.
+
+### 6.6 SB3 PPO on the forced-visible maze (registered 2026-12-06 before any run; owner: "go ahead with the SB3 PPO run on the maze")
+
+**Question:** is the forced-visible control learnable AND holdable by a standard, known-good PPO? SkyBot's PPO held it in
+1 of 9 seeds (M-1, M-1a, M-1d). If a standard PPO holds it, the breaks are in SkyBot's learner; if not, the task's setup
+is the first suspect. Nothing in SkyBot changes.
+
+**Setup.**
+- **Learner:** `tools/reftest/sb3_maze.py`, with the PPO recipe of `tools/reftest/sb3_reference.py` unchanged
+  (ASS-037's reference: NatureCNN, 4 stacked frames, 8 environments, n_steps 128, batch 256, 4 epochs, lr 2.5e-4,
+  clip 0.1, entropy 0.01, reward normalisation, CPU).
+- **Env:** `JunctionOnly` wraps `cue_tmaze_env`'s `forced_visible` variant and plays the five forced up-moves inside
+  reset. The env already overrides any action there, and SkyBot's mask leaves only one choice. PPO chooses only between
+  the two moves SkyBot's mask allows at the junction (left, right), on the same frames at 64 x 64, for the same +1/-1.
+  No action-mask library is installed; this is the standard-library equivalent.
+- **Difference from SkyBot's rollouts:** SB3 never sees the forced rows (SkyBot's rollouts are 5/6 forced rows with one
+  allowed action).
+- **Budget:** seeds 1-3, 32,768 junction decisions each (about 6 times SkyBot's 5,460 trials; 32 PPO updates). This
+  gives the learner room to learn and then be tested on holding. `tools/reftest/sb3_maze.sbatch`, fast nodes only.
+- **Reader:** `tools/reftest/sb3_maze_check.py`; contracts A (the wrapper, with the visible-cue falsifier) and B (the
+  rule) in `tests/audits/_sb3_maze_smoke.py`.
+
+**Registered reading.** Per seed, the mean return over the last tenth of trials. **Standard PPO HOLDS the control if
+that is above +0.5 in at least 2 of 3 seeds** (6.1's bar).
+- **Holds:** the breaks are in SkyBot's learner. The next step is to find which difference (settings, the hybrid
+  network, the forced rows), the owner's call.
+- **Does not hold:** the task's setup, not SkyBot's PPO, is the first suspect.
+- **Descriptive:** the mean over trials 4,915-5,460 (SkyBot's matched last tenth), the first 512-trial block above
+  +0.9, and how many later 512-trial blocks fall below +0.5.
