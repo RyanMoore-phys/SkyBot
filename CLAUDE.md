@@ -90,11 +90,9 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     (learned by trials 6,144-7,168; +0.55 to +0.72 at SkyBot's matched budget). The task is fine: **the breaks are in
     SkyBot's learner**. Candidates, none isolated: its PPO settings (entropy 0.03, minibatch 32, logit bound 5.0), the
     `hybrid` network, or the forced rows in its batches. Which first is the owner's call.
-    **SkyBot with SB3's PPO settings on the same maze in flight** (owner 2026-12-06: "go ahead with SkyBot on the maze
-    using SB3's settings"; ASS-043 6.7): `cue_wave.sbatch PPO=sb3` (lr 2.5e-4, clip 0.1, 4 epochs, minibatch 256,
-    entropy 0.01, gamma 0.99, no KL stop, no logit bound), tree `m1_47f878f_code`; jobs 522 pre-flight, 523-524 dry and
-    effect check, 525 seeds 1-3, 526 reading (`runs/m1s_dispatch/score.json`). Holds if the last tenth is above +0.5 in
-    2 of 3.
+    **T-1, SkyBot with SB3's PPO settings, read: HOLDS 2 of 3** (ASS-043 6.7.1; jobs 522-526): last tenth +1.00, +0.92,
+    +0.33 (1 of 9 with SkyBot's own settings). Seed 3 broke once at a near-certain junction (minibatch KL 17.25; no cap,
+    entropy down to 0.0004). The settings (with the cap off) are the cause; T-2/T-3/T-4 split them.
     **PPO code audit** (owner 2026-12-06; [RES-019](docs/research/res-019-ppo-code-audit-2026-12.md)): no rebuild; F-1
     confirmed: `policy.logit_range` RESCALES, so a saturated row gets zero gradient with two valid actions (none along
     the spread with more), and a break flips the choice whole (KL 4.93 at range 5; 11 of 12 M-1d flips followed an
