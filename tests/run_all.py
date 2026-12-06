@@ -117,6 +117,7 @@ CONTRACT = [
     # region, the masked logit bound, the reward mixer, distillation, I(S;A).
     "tests/policy/_ppo_fixes_smoke.py",
     "tests/policy/_logit_cap_gradient_smoke.py",
+    "tests/policy/_res019_switches_smoke.py",
     # Telemetry (2026-10-07): exploration / stuck metrics + 50k-cell latch.
     "tests/curiosity/_exploration_smoke.py",
     # Ops (2026-10-07): exit capture, incident bundles, crash-loop guard.
@@ -157,6 +158,7 @@ CONTRACT = [
     "tests/audits/_m1d_check_smoke.py",
     "tests/audits/_sb3_maze_smoke.py",
     "tests/audits/_sb3ppo_check_smoke.py",
+    "tests/audits/_rf_check_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
     # 2026-10-17: PPO warm start — features resume, action head fresh, explore.

@@ -606,6 +606,16 @@ class StandaloneActorCritic:
         diagnostic_warmup_updates: int = 0,
         kl_check: str = "minibatch",
         kl_check_every: int = 32,
+        # RES-019 (owner 2026-12-06: "Do all of T-1 to T-6"), all default off = byte-identical:
+        # T-3: 'tanh' bounds the logits by (R/2) tanh(2c/R) on the centred logits, the same bound as 'rescale' but with a
+        #      gradient everywhere ('rescale' has none past the cap with two valid actions: RES-019 F-1)
+        logit_bound_mode: str = "rescale",
+        # T-6: 'valid' takes the advantage mean and SD over rows with at least 2 valid actions only (one-action rows carry
+        #      no policy gradient but set the scale for those that do)
+        adv_norm_scope: str = "all",
+        # F-4 / F-5: measurement only (no RNG, no parameter change): the whole-rollout KL before the first step, and the
+        #      encoder's gradient split into its value and policy parts plus how often the actor clip binds
+        ppo_telemetry: bool = False,
         # RES-015 IMP-49 (owner 2026-11-21; TA-GRPO, arXiv 2611.18397, adapted): where the ACTOR's advantage comes from.
         # {"source": "gae"} (default) = the critic, today; "segment_group" = no critic in the actor's update (see
         # _ta_segment_advantages). The critic is trained either way (the appraisal's V channel reads it).
@@ -737,6 +747,11 @@ class StandaloneActorCritic:
         # The minibatch KL stays as a diagnostic (max reported).
         self.kl_check = str(kl_check)
         self.kl_check_every = max(1, int(kl_check_every))
+        assert logit_bound_mode in ("rescale", "tanh"), f"unknown logit_bound_mode {logit_bound_mode!r}"
+        assert adv_norm_scope in ("all", "valid"), f"unknown adv_norm_scope {adv_norm_scope!r}"
+        self.logit_bound_mode = str(logit_bound_mode)
+        self.adv_norm_scope = str(adv_norm_scope)
+        self.ppo_telemetry = bool(ppo_telemetry)
         # fixed policy probe for the I(S;A) / drift readout (measurement
         # only; captured at the first update of the process, never saved)
         self._probe = None
@@ -1125,11 +1140,15 @@ class StandaloneActorCritic:
             hi = _c.masked_fill(~m, -big).max(dim=-1, keepdim=True).values
             lo = _c.masked_fill(~m, big).min(dim=-1, keepdim=True).values
             _scale = torch.clamp(self.logit_range / (hi - lo + 1e-8), max=1.0)
+            if getattr(self, "logit_bound_mode", "rescale") == "tanh":      # RES-019 T-3
+                return (self.logit_range / 2.0) * torch.tanh(2.0 * _c / self.logit_range)
             return _c * _scale
         _c = logits - logits.mean(dim=-1, keepdim=True)
         _spread = (_c.max(dim=-1, keepdim=True).values
                    - _c.min(dim=-1, keepdim=True).values)
         _scale = torch.clamp(self.logit_range / (_spread + 1e-8), max=1.0)
+        if getattr(self, "logit_bound_mode", "rescale") == "tanh":          # RES-019 T-3
+            return (self.logit_range / 2.0) * torch.tanh(2.0 * _c / self.logit_range)
         return _c * _scale
 
     def _fit_proprio_width(self, proprio) -> np.ndarray:
@@ -1966,6 +1985,7 @@ class StandaloneActorCritic:
 
         # Normalize advantages
         _adv_clipped_frac = 0.0
+        _adv_norm_rows = None
         if _ta_adv is not None:                      # RES-015 IMP-49: rows with no group score carry no actor gradient
             _vt = torch.as_tensor(_ta_valid, device=self.device)
             advantages = torch.zeros_like(advantages)
@@ -1975,7 +1995,13 @@ class StandaloneActorCritic:
                 _adv_clipped_frac = float((_a.abs() > 5.0).float().mean().item())
                 advantages[_vt] = _a.clamp(-5.0, 5.0)
         elif len(advantages) > 1:
-            advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+            _ref = advantages
+            if self.adv_norm_scope == "valid" and masks_t is not None:      # RES-019 T-6
+                _sel = masks_t.sum(dim=-1) >= 2
+                if int(_sel.sum()) >= 2:
+                    _ref = advantages[_sel]
+            _adv_norm_rows = int(_ref.numel())
+            advantages = (advantages - _ref.mean()) / (_ref.std() + 1e-8)
             # ---- WINSORIZE (2026-09-01) ---------------------------------
             # Z-normalization is computed over the batch, so ONE huge row
             # drags the mean and inflates the std for everything else. On a
@@ -2078,6 +2104,10 @@ class StandaloneActorCritic:
             _ds_rows = int((_adv_all >= 0).sum())
         self.last_explore_rows = {"rows_weighted": float(sum(w != 1.0 for w in self.rollout_is_w)), "is_w_mean": float(np.mean(self.rollout_is_w)) if self.rollout_is_w else 1.0}
         _collect = bool(COLLECT_STATS)
+        # RES-019 F-4 / F-5 telemetry (measurement only)
+        _kl_pre = (_rollout_kl() if (self.ppo_telemetry and not self.continuous) else None)
+        _tel_enc = [p_ for p_ in (self.encoder.parameters() if self.encoder is not None else []) if p_.requires_grad]
+        _tel_gv, _tel_gp, _tel_clip = [], [], []
         _st_rows = []   # final-epoch per-minibatch stat tensors (on device)
         _st_vals = []   # final-epoch (pred, target) pairs, value space
         for _ in range(n_epochs):
@@ -2210,6 +2240,12 @@ class StandaloneActorCritic:
                     loss = (policy_loss + self.value_coef * value_loss
                             - _ent_coef * entropy + _ks_term)
 
+                if self.ppo_telemetry and _tel_enc and not _actor_frozen:      # RES-019 F-5, measurement only
+                    _gv = torch.autograd.grad(self.value_coef * value_loss, _tel_enc, retain_graph=True, allow_unused=True)
+                    _gp = torch.autograd.grad(policy_loss - _ent_coef * entropy, _tel_enc, retain_graph=True,
+                                              allow_unused=True)
+                    _tel_gv.append(float(torch.sqrt(sum((g * g).sum() for g in _gv if g is not None))))
+                    _tel_gp.append(float(torch.sqrt(sum((g * g).sum() for g in _gp if g is not None))))
                 self.optimizer.zero_grad()
                 loss.backward()
                 # ---- TWO CLIPS, NOT ONE (2026-09-01) ---------------------
@@ -2227,6 +2263,8 @@ class StandaloneActorCritic:
                                                        max_norm=0.5)
                 _gn_c = torch.nn.utils.clip_grad_norm_(self._clip_critic,
                                                        max_norm=0.5)
+                if self.ppo_telemetry and not _actor_frozen:
+                    _tel_clip.append(float(_gn_a) > 0.5)
                 self.optimizer.step()
                 if not _actor_frozen:          # this step updated the actor
                     _gn_applied.append(_gn_a.detach().float().reshape(()))
@@ -2422,6 +2460,14 @@ class StandaloneActorCritic:
             "kl_trip_update": (None if _kl_trip is None else int(_kl_trip[1])),
             "approx_kl_rollout": _kl_rollout,
             "approx_kl_mb_max": float(_mb_kl_max),
+            # RES-019: the switches' effect counters and the F-4 / F-5 telemetry
+            "logit_bound_mode": self.logit_bound_mode,
+            "adv_norm_scope": self.adv_norm_scope,
+            "adv_norm_rows": _adv_norm_rows,
+            "kl_pre": _kl_pre,
+            "enc_grad_value_mean": (float(np.mean(_tel_gv)) if _tel_gv else None),
+            "enc_grad_policy_mean": (float(np.mean(_tel_gp)) if _tel_gp else None),
+            "actor_clip_bound_frac": (float(np.mean(_tel_clip)) if _tel_clip else None),
             **_applied_gn,
             "explained_variance": ((self.last_update_stats or {}).get(
                 "explained_variance") if COLLECT_STATS else None),

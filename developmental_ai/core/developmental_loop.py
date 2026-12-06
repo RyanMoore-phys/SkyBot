@@ -2096,6 +2096,10 @@ class DevelopmentalAI:
             diagnostic_warmup_updates=int((self.config.get("diagnostic") or {}).get("warmup_updates", 0) or 0),
             kl_check=str(pol_cfg.get("kl_check", "minibatch")),
             kl_check_every=int(pol_cfg.get("kl_check_every", 32) or 32),
+            # RES-019 T-3, T-6, F-4/F-5 (default off: the policy unchanged)
+            logit_bound_mode=str(pol_cfg.get("logit_bound_mode", "rescale")),
+            adv_norm_scope=str(pol_cfg.get("adv_norm_scope", "all")),
+            ppo_telemetry=bool((pol_cfg.get("telemetry") or {}).get("ppo_extra", False)),
             advantage=pol_cfg.get("advantage"),          # RES-015 IMP-49; absent / source gae = the critic, unchanged
             entropy_coef=float(pol_cfg.get("entropy_coef", 0.01)),
             value_coef=float(pol_cfg.get("value_coef", 0.5)),

@@ -62,11 +62,20 @@ fi
 # PPO=sb3 (ASS-043 6.7; owner 2026-12-06: "go ahead with SkyBot on the maze using SB3's settings"): the arm's PPO settings
 #   become tools/reftest/sb3_reference.py's (lr 2.5e-4, clip 0.1, 4 epochs, minibatch 256, entropy 0.01, gamma 0.99, no
 #   KL stop, no logit bound); arm <arm>_sb3ppo. Existing keys only; no code change. Off (unset) = the overlay unchanged.
+# PPO=nocap|mb256|tanh|advvalid (RES-019 T-2, T-4, T-3, T-6; owner 2026-12-06: "Do all of T-1 to T-6"): ONE setting each,
+#   arm <arm>_<PPO>. tanh and advvalid need a tree holding the switches (CODE=rf_20261206_code). TEL=1 adds
+#   policy.telemetry.ppo_extra (RES-019 F-4 / F-5; measurement only, same tree); the arm name is unchanged.
 if [ -n "${PPO:-}" ]; then
-  [[ $PPO == sb3 ]] || { echo "PPO must be sb3"; exit 2; }
-  ARM=${ARM}_sb3ppo
-  POLX=$POLX',"learning_rate":0.00025,"clip_range":0.1,"n_epochs":4,"minibatch_size":256,"entropy_coef":0.01,"gamma":0.99,"target_kl":0.0,"logit_range":0.0'
+  case $PPO in
+    sb3)      POLX=$POLX',"learning_rate":0.00025,"clip_range":0.1,"n_epochs":4,"minibatch_size":256,"entropy_coef":0.01,"gamma":0.99,"target_kl":0.0,"logit_range":0.0'; ARM=${ARM}_sb3ppo ;;
+    nocap)    POLX=$POLX',"logit_range":0.0'; ARM=${ARM}_nocap ;;
+    mb256)    POLX=$POLX',"minibatch_size":256,"n_epochs":4'; ARM=${ARM}_mb256 ;;
+    tanh)     POLX=$POLX',"logit_bound_mode":"tanh"'; ARM=${ARM}_tanh ;;
+    advvalid) POLX=$POLX',"adv_norm_scope":"valid"'; ARM=${ARM}_advvalid ;;
+    *) echo "PPO must be sb3, nocap, mb256, tanh or advvalid"; exit 2 ;;
+  esac
 fi
+if [[ ${TEL:-0} == 1 ]]; then POLX=$POLX',"telemetry":{"ppo_extra":true}'; fi
 MODE=${MODE:-full}
 driver_args=()
 if [[ ${FORCED_WALK:-0} == 1 ]]; then

@@ -99,7 +99,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     confirmed: `policy.logit_range` RESCALES, so a saturated row gets zero gradient with two valid actions (none along
     the spread with more), and a break flips the choice whole (KL 4.93 at range 5; 11 of 12 M-1d flips followed an
     update at the cap). Witness `tests/policy/_logit_cap_gradient_smoke.py`. F-2: 8x more gradient steps per sample
-    than SB3. Tests T-1 (running) to T-6 proposed; next after T-1 is the owner's call.
+    than SB3. **T-2..T-6 queued at high priority behind T-1** (owner 2026-12-06: "Do all of T-1 to T-6 in order of your
+    recommended"; RES-019 6, ASS-043 6.8): tree `rf_20261206_code` (default-off switches `policy.logit_bound_mode`,
+    `policy.adv_norm_scope`, `policy.telemetry.ppo_extra`); jobs 529 pre-flight, 530 posctl, 531-535 dry, 536 effect
+    check, 537 T-2 nocap, 538 T-4 mb256, 539 T-5 nolat, 540 T-3 tanh, 541 T-6 advvalid, 542 reading
+    (`runs/rf_dispatch/score.json`). F-7 resolved: a time-out is stored as terminal (no leak; a small time-limit bias).
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
