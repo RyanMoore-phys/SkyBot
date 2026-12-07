@@ -130,8 +130,15 @@ These ages are approximate and vary by child and study. Each stage's protocol ci
    A contact sheet of every pair was inspected by eye. The first gravity violation (gravity reversed in full) left the
    view in under 4 frames and read as a vanishing. It now rises at a quarter of g and stays in view for 10 frames.
 
-   Next: the watch environment (the possible clips through SkyBot's gym harness, actions with no effect), the surprise
-   probe, and the D0 protocol (ASS-044) with its pass rule, all before any run.
+   **Built 2026-12-06, before any run:**
+   - the clip set: 500 possible training clips and 100 held-out pairs, rendered once,
+     `/srv/openmc/skybot/devworld/d0_clips_20261206.npz`;
+   - the watch world `tools/devworld/watch_env.py`;
+   - the surprise probe `tools/devworld/voe_probe.py`;
+   - the wave `tools/devworld/d0_watch.sbatch`;
+   - the reader `tools/devworld/d0_check.py`.
+
+   Every piece has contracts. The protocol and pass rule are in [ASS-044](../assurance/ass-044-d0-physical-expectation.md).
 5. **D1 after S0 holds:** the playroom and a simple hand with discrete joint increments first. The current policy is
    discrete; continuous control is verified against a reference before D2.
 
