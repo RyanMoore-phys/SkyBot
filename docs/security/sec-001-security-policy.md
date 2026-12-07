@@ -95,7 +95,7 @@ dated note of the same day.
 
 **Owner (verbatim):** "review the dependabot alerts meanwhile, seems there is alot of vulnerabilities, please look into these."
 
-**What they were.** All 60 open alerts (13 critical-or-high groups by advisory; 5 critical) name ONE package, Pillow, in ONE
+**What they were.** All 60 open alerts (5 critical, 36 high, 19 medium) name ONE package, Pillow, in ONE
 manifest, `docker/trainer/requirements.txt` (`Pillow==11.3.0`, the Kubernetes trainer image of OPS-009). Every advisory is
 fixed in Pillow 13.0.0.
 
