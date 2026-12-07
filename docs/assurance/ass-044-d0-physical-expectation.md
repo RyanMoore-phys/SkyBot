@@ -1,6 +1,6 @@
 # D0: does SkyBot's world model come to expect physics by watching?
 
-> **Document control:** [ASS-044](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-06 before any run; dry chain queued behind GOV-034 R0 · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-044](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-06 before any run; dry run passed (section 5), with a measure weakness recorded before the full results; seeds 1-3 running · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:**
 - [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md): the developmental path, first
@@ -88,3 +88,45 @@ baseline alone reaches the trained rate, motion can explain the surprise and tha
 
 Queued behind GOV-034 R0 (job 547): jobs 552 pre-flight, 553 dry keep, 554 dry probes, 555 dry check (`runs/d0_dispatch/dry.json`),
 556 seeds 1-3, 557 their probes, 558 the reading (`runs/d0_dispatch/score.json`). Runs are 2 at a time on `main`, `--mem=6000`.
+
+## 5. Dry run (read 2026-12-06; jobs 552-555, `runs/d0_dispatch/dry.json`)
+
+**Gates:**
+- **Pre-flight on `main`:** all four devworld suites passed.
+- **Dry keep 553:** 4 segments, peak 3.79 GB.
+- **Probes 554:** trained and untrained.
+- **Dry check 555: the effect is present.** The run is valid end to end: 100 pairs each, the world model restored, and
+  the instrument held. The pre-onset gap was +0.0127 nats, inside +-0.02 but closer to the edge than expected; it is
+  watched in the full runs.
+
+**Descriptive only** (a brain trained for 4 segments; not evidence):
+
+| Event | Trained rate | Untrained rate | Pixel-change rate |
+|---|---|---|---|
+| permanence | 0.20 | 0.45 | 0.00 |
+| solidity | 0.25 | 0.50 | 1.00 |
+| support | 0.45 | 0.75 | 0.00 |
+| continuity | 0.00 | 0.40 | 0.00 |
+| gravity | 0.00 (gap -1.29) | 0.40 | 1.00 |
+| all | 0.18 | 0.50 | 0.40 |
+
+**A weakness of the measure, recorded before the full results.** Surprise here is KL(posterior || prior), and it grows
+with how much the scene changes. In four of the five events, the impossible version has LESS visual change after the
+onset:
+- permanence: the ball vanishes;
+- continuity: nothing is seen in the gap;
+- support: the block hangs still;
+- gravity: the ball rises out of view.
+
+The pixel baseline confirms it: on permanence, continuity and support the impossible clip has less motion in every pair.
+A model can therefore read as "less surprised" by an impossible event only because there is less to see. Infant studies
+avoid this by measuring looking time at the outcome display, which is equal in content.
+
+**What follows:**
+- **Unchanged:** the registered reading (section 3) applies unchanged to the full runs.
+- **If it is not met:** the first suspect is this measure, before the world model. The next protocol would add a
+  content-matched measure, for example the surprise at the moment a hidden ball fails to reappear, compared with a
+  possible control in which the ball stops behind the screen (equal visual content). It would be registered before
+  any run.
+- **The gravity violation:** it should also be redesigned so the ball stays in view (for example, rising slowly to rest
+  in mid-air).

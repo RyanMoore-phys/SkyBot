@@ -183,7 +183,9 @@ read until it holds.
     registered** ([ASS-044](docs/assurance/ass-044-d0-physical-expectation.md)): clip set rendered once (500 possible,
     100 held-out pairs), watch world, surprise probe (KL posterior||prior at the onset), wave `tools/devworld/d0_watch.sbatch`,
     reader `d0_check.py`; pass if VoE rate >= 0.70 and >= 0.20 over untrained in 2 of 3 seeds. Chain queued behind R0: jobs 552 pre-flight, 553-555 dry, 556-557
-    seeds 1-3 and probes, 558 reading (`runs/d0_dispatch/score.json`).
+    seeds 1-3 and probes, 558 reading (`runs/d0_dispatch/score.json`). Dry run passed end to end (ASS-044 section 5); recorded before
+    the full results: KL surprise grows with visual change, and 4 of 5 impossible versions show LESS change (vanish, hang
+    still, leave view), so a miss points at the measure first.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
