@@ -66,7 +66,16 @@ These ages are approximate and vary by child and study. Each stage's protocol ci
    untouched.
 
    Helpers installed with it: absl-py 2.5.1, etils 1.13.0, glfw 2.11.0, PyOpenGL 3.1.10, fsspec, importlib-resources and
-   zipp. numpy is not touched. `mujoco-3.17.0` wheel SHA-256: `0fa2b5731e2bee273e52e93fd3349d0b2651d2cb95ee30da0e7c5c1af1e6f125`.
+   zipp. numpy is not touched. `mujoco-3.17.0` wheel SHA-256: `0fa2b5731e2bee273e52e93fd3349d0b2651d2cb95ee30da0e7c5c1af1e6f125`. The helpers' SHA-256:
+   - absl_py-2.5.1 `721200f2f0e9960f2ca9dc3a2a706b201f5f75d812c158f059cbbe29eeafbdb8`;
+   - etils-1.13.0 `d9cd4f40fbe77ad6613b7348a18132cc511237b6c076dbb89105c0b520a4c6bb`;
+   - glfw-2.11.0 `76484fae4a4ef0f778a05e02422ecbe6960ae23039087fe2e0ad9742ab8c7bbe`;
+   - pyopengl-3.1.10 `794a943daced39300879e4e47bd94525280685f42dbb5a998d336cfff151d74f`;
+   - fsspec-2026.9.0 `8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f`;
+   - importlib_resources-7.1.0 `1bd7b48b4088eddb2cd16382150bb515af0bd2c70128194392725f82ad2c96a1`;
+   - zipp-4.1.2 `b30cb6cd253122169c47de245ca24a86bac2a5d3802ba15bf7ba6414eb9e144d`.
+
+   Wheels in `wheels_mujoco_20261206/`, mirrored to NFS beside `pylib_bench` (112 MB with MiniGrid and Crafter).
 
    Checked on `main`:
    - a dropped ball falls 0.9 m and rests on the floor in 1 simulated second;
