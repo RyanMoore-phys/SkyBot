@@ -132,6 +132,9 @@ read until it holds.
     (`runs/rf_dispatch/score.json`). F-7 resolved: a time-out is stored as terminal (no leak; a small time-limit bias).
     **T-2 (cap off alone): 0 of 3** (ASS-043 6.8.2): the cap is not the whole cause; the junction goes fully certain and
     still flips; F-5: the encoder is then trained almost only by the critic (value/policy gradient 215 to 361,000).
+    **T-4 (minibatch 256, 4 epochs, cap ON): HOLDS 3 of 3** (ASS-043 6.8.3; +0.99, +1.00, +0.98, zero flips): the main
+    cause is update aggressiveness (RES-019 F-2). Candidate default `minibatch_size: 256`, `n_epochs: 4` (owner's call,
+    after RES-019 section 4's verification).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). R0 (does it reproduce SB3 on the maze and `basic`?) queued behind
