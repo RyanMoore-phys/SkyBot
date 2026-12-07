@@ -2,8 +2,10 @@
 # Developmental AI Framework — Python Dependencies
 # ============================================================
 # Install: pip install -r requirements.txt
-# Python 3.9+ required (3.11+ recommended for best performance)
-# No GPU required for prototyping; CUDA optional for training
+# Python: the hosts run 3.10 today (`venv_mc` on main, the Mac venv, CI). A tested Python 3.15 environment exists;
+# its exact versions are in requirements-py315.lock.txt and the switch waits on one learning check (OPS-012 s.12).
+# Version markers below keep this file installable on both.
+# No GPU required for the test suites; CUDA optional for training
 # ============================================================
 
 # --- Core ML Framework ---
@@ -34,6 +36,10 @@ huggingface-hub>=0.20.0    # Push/pull skills to Hugging Face Hub (optional)
 # --- Image Processing (for pixel observations) ---
 Pillow>=12.3.0; python_version < "3.11"   # Image resizing; 13.0.0 (all alerts fixed) needs Python >= 3.11 (SEC-001)
 Pillow>=13.0.0; python_version >= "3.11"
+
+# --- Game and physics worlds ---
+vizdoom>=1.3.1             # Doom and the reference ladder (tools/reftest)
+mujoco>=3.17.0             # Developmental worlds (tools/devworld; MuJoCo 4.1 tested on Python 3.15)
 
 # --- Richer Environments (optional — uncomment what you need) ---
 # For MuJoCo continuous control (HalfCheetah, Ant, Hopper, etc.):
