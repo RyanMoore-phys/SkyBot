@@ -102,6 +102,8 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     `policy.adv_norm_scope`, `policy.telemetry.ppo_extra`); jobs 529 pre-flight, 530 posctl, 531-535 dry, 536 effect
     check, 537 T-2 nocap, 538 T-4 mb256, 539 T-5 nolat, 540 T-3 tanh, 541 T-6 advvalid, 542 reading
     (`runs/rf_dispatch/score.json`). F-7 resolved: a time-out is stored as terminal (no leak; a small time-limit bias).
+    **T-2 (cap off alone): 0 of 3** (ASS-043 6.8.2): the cap is not the whole cause; the junction goes fully certain and
+    still flips; F-5: the encoder is then trained almost only by the critic (value/policy gradient 215 to 361,000).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). R0 (does it reproduce SB3 on the maze and `basic`?) queued behind
