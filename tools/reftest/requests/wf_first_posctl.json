@@ -1,0 +1,11 @@
+{
+ "name": "wf_first_posctl",
+ "note": "First use of the reftest workflow (OPS-012 section 11): build a tree from the dispatched commit and run the tree's positive control on it (R-1), 32,768 decisions as the fixed learner is read (RES-019 8.3), then read its pass flag.",
+ "tree": "wf_first_code",
+ "snapshot": true,
+ "jobs": [
+  {"name": "posctl", "sbatch": "posctl.sbatch", "mem": 6000, "export": {"SEGS": "128"}},
+  {"name": "read", "reader": "dispatch_collect.py", "args": ["{RUNS}/posctl_wf_first_code_s1/posctl.json"],
+   "out": "posctl.json", "after": ["posctl"], "dep": "afterany"}
+ ]
+}

@@ -164,6 +164,7 @@ CONTRACT = [
     "tests/audits/_bench_envs_smoke.py",
     "tests/audits/_fx_check_smoke.py",
     "tests/audits/_fx5_check_smoke.py",
+    "tests/ops/_reftest_dispatch_smoke.py",
     "tests/devworld/_voe_scenes_smoke.py",
     "tests/devworld/_watch_env_smoke.py",
     "tests/devworld/_d0_check_smoke.py",

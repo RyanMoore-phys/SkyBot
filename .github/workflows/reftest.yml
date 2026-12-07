@@ -1,0 +1,102 @@
+# Reference-test waves on the Slurm cluster from a COMMITTED request (OPS-012 section 11; owner 2026-12-07:
+# "ok, build the run workflow meanwhile").
+#
+#   plan     validate tools/reftest/requests/<request>.json and print what would run. Touches nothing.
+#   submit   (if the request says snapshot: true) build its code tree from THIS commit, then queue its jobs. The
+#            dispatch folder on the share keeps a receipt naming the commit and this run.
+#   status   the request's jobs: queued, running, finished outputs.
+#   collect  print the readers' JSON results.
+#
+# SAFETY (the repository is PUBLIC):
+#   - workflow_dispatch only, and only the repository owner's runs get past the guard; no pull_request or push trigger
+#     can reach the self-hosted runner;
+#   - the request NAME is the only input, checked against a pattern and passed through the environment (never pasted
+#     into a script); everything else comes from the committed, validated request file;
+#   - host settings are masked, and every line from the cluster passes through tools/reftest/log_scrub.py;
+#   - only GitHub-owned actions (repository policy).
+# Like every workflow_dispatch workflow, it can be started only once this file is on the default branch; choose the
+# branch to run from in the "Use workflow from" box.
+name: reftest
+
+run-name: >-
+  reftest · ${{ inputs.action }} · ${{ inputs.request }} · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "what to do"
+        type: choice
+        options: [plan, submit, status, collect]
+        default: plan
+      request:
+        description: "request name: tools/reftest/requests/<name>.json"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reftest-${{ inputs.request }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      snapshot: ${{ steps.plan.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan (validates the request; no host involved)
+        id: plan
+        env:
+          REQUEST: ${{ inputs.request }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUEST" =~ ^[a-z][a-z0-9_]{1,40}$ ]] || { echo "::error::request name must match ^[a-z][a-z0-9_]{1,40}$"; exit 2; }
+          F="tools/reftest/requests/$REQUEST.json"
+          python3 tools/reftest/dispatch.py plan "$F"
+          echo "snapshot=$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("snapshot", False)).lower())' "$F")" >> "$GITHUB_OUTPUT"
+
+  cluster:
+    needs: validate
+    if: inputs.action != 'plan' && github.actor == github.repository_owner
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mask host settings
+        run: |
+          for v in "${MAIN_HOST:-}" "${MAIN_USER:-}"; do [ -n "$v" ] && echo "::add-mask::$v"; done
+          true
+      - name: Build the code tree from this commit
+        if: inputs.action == 'submit' && needs.validate.outputs.snapshot == 'true'
+        env:
+          REQUEST: ${{ inputs.request }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export SCRUB_VALUES="$(printf '%s\n%s\n' "${MAIN_HOST:-}" "${MAIN_USER:-}")"
+          SHA=$(git rev-parse HEAD)
+          CMD=$(python3 tools/reftest/dispatch.py snapshot "tools/reftest/requests/$REQUEST.json" --sha "$SHA" --run "$RUN_URL")
+          git archive --format=tar HEAD \
+            | bash scripts/host_exec.sh "timeout 900 ssh -o BatchMode=yes skybot $(printf '%q' "$CMD")" 2>&1 \
+            | python3 tools/reftest/log_scrub.py
+      - name: ${{ inputs.action }}
+        env:
+          ACTION: ${{ inputs.action }}
+          REQUEST: ${{ inputs.request }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export SCRUB_VALUES="$(printf '%s\n%s\n' "${MAIN_HOST:-}" "${MAIN_USER:-}")"
+          F="tools/reftest/requests/$REQUEST.json"
+          case "$ACTION" in
+            submit) python3 tools/reftest/dispatch.py submit "$F" --sha "$(git rev-parse HEAD)" --run "$RUN_URL" > script.sh ;;
+            status|collect) python3 tools/reftest/dispatch.py "$ACTION" "$F" > script.sh ;;
+            *) echo "::error::unknown action"; exit 2 ;;
+          esac
+          bash scripts/host_exec.sh "timeout 600 ssh -o BatchMode=yes skybot bash -s" < script.sh 2>&1 \
+            | python3 tools/reftest/log_scrub.py
