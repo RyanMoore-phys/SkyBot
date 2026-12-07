@@ -1,6 +1,6 @@
 # D0: does SkyBot's world model come to expect physics by watching?
 
-> **Document control:** [ASS-044](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-06 before any run; dry run passed (section 5), with a measure weakness recorded before the full results; seeds 1-3 running · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-044](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-06 before any run; dry run passed (section 5); read 2026-12-07: incomplete as registered, 1 valid seed passing (section 6) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:**
 - [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md): the developmental path, first
@@ -130,3 +130,44 @@ avoid this by measuring looking time at the outcome display, which is equal in c
   any run.
 - **The gravity violation:** it should also be redesigned so the ball stays in view (for example, rising slowly to rest
   in mid-air).
+
+## 6. Result (read 2026-12-07; jobs 556-558, `runs/d0_dispatch/score.json`)
+
+**Registered reading: INCOMPLETE, not met as registered.** Only seed 2 is valid, and it passes (2 of 3 passing seeds
+are needed). Seeds 1 and 3 fail the instrument gate: their trained pre-onset gaps are -0.070 and +0.127 nats, outside
+the registered +-0.02.
+
+| Seed | Trained VoE rate | Untrained rate | Mean gap (nats), trained | Pre-onset gap, trained | Valid |
+|---|---|---|---|---|---|
+| 1 | 1.00 | 0.50 | 17.19 | -0.070 | no (instrument) |
+| 2 | **0.99** | 0.48 | 14.22 | -0.005 | **yes, PASS** (lift 0.51) |
+| 3 | 0.94 | 0.47 | 9.58 | +0.127 | no (instrument) |
+
+Seed 2 per event (trained / untrained / pixel-change rate):
+- permanence 1.00 / 0.35 / 0.00;
+- solidity 1.00 / 0.40 / 1.00;
+- support 1.00 / 0.45 / 0.00;
+- continuity 0.95 / 0.50 / 0.00;
+- gravity 1.00 / 0.70 / 1.00.
+
+**Descriptive, not the registered reading:**
+- **All three trained brains** are more surprised by the impossible clip in 94-100 % of held-out pairs; untrained
+  brains are at chance (0.47-0.50).
+- **The measure weakness of section 5 did not bite.** On permanence, support and continuity, the impossible clip has
+  LESS motion in every pair (pixel rate 0.00), yet the trained model is more surprised by it in 95-100 % of pairs. Motion
+  alone does not explain this result.
+- **Why the instrument gate tripped.** The +-0.02 bound was absolute, set from the dry run's scale (a 4-segment brain,
+  gaps under 1.3 nats). The full brains' gaps are 10-17 nats. The two out-of-bound pre-onset gaps are 0.4 % and 1.3 % of
+  their post-onset gaps. A plausible source is the RSSM's sampled state, but this is not established. The bound did not
+  come from the instrument's precision (change-preflight rule 4); this is recorded as a defect of the protocol, and the
+  bound is NOT changed after the fact.
+- **Not ruled out:** impossible clips are, by construction, unlike anything watched; a brain surprised by ANY novel
+  pixel pattern would also score here. A content-matched control (section 5) separates "expects physics" from "notices
+  the never-seen".
+
+**Next, the owner's call** (nothing queued):
+- **(a) a confirmation at 5 seeds with a registered instrument bound relative to the gap.** For example, the bound
+  could be |pre-onset| no more than 2 % of the seed's post-onset mean gap, measured first on an A/A twin probe (the same
+  brain probed twice).
+- **(b) the content-matched control first** (the ball stops behind the screen versus vanishes; the gravity ball rests
+  in view), then (a) on it.

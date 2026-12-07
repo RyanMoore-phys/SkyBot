@@ -147,7 +147,11 @@ read until it holds.
     **FIX MADE DEFAULT** (owner 2026-12-07: "Please fix SkyBot first"): `configs/minecraft_skybot.yaml` `minibatch_size: 256`,
     `n_epochs: 4`; tree `fx_20261207_code`. **Fix check queued first** (RES-019 section 8): its positive control 570, then
     ONE tour of one brain (maze -> ViZDoom basic -> maze, 8,192 decisions each) 571, reading 572 (`runs/fx_dispatch/fx.json`;
-    C1 maze learned and kept, C2 basic after the maze, C3 maze relearned, C4 posctl). D0 seed 3 (556_2) waits for 571.
+    C1 maze learned and kept, C2 basic after the maze, C3 maze relearned, C4 posctl). **Read: FAILS, C1-C4 all false**
+    (RES-019 8.1): posctl -94 (old default +52), basic after maze -127, maze 0.43 / 0.44 (rises, never holds +0.5). The
+    reference PPO is ALSO below -50 on basic at 8,192 (-206/-150/-109; learns by about 24-32k in 2 of 3): the calm settings
+    are slower and the check's budget was sized to the old learner (a defect of the check). Do not read waves from
+    `fx_20261207_code` until the owner picks: re-run at 32,768, a middle setting, or revert the default.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
@@ -189,7 +193,11 @@ read until it holds.
     reader `d0_check.py`; pass if VoE rate >= 0.70 and >= 0.20 over untrained in 2 of 3 seeds. Chain queued behind R0: jobs 552 pre-flight, 553-555 dry, 556-557
     seeds 1-3 and probes, 558 reading (`runs/d0_dispatch/score.json`). Dry run passed end to end (ASS-044 section 5); recorded before
     the full results: KL surprise grows with visual change, and 4 of 5 impossible versions show LESS change (vanish, hang
-    still, leave view), so a miss points at the measure first.
+    still, leave view), so a miss points at the measure first. **D0 read: INCOMPLETE as registered** (ASS-044 section 6):
+    seed 2 valid and passes (VoE 0.99 vs untrained 0.48); seeds 1 and 3 fail the absolute +-0.02 instrument bound (-0.07,
+    +0.13 against gaps of 17 and 10 nats) although their rates are 1.00 and 0.94. Surprise holds where impossible clips
+    move LESS, so motion does not explain it; "novelty, not physics" is not ruled out. Next (owner's call): 5 seeds with a
+    gap-relative bound, or the content-matched control first.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
