@@ -2,7 +2,10 @@
 """Reader for the fix check (RES-019 section 8, registered before the run; owner 2026-12-07: "Please fix SkyBot first.
 After you have fixed it, please confirm there are no more issues with the learning. Compare it at ViZDoom basic").
 
-    python3 tools/reftest/fx_check.py RUNS_ROOT
+    python3 tools/reftest/fx_check.py RUNS_ROOT [--tour NAME] [--posctl NAME] [--decisions N]
+
+Defaults are the 8,192-decision check of section 8 (fx_tour_s1, posctl_fx_20261207_code_s1, 8192). RES-019 8.2 re-runs it at
+32,768 decisions with the same bars; --decisions moves only the reference window to the last 10 % of that budget.
 
 Reads RUNS_ROOT/fx_tour_s1 (tools/reftest/fx_tour.sbatch: one brain, maze -> basic -> maze, 8,192 decisions each), the
 fixed tree's positive control RUNS_ROOT/posctl_fx_20261207_code_s1/posctl.json, and the reference PPO's basic runs
@@ -35,6 +38,10 @@ OLD_POSCTL = 52.17
 REF_WINDOW = (7372, 8192)
 
 
+def ref_window(decisions: int) -> tuple:
+    return (int(round(decisions * 0.9)) - 1, decisions) if decisions != 8192 else REF_WINDOW
+
+
 def tenths(path: Path) -> list:
     rows = [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
     rows, _ = trained_rows(rows)
@@ -50,25 +57,25 @@ def keeps(t: list, bar: float) -> bool:
     return first is not None and all(v >= bar for v in t[first:])
 
 
-def ref_basic(root: Path):
+def ref_basic(root: Path, window=REF_WINDOW):
     vals = []
     for s in (1, 2, 3):
         f = root / f"ppo_ref_basic_s{s}" / "episodes.csv"
         if f.exists():
             with open(f) as h:
-                v = [float(r["return"]) for r in csv.DictReader(h) if REF_WINDOW[0] <= int(float(r["timesteps"])) < REF_WINDOW[1]]
+                v = [float(r["return"]) for r in csv.DictReader(h) if window[0] <= int(float(r["timesteps"])) < window[1]]
             if v:
                 vals.append(round(st.mean(v), 1))
     return vals
 
 
-def main(root: str) -> int:
+def main(root: str, tour: str = "fx_tour_s1", posctl: str = "posctl_fx_20261207_code_s1", decisions: int = 8192) -> int:
     R = Path(root)
-    run = R / "fx_tour_s1"
+    run = R / tour
     out = {}
     try:
         ma, bs, mb = (tenths(run / f"returns_{k}.jsonl") for k in ("maze_a", "basic", "maze_b"))
-        pc = json.loads((R / "posctl_fx_20261207_code_s1" / "posctl.json").read_text())
+        pc = json.loads((R / posctl / "posctl.json").read_text())
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as e:
         print(json.dumps({"complete": False, "error": repr(e)}, indent=1))
         return 1
@@ -80,7 +87,9 @@ def main(root: str) -> int:
     out["C4_posctl_pass"] = bool(pc.get("pass"))
     out["posctl_last_tenth"] = pc.get("last_tenth")
     out["old_default_posctl_last_tenth"] = OLD_POSCTL
-    out["reference_basic_at_8192"] = ref_basic(R)
+    out["decisions_per_leg"] = decisions
+    out["reference_window"] = list(ref_window(decisions))
+    out["reference_basic_at_8192" if decisions == 8192 else "reference_basic_at_budget"] = ref_basic(R, ref_window(decisions))
     out["complete"] = True
     out["no_learning_issue_found"] = all(out[k] for k in ("C1_maze_learns_and_keeps", "C2_basic_learns_after_maze",
                                                           "C3_maze_relearned", "C4_posctl_pass"))
@@ -89,7 +98,11 @@ def main(root: str) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print(__doc__)
-        sys.exit(2)
-    sys.exit(main(sys.argv[1]))
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("root")
+    ap.add_argument("--tour", default="fx_tour_s1")
+    ap.add_argument("--posctl", default="posctl_fx_20261207_code_s1")
+    ap.add_argument("--decisions", type=int, default=8192)
+    a = ap.parse_args()
+    sys.exit(main(a.root, a.tour, a.posctl, a.decisions))

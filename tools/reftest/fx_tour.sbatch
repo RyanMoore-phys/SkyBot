@@ -17,6 +17,8 @@
 # Each leg writes its own return log. The `hybrid` policy is paid the score as a DIAGNOSTIC reward (ADR-011), as
 # posctl.sbatch and cue_wave.sbatch pay it.
 #   sbatch --export=ALL,CODE=fx_20261207_code fx_tour.sbatch ; score: python3 fx_check.py RUNS_ROOT
+#   RES-019 8.2 (4x budget): --export=ALL,CODE=fx_20261207_code,SEGS=128,OUTNAME=fx_tour32k_s1 ;
+#   score: python3 fx_check.py RUNS_ROOT --tour fx_tour32k_s1 --posctl posctl_fx_20261207_code_s1 --decisions 32768
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE}
@@ -31,7 +33,7 @@ for f in tools/reftest/ref_gym_adapter.py tools/reftest/vizdoom_scenario_env.py 
 done
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $W/code/tools/reftest/cue_tmaze_env.py \
    $B/ladder/probe.py $W/
-out=$B/runs/fx_tour_s${seed}
+out=$B/runs/${OUTNAME:-fx_tour_s${seed}}   # OUTNAME: a new name per re-run (RES-019 8.2: fx_tour32k_s1)
 mkdir "$out"   # never overwrite a retained run
 mkdir -p $W/games
 for leg in maze_a maze_b; do

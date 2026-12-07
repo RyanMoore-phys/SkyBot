@@ -7,6 +7,8 @@ SkyBot first. After you have fixed it, please confirm there are no more issues w
      fails C2; the second maze ending at +0.3 fails C3; posctl "pass" false fails C4. Each leaves the verdict false.
   C  Held-out random-play rows at the head of a log are dropped before the tenths (the trained-rows rule).
   D  A missing log makes the reading incomplete (exit 1).
+  E  RES-019 8.2 re-run: --tour/--posctl name other folders and --decisions 32768 moves the reference window to
+     29,490-32,768; the 8,192 folders are not read (falsifier: the default names on the same root find nothing).
 
 Run:
     PYTHONPATH=. ./venv/bin/python tests/audits/_fx_check_smoke.py
@@ -39,27 +41,28 @@ def log(path, values, heldout=0):
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
-def plant(root, maze_a=None, basic=None, maze_b=None, posctl=True, heldout=0, missing=None):
+def plant(root, maze_a=None, basic=None, maze_b=None, posctl=True, heldout=0, missing=None,
+          tour="fx_tour_s1", pname="posctl_fx_20261207_code_s1"):
     R = Path(root)
-    run = R / "fx_tour_s1"
+    run = R / tour
     run.mkdir(parents=True, exist_ok=True)
     good_maze = [-0.2] * 10 + [0.9] * 90
     for k, v in (("maze_a", maze_a or good_maze), ("basic", basic or [-200.0] * 30 + [40.0] * 70),
                  ("maze_b", maze_b or [0.6] * 100)):
         if k != missing:
             log(run / f"returns_{k}.jsonl", v, heldout)
-    p = R / "posctl_fx_20261207_code_s1"
+    p = R / pname
     p.mkdir(parents=True, exist_ok=True)
     (p / "posctl.json").write_text(json.dumps({"pass": posctl, "last_tenth": 60.0}))
     rb = R / "ppo_ref_basic_s1"
     rb.mkdir(parents=True, exist_ok=True)
-    (rb / "episodes.csv").write_text("timesteps,return\n7400,-100\n8000,-50\n9000,80\n")
+    (rb / "episodes.csv").write_text("timesteps,return\n7400,-100\n8000,-50\n9000,80\n30000,60\n33000,90\n")
 
 
-def run(root):
+def run(root, *args):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rc = F.main(root)
+        rc = F.main(root, *args)
     return rc, json.loads(buf.getvalue())
 
 
@@ -84,6 +87,12 @@ def main():
     r4 = tempfile.mkdtemp(); plant(r4, missing="basic")
     rc4, o4 = run(r4)
     check("D", rc4 == 1 and not o4["complete"], "a missing log is incomplete")
+    r5 = tempfile.mkdtemp(); plant(r5, tour="fx_tour32k_s1", pname="posctl32k")
+    rc5, o5 = run(r5, "fx_tour32k_s1", "posctl32k", 32768)
+    rc5f, _ = run(r5)
+    check("E", rc5 == 0 and o5["no_learning_issue_found"] and o5["reference_window"] == [29490, 32768]
+          and o5["reference_basic_at_budget"] == [60.0] and rc5f == 1,
+          f"named folders and 32k window: {o5.get('reference_window')} {o5.get('reference_basic_at_budget')}; defaults rc {rc5f}")
     print(f"[fx-check] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

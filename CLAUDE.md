@@ -152,6 +152,8 @@ read until it holds.
     reference PPO is ALSO below -50 on basic at 8,192 (-206/-150/-109; learns by about 24-32k in 2 of 3): the calm settings
     are slower and the check's budget was sized to the old learner (a defect of the check). Do not read waves from
     `fx_20261207_code` until the owner picks: re-run at 32,768, a middle setting, or revert the default.
+    **Owner picked the re-run** (2026-12-07: "go ahead with (a), the 4x longer check"; RES-019 8.2, same bars): jobs 575
+    posctl 32k, 576 tour 32k per leg, 577 reading (`runs/fx32_dispatch/fx32.json`).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
