@@ -69,6 +69,8 @@ OPTIONAL = {
                        "games byte-identical",
     "glue": "glue-layer block; absent means the defaults, and the live run "
             "has never configured it",
+    "device": "absent (or `auto`) means CUDA when available, else CPU (developmental_ai/core/developmental_loop.py, "
+              "c5c20db 2026-12-04); the run config leaves it out so one config runs on GPU and CPU hosts",
     "seed": "absent means a random seed, which is what a lifelong run wants",
     "symbolic_decoder": "the pixel-gated decoder is off in this config; the "
                         "block is only read when it is on",

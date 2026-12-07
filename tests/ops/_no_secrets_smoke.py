@@ -69,7 +69,10 @@ def is_real_private(s):
         ip = ipaddress.ip_address(s)
     except ValueError:
         return False                     # 999.1.2.3, version strings, etc.
-    if any(ip in n for n in ALLOWED) or ip.is_loopback or ip.is_unspecified:
+    # 0.0.0.0/8 ("this network") is never a host's address, but `is_private` counts it, so version strings such as
+    # opensimplex 0.4.5.1 read as addresses (CI red 2026-12-06, GOV-034's install record): not a leak.
+    if (any(ip in n for n in ALLOWED) or ip.is_loopback or ip.is_unspecified
+            or ip in ipaddress.ip_network("0.0.0.0/8")):
         return False
     return ip.is_private and not ip.is_link_local or ip in TAILNET
 
@@ -119,6 +122,12 @@ def main():
     assert not swallowed, ("these paths must stay committable but are "
                            f"gitignored: {swallowed}")
     print(f"  D. still committable: {', '.join(MUST_TRACK)}")
+    # E (2026-12-07): the 0.0.0.0/8 exclusion did not blind the scan. Real LAN and tailnet addresses still count
+    # (falsifiers); a version string in 0.x.y.z does not.
+    real = [".".join(["192", "168", "7", "9"]), ".".join(["10", "1", "2", "3"]), ".".join(["100", "101", "5", "6"])]
+    assert all(is_real_private(a) for a in real), f"scan blind to {real}"
+    assert not is_real_private("0.4.5.1"), "a version string read as an address"
+    print("  E. LAN and tailnet addresses still caught; 0.x version strings are not addresses")
     print(f"[{NAME}] ALL PASS")
 
 

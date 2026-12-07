@@ -288,8 +288,10 @@ def run(path: str, timeout: int = 900):
         # Deliberately narrow: only a missing HEAVY dependency at import
         # counts. An AssertionError, or a missing dep the repo owns, is
         # still a failure.
+        # mujoco (2026-12-07): D0's renderer suite needs MuJoCo + headless EGL, which live in `pylib_bench`
+        # on `main` (GOV-035 section 3), not in CI's image; it runs in `main`'s pre-flight (ASS-044 section 5).
         for dep in ("gymnasium", "minerl", "minedojo", "crafter", "minigrid",
-                    "vizdoom"):
+                    "vizdoom", "mujoco"):
             if f"No module named '{dep}'" in out:
                 return (f"SKIP:{dep}", dt, out)
         return ("FAIL", dt, out)
