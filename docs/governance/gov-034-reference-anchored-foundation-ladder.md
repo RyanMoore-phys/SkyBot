@@ -1,6 +1,6 @@
 # A reference learner on every rung: verifying the foundation against a known-good PPO
 
-> **Document control:** [GOV-034](../README.md#governance) · Governance / plan · **State:** Adopted 2026-12-06; the reference PPO built and its contracts pass locally; rung R0 (does it reproduce SB3?) registered and queued behind the RES-019 tests · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-034](../README.md#governance) · Governance / plan · **State:** Adopted 2026-12-06; the reference PPO built and its contracts pass locally; rung R0 (does it reproduce SB3?) registered and queued behind the RES-019 tests; MiniGrid and Crafter installed on `main` 2026-12-06 (section 6) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Date:** 2026-12-06. **Authority:** the owner, 2026-12-06: "add a single-file PPO reference to the plan. Use benchmarks
 using a known cheap model for caparison to make sure our learning is one the right track not broken (doesn't
@@ -52,11 +52,12 @@ Cheap benchmarks that are installed now; each uses the same env code for SkyBot 
 | R4 | hidden-cue maze | memory (a reference with 4 frames cannot hold a 5-step cue) | R-PPO as the floor | after R1 holds |
 | R5 | a sequence: `basic` -> `defend_the_center` -> `basic` | retention and plasticity (the project's goal) | R-PPO trained the same way | after R2-R3 |
 
-**Cheap standard benchmarks NOT installed (the owner's call: installing means downloading packages):**
-- MiniGrid (DoorKey, Memory): cheap, pixel-capable, published baselines;
-- Crafter: an open-ended survival benchmark with a published PPO baseline.
+**Cheap standard benchmarks, installed 2026-12-06 (owner: "yes install MiniGrid and Crafter"; section 6):**
+- MiniGrid (DoorKey, Memory): cheap, pixel-capable, published baselines. Planned as R2b (DoorKey-5x5) and R4b (MemoryS7).
+- Crafter: an open-ended survival benchmark with a published PPO baseline. Planned as R6.
 
-Both would make SkyBot's results comparable with the literature, not only with our own reference.
+They make SkyBot's results comparable with the literature, not only with our own reference. Each rung needs a thin env
+adapter (Crafter uses the old 4-value gym step API) and its own registered reading before it runs.
 `configs/minigrid_doorkey.yaml` and `configs/crafter.yaml` already exist.
 
 ## 4. Reading rules
@@ -85,3 +86,30 @@ RES-019) before any feature work on that rung. A rung where both fail is a task 
 2. **R0:** 6 CPU runs (maze about 4 min, `basic` 100k about 12 min each), queued behind T-6, about 40 minutes.
 3. **The RES-019 fix:** R1 with whichever arm holds, then R2 (regression) with the same arm beside R-PPO.
 4. **R3 to R5** in order, each only after the rung below is on track (ADR-010).
+
+## 6. Install record (2026-12-06; owner: "yes install MiniGrid and Crafter")
+
+**Where.**
+- Installed with `pip --no-deps --no-index --target` into a separate folder, NOT into any environment: on `main` at
+  `/workspace/experiments/reftest_20261123/pylib_bench`, mirrored to `/srv/openmc/skybot/reftest_20261123/pylib_bench`.
+- A job uses them only when it puts that folder on `PYTHONPATH` (the way SB3's `pylib` is used). The environment every
+  running job uses (`venv_mc`, Python 3.10) is unchanged: gymnasium 1.3.0, numpy 2.2.6, checked after the install.
+
+**What.**
+- Four packages, downloaded from PyPI by `pip download` into `wheels_bench_20261206/` beside the folder. SHA-256 of
+  each file:
+  - `minigrid-3.1.0-py3-none-any.whl` `e8365f99…b4088d`;
+  - `crafter-1.8.3.tar.gz` `efd72a7e…4088d`. A source package: its `setup.py` was read before the build (a plain
+    setuptools declaration);
+  - `opensimplex-0.4.5.1-py3-none-any.whl` `876514ff…6d3109`;
+  - `ruamel_yaml-0.19.1-py3-none-any.whl` `27592957…667c93`.
+- The newest MiniGrid (3.2-3.3) needs Python 3.11, so pip chose 3.1.0.
+- The dependencies pip also fetched were NOT installed: gymnasium 1.4.0, numpy, pillow, pygame-ce, imageio,
+  cloudpickle and others. The environment already holds compatible versions.
+
+**Check on `main`, from pixels:**
+- `MiniGrid-DoorKey-5x5-v0`: 40 x 40 x 3 frames, 7 actions;
+- `MiniGrid-MemoryS7-v0`: 56 x 56 x 3, 7 actions;
+- `crafter.Env(size=(64, 64))`: 64 x 64 x 3, 17 actions, 22 achievements.
+
+All step and reset under random play.
