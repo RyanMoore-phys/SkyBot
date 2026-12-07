@@ -154,6 +154,10 @@ read until it holds.
     `fx_20261207_code` until the owner picks: re-run at 32,768, a middle setting, or revert the default.
     **Owner picked the re-run** (2026-12-07: "go ahead with (a), the 4x longer check"; RES-019 8.2, same bars): jobs 575
     posctl 32k, 576 tour 32k per leg, 577 reading (`runs/fx32_dispatch/fx32.json`).
+    **Read: PASSES, C1-C4 all true** (RES-019 8.3): maze learned by the 3rd tenth and held (0.98-1.00), `basic` after it
+    +68, maze relearned +0.98, posctl +77 (reference at the same budget -132/+48/+36). One seed, not a claim. The fixed
+    default is the working learner; read it at 32,768, not 8,192 (it is slower than the old one). `min_rows_per_update`
+    raised 128 -> 256 (owner 2026-12-07; CI contract: floor >= minibatch).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

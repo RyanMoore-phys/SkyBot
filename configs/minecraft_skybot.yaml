@@ -2119,7 +2119,9 @@ policy:
   # used, which is the regime the project is trying to reach, so this is the
   # difference between options being affordable and options starving the
   # policy that has to decide whether to use them.
-  min_rows_per_update: 128
+  # 256, was 128 (owner 2026-12-07, choosing it after CI's `_learning_rate_wave_smoke` contract 6 failed): the floor
+  # must be at least one minibatch, and the RES-019 fix raised the minibatch to 256. The escape path below is unchanged.
+  min_rows_per_update: 256
   # ESCAPE PATH, and it is required: without it a run where every decision
   # is a maximal option would accumulate rows so slowly that the update
   # never fires — a row floor is a guard, and an unsatisfiable guard is the
