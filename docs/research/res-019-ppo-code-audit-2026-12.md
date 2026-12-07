@@ -221,3 +221,39 @@ The owner asked for all of them, so the conditional order of section 3 is kept o
 
 - [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md): Human Artificial Intelligence: SkyBot follows the path of human development
 <!-- backlinks:end -->
+
+## 7. Result: the cause (2026-12-06; ASS-043 6.7.1, 6.8.1 to 6.8.6)
+
+**Every test on the forced-visible control:** three seeds each, "holds" = still choosing correctly at the end, last
+tenth above +0.5.
+
+| What changed | Holds |
+|---|---|
+| nothing (M-1, M-1a, M-1d) | 1 of 9 |
+| T-2, the cap off | 0 of 3 |
+| T-5, the world-model latent off | 1 of 3 |
+| T-3, a gradient-keeping cap | 1 of 3 |
+| T-6, advantage scale from multi-action rows | 0 of 3 |
+| T-1, all of SB3's settings | 2 of 3 |
+| **T-4, minibatch 256 and 4 epochs only** | **3 of 3** |
+
+**The cause is F-2:** SkyBot's PPO takes about 8 times more gradient steps per sample than standard PPO, on minibatches
+8 times smaller. Once a choice is nearly certain, those many noisy steps move the shared features under it until it flips.
+
+**F-1** (the rescale cap) is real: a flip at the cap is all-or-nothing and the policy gets no gradient there. But it is
+not the cause on its own.
+
+**Measured along the way:**
+- F-4 ruled out (`kl_pre` about 0);
+- F-5: near-certain, the encoder is trained almost entirely by the critic;
+- F-3 not the cause;
+- F-7 a minor time-limit bias, not a leak.
+
+**Proposed fix, the owner's call:** `policy.minibatch_size: 256` and `policy.n_epochs: 4` as the default. Before it
+becomes the default it needs (section 4):
+1. no regression on ViZDoom `basic` beside the reference PPO (GOV-034 R2);
+2. the claim rule at 5 seeds on the maze;
+3. the hidden-cue memory screen, which never ran because its control kept failing.
+
+**Secondary fix, later and separately:** the gradient-keeping cap (`logit_bound_mode: tanh`), tested on top of the
+calmer updates, so the policy is never gradient-dead at the bound.

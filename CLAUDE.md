@@ -142,6 +142,8 @@ read until it holds.
     **T-5 (latent off): 1 of 3** (ASS-043 6.8.4): flips continue at full size; latent drift (F-3) is not the cause.
     **T-3 (smooth cap): 1 of 3** (ASS-043 6.8.5): the policy keeps its gradient, but flips continue; the cap is a real
     defect, not the main cause. Main cause: update aggressiveness (T-4).
+    **T-6: 0 of 3; the wave's reading (job 542) confirms: only T-4 holds** (ASS-043 6.8.6, RES-019 section 7). Proposed fix
+    `minibatch_size: 256`, `n_epochs: 4` (owner's call after `basic` regression beside the reference and the 5-seed claim).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). R0 (does it reproduce SB3 on the maze and `basic`?) queued behind
