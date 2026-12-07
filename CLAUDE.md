@@ -210,6 +210,11 @@ read until it holds.
     +0.13 against gaps of 17 and 10 nats) although their rates are 1.00 and 0.94. Surprise holds where impossible clips
     move LESS, so motion does not explain it; "novelty, not physics" is not ruled out. Next (owner's call): 5 seeds with a
     gap-relative bound, or the content-matched control first.
+  - **`reftest` workflow built** (owner 2026-12-07: "ok, build the run workflow meanwhile"; OPS-012 section 11): waves as
+    committed JSON requests (`tools/reftest/requests/`, validated by `tools/reftest/dispatch.py`), owner-only
+    `workflow_dispatch`, remote output scrubbed, tree built from the dispatched commit with a receipt. Remote paths checked
+    on the cluster with `sbatch` stubbed (nothing queued). Usable once the file is on `main` (the merge below); first
+    request `wf_first_posctl`.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
