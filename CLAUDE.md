@@ -216,8 +216,9 @@ read until it holds.
     on the cluster with `sbatch` stubbed (nothing queued). Usable once the file is on `main` (the merge below); first
     request `wf_first_posctl`.
   - **Dependabot alerts reviewed** (owner 2026-12-07; SEC-001 "Dependency alerts"): all 60 are Pillow in
-    `docker/trainer/requirements.txt`; pins raised to 13.0.0 (resize outputs bit-identical to 12.3.0); `venv_mc` upgrade
-    held until jobs 578-594 end (owner's call).
+    `docker/trainer/requirements.txt`. Pillow 13.0.0 (all fixed) needs Python >= 3.11 and every host venv is 3.10, so pins
+    are 12.3.0 below 3.11 and 13.0.0 from 3.11 (resize outputs bit-identical); 42 alerts stay open until the hosts move
+    to Python 3.11+ (owner's call). SkyBot never opens an outside image file with Pillow.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
