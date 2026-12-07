@@ -140,6 +140,8 @@ read until it holds.
     cause is update aggressiveness (RES-019 F-2). Candidate default `minibatch_size: 256`, `n_epochs: 4` (owner's call,
     after RES-019 section 4's verification).
     **T-5 (latent off): 1 of 3** (ASS-043 6.8.4): flips continue at full size; latent drift (F-3) is not the cause.
+    **T-3 (smooth cap): 1 of 3** (ASS-043 6.8.5): the policy keeps its gradient, but flips continue; the cap is a real
+    defect, not the main cause. Main cause: update aggressiveness (T-4).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). R0 (does it reproduce SB3 on the maze and `basic`?) queued behind
