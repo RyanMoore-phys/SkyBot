@@ -98,11 +98,11 @@ RES-019) before any feature work on that rung. A rung where both fail is a task 
 **What.**
 - Four packages, downloaded from PyPI by `pip download` into `wheels_bench_20261206/` beside the folder. SHA-256 of
   each file:
-  - `minigrid-3.1.0-py3-none-any.whl` `e8365f99…b4088d`;
-  - `crafter-1.8.3.tar.gz` `efd72a7e…4088d`. A source package: its `setup.py` was read before the build (a plain
+  - `minigrid-3.1.0-py3-none-any.whl` `e8365f99d9369dd854bee08cef6352841b66ca16e2bf0eaa6218f02bcfb1c457`;
+  - `crafter-1.8.3.tar.gz` `efd72a7e0b8945cfd00eca6c8caf99f746be5f69072853a2f173fa1f85b4088d`. A source package: its `setup.py` was read before the build (a plain
     setuptools declaration);
-  - `opensimplex-0.4.5.1-py3-none-any.whl` `876514ff…6d3109`;
-  - `ruamel_yaml-0.19.1-py3-none-any.whl` `27592957…667c93`.
+  - `opensimplex-0.4.5.1-py3-none-any.whl` `876514ffafd647d3149d662701e42f687560f01fbdd18a731ea8a35b476d3109`;
+  - `ruamel_yaml-0.19.1-py3-none-any.whl` `27592957fedf6e0b62f281e96effd28043345e0e66001f97683aa9a40c667c93`.
 - The newest MiniGrid (3.2-3.3) needs Python 3.11, so pip chose 3.1.0.
 - The dependencies pip also fetched were NOT installed: gymnasium 1.4.0, numpy, pillow, pygame-ce, imageio,
   cloudpickle and others. The environment already holds compatible versions.
