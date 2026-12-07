@@ -1,6 +1,6 @@
 # A reference learner on every rung: verifying the foundation against a known-good PPO
 
-> **Document control:** [GOV-034](../README.md#governance) · Governance / plan · **State:** Adopted 2026-12-06; the reference PPO built and its contracts pass locally; rung R0 (does it reproduce SB3?) registered and queued behind the RES-019 tests; MiniGrid and Crafter installed on `main` 2026-12-06 (section 6) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-034](../README.md#governance) · Governance / plan · **State:** Adopted 2026-12-06; the reference PPO built and its contracts pass locally; rung R0 VALIDATED 2026-12-06 (section 8); MiniGrid and Crafter installed on `main` 2026-12-06 (section 6) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Date:** 2026-12-06. **Authority:** the owner, 2026-12-06: "add a single-file PPO reference to the plan. Use benchmarks
 using a known cheap model for caparison to make sure our learning is one the right track not broken (doesn't
@@ -183,3 +183,19 @@ working policy:
 
 **Order.** After R1-R3 are on track. D0 could run earlier, because it tests the world model, which already trains, not
 the policy. It is the owner's call to start it, and to approve installing MuJoCo.
+
+## 8. R0 result: the reference is validated (2026-12-06; jobs 545-547, `runs/ppo_ref_dispatch/r0.json`)
+
+Pre-flight passed on `main`; six CPU runs on `main`: maze about 150 s, `basic` 100k about 480 s each.
+
+**Registered reading: VALIDATED** (maze 3 of 3, `basic` 3 of 3).
+
+| Task | R-PPO, seeds 1-3 | SB3, seeds 1-3 (retained runs) |
+|---|---|---|
+| maze, last tenth | +1.00, +1.00, +1.00 | +1.00, +1.00, +1.00 |
+| maze, first 512-trial block above +0.9 | trial 6,144 / 8,192 / 6,144 | 7,168 / 6,144 / 6,656 |
+| maze, later blocks below +0.5 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `basic`, mean return 90k-100k | +76.1, +80.1, +80.2 | +80.1, +79.9, +80.3 |
+
+R-PPO reproduces SB3 on both tasks: the same learning point and no breaks on the maze, and the same level on `basic`.
+The largest minibatch KL in any update was 0.02 to 0.10. It is now the comparison on every rung (section 4).

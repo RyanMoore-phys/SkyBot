@@ -146,8 +146,8 @@ read until it holds.
     `minibatch_size: 256`, `n_epochs: 4` (owner's call after `basic` regression beside the reference and the 5-seed claim).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
-    (single-file PPO, SB3's recipe; contracts pass). R0 (does it reproduce SB3 on the maze and `basic`?) queued behind
-    T-6 (jobs 545-547, `runs/ppo_ref_dispatch/r0.json`).
+    (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
+    trials 6,144-8,192, no breaks; `basic` +76 to +80 at 90-100k, as SB3.
     Rule: a rung where SkyBot fails to learn or hold but the reference passes is a suspected defect. **MiniGrid 3.1.0
     and Crafter 1.8.3 installed** (owner 2026-12-06: "yes install MiniGrid and Crafter"; GOV-034 section 6) in a separate
     folder, `pylib_bench`, beside `pylib` on `main` and NFS; put it on `PYTHONPATH` to use them (`venv_mc` untouched).
