@@ -161,7 +161,7 @@ default-off switch).
 
 1. **Match SB3 further** inside SkyBot's loop: rollout size (1,024 rows), reward normalisation instead of symlog values,
    orthogonal init, Adam epsilon 1e-5. Each is a switch or a config value.
-2. **A reference PPO inside the loop:** a single-file, CleanRL-style update (about 150 lines) behind `policy.trainer:
+2. **A reference PPO inside the loop** (the reference BESIDE the loop is now [GOV-034](../governance/gov-034-reference-anchored-foundation-ladder.md)): a single-file, CleanRL-style update (about 150 lines) behind `policy.trainer:
    reference`. It takes the same rollout and replaces only the update, giving an in-loop control for every later change.
 3. **A different policy learner** (for example V-trace / IMPALA-style off-policy correction, or a Dreamer-style actor
    trained in imagination: RES-015, ASS-037 3.5 (d)). Only if the in-loop reference PPO also fails, because the loop

@@ -42,5 +42,6 @@ The owner's rules stand: one difference at a time, and a behaviour claim needs a
 ## Referenced by
 
 - [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [GOV-034](../governance/gov-034-reference-anchored-foundation-ladder.md): A reference learner on every rung: verifying the foundation against a known-good PPO
 - [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md): PPO investigation and the policy-learning improvement register
 <!-- backlinks:end -->
