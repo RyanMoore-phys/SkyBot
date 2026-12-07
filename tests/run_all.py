@@ -162,6 +162,7 @@ CONTRACT = [
     "tests/audits/_ppo_ref_smoke.py",
     "tests/audits/_ppo_ref_check_smoke.py",
     "tests/audits/_bench_envs_smoke.py",
+    "tests/audits/_fx_check_smoke.py",
     "tests/devworld/_voe_scenes_smoke.py",
     "tests/devworld/_watch_env_smoke.py",
     "tests/devworld/_d0_check_smoke.py",

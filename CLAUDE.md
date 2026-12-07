@@ -144,6 +144,10 @@ read until it holds.
     defect, not the main cause. Main cause: update aggressiveness (T-4).
     **T-6: 0 of 3; the wave's reading (job 542) confirms: only T-4 holds** (ASS-043 6.8.6, RES-019 section 7). Proposed fix
     `minibatch_size: 256`, `n_epochs: 4` (owner's call after `basic` regression beside the reference and the 5-seed claim).
+    **FIX MADE DEFAULT** (owner 2026-12-07: "Please fix SkyBot first"): `configs/minecraft_skybot.yaml` `minibatch_size: 256`,
+    `n_epochs: 4`; tree `fx_20261207_code`. **Fix check queued first** (RES-019 section 8): its positive control 570, then
+    ONE tour of one brain (maze -> ViZDoom basic -> maze, 8,192 decisions each) 571, reading 572 (`runs/fx_dispatch/fx.json`;
+    C1 maze learned and kept, C2 basic after the maze, C3 maze relearned, C4 posctl). D0 seed 3 (556_2) waits for 571.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

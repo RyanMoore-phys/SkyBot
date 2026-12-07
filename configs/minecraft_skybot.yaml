@@ -1956,7 +1956,10 @@ policy:
   learning_rate: 0.0003
   n_steps: 1024
   batch_size: 64
-  n_epochs: 10
+  # RES-019 fix (owner 2026-12-07: "Please fix SkyBot first"): 4 epochs, not 10. With minibatch 256 below, an update is
+  # about 8 large steps instead of 64 small noisy ones; 64 steps of 32 rows broke learned choices (ASS-043 6.8.6: only
+  # this change held the forced-visible control, 3 of 3; the old setting 1 of 9).
+  n_epochs: 4
   # ---- REUSE THE ENCODER FORWARD ACROSS THE STEP BOUNDARY (2026-08-23) --
   # arch:wm means this policy encodes through world_model.encoder — the SAME
   # module the loop already ran on this very frame one step earlier, as
@@ -2098,7 +2101,11 @@ policy:
   # min_rows_per_update), and 64 would give only 2 chunks per epoch at the
   # row floor. At 32 the floor yields 4 distinct slices per epoch, which is
   # what makes this minibatching rather than full-batch with extra steps.
-  minibatch_size: 32
+  # RES-019 fix (owner 2026-12-07: "Please fix SkyBot first"): 256, not 32. At 32 the update took 8 times more gradient
+  # steps per sample than standard PPO on 8 times noisier minibatches, and once a choice was near-certain those steps
+  # moved the shared features under it until it flipped (RES-019 F-2; ASS-043 6.8.3: 3 of 3 held at 256 / 4 epochs).
+  # A rollout smaller than 256 rows takes the full-batch path, as before.
+  minibatch_size: 256
   # ---- THE UPDATE MUST HAVE ROWS, NOT JUST STEPS (2026-09-01) ----------
   # `n_steps` counts ENV steps, which is right for scheduling and wrong for
   # sizing: under SMDP options one stored row spans tau env steps, so at
