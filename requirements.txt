@@ -32,7 +32,7 @@ huggingface-hub>=0.20.0    # Push/pull skills to Hugging Face Hub (optional)
                             # pip install "ray[rllib]>=2.10.0"
 
 # --- Image Processing (for pixel observations) ---
-Pillow>=10.0.0             # Image resizing for CNN observations (optional)
+Pillow>=13.0.0             # Image resizing for CNN observations; 13.0.0 closes the 60 Dependabot alerts (2026-12-07)
 
 # --- Richer Environments (optional — uncomment what you need) ---
 # For MuJoCo continuous control (HalfCheetah, Ant, Hopper, etc.):

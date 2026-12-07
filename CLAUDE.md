@@ -215,6 +215,9 @@ read until it holds.
     `workflow_dispatch`, remote output scrubbed, tree built from the dispatched commit with a receipt. Remote paths checked
     on the cluster with `sbatch` stubbed (nothing queued). Usable once the file is on `main` (the merge below); first
     request `wf_first_posctl`.
+  - **Dependabot alerts reviewed** (owner 2026-12-07; SEC-001 "Dependency alerts"): all 60 are Pillow in
+    `docker/trainer/requirements.txt`; pins raised to 13.0.0 (resize outputs bit-identical to 12.3.0); `venv_mc` upgrade
+    held until jobs 578-594 end (owner's call).
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
