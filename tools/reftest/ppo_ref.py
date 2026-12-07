@@ -13,7 +13,8 @@ scaled by a running SD of the discounted return (SB3's VecNormalize, norm_reward
 V(next state) (no time-limit bias); a termination is not. No logit cap, no KL stop.
 
 Envs: "maze" (cue_tmaze_env forced_visible, junction only, via sb3_maze.JunctionOnly), "doom:<scenario>"
-(vizdoom_scenario_env.VizdoomScenarioEnv, 64 x 64), "bandit" (a tiny colour -> action task for the contracts).
+(vizdoom_scenario_env.VizdoomScenarioEnv, 64 x 64), "gym:<id>" (tools/reftest/bench_envs.py: MiniGrid, Crafter; needs
+pylib_bench on PYTHONPATH), "bandit" (a tiny colour -> action task for the contracts).
 
 Writes <out>/episodes.csv (timesteps, return) and <out>/summary.json.
 Run: PYTHONPATH=<dir of this file> python ppo_ref.py --env maze --steps 32768 --seed 1 --out <dir>
@@ -76,6 +77,11 @@ def make_env(name, seed):
     if name == "maze":
         from sb3_maze import JunctionOnly
         return GymWrap(JunctionOnly(seed=seed), 2)
+    if name.startswith("gym:"):                 # GOV-034 R2b/R4b/R6: bench_envs (MiniGrid, Crafter); pylib_bench on PYTHONPATH
+        import gymnasium as gym
+        import bench_envs  # noqa: F401  (registers the Bench-* ids)
+        e = gym.make(name.split(":", 1)[1])
+        return GymWrap(e, int(e.action_space.n))
     if name.startswith("doom:"):
         from vizdoom_scenario_env import VizdoomScenarioEnv
         e = VizdoomScenarioEnv(name.split(":", 1)[1], size=(64, 64), seed=seed)

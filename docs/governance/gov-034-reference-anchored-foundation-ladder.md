@@ -56,8 +56,23 @@ Cheap benchmarks that are installed now; each uses the same env code for SkyBot 
 - MiniGrid (DoorKey, Memory): cheap, pixel-capable, published baselines. Planned as R2b (DoorKey-5x5) and R4b (MemoryS7).
 - Crafter: an open-ended survival benchmark with a published PPO baseline. Planned as R6.
 
-They make SkyBot's results comparable with the literature, not only with our own reference. Each rung needs a thin env
-adapter (Crafter uses the old 4-value gym step API) and its own registered reading before it runs.
+They make SkyBot's results comparable with the literature, not only with our own reference.
+
+**Adapters, built 2026-12-06** (owner: "Meanwhile build the MiniGrid and Crafter adapters"): `tools/reftest/bench_envs.py`
+registers three gymnasium pixel envs, used unchanged by SkyBot (game YAML `gym_id: "bench_envs:<id>"`, `death: info`)
+and by R-PPO (`--env gym:<id>`):
+- `Bench-MiniGrid-DoorKey-5x5-v0` and `Bench-MiniGrid-MemoryS7-v0`: the standard first-person view, 56 x 56, 7 actions.
+  The full-grid render would show the Memory cue at every step.
+- `Bench-Crafter-v0`: 64 x 64, 17 actions. Crafter's single `done` is split as SkyBot labels deaths: death (discount
+  0) terminates with `died` True; the length limit truncates. The achievements unlocked arrive at the episode's end.
+
+Contracts `tests/audits/_bench_envs_smoke.py` A-E pass on `main`:
+- shapes and render;
+- MiniGrid success, Crafter death, both time limits;
+- seeding;
+- R-PPO's `gym:` branch.
+
+Each rung still gets its own registered reading before it runs.
 `configs/minigrid_doorkey.yaml` and `configs/crafter.yaml` already exist.
 
 ## 4. Reading rules
@@ -113,3 +128,53 @@ RES-019) before any feature work on that rung. A rung where both fail is a task 
 - `crafter.Env(size=(64, 64))`: 64 x 64 x 3, 17 actions, 22 achievements.
 
 All step and reset under random play.
+
+## 7. A developmental track: worlds built around how infants learn (proposed 2026-12-06; nothing built)
+
+**The owner's question** (2026-12-06): "Is it possiblility to build out some new environments that are tailored to how
+humans initially learn? Such as teaching a AI to walk in a 3d world that completely follows all known physics. Or perhaps
+learning to understand to push, pull, etc in a fully realistic, low resolution world ... It is fine if worlds like this
+exist so as long as they greatly match the goal of this project and my high standards for the best possible human-like
+learning."
+
+**Fit.** These worlds fit SkyBot's principles better than games do:
+- Infants learn with no score, from vision, touch, proprioception and balance, driven by curiosity: "learned, not
+  declared", own-body senses only.
+- What they learn first (object permanence, solidity, support, containment, contact causality, then reaching,
+  crawling, walking) is exactly what a world model should come to predict.
+
+**Limits to state plainly:**
+- No simulator follows "all known physics". The usable ones (MuJoCo, PyBullet, ThreeDWorld) model rigid bodies,
+  contact, friction and gravity: the physics infants learn first, approximated well enough for locomotion and
+  manipulation research.
+- Walking from pixels needs continuous joint control and millions of steps. SkyBot's action space is discrete
+  controller slots, and its continuous PPO path is untested on the working learner.
+
+**What exists to build on** (all to be checked before use; installing any is the owner's call):
+- **MuJoCo** (open source, pip), the standard physics engine for bodies and contact.
+- **MIMo** (a multimodal infant model on MuJoCo, published 2023): an infant-sized body with vision, touch over the skin,
+  proprioception and a vestibular sense. Tasks include self-touch, reaching and standing.
+- **ThreeDWorld** and its **Physion** benchmark: intuitive-physics prediction of support, collision, rolling and
+  containment, measured the way infant studies are.
+- **MiniWorld**: cheap low-resolution 3D rooms.
+
+**Proposed rungs.** Each comes only after the rung below is on track; the first reuses the world model and needs no
+working policy:
+- **D0, violation-of-expectation probes (the world model alone).** Show the RSSM short clips from a low-resolution
+  MuJoCo playroom: a ball rolls behind a screen and reappears, or does not; a block rests on a table or floats. Measure
+  its surprise (prediction error) on impossible against possible events, as infant studies do (looking time). Cheap,
+  offline, and a direct test of "learned, not declared" physics knowledge. A world model trained on the playroom should
+  be more surprised by the impossible events than an untrained one; a random-frame model gives the floor.
+- **D1, a playroom with a simple hand (discrete pushes, pulls, grasps)** at 64 x 64, a few objects of realistic mass and
+  friction, no reward, intrinsic drives only. Measured by D0's probes before and after play, and by what the hand learns
+  to do (contingency: moving the hand moves what it touches).
+- **D2, an infant body (MIMo-style): reaching and self-touch.** Continuous control, proprioception and touch.
+- **D3, posture and locomotion (sitting, crawling, walking).** The most expensive; only after D2.
+
+**Reference on every rung (section 1).**
+- D1 to D3 get a curiosity-driven reference learner beside SkyBot, for example PPO with a standard intrinsic reward
+  such as RND.
+- D0 gets an untrained and a frame-predicting baseline.
+
+**Order.** After R1-R3 are on track. D0 could run earlier, because it tests the world model, which already trains, not
+the policy. It is the owner's call to start it, and to approve installing MuJoCo.

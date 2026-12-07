@@ -111,6 +111,9 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     Rule: a rung where SkyBot fails to learn or hold but the reference passes is a suspected defect. **MiniGrid 3.1.0
     and Crafter 1.8.3 installed** (owner 2026-12-06: "yes install MiniGrid and Crafter"; GOV-034 section 6) in a separate
     folder, `pylib_bench`, beside `pylib` on `main` and NFS; put it on `PYTHONPATH` to use them (`venv_mc` untouched).
+    Adapters `tools/reftest/bench_envs.py` (MiniGrid DoorKey/Memory first-person 56 px, Crafter 64 px; contracts pass
+    on `main`). A developmental track (D0 violation-of-expectation probes on the world model, D1 playroom, D2 infant
+    body, D3 locomotion) is proposed in GOV-034 section 7; installing MuJoCo and starting it are the owner's call.
   - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
     `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
     **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
