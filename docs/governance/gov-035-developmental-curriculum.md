@@ -92,6 +92,21 @@ These ages are approximate and vary by child and study. Each stage's protocol ci
 
    The protocol, with its pass rule, is written as an ASS document before any run. The scene generator lives outside
    the live package (`tools/devworld/`) until the ladder needs it inside (CLAUDE.md R-4).
+
+   **Scene generator built and verified (2026-12-06):** `tools/devworld/voe_scenes.py`, 40 frames of 64 x 64 at
+   10 frames a second, all five events. Contracts `tests/devworld/_voe_scenes_smoke.py` A-D pass on `main` (seeds 1-2
+   per event):
+   - each pair is identical to the frame until its onset and differs after;
+   - each possible clip follows the physics, from true positions: the ball comes out past the screen, stops at the
+     wall, the block falls to the floor, the ball is seen in the gap, the released ball falls;
+   - each impossible clip carries exactly its violation;
+   - generation is deterministic per seed.
+
+   A contact sheet of every pair was inspected by eye. The first gravity violation (gravity reversed in full) left the
+   view in under 4 frames and read as a vanishing. It now rises at a quarter of g and stays in view for 10 frames.
+
+   Next: the watch environment (the possible clips through SkyBot's gym harness, actions with no effect), the surprise
+   probe, and the D0 protocol (ASS-044) with its pass rule, all before any run.
 5. **D1 after S0 holds:** the playroom and a simple hand with discrete joint increments first. The current policy is
    discrete; continuous control is verified against a reference before D2.
 

@@ -167,8 +167,9 @@ read until it holds.
   - **Developmental path adopted** (owner 2026-12-06; ADR-015, GOV-035): MuJoCo 3.17.0 installed and verified on `main`
     (`pylib_bench`; physics and a 64 x 64 headless EGL camera). MIMo verified on paper (MIT; maintained), but it pins
     mujoco 3.3.0, numpy 2.0.2 and torch 2.6.0; the plan is its body files on current MuJoCo, and downloading it is the owner's call.
-    D0 (violation-of-expectation probes on the world model) is next to build, in `tools/devworld/`, with its protocol
-    registered before any run.
+    D0 scene generator built and verified (`tools/devworld/voe_scenes.py`: five possible/impossible event pairs at 64 x 64,
+    contracts pass on `main`, inspected by eye; GOV-035 section 3.4). Next: the watch env, the surprise probe, and the
+    ASS-044 protocol before any run.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
