@@ -219,6 +219,10 @@ read until it holds.
     `docker/trainer/requirements.txt`. Pillow 13.0.0 (all fixed) needs Python >= 3.11 and every host venv is 3.10, so pins
     are 12.3.0 below 3.11 and 13.0.0 from 3.11 (resize outputs bit-identical); 42 alerts stay open until the hosts move
     to Python 3.11+ (owner's call). SkyBot never opens an outside image file with Pillow.
+  - **Python 3.15 move, in progress** (owner 2026-12-07: "Can you possibly update the python to the latest if nothing
+    breaks?"; ASS-013 section 9): `venv_py315` built on `main` BESIDE `venv_mc` (untouched; MineRL stays there). All 138
+    suites have identical outcomes under 3.10 and 3.15; GPU works (torch 2.15, CUDA 13.2). Learning check job 595 (posctl
+    32k under 3.15). Nothing switched yet: harness, CI and the Mac venv move only after 595 passes and jobs 578-594 end.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
