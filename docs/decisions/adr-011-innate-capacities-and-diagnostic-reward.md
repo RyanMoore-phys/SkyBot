@@ -54,6 +54,7 @@ Convolution, recurrence and FiLM are already inductive biases, and the flow head
 - [ASS-037](../assurance/ass-037-default-path-audit-and-reference-test.md): Cold audit of the default path, and the reference test
 - [ADR-012](adr-012-affective-memory-principles.md): Affective memory: what SkyBot remembers, how it feels, and how boundaries are treated
 - [ADR-013](adr-013-teacher-help-path.md): A teacher outside the brain: help that suggests, never states
+- [ADR-015](adr-015-human-artificial-intelligence-developmental-path.md): Human Artificial Intelligence: SkyBot follows the path of human development
 - [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md): PPO investigation and the policy-learning improvement register
 - [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

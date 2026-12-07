@@ -8,6 +8,34 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
 
 ---
 
+## 0. The mission (read this first; owner 2026-12-06, [ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md))
+
+**SkyBot is Human Artificial Intelligence: an attempt to create a human mind from code.** In the owner's words: "Literally
+creating a human from code. Thats what AI should be. Human Artificial intelligence not just AI."
+
+**The defined path** (not one option among several): worlds built on how infants learn, slowly rising in complexity.
+- physical intuition from watching a realistic, low-resolution physical world;
+- control of its own body: reaching, touching, sitting, crawling, walking;
+- acting on objects;
+- then games;
+- potentially robots.
+
+One brain, never reset, carries through every stage. The stages, their measures and the build plan:
+[GOV-035](docs/governance/gov-035-developmental-curriculum.md). Physics is MuJoCo; infant bodies build on published work
+(MIMo). Everything is verified before use.
+
+**What this means for any agent working here:**
+- Order work by the current stage (GOV-035 section 1).
+- Treat games as benchmarks that verify the learner (GOV-034) until stage D5, not as the source of its reasoning.
+- Keep every principle in section 2: learned, not declared; a human body's senses only; one brain.
+- Put a reference learner beside every rung.
+- Say which stage a change serves.
+
+The foundation (stage S0: a policy that learns and holds a simple choice) is being fixed now. Nothing above it can be
+read until it holds.
+
+---
+
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
@@ -133,6 +161,11 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
     ASS-038 4.13.1; jobs 513-515): paid minus base +6.63, +4.77, +1.99, +3.87, +0.69, mean +3.59, 3 of 5 beyond the
     floor 3.29 (4 needed). Paid is above base 5 of 5 but not beyond noise: `defend_the_line` cannot carry a reward
     screen at 16,384 decisions; per the registered branch, next is a designed pixel rung (owner's call).
+  - **Developmental path adopted** (owner 2026-12-06; ADR-015, GOV-035): MuJoCo 3.17.0 installed and verified on `main`
+    (`pylib_bench`; physics and a 64 x 64 headless EGL camera). MIMo verified on paper (MIT; maintained), but it pins
+    mujoco 3.3.0, numpy 2.0.2 and torch 2.6.0; the plan is its body files on current MuJoCo, and downloading it is the owner's call.
+    D0 (violation-of-expectation probes on the world model) is next to build, in `tools/devworld/`, with its protocol
+    registered before any run.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

@@ -1,0 +1,74 @@
+# Human Artificial Intelligence: SkyBot follows the path of human development
+
+> **Document control:** [ADR-015](../README.md#decisions) · Decision · **State:** Accepted (owner, 2026-12-06); the project's mission and defined path · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Decision source.** The owner, 2026-12-06 (verbatim):
+
+> "We can use much of what already exists such as MuJoCo and build ontop of it. We should honestly build worlds on how
+> infants learn (not as a recommended from me but as the defined path to human-reasoning and intuiton for this project,
+> slowly moving up in complexity until we arrive at games and potentially robots in the future. That is my plan with
+> skybot. Literally creating a human from code. Thats what AI should be. Human Artificial intelligence not just AI.
+> Please add this thorough the docs and make sure all future ai agents understand this and the project's goal through
+> documentation being in order and presented immediately to AI to see."
+
+## Decision
+
+1. **The mission.** SkyBot is **Human Artificial Intelligence**: an attempt to create a human mind from code. Its
+   reasoning and intuition are meant to grow the way a human's do, not to be engineered for a benchmark.
+2. **The defined path.** SkyBot learns in **worlds built on how infants learn**, moving slowly up in complexity:
+   - physical intuition from watching and touching a realistic, low-resolution physical world;
+   - control of its own body: reaching, touching, grasping, sitting, crawling, walking;
+   - acting on objects: push, pull, stack, use as tools;
+   - then games;
+   - potentially robots in the future.
+
+   This is not one option among several. It is the path, and every plan is ordered along it
+   ([GOV-035](../governance/gov-035-developmental-curriculum.md)).
+3. **Build on what exists, verified first.** Physics is MuJoCo (installed and checked 2026-12-06). Infant bodies and
+   senses build on published work such as MIMo, adapted to the project's stack. Nothing is adopted before it is
+   verified: its licence, its versions, and that it runs here.
+4. **Unchanged principles, now read through this mission:**
+   - one brain and one learning process for every world, never reset between them;
+   - learned, not declared;
+   - only what a human body could sense: vision, sound, touch, proprioception, balance, never engine state;
+   - checkpoints measure and are never rewards;
+   - evidence read bottom-up ([ADR-010](adr-010-learning-evidence-is-read-bottom-up.md));
+   - a known-good reference learner beside SkyBot on every rung
+     ([GOV-034](../governance/gov-034-reference-anchored-foundation-ladder.md)).
+5. **Games move later on the path.** ViZDoom, Minecraft, MiniGrid and Crafter stay as reference benchmarks that verify
+   the learner works (GOV-034). They are not where SkyBot's reasoning is meant to come from. Doom and Minecraft as
+   destinations come after the developmental stages.
+
+## Why
+
+An agent that learns forever in any environment is the goal the project already had. A human is the one example of such
+a learner. Humans build their reasoning from the bottom: a physical world first, through a body, with curiosity as the
+drive and no score. Games skip that foundation and reward shortcuts. The project's own history shows it: most past
+"progress" in games was the agent finding a way to be paid for doing nothing (CLAUDE.md section 6).
+
+## Consequences
+
+- **New senses and controls.**
+  - Touch, proprioception and balance join vision and sound as first-class inputs.
+  - Bodies need continuous joint control as well as discrete choices. SkyBot's continuous PPO path must be verified
+    against a reference before a body rung reads (GOV-034).
+- **New measures.** Development is judged the way infants are studied:
+  - surprise at physically impossible events (violation of expectation);
+  - contingency (does it discover what its own movements cause?);
+  - motor milestones;
+  - retention and plasticity across stages.
+
+  A stage is passed by learning, never by a scripted skill.
+- **Compute and patience.** Bodies learn slowly. The ladder discipline (3-seed screens, futility stops, the claim rule,
+  no run longer than it needs) applies unchanged.
+- **The foundation comes first.** No developmental result can be read until the policy learns and holds a simple choice
+  (RES-019, GOV-034 R1). That work continues as stage 0. Stage D0 (physical surprise in the world model) can start in
+  parallel, because it does not depend on the policy.
+
+## Related records
+
+- [GOV-035](../governance/gov-035-developmental-curriculum.md): the curriculum and its build plan.
+- [GOV-034](../governance/gov-034-reference-anchored-foundation-ladder.md): the reference learner and benchmark rungs.
+- [ADR-010](adr-010-learning-evidence-is-read-bottom-up.md): evidence read bottom-up.
+- [ADR-011](adr-011-innate-capacities-and-diagnostic-reward.md): innate capacities.
+- [RES-019](../research/res-019-ppo-code-audit-2026-12.md): the current foundation work.

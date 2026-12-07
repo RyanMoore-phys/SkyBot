@@ -2,7 +2,7 @@
 
 # SkyBot
 
-**One reinforcement-learning brain meant to learn any game from pixels and buttons alone, and keep learning.**
+**Human Artificial Intelligence: one brain meant to grow the way a human does, from an infant's physical world up to games and, one day, robots, and keep learning.**
 
 [![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -45,8 +45,20 @@ has to find out what they do.
 
 ## The goal
 
-An agent that learns forever, at the best quality it can, in any environment. One brain plays every game, and the
-same learning process runs in each one. Benchmarks and checkpoints measure it; they are never the reward.
+**Human Artificial Intelligence: creating a human mind from code** ([ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md)).
+SkyBot learns the way an infant does. It starts in a realistic, low-resolution physical world (MuJoCo), with only the
+senses a human body has, and climbs from there:
+- physical intuition;
+- control of its own body;
+- acting on objects;
+- games;
+- one day robots.
+
+The stages are in [GOV-035](docs/governance/gov-035-developmental-curriculum.md).
+
+Underneath sits the same aim the project always had: an agent that learns forever, at the best quality it can, in any
+environment. One brain, never reset, carries through every stage, and the same learning process runs in each one.
+Benchmarks and checkpoints measure it; they are never the reward.
 
 A change is judged by four things:
 
@@ -55,8 +67,10 @@ A change is judged by four things:
 - whether it stays able to learn as it ages;
 - whether there is a ceiling.
 
-The project started as a Minecraft agent. Minecraft remains a target, but work now climbs a ladder of small
-reference tasks first (see [ADR-010](docs/decisions/adr-010-learning-evidence-is-read-bottom-up.md)).
+The project started as a Minecraft agent. Games, Minecraft included, are now later stages on the developmental path.
+Until then they serve as benchmarks that check the learner works, each beside a known-good reference learner
+([GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)). Evidence is read bottom-up
+([ADR-010](docs/decisions/adr-010-learning-evidence-is-read-bottom-up.md)).
 
 ---
 

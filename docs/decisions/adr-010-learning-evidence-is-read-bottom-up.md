@@ -42,6 +42,8 @@ The owner's rules stand: one difference at a time, and a behaviour claim needs a
 ## Referenced by
 
 - [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ADR-015](adr-015-human-artificial-intelligence-developmental-path.md): Human Artificial Intelligence: SkyBot follows the path of human development
 - [GOV-034](../governance/gov-034-reference-anchored-foundation-ladder.md): A reference learner on every rung: verifying the foundation against a known-good PPO
+- [GOV-035](../governance/gov-035-developmental-curriculum.md): The developmental curriculum: from a physical world to games and robots
 - [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md): PPO investigation and the policy-learning improvement register
 <!-- backlinks:end -->

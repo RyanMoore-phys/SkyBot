@@ -129,7 +129,7 @@ RES-019) before any feature work on that rung. A rung where both fail is a task 
 
 All step and reset under random play.
 
-## 7. A developmental track: worlds built around how infants learn (proposed 2026-12-06; nothing built)
+## 7. A developmental track: worlds built around how infants learn (2026-12-06; now the project's DEFINED PATH: [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md), stages and build plan in [GOV-035](gov-035-developmental-curriculum.md), which supersedes this section's ordering)
 
 **The owner's question** (2026-12-06): "Is it possiblility to build out some new environments that are tailored to how
 humans initially learn? Such as teaching a AI to walk in a 3d world that completely follows all known physics. Or perhaps
