@@ -38,6 +38,14 @@
 5. **Games move later on the path.** ViZDoom, Minecraft, MiniGrid and Crafter stay as reference benchmarks that verify
    the learner works (GOV-034). They are not where SkyBot's reasoning is meant to come from. Doom and Minecraft as
    destinations come after the developmental stages.
+6. **First person ONLY until self-recognition** (owner, 2026-12-06: "yes download MIMo and keep building D0. For more context, I think that the first world SkyBot sees should be first person. It shouldn't and wouldnt understand itself immediately, focus on first person ONLY. You can do third person later, only after we do first person + mirror tests like for determining if live creatures can recognize their own reflection. Understand?"):
+   - SkyBot sees its world only through its own eyes, from its own head.
+   - No view ever shows SkyBot from outside (a third-person camera, a top-down map with itself in it, a replay of
+     itself) until it has passed **first-person self-recognition**: a mirror test and a mark test in its own
+     first-person world, as used to ask whether animals recognise their own reflection (GOV-035 stage D4b).
+   - SkyBot is not assumed to understand itself; it has to discover its own body, as an infant does.
+   - Benchmark runs that verify the learner (GOV-034) use separate, throwaway brains, and may use the benchmark's own
+     view. The developmental brain never sees them before D4b.
 
 ## Why
 

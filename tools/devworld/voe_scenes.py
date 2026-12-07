@@ -16,8 +16,12 @@ The violations:
   in view for about 10 frames, measured);
 - permanence and continuity move the ball while it is hidden (away / across the gap).
 
-Pixels only: a fixed side camera, 64 x 64 RGB, 10 frames a second (FRAME_STEPS physics steps of 0.005 s apart). Each clip
-also returns the object's true position per frame. That is evaluator truth, never an input to the learner (ADR-006).
+FIRST PERSON ONLY (owner 2026-12-06; ADR-015 item 6): the camera is SkyBot's own eyes. One eye, at a seated infant's eye
+height (0.45 m), 2.2 m from the stage, watching. No view ever shows SkyBot from outside: third-person views are allowed
+only after SkyBot has passed first-person self-recognition (the mirror and mark tests, GOV-035 stage D4b).
+
+Pixels only: 64 x 64 RGB, 10 frames a second (FRAME_STEPS physics steps of 0.005 s apart). Each clip also returns the
+object's true position per frame. That is evaluator truth, never an input to the learner (ADR-006).
 
 Needs MuJoCo (pylib_bench, GOV-035 section 3) and MUJOCO_GL=egl on a headless host. Outside the live package by design
 (CLAUDE.md R-4): the D0 watch env and probe will import it from here.
@@ -87,7 +91,7 @@ def _xml(event: str, rng: np.random.Generator, impossible: bool) -> tuple[str, d
 <geom name="back" type="box" pos="0 0.6 1" size="3 0.02 1" rgba="0.7 0.78 0.85 1" contype="0" conaffinity="0"/>
 {walls}
 <body name="obj" pos="{obj_pos}" gravcomp="{grav}"><freejoint/>{shape}</body>
-<camera name="eye" pos="0 -3.2 0.55" xyaxes="1 0 0 0 0.15 1" fovy="45"/>
+<camera name="eyes" pos="0 -2.2 0.45" xyaxes="1 0 0 0 0.12 1" fovy="60"/>
 </worldbody></mujoco>"""
     return xml, p
 
@@ -110,7 +114,7 @@ def make_clip(event: str, variant: str, seed: int) -> dict:
     onset, hidden, jumped = None, False, False
     try:
         for t in range(T):
-            r.update_scene(d, camera="eye")
+            r.update_scene(d, camera="eyes")
             frames[t] = r.render()
             pos[t] = d.qpos[:3]
             for _ in range(FRAME_STEPS):

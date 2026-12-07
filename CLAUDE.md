@@ -20,6 +20,10 @@ creating a human from code. Thats what AI should be. Human Artificial intelligen
 - then games;
 - potentially robots.
 
+**First person ONLY** (owner 2026-12-06, ADR-015 item 6). SkyBot sees only through its own eyes. Nothing shows it from
+outside (third-person camera, top-down map, replay) until it passes the mirror and mark tests in first person (GOV-035
+D4b): it must discover itself, as an infant does. Benchmark brains (GOV-034) are separate and throwaway.
+
 One brain, never reset, carries through every stage. The stages, their measures and the build plan:
 [GOV-035](docs/governance/gov-035-developmental-curriculum.md). Physics is MuJoCo; infant bodies build on published work
 (MIMo). Everything is verified before use.
@@ -167,9 +171,11 @@ read until it holds.
   - **Developmental path adopted** (owner 2026-12-06; ADR-015, GOV-035): MuJoCo 3.17.0 installed and verified on `main`
     (`pylib_bench`; physics and a 64 x 64 headless EGL camera). MIMo verified on paper (MIT; maintained), but it pins
     mujoco 3.3.0, numpy 2.0.2 and torch 2.6.0; the plan is its body files on current MuJoCo, and downloading it is the owner's call.
-    D0 scene generator built and verified (`tools/devworld/voe_scenes.py`: five possible/impossible event pairs at 64 x 64,
-    contracts pass on `main`, inspected by eye; GOV-035 section 3.4). Next: the watch env, the surprise probe, and the
-    ASS-044 protocol before any run.
+    D0 scene generator built and verified (`tools/devworld/voe_scenes.py`: five possible/impossible event pairs at 64 x 64
+    seen through SkyBot's own eye, contracts pass on `main` to the renderer's measured precision, inspected by eye;
+    GOV-035 section 3.4). MIMo downloaded (commit `040b0ae`, MIT) and checked: all scenes load and simulate on MuJoCo 3.17,
+    and the eye cameras `eye_left`/`eye_right` render first person; its pinned requirements are not installed. Next: the
+    watch env, the surprise probe, and the ASS-044 protocol before any run.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

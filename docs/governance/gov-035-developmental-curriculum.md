@@ -22,10 +22,11 @@ measures what is kept from the one before.
 | **D2** an infant body | an infant body with touch, proprioception, balance | self-touch, reaching, grasping | reach success, touch maps, retention of D0-D1 |
 | **D3** posture and locomotion | the same body on the floor | sitting, rolling, crawling, standing, walking | motor milestones; falls; distance |
 | **D4** objects as means | the playroom, richer | means-end (pull a cloth to reach a toy), stacking, simple tools | success on new arrangements, not memorised ones |
+| **D4b** self-recognition | a mirror in the first-person world | does it recognise its own reflection? | the mirror test, and the mark test (a mark visible only in the mirror: does it touch the mark on its own body?) |
 | **D5** games | MiniGrid, Crafter, ViZDoom, Minecraft | play and planning in made-up worlds | GOV-034 rungs; retention of D0-D4 |
 | **D6** robots (future) | a physical body | the same brain in the real world | to be defined |
 
-**Ages are a guide to ORDER, not targets.** Infant research places, roughly:
+**Ages are a guide to ORDER, not targets.** Infant research places, roughly (self-recognition in a mirror, the mark test, around 18 to 24 months):
 - solidity and permanence expectations in the first months;
 - support and reaching around 3 to 6 months;
 - sitting and crawling around 6 to 10 months;
@@ -39,6 +40,11 @@ These ages are approximate and vary by child and study. Each stage's protocol ci
 - **Learned, not declared.** No stage is passed by a scripted skill. No reward is paid for a milestone: checkpoints
   measure, and drives are universal and learned (CLAUDE.md section 2).
 - **Only a human body's senses:** vision (low resolution), sound, touch, proprioception, balance. Never engine state.
+- **First person ONLY until D4b** (ADR-015 item 6; owner 2026-12-06: "yes download MIMo and keep building D0. For more context, I think that the first world SkyBot sees should be first person. It shouldn't and wouldnt understand itself immediately, focus on first person ONLY. You can do third person later, only after we do first person + mirror tests like for determining if live creatures can recognize their own reflection. Understand?"):
+  - every view is SkyBot's own eyes; on an infant body, the head's eye cameras (MIMo's `eye_left` and `eye_right`);
+  - no camera, map or replay shows SkyBot from outside until it has passed the mirror and mark tests in first person;
+  - third-person views may be introduced only after that, and only as a new stage;
+  - benchmark brains (GOV-034: MiniGrid's and Crafter's views show the agent) are separate and throwaway.
 - **Built on what exists, verified first** (ADR-015 item 3). Physics: MuJoCo. Bodies: published infant models (MIMo),
   adapted. Each is checked for licence, versions and running here before use.
 - **A reference beside SkyBot on every stage** (GOV-034):
@@ -76,8 +82,20 @@ These ages are approximate and vary by child and study. Each stage's protocol ci
    - papers: Mattern et al., IEEE TCDS 2024; López et al., ICDL 2025.
 
    **Its requirements pin older versions** (mujoco 3.3.0, gymnasium 1.2.3, numpy 2.0.2, torch 2.6.0), which conflict
-   with the stack here. Plan: use its body model files on the current MuJoCo, not its pinned package. First check that
-   the model loads and simulates on 3.17. Downloading it is the owner's to approve (a GitHub clone).
+   with the stack here. Plan: use its body model files on the current MuJoCo, not its pinned package.
+
+   **Downloaded and checked 2026-12-06** (owner: "yes download MIMo"):
+   - a shallow clone of `v2/main` at commit `040b0ae4914cbfb26afdf830aa81775b90922f3f` (2026-04-04), 132 MB;
+   - on `main` at `/workspace/experiments/reftest_20261123/mimo_src_20261206`, mirrored to the NFS reftest root;
+   - the `LICENSE` file is MIT (copyright 2025, López, Mattern, Lenz, Schumacher, Raabe, Ernst, Aubret, Triesch);
+   - its pinned requirements are NOT installed.
+
+   On MuJoCo 3.17.0, every scene tried loads and simulates 500 steps with finite state: `showroom`, `benchmark_scene`,
+   `benchmarkv2_scene` (v2 body: 114 position and 111 velocity coordinates, 90 actuators, 56 sensors), `standup_scene`
+   and `selfbody_scene`.
+
+   Every body carries two eye cameras, `eye_left` and `eye_right`, which render 64 x 64 first-person views headless.
+   Those are SkyBot's eyes from D2. A scene's free camera shows MIMo from outside and is never given to SkyBot before D4b.
 4. **D0, next to build.** A MuJoCo "stage" of short clips at 64 x 64: a ball rolls behind a screen, a block on a table,
    a ball dropped. Each scene has a POSSIBLE version and a matched IMPOSSIBLE one:
    - permanence: the ball vanishes behind the screen;
@@ -93,9 +111,16 @@ These ages are approximate and vary by child and study. Each stage's protocol ci
    The protocol, with its pass rule, is written as an ASS document before any run. The scene generator lives outside
    the live package (`tools/devworld/`) until the ladder needs it inside (CLAUDE.md R-4).
 
+   **First person (owner 2026-12-06):** the stage is seen through SkyBot's own eye, at a seated infant's eye height
+   (0.45 m), 2.2 m away (camera `eyes`); it replaced a side camera the same day.
+
+   **Renderer precision, measured:** MuJoCo's EGL renderer is not bit-exact. The same clip rendered twice differs by at
+   most 1 level in about 8 of 12,288 values. The contracts compare to that precision, and D0's clips are rendered once
+   and saved, so every run reads identical data.
+
    **Scene generator built and verified (2026-12-06):** `tools/devworld/voe_scenes.py`, 40 frames of 64 x 64 at
    10 frames a second, all five events. Contracts `tests/devworld/_voe_scenes_smoke.py` A-D pass on `main` (seeds 1-2
-   per event):
+   per event; rerun after the first-person camera):
    - each pair is identical to the frame until its onset and differs after;
    - each possible clip follows the physics, from true positions: the ball comes out past the screen, stops at the
      wall, the block falls to the floor, the ball is seen in the gap, the released ball falls;

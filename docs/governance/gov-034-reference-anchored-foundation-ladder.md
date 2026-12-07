@@ -14,6 +14,11 @@ This plan makes that check standing practice. Every rung of the bottom-up ladder
 ([ADR-010](../decisions/adr-010-learning-evidence-is-read-bottom-up.md)) gets a cheap reference run, so a gap between
 SkyBot and the reference is treated as a suspected bug until it is explained.
 
+**Benchmark brains are separate (ADR-015 item 6).** Every benchmark run here (the maze, ViZDoom, MiniGrid, Crafter) trains
+a fresh, throwaway brain to verify the LEARNER. MiniGrid's and Crafter's views show the agent from outside. SkyBot's
+developmental brain sees first person only until it passes the mirror and mark tests (GOV-035 D4b), and never sees
+these benchmarks before then.
+
 **The reference is a comparison, not a target.** SkyBot need not beat it; the project's goal is a learner that keeps
 learning, not a high score. What the reference answers is: **is SkyBot learning, and holding what it learns, where a
 plain correct learner does?**
