@@ -161,6 +161,9 @@ read until it holds.
     **5-seed confirmation queued** (owner 2026-12-07: "go ahead with the 5-seed confirmation of the fix"; RES-019 8.4):
     tree `fx_20261207b_code` (+ floor 256), posctl 578, tours seeds 1-5 579-583, reading 584 (`runs/fx5_dispatch/fx5.json`);
     confirmed if 4 of 5 seeds pass C1-C3 and posctl passes.
+    **FIX CONFIRMED, 5 of 5** (read 2026-12-08; RES-019 8.5): every seed learns the maze and holds it, learns `basic` after it
+    (+57 to +75; the reference ends at -132/+48/+36 at the same budget) and relearns the maze (0.97-0.99). Posctl +76.7. The
+    fixed default (minibatch 256, 4 epochs, read at 32,768) is the working learner.
     **Memory test queued after it** (owner 2026-12-07: "ok, queue the memory test after the confirmation"; ASS-043
     section 7): M-1's hidden screen on `fx_20261207b_code`, same rules, prefix `m1fx`, jobs 585-594 behind 584
     (`runs/m1fx_dispatch`). Hold 588 onwards if the confirmation is not confirmed (owner decides).
