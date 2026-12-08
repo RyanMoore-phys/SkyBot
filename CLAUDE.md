@@ -222,7 +222,9 @@ read until it holds.
   - **Python 3.15 move, in progress** (owner 2026-12-07: "Can you possibly update the python to the latest if nothing
     breaks?"; ASS-013 section 9): `venv_py315` built on `main` BESIDE `venv_mc` (untouched; MineRL stays there). All 138
     suites have identical outcomes under 3.10 and 3.15; GPU works (torch 2.15, CUDA 13.2). Learning check job 595 (posctl
-    32k under 3.15). Nothing switched yet: harness, CI and the Mac venv move only after 595 passes and jobs 578-594 end.
+    32k under 3.15). **595 FAILED** (2026-12-08; OPS-012 section 12): last tenth -54.6 against +76.7 under 3.10 (same tree).
+    It learns about 4x more slowly. One seed, so the cause is not established. **No switch:** everything stays on 3.10 /
+    `venv_mc`. Next is the owner's call (matched seeds under both, or stay on 3.10).
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,

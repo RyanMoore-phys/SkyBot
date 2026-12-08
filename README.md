@@ -204,7 +204,7 @@ No game file is in this repository. See [`roms/README.md`](roms/README.md) for w
 
 | | needed for | notes |
 |---|---|---|
-| Python 3.10, or 3.15 | everything | the hosts run 3.10; a 3.15 environment is tested and the switch is pending ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)) |
+| Python 3.10, or 3.15 | everything | the hosts run 3.10; a 3.15 environment passes the test suites but failed its learning check, so the switch is on hold ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)) |
 | PyTorch | everything | CPU is enough for the test suites |
 | ViZDoom | Doom and the reference ladder | `pip install vizdoom` |
 | MuJoCo | the developmental worlds (D0 onward) | in `requirements.txt`; headless rendering needs `MUJOCO_GL=egl` |
