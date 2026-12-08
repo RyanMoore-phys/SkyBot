@@ -227,7 +227,9 @@ read until it holds.
     suites have identical outcomes under 3.10 and 3.15; GPU works (torch 2.15, CUDA 13.2). Learning check job 595 (posctl
     32k under 3.15). **595 FAILED** (2026-12-08; OPS-012 section 12): last tenth -54.6 against +76.7 under 3.10 (same tree).
     It learns about 4x more slowly. One seed, so the cause is not established. **No switch:** everything stays on 3.10 /
-    `venv_mc`. Next is the owner's call (matched seeds under both, or stay on 3.10).
+    `venv_mc`. **Matched check queued** (owner 2026-12-08: "ok, run the matched python seeds after it"; OPS-012 section 12):
+    posctl seeds 2-4 under 3.10 (597, 599, 601) and 3.15 (598, 600, 602) after 594. 3.15 is fine if it passes 3 of 4
+    (seed 1 included), and the check is informative only if 3.10 also passes 3 of 4.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
