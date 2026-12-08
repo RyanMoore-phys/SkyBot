@@ -316,6 +316,12 @@ runs are replayed, so their partial logs (copied to `results/` only at the end o
 | 2026-11-30 | **Second stage-lint fix pre-flight** (after the owner's ASS-040 recheck found a sign error in `mix_check.py`'s `bandit_over_nds50_log`; the scorer gained `bandit_vs_nds50_better` and a SIGNS note). Rule `keys` read `out["k"] = v` as a key READ (false positive on the scorer's own output keys; the second R-3 defect of the day); pattern narrowed, contract J gained a case and its falsifier (`x["k"] == v` still a read). Tree `r3_preflight_tree_v3`, `_stage_lint_smoke` | under 1 s | ALL PASS |
 | 2026-12-01 | **Cue T-maze pre-flight** (owner: "approve the T-maze design, build it"; ASS-041). Tree `/workspace/experiments/cue_preflight_tree_v1` (= `cue_20261130_code`), `tests/environments/_cue_tmaze_smoke.py` (A to F, new) | 2 s | ALL PASS (remembering agent +1; current-frame agent -0.12 hidden, +1 visible; junction frames identical; random play reaches an end in 23 %; scorer signs right on a planted case) |
 | 2026-12-01 | **h-probe pre-flight** (owner: "go ahead with the 16k wave and the probe"; ASS-041 section 8). Local (Mac, CPU): `cue_hprobe.py --untrained` 200 walks, first run FAILED its instrument check by design of the check (it read h and the sampled z at d = 0; h_0 precedes the frame), check moved to the encoder (`enc_acc` 1.0 at d = 0, chance after). Then on `main`: tree `/workspace/experiments/preflight_cue_20261201b`, `tests/environments/_cue_tmaze_smoke.py` (A to G; G new) | 3 s | ALL PASS (G: planted cue 0.882, falsifier 0.470 under its 0.559 shuffle floor) |
+| 2026-12-01 | **feed_probs pre-flight** (owner: "go ahead with the posterior-probabilities screen"; ASS-042 section 5; row added 2026-12-03, it was recorded only in ASS-042). Local (Mac, CPU): `tests/world_model/_feed_probs_smoke.py` (A to G, new); first run FAILED C under `add` (the side input is inert at initialisation, 0.487 against off 0.497), so C asserts `replace` and only measures `add`. Regression suites `_wm_objective_smoke`, `_posterior_collapse_smoke`, `_growth_smoke`, `test_world_model_unit`, `_cue_tmaze_smoke`; stage lint against `HEAD` copies; a cold review (dream starts without `zp` fixed, contract G). Then on `main` | seconds each | ALL PASS on the Mac and on `main`; dry run (jobs 396-401) FPDRY PASS; positive control 402 an exact repeat (-125.57 -> +52.17) |
+| 2026-12-03 | **CI repair** (owner: "Many of the CI checks fail, can you check this out?"; OPS-001 dated note). Mac, repo venv: the 31 CI smoke suites. The first local attempt ran them under `timeout`, which macOS lacks: every suite exited 127 (a defect of my command, not of the suites). `_throughput_wave_smoke` A3 after the window fix, with a planted third `.tolist()` as falsifier. `_incident_bundle_smoke` contract F: old launcher 1 failure in 5 runs; fixed launcher 10 of 10. Then a forced 3 s gap on MANUAL launches only: the old launcher fails F (duplicate launch), the fixed one passes. The first forced attempt slowed every launch, broke contract E and was inconclusive; it was redone | not timed | 31 of 31 PASS; A3 falsifier FAILS as it must; contract I red on the Mac as known (no `flock`). The `ci` workflow is green from `d9128fa` (documentation; unit and contract tiers; 31 smoke suites); `cluster-infrastructure` green from `b88601c` |
+| 2026-12-03 | **Own-path probe and A/A-floor pre-flight** (owner: "keep working on adjustments right now and do a and b"; ASS-042 7.1, ASS-038 4.6). Mac: `_cue_tmaze_smoke` (A to H; H new, with falsifier), `_dtc_aa_check_smoke` (A to C, new, each with falsifier). `cue_otprobe.play` on untrained brains through the real harness: first run FAILED (action 69 against width 48: the policy head holds option columns; now decides through the option executor); second run counted timeouts as wrong ends (the adapter reports a timeout as terminated; now reads the maze's own outcome). Then on `main`: `scripts/preflight_main.sh`, tree `/workspace/experiments/ot_preflight_tree_v1` (= `ot_20261203_code` + the scorer and its suite), the three suites. Staging: the scorer's instrument check FAILED on the real `base` runs at a 0.01 tolerance (4.5 printed lengths to 1 decimal); the tolerance is now the printed precision, and it reproduces all five. Dry probe 1 (job 421) FAILED (the controller mask was not installed; ASS-042 7.1) | 10 s on `main` (3 suites); 7 to 14 s per local play | Mac ALL PASS (the Mac contract tier: 104 of 105 suites, the one red `_incident_bundle_smoke` contract I, the known Mac-only `flock` failure); `main` 3 of 3 PASS; scorer instrument PASS after the fix; dry probes 1 and 2 FAIL (recorded before each fix; version 3 plays inside the real loop); dry probe 3 PASS (P-T0 +0.739 against +0.707) |
+| 2026-12-04 | ASS-043 cue, forced scorer, feed probabilities, world-model objective, posterior collapse, growth, world-model unit and three campaign suites on the Mac. Real-loop diagnostic plumbing run | 84.9 s for the corrected two-segment tour | All suites passed. The tour completed 256 RSSM rows and 42 six-step trials across two streams. See section 44 for the single-segment failure and review findings. |
+| 2026-12-04 | ASS-043 detached preflight on main, `m1_47f878f_preflight`, scorer, maze and feed-probability suites | 0 s, 8 s, 3 s | DONE pass=3 fail=0; all 1,212 hashes matched. Reference Slurm chain 453–464, independent of the held campaign driver. |
+| 2026-12-07 | **Python 3.15 pre-flight** (owner: "Can you possibly update the python to the latest if nothing breaks?"). New environment `venv_py315` on `main` beside `venv_mc` (untouched): Python 3.15.2, torch 2.15.0 (CUDA 13.2, RTX 5050 compute 12.0 seen), numpy 2.5.5, ViZDoom 1.3.3, MuJoCo 4.1.0, Pillow 13.0.0. All 138 unit and contract suites of `tests/run_all.py`, detached, CPU only, nice 19, once per Python on the same copy of `8b45fac` (`/workspace/experiments/py315_check`, `py310_base`) | about 12 min each | Per-suite outcomes IDENTICAL (114 by the "ALL PASS" rule under both). The other 24: unittest-style suites printing "OK" (pass under both), plus 4 set-up gaps of the copy: Freedoom files, `MUJOCO_GL=egl`, Crafter on the path, a host-tool check (launchers G, fails under both). Rerun with the files and settings in place: ViZDoom, bench envs, VoE scenes, watch env and VoE probe ALL PASS under both. Learning check under 3.15 queued: job 595 (posctl at 32,768 on `fx_20261207b_code`, its own output folder). |
 
 ## 10. Results read on 2026-10-30
 
@@ -1433,6 +1439,62 @@ Groups 30-39 and pre-flights 17-19 were cancelled (no group had started). **Resu
 - The revision records themselves stay where they were: this document's sections 11 to 41 and each program's own protocol. The archive adds the summaries agents read at the time.
 - Nothing was dropped as a rule: each standing instruction of the old file is in the new `CLAUDE.md` section 2 or 4, in `docs/README.md`, or in the skills `change-preflight` and `stage-campaign-revision`.
 
+## 43. The campaign started from the board by mistake (2026-12-03)
+
+**Owner (verbatim):** "I enabled the campaign, accidently on the skybot tests dashboards, I thought that pressing the button would have started up slurm?"
+
+**What happened** (`observer/control.log`, `campaign.log`, read-only):
+- At 00:57:22 UTC the board's control relay accepted `start` from the dashboard (the Grafana host, port 3000), and the service started.
+- The driver (revision 41, `driver_slurm_20261123`) ran the next three stages:
+  - `fl3_20261117_report`: done, rc 0;
+  - `fl3b_20261117_tests`: done, rc 0;
+  - `fl3b_20261117_dryrun`: **failed, rc 1, after 8 min.** Its own check held the wave: "legs 3 trained [True, True, True] events added [0, 0, 0]", rehearsal "noted 0, drawn 0".
+- That failure blocked 14 FL-3b stages (26.1 h planned), and the driver logged `FINISHED nothing runnable` at 01:06:24 UTC. The service is inactive. Slurm was idle throughout, and no stage reached it.
+
+**Reading:**
+- No harm and no data lost. The dry run did its job: no event records were written, so the wave could not have measured what it was built for.
+- FL-3b belongs to GOV-032 and was built and staged before the working learner existed (`policy.arch: hybrid`, ASS-037 3.6). Its results would not be readable either way (`CLAUDE.md` section 1: the GOV-030 phases continue only on the working learner).
+- The 14 stages are left blocked; no reason to unblock them exists yet.
+
+**What the button does:** it starts, stops or pauses this campaign's service only. It does not start Slurm (always on). Reference-test waves submitted straight to Slurm (ASS-040 to ASS-042, and ASS-038 4.6) do not appear on the board, which shows campaign stages only.
+
+
+## 44. Reference-test follow-up, 2026-12-04
+
+Cold review found that the older fixed-walk probe parser lacks the alternate-output option, the own-path descriptive score accepts a failed restore, and ten episode rows alone cannot establish a complete training run. M-1 will use a matched immutable script and probe, with per-stream coverage and completed-tour checks. The existing results are from retained runs; these findings limit reuse of the older scorers on partial runs.
+
+
+Local single-segment plumbing tour observed controller and RSSM rows but failed the training check (one untrained leg). Cold review found the lifelong loop zeroes state on a normal terminal and does not ingest the next reset frame before the first action. A cue shown only on reset could be missed after every episode. Before training, move the hidden colour to the first forced step, verify its pixels at the RSSM encoder input, and read h at the live junction before the choice. The remaining four prefix frames are neutral. Record the actual variant and per-phase coverage.
+
+The M-1 cold review also found shared cue draws across the two synchronous streams (21 of 21 trial pairs in the plumbing run). The live h reader uses one row per trial pair. The optional five-seed reader must import the parent power-plan module directly because the immutable training parent predates the Doom A/A scorer.
+
+
+The first preflight copy stopped before suite launch: preserving NFS permissions on the local preflight filesystem returned “Operation not supported”. The immutable tree passed its seven-file parent diff. Verify the local copy by SHA-256 before launching the CPU suites. The authoritative final manifest digest starts with `67b43e70a963`; the legacy short receipt was written before manifest regeneration.
+
+## 45. M-1 stopped at its positive control (2026-12-05)
+
+Recorded before any fix (change-preflight rule 8). The forced-visible control (Slurm job 458, tree `m1_47f878f_code`) completed, `rc=0`, but scored +0.022 in its last tenth against the registered +0.5 (ASS-043 section 6). Score job 459 failed its gate, and Slurm cancelled 460-464 by dependency. Evidence line: `visible.json` `{"first": 0.172, "last": 0.022, "episodes": 5460, "decisions": 16380, "last_goal_rate": 1.0, "last_correct_rate": 0.511}`. Mechanism seen in `probe.jsonl`: entropy 0.007 from update 6, one fixed side per update, critic explained variance about 1.0, KL and clip 0. Likely cause, not established: masked forced rows (5 of 6) dilute the mean PPO entropy bonus about sixfold. My defect: the pre-flight checked that the forced controller acted correctly but did not check that a current-frame learner could still learn through it. A dry run at 1,024 decisions could not show that, and the visible control was the first run long enough to. Owner's D-1 decision recorded in ASS-038 section 4.10.
+
+**Correction to section 45 (same day, after M-1a, jobs 469-470):** seeds 2 and 3 also failed (-0.07, -0.10), so the failure is systematic. My section 45 reading that seed 1 never learned was wrong: all three seeds learned the visible cue by update 3 (about +82 of 84 choices), went deterministic while correct, and were then broken by one large update (KL 0.38 to 0.65) into a fixed side that zero entropy could not recover from (ASS-043 6.2). Lesson: read the first updates of a failed control, not only its end and its average.
+
+**Second correction (same day, M-1b):** my M-1b premise was wrong. Masked forced rows dilute the policy-gradient term and the entropy bonus equally (a forced row's log-probability is exactly 0), so the bonus was never weak relative to learning. Found by M-1b's own effect contract before staging: on/0.03 was bit-identical to off/0.18, with no separable effect. M-1b was withdrawn with nothing run (ASS-043 6.3). Lesson: before building a fix for a "diluted" loss term, check whether the term it competes with is diluted the same way.
+
+## 46. Reward-rung survey: a death-label defect caught by cold review before staging (2026-12-05)
+
+Recorded before the fix. Adding `take_cover` and `defend_the_line` to `tools/reftest/vizdoom_scenario_env.py` (ASS-038 4.11) would have labelled every death in both maps as a TRUNCATION. Neither `.cfg` sets `episode_timeout`, so `get_episode_timeout()` is 0 and the env's test `get_episode_time() >= timeout - 1` is true on every finished step. Evidence, local, one random episode each: `take_cover timeout 0 terminated False truncated True died True`, the same for `defend_the_line`; `defend_the_center` (timeout 2100) and `basic` (300) read correctly. `gym_pixels` reads `info["died"]` only on terminated steps, so the learner would have seen no death and no terminal state. That is the R3 property the maps were chosen for, and the same kind of contamination as ASS-038 4.3. Nothing was staged or run. Found by the cold review (change-preflight rule 7). My local smoke printed `died True` and I did not check `terminated`. The same review found two contracts that could not fail on the rule they named (the 3-of-3 falsifier also failed the SD bar; the 2-of-3 boundary was untested).
+
+## 47. M-1c withdrawn at its local gate, and the survey reader's first tenth (2026-12-06)
+
+Recorded before anything further is built.
+- **M-1c (ASS-043 6.4).** Its effect gate failed, so nothing ran on the cluster and the code was taken back out.
+  - **My first effect contract was at the wrong shape.** It used a fresh optimiser and two full-batch steps; there Adam's momentum dominates, and the floor gave 5x MORE movement. This is the change-preflight rule "test at the live shape", broken again.
+  - **At the live PPO shape it failed a check registered before fresh seeds:** largest correct-side loss with the floor 0.0065, against at most half of 0.0103 required. Over 10 seeds the floor reduced the loss in 7 and raised it in 3.
+  - **The local stand-in never reproduces the live break's size** (KL at most 0.04, against 0.4-4.4 live).
+- **Survey reader defect (ASS-038 4.11.2), found by the results audit.** `tools/reftest/rung_survey_check.py` counts the harness's held-out random-play episodes, which go to the same `returns.jsonl`, in each run's first tenth.
+  - No verdict changed. `take_cover`'s "paid rises" is 2 of 3 on trained episodes, not 3 of 3.
+  - The `defend_the_center` readers likely share it; not checked.
+  - Fix before the next wave that reads a first tenth: skip the held-out episodes.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
@@ -1443,6 +1505,7 @@ Groups 30-39 and pre-flights 17-19 were cancelled (no group had started). **Resu
 - [ASS-033](ass-033-audit-of-recent-work-2026-11-09.md): Audit of recent work (revisions 14 to 23c): configuration, documents, code and goals
 - [ASS-034](ass-034-affective-learning-evaluation-protocol.md): Evaluation protocol for affective memory and learning
 - [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-043](ass-043-forced-walk-memory-screen.md): Can the policy use a cue after five forced moves?
 - [GOV-015](../governance/gov-015-corrective-plan-categorical-findings.md): Corrective plan for the categorical-harness findings and the host contract-tier failures
 - [GOV-016](../governance/gov-016-predictive-coding-core-plan.md): Implementation plan: predictive-coding core versus the RSSM (WP-20)
 - [GOV-017](../governance/gov-017-cluster-and-aiops-proposal.md): Containerization, Kubernetes and AIOps proposal

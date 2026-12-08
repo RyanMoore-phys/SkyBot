@@ -198,8 +198,13 @@ def test_A3_single_sync_in_select_action():
     print(f"  A3b. masked/meta path still respects the mask (chose {a2})")
 
     src = open(AC).read()
+    import re
     i = src.index("def select_action")
-    j = src.index("def compute_last_value")
+    # select_action's OWN body: up to the next method of the class (a decorator or a def at class
+    # indent). Bounding it by `def compute_last_value` broke when `_select_exploring` (RES-015
+    # IMP-41/42, its own single fused .tolist()) was added between them: the count read 3 and CI
+    # went red on 2026-12-03 although select_action still had one transfer per branch.
+    j = re.search(r"\n    (@|def )", src[i + 1:]).start() + i + 1
     # count CODE, not prose: the explanatory comment names `.item()` several
     # times, and a test that cannot tell a comment from a call is a test that
     # will one day pass for the wrong reason

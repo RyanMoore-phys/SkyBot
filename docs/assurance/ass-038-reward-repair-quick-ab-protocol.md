@@ -1,6 +1,6 @@
 # Reward repair: quick A/B protocol
 
-> **Document control:** [ASS-038](../README.md#assurance) · Assurance / protocol · **State:** Built, untested; suites first on the cluster; written before any run · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-038](../README.md#assurance) · Assurance / protocol · **State:** Protocol and results: the quick A/B read 2026-11-29 (4.2, 4.3), the `defend_the_center` screen read 2026-11-30 (4.5: no reward variant beats the default; emotion pay worse); section 4.6, the A/A floor on that map, pre-registered 2026-12-03 · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Owner instructions (2026-11-27):**
 - "Fixing the known defects should come first so they don't mess with results from any runs."
@@ -362,10 +362,296 @@ Per run, first and last tenth of episodes (score = kills minus deaths; length = 
 - The emotion pay is worse.
 - The default reward does not pay dying.
 
+### 4.6 The A/A floor on `defend_the_center` (owner 2026-12-03: "keep working on adjustments right now and do a and b")
+
+**Why.** Section 4.5 found that `base` seeds alone spread as widely as the effects screened for: last-tenth score 0.49 to 2.88 and length 86 to 110 across five seeds. No reward screen on this map can be read by the claim rule until the map's A/A floor is measured ([ASS-007](ass-007-adaptability-evaluation-protocol.md) Amendment 10).
+
+**Design.** One question, no new code in the learner:
+- **Arm:** `base`'s A/A twin, the same arm at seeds 1001 to 1005 (seed + 1000, so the twin differs from its control only in the noise the floor measures). Paired with the five `base` runs of 4.5 (seeds 1 to 5, jobs 292 and 321).
+- **Everything else is identical:**
+  - the tree `dl_20261129_code`, whose positive control passed (job 304);
+  - the overlay (`rw/dtc_s45_arms.txt` line 1, verbatim);
+  - the budget (16,384 decisions);
+  - the harness, and `main`'s GPU.
+- **Wave:** `rw/dtc_aa_wave.sbatch` (tracked as `tools/reftest/dtc_aa_wave.sbatch`). It is a copy of `rw/dtc_s45_wave.sbatch` that differs only in the seed arithmetic, the job name, the log name, a saved `overlay.json` and a recorded peak RSS (diff checked on staging).
+- **Scheduling:** 5 jobs at `--mem=5000`, so at most 2 at a time on `main` (about 35 min each, about 1.75 h in all).
+- **No dry run.** No switch is new, the arm already ran five times on this tree and harness, and the only change is the seed.
+- **Scorer:** `tools/reftest/dtc_aa_check.py` (contracts A to C in `tests/audits/_dtc_aa_check_smoke.py`). Its instrument check reproduces 4.5's published `base` values to their printed precision. On staging, the first version used a tolerance of 0.01 and failed 4 of 5 seeds on rounding alone (86.23 printed as 86.2), so the tolerance is now half a unit of the printed digit. With that, it reproduced all five.
+
+**Measures.** Per run, the last-tenth score (kills minus deaths) and last-tenth length (decisions per life), as in 4.5. The A/A differences are twin minus base per seed (`twin_vs_base_better`), and their SD is the A/A SD. The floor is the t-adjusted floor (`power_plan.kofn_verdict`, `floor_rule="t"`, df 4, family 10 as in 4.2) times that SD.
+
+**Predictions (written 2026-12-03, before any twin ran):**
+- **P-AA1, instrument:** the claim rule applied to the A/A itself does not claim, for either measure.
+- **P-AA2, sizing (a decision rule, not a hypothesis):**
+  - If the length floor is above 10 decisions, or the score floor above 1.0, then 5 seeds at 16,384 decisions cannot resolve effects of the size 4.5 screened for. The paid ceiling's own gap over `base` is about +13 in length and +1.6 in score on the 4.5 means. The next reward screen here would then need a longer budget or more seeds (the owner's call).
+  - If both floors are below, 16,384 decisions and 5 seeds are adequate for effects beyond them.
+- **P-AA3, descriptive:** 4.5's `rf0` minus `base` differences, read against the new floor, do not claim (`rf0` already stopped for futility).
+
+**Result (read 2026-12-03; job 422, scored by `dtc_aa_check.py`).**
+- **Validity:** all 5 twins ended `rc=0` and passed, on `main`'s GPU (`Using device: cuda` in every `run.log`), with the same step count as `base` (32,768 across both streams). There were no hung steps, and peaks were 5.00 to 5.04 GB. The scorer's instrument check reproduced the five published `base` values first.
+
+| Seed | `base` score, last tenth | twin score, last tenth | `base` length, last tenth | twin length, last tenth |
+|---|---|---|---|---|
+| 1 / 1001 | 0.49 | 1.57 | 86.2 | 102.9 |
+| 2 / 1002 | 1.29 | 1.54 | 99.5 | 100.6 |
+| 3 / 1003 | 0.54 | 1.39 | 87.9 | 98.9 |
+| 4 / 1004 | 2.88 | 0.85 | 109.5 | 91.1 |
+| 5 / 1005 | 2.06 | 1.65 | 104.0 | 103.4 |
+
+- **A/A differences** (twin minus base, `twin_vs_base_better`):
+  - length +16.65, +1.13, +10.95, -18.41, -0.65: SD 13.41, so the **floor is 17.97 decisions** (1.34 SD);
+  - score +1.08, +0.25, +0.85, -2.03, -0.41: SD 1.25, so the **floor is 1.67**.
+  - Across all 10 runs, the spread is 7.6 decisions in length and 0.72 in score.
+- **P-AA1 holds.** The A/A does not claim (0 of 5 beyond the floor, for both measures).
+- **P-AA2: both floors are above the decision rule's limits** (17.97 > 10 decisions; 1.67 > 1.0). At 16,384 decisions, five seeds cannot resolve effects of the size 4.5 screened for. Even the paid ceiling's mean gap over `base` (about +13 in length and +1.6 in score) is under these floors. The next reward screen on this map needs a longer budget or more seeds (the owner's call), and the budget should be one where the paid arm's gap clears the floor.
+- **P-AA3 holds.** `rf0`'s differences from 4.5 have 0 of 5 beyond the floor in either measure: no claim, as its futility stop already said.
+- **Also read: `base` seeds 4 and 5 were noise, not a better arm.** Their twins (1004, 1005) end at 0.85 and 1.65, against 2.88 and 2.06.
+
+### 4.7 What this means in plain terms, and the next actions (owner 2026-12-04: "can you please record these results in the docs as well as the actions to take next")
+
+**In plain terms.**
+- **What was measured:** the same setup was rerun five times with different random seeds and compared with its original. Identical setups differed by up to 18 decisions of life length and about 2 points of score.
+- **What that means:** at 16,384 decisions with 5 seeds, a change must beat that spread to count, and even paying the agent for the score directly does not.
+- **Nothing tested here was shown wrong.** The test was too short and too noisy to judge reward changes.
+- **How often a real effect would pass the claim rule** (computed with `tools/power_plan.py` from this A/A SD; a real effect as large as the paid arm's gap, about 1 A/A SD in length and 1.3 in score):
+
+| Seeds | Length: chance a paid-sized effect passes | Score: chance a paid-sized effect passes |
+|---|---|---|
+| 5 | 6 % | 17 % |
+| 8 | 29 % | 54 % |
+| 10 | 36 % | 65 % |
+| 15 | 61 % | 88 % |
+| 20 | 77 % | not computed |
+
+More seeds lower the floor, but the rule then requires more of them to clear it (7 of 8, 8 of 10), so seeds alone need about 15 to 20 per arm.
+
+**Next actions, in order (proposed; each is the owner's call):**
+1. **D-1, a sizing run before any further reward screen here.**
+   - Run `paid` and `base` at 32,768 decisions, 3 seeds each, on the same tree and harness, on `main`. That is about 70 min per run, 2 at a time, about 3.5 h in all.
+   - Read whether the paid arm's gap over `base` grows faster than the spread between seeds (4.5's paid curves were still climbing at 16,384).
+   - If it does, measure the A/A floor at that budget (5 twins) and use that budget.
+   - If it does not, this map cannot separate reward terms at an affordable cost. Choose another rung of the ladder for reward work, or accept 15 or more seeds per arm.
+2. **D-2:** no reward screen on `defend_the_center` until D-1 is read. RF-0, E3B, control progress and emotion pay stay where 4.5 left them: no variant beats the default, and emotion pay is worse.
+
+### 4.8 D-1 submission and evidence check, 2026-12-04
+
+Slurm job 441 re-scored the archived A/A episodes on the CPU cluster. All five base readings reproduced the published values. The five-pair floors were 17.965 decisions and 1.674 score. The reporter now rejects a missing twin before computing either floor.
+
+Sizing array 445 uses the original `dl_20261129_code` trainer and probe, the historical paid and base overlays, seeds 1–3, and 128 segments of 256 decisions per stream. Output goes under `runs/dtc32k_*`. It is pinned to `main` with two runs at a time. The scheduler reported an unexpected reboot and had the node DOWN at submission.
+
+Report job 447 depends on all six tasks exiting successfully. It runs `dtc_aa_check.py RUNS_ROOT --sizing` and checks each tour's seed, game, stream count, budget and completion. For length and score separately, it compares the mean paired paid-minus-base gap at each budget with the pooled within-arm sample SD across the same three seeds. An increase in the gap measured in SDs favours measuring the longer-budget A/A floor. Mixed directions should be reported separately. This is a sizing comparison with three pairs.
+
+### 4.9 Result of D-1 (read 2026-12-05; array 445, report 447)
+
+**Validity.** All six runs (`paid` and `base`, seeds 1 to 3, 32,768 decisions per stream) ended `rc=0` and passed (610 to 755 episodes). Report 447 ran only after all six succeeded (its dependency), with output in `runs/verify_20261204_S47Uxa/final/dtc32k_447.json`.
+
+| Measure | Budget | `paid` minus `base`, per seed | Mean gap | Pooled within-arm SD | Gap in SDs |
+|---|---|---|---|---|---|
+| Life length (last tenth) | 16,384 | +18.2, +2.2, +37.7 | +19.4 | 10.6 | 1.83 |
+| Life length (last tenth) | 32,768 | +36.5, +10.9, +11.7 | +19.7 | 8.0 | **2.45** |
+| Score (last tenth) | 16,384 | +1.9, +1.4, +3.6 | +2.3 | 0.74 | 3.11 |
+| Score (last tenth) | 32,768 | +3.0, +0.3, +1.7 | +1.7 | 0.71 | **2.37** |
+
+(The 16,384 rows use seeds 1 to 3 of section 4.5, so their means differ from 4.7's five-seed `base` figures.)
+
+**Reading by the rule of section 4.8, measure by measure:**
+- **Length: improved** (1.83 to 2.45 SDs). The rule favours measuring the A/A floor at 32,768 decisions (`dtc_aa_wave.sbatch MODE=floor32k`: `base` seeds 4 and 5 plus twins 1001 to 1005, 7 runs).
+- **Score: not improved** (3.11 to 2.37 SDs).
+- **Caveats, recorded beside the rule's outcome and not replacing it:**
+  - The length gap itself did not grow (+19.4 to +19.7 decisions); the improvement comes from a smaller spread between seeds.
+  - With three pairs, one seed carries much of it (+36.5 of the three gaps at 32,768).
+  - Doubling the budget doubles the cost of every later screen on this map.
+- **Decision, the owner's:**
+  - **(a)** keep 16,384 decisions and treat `defend_the_center` as unable to separate reward terms at affordable cost;
+  - **(b)** run `floor32k` (7 runs, about 8 h on `main`) and screen at 32,768 if its length floor is below the gaps seen here;
+  - **(c)** move reward work to another rung.
+- Until the owner decides, D-2 stands: no reward screen on this map.
+
+### 4.10 Owner's decision on D-1 (2026-12-05: "go with (a)")
+
+**(a): stay at 16,384 decisions and stop using `defend_the_center` for reward screens.** At an affordable budget its A/A floor (section 4.6) is wider than the reward effects being screened, and doubling the budget (section 4.9) did not grow the length gap and shrank the score gap. `floor32k` is not run for this purpose. D-2 becomes permanent for this map at this budget: no reward screen on `defend_the_center`. The section 4.5 reads stand as recorded. Where reward work goes next is a separate decision.
+
+### 4.11 Where reward work goes next: a rung survey (proposed 2026-12-05; owner: "(c)")
+
+**What a reward rung needs** (each from a measured failure above):
+- **R1, the paid control learns it** within 16,384 decisions in at least 2 of 3 seeds (`health_gathering` and `my_way_home` failed: ASS-037 3.4, section 4.2).
+- **R2, success does not end the episode** (`basic`: any reward that ends episodes learns it, section 4.2 finding 2).
+- **R3, a real death signal**, so emotion pay can be read (section 4.3).
+- **R4, the paid-minus-default gap is large against the spread between seeds** (`defend_the_center` failed, sections 4.6 and 4.9).
+- **R5, the default reward does not already reach the paid level** (`basic` failed).
+
+**Candidates.** Two installed ViZDoom scenarios have never been run here: `take_cover` (dodge fireballs; the score is time alive) and `defend_the_line` (kill an advancing line of monsters; kills do not end the episode). Both meet R2 and R3 by construction. R1, R4 and R5 are unknown. (`predict_position` and `rocket_basic` end the episode on success; `deadly_corridor` and `health_gathering_supreme` are harder than maps already out of reach.)
+
+**Proposed survey (owner's call):** add both scenarios to `vizdoom_scenario_env.SCENARIOS` (the only code change), on a fresh immutable tree with its own positive control (R-1) and a dry run recording peak RSS. Then `paid` (score only) and `base` (default intrinsic, score never paid), `hybrid`, seeds 1 to 3, 16,384 decisions, on `main`: 12 runs, about 35 min each, 3 at a time, about 2.5 h. It runs after M-1a, which holds two slots on `main` now.
+
+**Reading, registered before any run, per map, on the last-tenth score:**
+- **The map passes** if `paid` is above `base` in 3 of 3 seeds (R1, R5), the paid arm's last tenth is above its first tenth in at least 2 of 3 (R1), and the mean gap is at least 3 pooled within-arm SDs (R4, the yardstick of section 4.9; `defend_the_center` read 3.11 on score but failed on its A/A floor, so passing here only earns an A/A floor wave).
+- **If both pass:** the larger gap in SDs is measured first, with an A/A floor (5 `base` twins) before any reward screen.
+- **If neither passes:** build a small pixel rung instead (like the cue maze: repeated pickups that do not end the episode, a hazard that kills, fixed episode length), designed for R1 to R5. That is a separate proposal.
+
+#### 4.11.1 Built, reviewed and registered before the survey runs (owner 2026-12-05: "yes go ahead with both, M-1b first")
+
+- **Tree** `rs_20261205_code` = `dl_20261129_code` (the `defend_the_center` tree) plus five files: `tools/reftest/vizdoom_scenario_env.py` (the two scenario names and the death fix below), `tools/reftest/rung_survey.sbatch` (a copy of `dtc_aa_wave.sbatch` with the scenario and controller width per index), `tools/reftest/rung_survey_check.py` (the reader of this rule), and their suites.
+- **A death-label defect, caught by cold review before staging** (ASS-013 section 46). Neither scenario sets `episode_timeout`, and the env read a timeout of 0 as "every end is a timeout". Every death would have been a truncation, so R3 would have been silently false. Fixed: a timeout counts only when one is set. Contract 11 of `tests/environments/_death_label_smoke.py` needs a death in both maps to be a termination, and fails on the old rule. `defend_the_center` and `basic` read as before.
+- **Changes from 4.11's plan, recorded before any run:**
+  - **2 at a time, not 3.** Runs of this harness peak at about 5.0 GB (`dtc` 16k and 32k), so 3 would exceed `main`'s 12,952 MB. That is about 3.5 h, not 2.5 h.
+  - **Completeness** is read from the tour's own step count (2 x 16,384), plus at least 20 episodes covering both streams. These maps have no timeout, so a long last life may span the end of the budget.
+- **The 3-of-3 condition is implied by the 3-SD bar** with 3 seeds and this pooled SD: losing any seed caps the gap at 2.31 SDs (checked over 20,000 random draws in the reader's suite). Both stay in the rule as written. Zero spread with a positive gap counts as beyond 3 SDs.
+- **Chain**, each step gated on the one before: an on-host pre-flight (both suites from the new tree on `main`), the positive control (`posctl`, R-1), 4 dry runs (seed 1, 4 segments) and their completeness read, then the 12 survey runs and the reading.
+
+#### 4.11.2 Survey result (read 2026-12-06; jobs 472-477, tree `rs_20261205_code`)
+
+**Chain:** every step completed:
+- pre-flight on `main`: death-label contracts 1-11 and the reader suite, ALL PASS;
+- `posctl` 473: PASS, -125.6 to +52.2;
+- 4 dry runs, read complete;
+- 12 survey runs: every tour passed at 2 x 16,384 decisions, peak RSS 4.83-4.93 GB, no pauses;
+- reading 477: `runs/rs_20261205_dispatch/survey.json`.
+
+**Registered reading (last-tenth score, 3 seeds):**
+
+| Map | paid | base | paid - base | paid above base | paid rises | gap / pooled SD | Verdict |
+|---|---|---|---|---|---|---|---|
+| `take_cover` | 319.7, 485.1, 471.4 | 385.9, 457.1, 336.0 | -66.2, +28.0, +135.4 | 2 of 3 | 3 of 3 | 32.4 / 77.9 = 0.42 | fails |
+| `defend_the_line` | 15.38, 15.19, 12.90 | 8.88, 10.48, 10.91 | +6.51, +4.71, +1.99 | 3 of 3 | 3 of 3 | 4.40 / 1.235 = 3.57 | **passes** |
+
+By the rule, the next step is an **A/A floor wave on `defend_the_line`** (owner's call). `take_cover` is dropped; there `base` learns as well as `paid` (R5 fails).
+
+**Independent audit (results-auditor, 2026-12-06).** It recomputed every number from `returns.jsonl` and every one matches. It added these qualifications:
+- **Random-play episodes in every log.** Each `returns.jsonl` begins with the harness's held-out random-play episodes, written through the same game file: 3 in `defend_the_line`, 5 in `take_cover`, identical across runs. The reader counted them in the first tenth.
+  - The last tenth, the gap and both verdicts are unchanged.
+  - With trained episodes only, `take_cover`'s "paid rises" is 2 of 3, not 3 of 3; `defend_the_line` stays 3 of 3, at 3.53 SDs.
+  - The `defend_the_center` harness writes the same log, so its first-tenth figures probably carry these episodes too. Not checked.
+  - The reader's defect is recorded in ASS-013 section 47.
+- **The pass is fragile.** With 3 seeds the pooled SD has 4 degrees of freedom, so the gap is anywhere from 1.2 to 6.0 SDs (95 %). Any one of these drops it below 3:
+  - paid seed 3 lower by 0.52, which is 0.37 of that run's own standard error;
+  - leaving out seed 1 (2.88) or seed 2 (2.65).
+  
+  On `defend_the_center` the same yardstick read 3.11 and then lost to its A/A floor (sections 4.6, 4.9).
+- **The score mostly follows survival.** The score is kills minus 1. Score and length correlate at r = 0.87-0.92 within runs. `paid` lives 27 % longer, but kills only 12 % faster per decision. Length gives the same 3.52 SDs, so it is not independent support.
+- **`base` learns too**, 3 of 3 seeds; it ends lower.
+- **Death signal not measured here.** The runs carry no death-label counter (`effect_counters` empty). R3 holds by construction and by contract 11, not by measurement inside these runs. It must be counted in the loop before any emotion arm runs here. The A/A floor wave does not depend on it.
+
+**What this licenses:** `defend_the_line` passes the survey screen and earns an A/A floor wave. It does not license a claim that `paid` separates from `base` (no floor exists for this map, 3 seeds, about 35-minute runs).
+
+**Proposed wave (owner's call):** 5 `base` twins at 16,384 decisions, seeds 1001-1005, plus `base` seeds 4 and 5 so every twin pairs. The floor is t-adjusted (`kofn_verdict`, `floor_rule="t"`) on last-tenth score and length. If the floor is below the gap (about +4.4 score, +33 length), the map can carry a reward screen; if above, it goes the way of `defend_the_center`. Two small changes would go in first:
+- the reader skips the held-out episodes;
+- a counter of deaths read as terminations, for R3.
+
+### 4.12 The A/A floor on `defend_the_line` (registered 2026-12-06 before any run; owner: "go ahead with both, the floor wave first")
+
+**Question:** is the seed-to-seed noise of `base` on `defend_the_line` small enough for the survey's paid-minus-base gap to be read? The same question as 4.6, on the map that passed 4.11.2.
+
+**Tree** `aa_20261206_code` = `rs_20261205_code` plus:
+- **The death counter (R3 measured).** `tools/reftest/ref_gym_adapter.py` writes each episode's end event (`died` | `exit` | `life_end`, the event the loop is handed) into its `returns.jsonl` line. Telemetry only.
+- **The reader.** `tools/reftest/rung_survey_check.py` drops the held-out episodes (ASS-013 section 47) and gains `neutral`, `floordry` and `floor` modes. Contracts G, H and I, each with a falsifier, are in `tests/audits/_rung_survey_check_smoke.py`.
+- **The wave modes** in `tools/reftest/rung_survey.sbatch`.
+
+**Chain, each step gated on the one before:**
+1. Pre-flight suites on `main`.
+2. **Neutrality.** Two CPU runs on `skybot` (base, seed 1, 2 segments), one from the old tree and one from the new. Their episodes and PPO updates must be identical, and only the new log may carry `end`. This shows the change is telemetry, so the new runs may pair with the survey's base seeds 1-3.
+3. The positive control on the new tree (R-1).
+4. One dry run (base, seed 4, 4 segments). It must hand the loop deaths, and only deaths.
+5. **The wave:** 7 runs at 16,384 decisions, 2 at a time on `main`: base seeds 4 and 5 (prefix `rs`) and the twins at seeds 1001-1005 (prefix `rsaa`). About 2.2 h.
+6. The reading.
+
+**Registered reading** (`rung_survey_check.py RUNS_ROOT floor`):
+- **Instrument check:** base seeds 1-3 reproduce the survey's last-tenth values to 0.0005.
+- **Death counter:** every new run's ends are all `died`. These maps have no timeout, and a life cut by the budget is not logged.
+- **Pairs:** twin(s + 1000) minus base(s), s = 1..5, last-tenth score and length.
+- **Floor:** the A/A SD, and the t-adjusted floor (`kofn_verdict`, `floor_rule="t"`, df 4, family 10), exactly as 4.6.
+- **P-AA1:** the A/A must not claim.
+- **The map CAN carry a reward screen** if the score floor is below the survey's mean paid-minus-base gap on score. On trained episodes that gap is +4.46 (paid 15.50/15.25/12.90, base 8.88/10.48/10.91). Otherwise it cannot, and reward screening goes to a designed pixel rung (4.11). Length is descriptive.
+- **Descriptive:** how many of the 3 survey gaps lie beyond the floor.
+
+Either way, any reward screen there is a new proposal, the owner's call, at 5 seeds under the claim rule.
+
+**Correction to 4.11.2.** It says the last tenth is unchanged by dropping the held-out episodes. That is true for `base` but not for `paid`: dropping 3 rows changes n = episodes // 10 in two paid runs, so paid's last tenth becomes 15.50/15.25/12.90 and the gap +4.46 (3.53 SDs). No verdict changes.
+
+**Cold review before staging (2026-12-06).** It found no defect that would let either wave pass silently. Fixed before staging:
+- **M-1d's effect rule** now counts a KL stop only on 512-row, minibatched, whole-rollout updates. Another row count changes the epoch length, so the old cadence could trip off a multiple of 16; falsifier: a stop at 17 on 520 rows.
+- **The neutrality check** now:
+  - ignores only the producers' wall-clock fields (`train_s`, `t`; checked against a retained probe row);
+  - treats NaN as equal;
+  - names the fields that differ;
+  - requires trained episodes on both streams, so the held-out rows alone cannot pass it;
+  - requires every `Using device:` line in both logs to read `cpu` (the tour's own `device` field reads `cpu` even on CUDA in these trees).
+- **Contract H's** "only deaths" falsifier is isolated (one `exit`, one `life_end`, a missing field, each failing on its own).
+- **Contract I** gained falsifiers for the update comparison, an `end` in the old log, a CUDA line and held-out-only logs.
+- **The wave script** unsets an inherited `PORT_DEVICE` in GPU modes and logs the torch and ViZDoom versions.
+- **Instrument check:** the reader reproduces the instrument values (base seeds 1-3) exactly on the retained runs.
+
+#### 4.12.1 Result (read 2026-12-06; jobs 492-499, `runs/aa_20261206_dispatch/floor.json`)
+
+**Gates.** Pre-flight on `main` ALL PASS. Neutrality (493-494): the old and new trees gave identical episodes and PPO
+updates on the CPU; only the new log carries `end`, and every end is `died`. Positive control 495 PASS (-125.57 to
++52.17, as on the survey tree). Dry run 497: 16 episodes, all `died`, 3 held-out episodes dropped, peak 3.46 GB.
+
+**Registered reading:**
+- **Instrument check** passed: base seeds 1-3 reproduce the survey's values.
+- **Death counter** passed: all 7 new runs ended every episode in `died` (221-255 episodes each). R3 is now measured:
+  on this map the loop is handed deaths, and only deaths.
+- **Pairs (twin minus base, seeds 1-5), last-tenth score:** -1.20, -4.57, +1.54, -1.30, +1.22 (mean -0.86).
+  A/A SD 2.46; t-adjusted floor **3.29**. Length: -6.1, -37.2, +16.1, -4.3, +7.3; SD 20.2; floor 27.1.
+- **P-AA1 met:** the A/A does not claim (0 of 5 pairs beyond the floor on either measure).
+- **The map CAN carry a reward screen:** the score floor (3.29) is below the survey's mean paid-minus-base gap (+4.46).
+  The length floor (27.1) is also below its gap (+33.5); descriptive only.
+- **Descriptive:** 2 of the 3 survey gaps lie beyond the floor (+6.63 and +4.77; seed 3's +1.99 does not), on both measures.
+
+**What this does and does not say.**
+- The margin is modest: the mean gap is 1.36 times the floor, and one of the three survey seeds would not clear it.
+  A 5-seed screen under the claim rule needs 4 of 5 paid-minus-base pairs beyond 3.29; the survey had 2 of 3, so a pass
+  is plausible, not assured.
+- `base` alone spreads widely: last tenths 8.26-10.91 over seeds 1-5, and the twins 5.91-12.46. Unlike
+  `defend_the_center` (4.6: floor 1.67 against a gap of +1.6), the effect here is larger than that spread.
+- Any reward screen on `defend_the_line` is a new proposal, the owner's call (5 seeds, the claim rule, this floor).
+
+### 4.13 The 5-seed screen on `defend_the_line`: `paid` against `base` under the claim rule (registered 2026-12-06 before any run; owner: "go ahead with the 5-seed reward screen on defend_the_line")
+
+**Question:** does `defend_the_line` separate a reward that pays the score (`paid`) from the default intrinsic reward
+(`base`) under the claim rule? This is the map's own positive control: until it does, no other reward term can be
+screened there.
+
+**Runs.** The testing economy's step 2 (seeds 4 and 5 for an arm that leaned favourably).
+- Already run: `paid` seeds 1-3 (survey, `rs_20261205_code`), `base` seeds 1-5 and the twins 1001-1005 (`aa_20261206_code`).
+- New: `paid` seeds 4 and 5, 16,384 decisions, `aa_20261206_code` unchanged (its positive control passed as job 495), 2
+  at once on `main`; wave `rung_survey.sbatch` `MODE=screen`, run from a reader directory beside the tree.
+- The two trees differ only in telemetry (neutrality 493-494, read on `base`; `paid` differs only in two overlay weights).
+- No dry run: no new switch, and the reader fails the reading if a run is incomplete or hands the loop anything but deaths.
+
+**Registered reading** (`rung_survey_check.py RUNS_ROOT screen`; contracts J and J-falsifiers):
+- **Instrument:** `base` and `paid` seeds 1-3 reproduce the survey's last tenths (to 0.0005), and the score floor
+  recomputed from the retained runs equals 4.12.1's **3.292** (to 0.001).
+- **Death counter:** both new runs end every episode in `died`.
+- **CLAIM** (last-tenth score): `kofn_verdict(paid(s) - base(s), A/A SD, alpha 0.05, family 10, floor_rule "t", df 4)`:
+  at least 4 of 5 pairs beyond 3.29 and a positive mean. Length under the same rule is descriptive.
+- Seeds 1-3 give +6.63, +4.77, +1.99: **the claim needs both new seeds beyond the floor** (paid above about 12.4 and 11.6).
+- **If it claims:** reward terms can be screened on this map against `base` (owner's call). **If not:** the map cannot
+  separate even the paid score from `base` at claim strength, and reward screening goes to a designed pixel rung (4.11).
+
+#### 4.13.1 Result (read 2026-12-06; jobs 513-515, `runs/screen_20261206_dispatch/screen.json`)
+
+**Registered reading: NO CLAIM.**
+- Instrument and death counter passed: `base` and `paid` seeds 1-3 reproduce the survey, the recomputed floor is 3.292,
+  and both new runs ended every episode in `died` (215, 218).
+- New `paid` last tenths: seed 4 13.00, seed 5 8.95 (`base` 9.13, 8.26).
+- **Paid minus base, last-tenth score, seeds 1-5:** +6.63, +4.77, +1.99, +3.87, +0.69. Mean +3.59; **3 of 5 beyond
+  the floor 3.29** (4 needed).
+- Length (descriptive): +46.6, +40.9, +12.9, +18.8, -4.1; 2 of 5 beyond 27.1.
+
+**What it says.**
+- `paid` is above `base` in 5 of 5 seeds and the mean gap is positive. But two seeds' gaps are inside the noise that
+  identical arms show, so under the claim rule `defend_the_line` does not separate paying the score from the default
+  reward at 16,384 decisions. Per the registered branch, reward screening goes to a designed pixel rung (4.11), the
+  owner's call.
+- The survey's 3-seed pass (4.11.2) overstated the effect, as its audit warned (1.2-6.0 SD at 3 seeds). The two new
+  seeds were the test, and one of them (+0.69) is about one quarter of the survey's mean gap.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
 - [ASS-035](ass-035-lifelong-fixes-protocol.md): Protocol and predictions for the lifelong-learning fixes
 - [ASS-036](ass-036-fast-learner-protocol.md): Protocol and predictions for the fast learner
 - [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-043](ass-043-forced-walk-memory-screen.md): Can the policy use a cue after five forced moves?
 <!-- backlinks:end -->

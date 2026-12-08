@@ -627,4 +627,5 @@ Section 3.8 is this author's reading; Burda et al. was recalled, not re-read for
 - [RES-005](res-005-skill-discovery.md): Skill discovery from the agent's own experience — plan (2026-10-18)
 - [RES-016](res-016-forgetting-and-lifelong-memory.md): Forgetting, the FrozenLake leg, G-1 and the lifelong memory: investigation
 - [RES-018](res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
+- [RES-019](res-019-ppo-code-audit-2026-12.md): SkyBot's PPO: code audit, defects and the tests that would confirm the fixes
 <!-- backlinks:end -->

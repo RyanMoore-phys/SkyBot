@@ -202,9 +202,12 @@ def main():
 
         def observe_step(self, state, action, emb):
             self.acts.append(int(action.argmax(-1)[0]))
-            return super().observe_step(state, action, emb)
+            updated, info = super().observe_step(state, action, emb)
+            updated["zp"] = state["zp"] + 1
+            return updated, info
 
         def imagine_step(self, state, action):
+            assert torch.equal(state["zp"], torch.ones_like(state["z"]))
             return {"h": state["h"] + 10.0 * (1 + action.argmax(-1, keepdim=True)),
                     "z": state["z"]}
 
@@ -226,12 +229,13 @@ def main():
             envs={0: HeldEnv()}, policy=pol, world_model=wm,
             wm_lock=threading.RLock(), wm_proprio_fn=lambda infos, n: None,
             device="cpu", action_dim=3,
-            beliefs={0: {"h": torch.zeros(1, 2), "z": torch.zeros(1, 2)}},
+            beliefs={0: {"h": torch.zeros(1, 2), "z": torch.zeros(1, 2), "zp": torch.zeros(1, 2)}},
             obs={0: np.zeros(4, np.float32)}, infos={0: {}},
             aug_proprio={0: None}, masks={0: None},
             use_feats=True, realtime_credit=on)
         sb._believe(0, 2, np.zeros(4, np.float32), {"executed_action": 1})
         sb._decide(0)
+        check(torch.equal(sb.stop()[0]["zp"], torch.ones(1, 2)), "handoff carries the updated posterior")
         h0 = float(feats[-1][0, 0])
         if on:
             check(wm.rssm.acts == [1] and h0 == 1.0 + 30.0,

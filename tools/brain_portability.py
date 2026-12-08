@@ -30,6 +30,7 @@ import sys
 import time
 
 import numpy as np
+import torch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -46,7 +47,10 @@ IMAGE = int(os.environ.get("PORT_IMAGE", 64))
 SEG = int(os.environ.get("PORT_SEG", 256))          # decisions per segment
 SEGS = int(os.environ.get("PORT_SEGS", 6))          # segments per leg
 STREAMS = int(os.environ.get("PORT_STREAMS", 2))
-DEVICE = os.environ.get("PORT_DEVICE", "cpu")
+# Keep the historical automatic placement unless the caller requests a device.
+DEVICE = os.environ.get("PORT_DEVICE", "auto")
+if DEVICE == "auto":
+    DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 PORTABLE = os.environ.get("PORT_PORTABLE", "0") == "1"
 TRAIN_ITERS = int(os.environ.get("PORT_TRAIN_ITERS", 0))
 # Revision 7d (2026-11-05, ASS-029 Result 5): the `_v2` waves trained NOTHING. A 256-iteration leg queued one background block

@@ -1,6 +1,6 @@
 # Does the cue reach h if the GRU is given the posterior's probabilities? The feed_probs screen
 
-> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-042](../README.md#assurance) · Assurance / protocol · **State:** Protocol and result, 2026-12-02; P-F3 not met in either arm (1 of 3 seeds each learns the hidden maze, the first that ever did); `replace` puts the cue in h in every brain; section 7, the own-path probe of all 12 kept brains (read 2026-12-03): P-T1 holds, `add` seed 3 writes the cue into its own actions and h integrates them; P-T0 fails for `replace` seed 2, so P-T2 is not read · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority.** The owner, 2026-12-01: "go ahead with the posterior-probabilities screen". This answers the recommendation in [ASS-041](ass-041-latent-memory-cue-tmaze.md) section 8.2.
 
@@ -138,3 +138,164 @@ Scored with `fp_check.py score runs`. Last-tenth score; positive differences mea
 - **`add`:** P-F1 not met. The side input is not reliably amplified.
 - Under the testing-economy rule, neither arm leans favourably (2 of 3 needed), so there are no seeds 4 and 5. Futility stop as a screen.
 - The two learning seeds are the most informative runs this program has, and they point at a measurement gap: h should be probed along the agent's OWN trajectories, not a fixed walk.
+
+## 7. Own-path probe: where do the learning brains keep the cue? (owner 2026-12-03: "keep working on adjustments right now and do a and b")
+
+**Question.** Section 6.1 left a puzzle: `add` seed 3 scores +0.707 although its h holds no cue on the fixed 5-up walk. Does a brain that learns the hidden maze write the cue into its own path (a cue-dependent action that h then integrates), or keep it in h some other way that the fixed walk cannot see?
+
+**What was built** (evaluation only; nothing trains, and nothing in `developmental_ai/` imports it):
+- **`tools/reftest/cue_otprobe.py`.** It resumes a kept brain exactly as `cue_hprobe.py` does (same harness, the run's own overlay, the replay dropped), then lets it PLAY 400 hidden-maze episodes. Each decision is made as the live stepping body makes it:
+  - `ai._acting_latent(state)`;
+  - then `option_executor.act(...)` when the brain has an option executor. On this harness the policy head has 72 outputs against 48 primitive actions, so calling `select_action` alone would act outside the game (found in the local pre-flight: action 69 against a width of 48);
+  - otherwise `policy.select_action`.
+- **At the first arrival at the junction** (5, 1), before the choice there, it keeps h, z and `zp` (when `feed_probs` is on) and the actions taken so far.
+- **Readings** (the cue truth is the maze's own `cue`; the outcome is the maze's own `outcome`, because the adapter reports a timeout as terminated):
+  - the brain's play: score, share of episodes reaching an end, share of ends that are right;
+  - `act_acc`: a linear probe of the cue from the action history before the junction (counts per action, prefix length, first action), against its label-shuffle floor;
+  - `h_acc`, `z_acc`, `zp_acc`: the same probe on the latent at the first arrival, each against its floor;
+  - `first_action`: P(first action | cue);
+  - `matched`: the h probe restricted to the most common action prefix, when both cues have at least 20 episodes on it. There the actions are identical, so only memory proper can carry the cue.
+- **Instrument checks:** the world model AND the policy were restored, and at least 100 episodes reached the junction.
+- **Contract H** in `tests/environments/_cue_tmaze_smoke.py` tests the analysis on planted play. The cue in the first move reads 1.00 from the actions while h reads chance; the falsifier (moves that ignore the cue) reads the actions at chance.
+- **Tree `ot_20261203_code`** = `fp_20261201_code` + the tool + the suite. No learning code differs, so the parent's positive control (job 402) stands; this is not a training wave.
+- **Wave:** `rw/cue_wave.sbatch` `MODE=otprobe` (the old copy is kept as `rw/cue_wave.sbatch.20261203`).
+
+**Brains (12, all kept):**
+- the control `hid_lat`, seeds 1-3, and its A/A twin `hid_lat_aa`, seeds 1001-1003;
+- `hid_lat_fpadd`, seeds 1-3;
+- `hid_lat_fpreplace`, seeds 1-3.
+
+**Order:**
+1. A dry probe on a COPY of `add` seed 3's run (`runs/cuekotdry_hid_lat_fpadd_s3`, 150 episodes). It must pass both instrument checks and P-T0.
+2. Then all 12, on `main`.
+
+**Predictions (written 2026-12-03, before any probe ran):**
+- **P-T0, instrument:** the probe plays each brain as it was trained. For the two learning brains, its play score is within 0.2 of the run's last tenth: `add` s3 +0.707, `replace` s2 +0.782. If not, nothing else is read.
+- **P-T1, the hypothesis for `add` seed 3:** the cue is in its actions before the junction (`act_acc` > `act_floor` + 0.10) AND in its h at the first arrival on its own path (`h_acc` > `h_floor` + 0.10).
+  - Falsifier: `act_acc` within 0.10 of its floor. The cue is then not written through behaviour, and the memory is elsewhere.
+- **P-T2, `replace` seed 2:** h holds the cue at the first arrival (`h_acc` > `h_floor` + 0.10; expected near 1.00, by construction, section 6.1). Its actions do NOT carry it (`act_acc` within 0.10 of its floor): it learns through memory, not through behaviour.
+- **P-T3, descriptive:** the 10 brains that did not learn play near their last tenth (within 0.2), and their ends are right about half the time.
+
+**How the reading is used:**
+- **If P-T1 holds,** the first hidden-maze learner solved it by writing the cue into its own path. That is memory through behaviour, which a fixed-walk probe cannot see, so the fixed walk under-reads what a brain carries.
+- **If P-T1 fails and P-T2 holds,** the two learners used different routes, and the next question is the policy's use of an h that already holds the cue (section 6.1, `replace`).
+
+### 7.1 Pre-flight record
+
+- **Local (Mac, CPU, untrained brains through the same harness).**
+  - First run: `select_action` returned action 69 against an action width of 48, because the policy head includes option columns. The probe now decides through the option executor, as the loop does.
+  - Second run: a timeout was counted as a wrong end, because the adapter reports it as terminated. The outcome is now read from the maze's own record.
+  - After both fixes: an untrained brain reaches an end in 20 % of episodes, as contract E expects of a random player.
+- **Pre-flight on `main`** (`scripts/preflight_main.sh`, tree `/workspace/experiments/ot_preflight_tree_v1`): `_cue_tmaze_smoke` (A to H), `_feed_probs_smoke` and `_dtc_aa_check_smoke`, 3 of 3 pass.
+- **Dry probe 1 (job 421, the copy of `add` seed 3, 150 episodes): FAILED. Recorded before the fix.**
+  - **Instrument check:** it read `restored` for `"policy"`, but the resume record names it `"policy_full"`. That was a defect of the check; the policy was restored.
+  - **P-T0 fails, and the cause is the probe, not the brain.**
+    - The play score was +0.087 against the run's last tenth of +0.707, and the first actions spread over slots 0 to 46 of 48.
+    - The live loop installs each game's controller mask into the option executor when it builds its streams (`_install_stream_masks`), so training decisions stay on the game's 6 mapped slots. The probe never builds streams, so it acted unmasked: most moves became no-ops at the adapter, and the play was not the brain's.
+    - Its other readings are not read.
+  - **Fix:**
+    - the probe installs the env's own `action_mask` into the executor before playing, and refuses to run without one;
+    - the instrument check accepts `policy_full`;
+    - each result records `mask_slots`.
+  - Staged as tree `ot_20261203_code_v2` (only `cue_otprobe.py` differs from `ot_20261203_code`). Dry probe 2 repeats on the same copy before any full probe.
+- **Dry probe 2 (job 425, the same copy, 150 episodes, tree `_v2`): instrument checks PASS (`mask_slots` 6, the policy restored), but P-T0 FAILS. Recorded before the fix.**
+  - The play score was -0.007 against the run's last tenth of +0.707: ends were reached in 94 % of episodes but were right in only 49.6 %.
+  - **Cause:** the probe still did not act as the loop acts. The policy reads a 473-wide body sense, which the loop assembles every step:
+    - the env's own vector, which is neutral zeros on gym games;
+    - plus loop-side senses (optic flow and others) from per-step loop state (`_augment_proprio`, `_flow_now`).
+    - The world model also reads a one-step memory of the body sense (`_wm_proprio_prev`).
+    - The probe passed no body sense and kept none of that state. Re-implementing the stepping body piece by piece is the wrong design: each missing piece found so far (option columns, the controller mask, the body sense) changed the play.
+  - **Not read:** its other readings, including the cue-dependent first move it showed. On blue the first move was up in 97.5 % of episodes, on red a no-op in 37 %, and `act_acc` was 0.72 against a floor of 0.567. These are not readings of the brain as trained.
+  - **Design change (before any full probe):** version 3 lets the brain play inside the REAL loop.
+    - It calls `ai.run(...)`, the same call `brain_portability.leg` makes, and only reads through two hooks: one on the loop's `_acting_latent` records each stream's h, z and `zp` and the maze position at every decision; one on the maze's own `step` records the native action and the outcome.
+    - Every piece of loop state is then the real one, by construction.
+    - The cost: the brain keeps learning while it plays (PPO between segments, the world model every 32 decisions, as in training), exactly as it did in the last tenth it is compared with. Section 7's "nothing trains" no longer holds for this probe. The kept brain itself is untouched; the probe plays a scratch copy.
+    - The wave passes the training run's own settings (`PORT_TRAIN_ITERS=16`, `PORT_WM_EVERY=32`, `PORT_ASYNC_WM=0`).
+    - Episode actions are recorded as the maze's native actions (0 to 4), so `act_acc` reads the moves the maze received.
+  - **Version 3, local (Mac, CPU, untrained brains, 512 decisions):** runs in the loop.
+    - The loop installed the 6-slot mask on both streams itself, and episodes from both streams were recorded (8 and 10).
+    - `zp` is kept under `replace`.
+    - A random player reaches the junction a few times in 512 decisions, so the full probe plays 6,144 decisions (12 segments of 256 on 2 streams). Trained brains take 10 to 30 steps per episode, so that is several hundred episodes.
+  - **Tree `ot_20261203_code_v3`** = `_v2` + version 3 of the tool. `rw/cue_wave.sbatch` passes `DECS` and the training settings; the previous copy is kept as `rw/cue_wave.sbatch.20261203b`.
+  - **Dry probe 3** plays the same copy for 2,048 decisions, before any full probe. P-T0 is read against the run's last tenth as before.
+- **Dry probe 3 (job 428, version 3, tree `_v3`, 2,048 decisions): P-T0 PASSES.**
+  - The play score was +0.739 against the run's last tenth of +0.707. 87 % of ends were right, and the mask was installed on both streams. Peak 3.41 GB.
+  - Its `instrument_ok` reads false only because 88 episodes reached the junction against the full probe's minimum of 100. That is the dry run's size, as designed.
+  - Its other readings are a dry run's and not the result.
+  - The full probe of all 12 brains followed (jobs 429, 430, 433, 434; 6,144 decisions each; 3 at a time on `main`).
+
+### 7.2 Result (read 2026-12-03; jobs 429, 430, 433, 434; scored by `cue_otprobe.py --score`)
+
+**Validity.**
+- All 12 probes ran. Six exited `rc=1` because their instrument check failed on junction arrivals (5 to 82 against the minimum of 100): `hid_lat` s2, s3, `hid_lat_aa` s1003, `add` s1, s2 and `replace` s1. These brains reach an end in 0 to 52 % of episodes. Their probe readings are not read; their play scores are (P-T3).
+- Both learners passed their instrument checks.
+- In the table, "act" and "h" are the cue probes from the action history and from h at the first arrival, each with its floor.
+
+| Brain | Training last tenth | Probe play | Ends right | Junction arrivals | act (floor) | h (floor) | z (floor) | zp (floor) |
+|---|---|---|---|---|---|---|---|---|
+| `add` s3 | +0.707 | +0.675 | 86 % | 230 | **0.939** (0.535) | **0.939** (0.552) | 0.535 (0.535) | 0.557 (0.579) |
+| `replace` s2 | +0.782 | +0.552 | 78 % | 212 | 0.892 (0.544) | 0.830 (0.544) | 0.462 (0.524) | 0.524 (0.553) |
+| `hid_lat` s1 (control) | +0.16 | +0.158 | 60 % | 163 | 0.656 (0.579) | 0.779 (0.546) | 0.540 (0.540) | - |
+| `hid_lat_aa` s1001 | +0.078 | -0.072 | 45 % | 122 | 0.549 (0.598) | 0.590 (0.560) | 0.549 (0.549) | - |
+| `hid_lat_aa` s1002 | +0.016 | +0.100 | 56 % | 146 | 0.445 (0.576) | 0.514 (0.599) | 0.527 (0.527) | - |
+| `replace` s3 | -0.068 | -0.008 | 49 % | 107 | 0.495 (0.600) | 0.570 (0.562) | 0.486 (0.536) | 0.589 (0.554) |
+
+**Predictions:**
+- **P-T0 holds for `add` seed 3** (+0.675 against +0.707).
+- **P-T0 fails for `replace` seed 2** (+0.552 against +0.782, a difference of 0.23 against the limit of 0.2), so **P-T2 is not read**, as the rule says.
+  - The brain keeps learning while it plays (section 7.1), which may account for part of the gap; that is not tested.
+  - Its readings are recorded as description only: actions 0.892 and h 0.830, both far above their floors, on the same pattern as `add` seed 3.
+- **P-T1 holds.** `add` seed 3 writes the cue into its own path, and its h carries it to the junction:
+  - **First moves:** on blue, up in 86 % of episodes. On red, a no-op (49 %) or a step down into the wall (50 %). Each is a move that costs a step and changes nothing on screen.
+  - **Path length:** red episodes reach the junction later (18.1 against 11.2 steps).
+  - **Probes:** the action history reads the cue at 0.939, and so does h at the first arrival. z and `zp` there read chance: the frame and the posterior hold no cue, and h holds it through the action history it integrated.
+  - **No matched test:** no action prefix is shared by both cues often enough (the most common, five ups, occurs on blue only: 28 against 0). The two cues take different paths by construction, so h's reading cannot be split from the actions'.
+- **P-T3 holds:** all 10 other brains play within 0.2 of their last tenth.
+
+**Reading.**
+- **How the first hidden-maze learner works.** It does not hold a one-frame cue in its latent. It reads the cue on the first frame (its own CNN sees it), turns it into an action that leaves the screen unchanged (a wait or a wall bump), and its h integrates that action. That is memory through behaviour: a self-made marker, like a person putting a finger on the page.
+- **This answers section 6.1's puzzle.** The fixed-walk probe (five ups on both cues) removed exactly the marker this brain relies on, so it read chance.
+- **The `replace` learner describes the same strategy,** although its h already held the cue on the fixed walk. It is not read, because P-T0 failed for it.
+- **One control brain does it weakly.** The control `hid_lat` seed 1 (+0.16) shows a weak form of the same pattern: h 0.779 against a floor of 0.546, actions 0.656 against 0.579.
+- **What this means for the program:**
+  - The world model's latent is not yet a memory of what was SEEN. The learners found a workaround that the latent can carry: what was DONE.
+  - A future memory test must stop actions from carrying the cue, for example with a delay in which every action is forced, or a cue shown away from the agent's control. Otherwise it measures this workaround. That design is the owner's call.
+  - Section 6.1's futility stop stands: the screen's rule is unchanged by this probe.
+
+### 7.3 What this means in plain terms, and the next actions (owner 2026-12-04: "can you please record these results in the docs as well as the actions to take next")
+
+**In plain terms.**
+- **The task:** the maze shows a red or blue strip on the first frame only. The agent then walks up a corridor of identical frames to a junction, where red means left and blue means right.
+- **What was hoped:** the world model's running memory (h) would store the colour.
+- **What the learners did instead:** they make a marker with their own body. On red they waste the first move (a wait or a bump into the wall), on blue they go up at once, and h remembers the move, not the colour. It is like holding up two fingers to remember the digit 2.
+- **Why the earlier probe missed it:** the fixed-walk probe forced the same moves on both colours, which deleted the marker, so it read nothing.
+- **Is anything broken? No.**
+  - **The learner learns.** The trick is genuine, learned behaviour; nothing scripted it.
+  - **The world model still does not keep a briefly seen cue on its own.** That is the same finding as ASS-041 8.2, not a new failure. The agent works around it.
+  - **The two failed dry probes (section 7.1) were defects of the probe tool,** caught by P-T0 before anything was read. They are not defects of SkyBot.
+
+**Next actions, in order (proposed; each is the owner's call):**
+1. **M-1, a memory test the workaround cannot pass.**
+   - Add a variant of the cue T-maze, behind its own variant name (the `hidden` and `visible` variants are untouched): during the delay the maze IGNORES the agent's moves and walks it up the corridor itself, and the agent chooses only at the junction. Then no action before the junction can depend on the cue, so only a remembered cue can score.
+   - Contracts: a remembering oracle scores +1; a current-frame agent scores about 0; the junction frames are identical for both colours; the agent's moves during the delay change nothing.
+   - Pre-register, dry run, then a 3-seed screen: `hid_lat` (`feed_probs` off) against `hid_lat_fpreplace`, with the A/A twin.
+   - `replace` already puts the cue in h on a fixed walk (section 6.1), so this is the decisive question: can the policy USE an h that holds the cue when the body cannot carry it?
+2. **M-2, only if M-1's `replace` arm fails although h holds the cue:** the next work is policy-side (how the policy reads h), not the world model.
+3. **M-3, only if M-1's `replace` arm learns:** the world model's objective (ASS-041 8.2: small, unpredictable cues) is the route to a memory of what was SEEN, and `feed_probs: replace` is its first candidate for the claim rule (five seeds).
+- **Not proposed:** more work on `replace` seed 2's probe (it failed P-T0 by 0.03 beyond the limit), or on the `add` arm (it does not hold the cue in h).
+
+### 7.4 Verification and standby repair, 2026-12-04
+
+Slurm array 441 re-scored the retained runs. For `add` seed 3, play was +0.675 against +0.707 in training, and both the action and h probes read the colour at 0.939. For `replace` seed 2 the play check failed again, leaving P-T2 unread. All ten other brains played within 0.2 of their training last tenth. Job 450 repeated the own-path score after adding regression cases for missing probes and the two-sided P-T2 tolerance. Array 446 passed the full unit tier and the updated posterior and Doom scorer suites. The local portability suite passed all 14 contracts with an explicit CPU device.
+
+The real-time standby actor now receives the posterior probabilities with h and z, uses them in the held-action lookahead, and hands back the updated probabilities. The standby regression exercises this with real-time credit on and off. The section 7 runs used synchronous stepping. M-1 still needs a control that forces the action represented in the learner's history during the delay. Ignoring moves only inside the maze would still let a cue-dependent policy choice enter h.
+
+### 7.5 Review before the forced-walk screen
+
+Cold review found that the older fixed-walk probe parser lacks the alternate-output option, the own-path descriptive score accepts a failed restore, and ten episode rows alone cannot establish a complete training run. M-1 will use a matched immutable script and probe, with per-stream coverage and completed-tour checks. The existing results are from retained runs; these findings limit reuse of the older scorers on partial runs.
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ASS-043](ass-043-forced-walk-memory-screen.md): Can the policy use a cue after five forced moves?
+<!-- backlinks:end -->

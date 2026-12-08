@@ -38,7 +38,7 @@ unproven:
   defines a bonus for views unlike those recently seen. Its own grading reports
   that spinning can earn nearly as much per visit as exploring. That makes it a
   useful exploration signal with a clear path to proxy-seeking.
-- The seven records currently in [`runlogs/learning.jsonl`](../../runlogs/learning.jsonl)
+- The seven records currently in `runlogs/learning.jsonl` (a run log on the training host; `runlogs/` is not in the repository)
   are short segments, not a long-run evaluation. They show policy entropy near
   the uniform level, zero paid learning-progress reward, and no recorded task
   outcomes. This is corroborating telemetry, not a conclusion about the

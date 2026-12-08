@@ -16,6 +16,9 @@ build it". Each contract names its falsifier.
   G  the h-probe's statistics (tools/reftest/cue_hprobe.py): one unit of 64 carrying the cue under noise reads >= 0.85
      cross-validated; the falsifier (no unit carries it) reads at chance, at or under its own label-shuffle floor; the
      maze is found two wrappers deep.
+  H  the own-path probe's analysis (tools/reftest/cue_otprobe.py; ASS-042 section 7, owner 2026-12-03): planted play where
+     the cue picks the first move reads the cue from the actions (>= 0.95) and NOT from an h that carries nothing (under its
+     floor + 0.05). Falsifier: moves that ignore the cue read at chance (< 0.62, under the floor + 0.05).
 
 Run:
     PYTHONPATH=.:tools/reftest python tests/environments/_cue_tmaze_smoke.py
@@ -63,7 +66,9 @@ def plan(direction):
 
 
 def oracle(obs, mem, steps):                       # remembers the first frame's cue
-    side = "left" if cue_in(mem["first"]) == "red" else "right"
+    if cue_in(obs) is not None:
+        mem["seen"] = cue_in(obs)
+    side = "left" if mem.get("seen") == "red" else "right"
     return plan(side)(steps)
 
 
@@ -78,6 +83,31 @@ def main():
         env = CT.CueTMazeEnv(v)
         scores = [episode(env, oracle, s)[0] for s in range(200)]
         check("A", min(scores) == 1.0, f"{v}: the remembering agent scores {np.mean(scores):+.2f} (min {min(scores)})")
+
+    forced = [episode(CT.CueTMazeEnv("forced"), memoryless, s)[0] for s in range(400)]
+    visible_forced = [episode(CT.CueTMazeEnv("forced_visible"), memoryless, s)[0] for s in range(400)]
+    check("M1", abs(np.mean(forced)) < 0.15 and min(visible_forced) == 1,
+          f"forced hidden memoryless {np.mean(forced):+.3f}, visible {np.mean(visible_forced):+.3f}")
+    frames = {}
+    for seed in range(20):
+        env, ref = CT.CueTMazeEnv("forced"), CT.CueTMazeEnv("forced")
+        env.reset(seed=seed)
+        ref.reset(seed=seed)
+        for t in range(5):
+            actual = env.step((seed + t) % 5)
+            fixed = ref.step(1)
+            assert np.array_equal(actual[0], fixed[0]) and actual[1:4] == (0.0, False, False)
+        frames[env.cue] = actual[0]
+    check("M1", np.array_equal(frames["red"], frames["blue"]), "junction is pixel-identical after arbitrary moves")
+    from forced_walk import require_action
+    good = np.eye(6)[2]
+    require_action(good, 2)
+    try:
+        require_action(np.eye(6)[3], 2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("RSSM action falsifier was accepted")
 
     hid = [episode(CT.CueTMazeEnv("hidden"), memoryless, s)[0] for s in range(400)]
     vis = [episode(CT.CueTMazeEnv("visible"), memoryless, s)[0] for s in range(400)]
@@ -162,6 +192,52 @@ def main():
           and isinstance(found, CT.CueTMazeEnv),
           f"probe: cue carried {acc_h:.3f}; falsifier (not carried) {acc_b:.3f} against its shuffle floor {fl_b:.3f}; "
           f"maze found through wrappers {isinstance(found, CT.CueTMazeEnv)}")
+
+    # H: the own-path probe's analysis (tools/reftest/cue_otprobe.py, ASS-042 section 7). Planted records: the cue picks the
+    # first move (red -> no-op then ups, blue -> ups at once), h carries nothing; then the falsifier, where the moves ignore
+    # the cue. The action probe must read the first and not the second; h must read chance in both.
+    import cue_otprobe as OT
+    g = np.random.default_rng(11)
+
+    def records(cue_in_actions):
+        out = []
+        for _ in range(400):
+            c = int(g.integers(0, 2))
+            first = [0] if (cue_in_actions and c == 1) or (not cue_in_actions and g.random() < 0.5) else []
+            prefix = first + [2] * 5
+            out.append({"cue": c, "acts": prefix + [4, 4, 4], "steps": len(prefix) + 3,
+                        "score": 1.0, "outcome": "right",
+                        "junction": {"t": len(prefix), "prefix": prefix, "h": g.normal(size=16), "z": g.normal(size=8),
+                                     "zp": None}})
+        return out
+    wr, bl = OT.analyse(records(True), 6), OT.analyse(records(False), 6)
+    check("H", wr["act_acc"] >= 0.95 and wr["first_action"]["red"].get("0") == 1.0 and wr["h_acc"] < wr["h_floor"] + 0.05
+          and bl["act_acc"] < bl["act_floor"] + 0.05 and bl["act_acc"] < 0.62 and wr["zp_acc"] is None
+          and wr["at_junction"] == 400 and wr["matched"]["n_red"] + wr["matched"]["n_blue"] > 0,
+          f"own-path analysis: cue in actions -> act {wr['act_acc']} (floor {wr['act_floor']}), h {wr['h_acc']} "
+          f"(floor {wr['h_floor']}); falsifier (actions blind) -> act {bl['act_acc']} (floor {bl['act_floor']})")
+    with tempfile.TemporaryDirectory() as root:
+        def read_score():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                status = OT.score(root)
+            return status, json.loads(buf.getvalue())
+
+        status, incomplete = read_score()
+        check("I", status == 1 and len(incomplete["missing_readings"]) == 12 and "predictions" not in incomplete,
+              "missing own-path probes cannot yield a wave verdict")
+        for arm, seeds in OT.ARMS:
+            for seed in seeds:
+                d = os.path.join(root, f"cuek_{arm}_s{seed}")
+                os.makedirs(d)
+                with open(os.path.join(d, "returns.jsonl"), "w") as f:
+                    f.write((json.dumps({"return": 1, "steps": 20}) + "\n") * 10)
+                readings = dict(wr, act_acc=0.3, act_floor=0.55, h_acc=0.95, h_floor=0.55)
+                with open(os.path.join(d, "otprobe.json"), "w") as f:
+                    json.dump({"instrument_ok": True, "readings": readings}, f)
+        status, report = read_score()
+        check("I", status == 0 and report["predictions"]["P-T2 replace s2: cue in h, NOT in actions"] is False,
+              "action accuracy far below the floor is outside the registered tolerance")
     print(f"[cue-tmaze] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

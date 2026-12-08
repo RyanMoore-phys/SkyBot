@@ -54,20 +54,23 @@ jobs:
           with open(os.environ['GITHUB_ENV'], 'a') as out:
               out.write('CLUSTER_IMAGE=ghcr.io/' + os.environ['REPOSITORY'].lower() + '/cluster\n')
           PY
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/cluster/Dockerfile
-          push: true
-          tags: ${{ env.CLUSTER_IMAGE }}:${{ github.sha }}
-          build-args: PYTHON_IMAGE=${{ vars.CLUSTER_PYTHON_IMAGE }}
-          provenance: true
-          sbom: true
+      # Plain docker CLI, not docker/login-action or docker/build-push-action: the repository
+      # allows only GitHub-owned actions, and a disallowed `uses:` anywhere in this file made every
+      # run of the workflow fail at startup (2026-12-03), even runs that never reach this job.
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Build and push (with provenance and SBOM)
+        env:
+          PYTHON_IMAGE: ${{ vars.CLUSTER_PYTHON_IMAGE }}
+        run: |
+          docker buildx create --use --driver docker-container
+          docker buildx build . -f docker/cluster/Dockerfile \
+            --build-arg PYTHON_IMAGE="$PYTHON_IMAGE" \
+            --tag "$CLUSTER_IMAGE:$GITHUB_SHA" \
+            --provenance=true --sbom=true --push
 
   submit:
     if: github.event_name == 'workflow_dispatch' && inputs.submit && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.CLUSTER_SUBMISSION_ENABLED == 'true' && github.repository == vars.CLUSTER_TRUSTED_REPOSITORY

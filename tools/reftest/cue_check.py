@@ -108,6 +108,10 @@ def score(root, prefix="cue"):
             r = tenths(rows(os.path.join(root, f"{prefix}_{a}_s{s}")))
             if r is not None:
                 t[a][s] = r
+    missing = [f"{a}_s{s}" for a in ARMS for s in SEEDS[a] if s not in t[a]]
+    if missing:
+        print(json.dumps({"tenths": t, "missing_runs": missing}, indent=1))
+        return 1
     last = lambda a, s: t[a][s]["last"] if s in t[a] else None
     pairs = range(3)
 

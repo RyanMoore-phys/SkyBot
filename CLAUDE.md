@@ -8,6 +8,38 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
 
 ---
 
+## 0. The mission (read this first; owner 2026-12-06, [ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md))
+
+**SkyBot is Human Artificial Intelligence: an attempt to create a human mind from code.** In the owner's words: "Literally
+creating a human from code. Thats what AI should be. Human Artificial intelligence not just AI."
+
+**The defined path** (not one option among several): worlds built on how infants learn, slowly rising in complexity.
+- physical intuition from watching a realistic, low-resolution physical world;
+- control of its own body: reaching, touching, sitting, crawling, walking;
+- acting on objects;
+- then games;
+- potentially robots.
+
+**First person ONLY** (owner 2026-12-06, ADR-015 item 6). SkyBot sees only through its own eyes. Nothing shows it from
+outside (third-person camera, top-down map, replay) until it passes the mirror and mark tests in first person (GOV-035
+D4b): it must discover itself, as an infant does. Benchmark brains (GOV-034) are separate and throwaway.
+
+One brain, never reset, carries through every stage. The stages, their measures and the build plan:
+[GOV-035](docs/governance/gov-035-developmental-curriculum.md). Physics is MuJoCo; infant bodies build on published work
+(MIMo). Everything is verified before use.
+
+**What this means for any agent working here:**
+- Order work by the current stage (GOV-035 section 1).
+- Treat games as benchmarks that verify the learner (GOV-034) until stage D5, not as the source of its reasoning.
+- Keep every principle in section 2: learned, not declared; a human body's senses only; one brain.
+- Put a reference learner beside every rung.
+- Say which stage a change serves.
+
+The foundation (stage S0: a policy that learns and holds a simple choice) is being fixed now. Nothing above it can be
+read until it holds.
+
+---
+
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
@@ -50,10 +82,152 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   `replace`), tree `fp_20261201_code`. **Read: P-F3 not met in either arm, futility stop as a screen**, but 1 of 3 seeds in
   each arm learns the hidden maze (+0.78 `replace`, +0.71 `add`), the first runs ever to (0 of 18 before). `replace` puts
   the cue in h in every brain (also untrained: by construction); `add` does not hold it to the junction. `add` seed 3
-  scores with no cue in h on the fixed-walk probe: likely writes it into h through its own actions (untested). Next, if
-  any: probe h along the agent's OWN trajectories (owner's call). Nothing in flight.
-- **Device:** reftest runs on `main` use its GPU whatever `PORT_DEVICE` says (`developmental_loop.py` picks CUDA when
-  present); `result.json`'s `device` field is wrong, read `Using device` in `run.log`. That GPU is why `main` is 6-7x
+  scores with no cue in h on the fixed-walk probe: likely writes it into h through its own actions (untested).
+  **Own-path probe, read** (owner 2026-12-03: "keep working on adjustments right now and do a and b"; ASS-042 7.2):
+  `add` seed 3 (P-T0 +0.675 against +0.707) writes the cue into its own ACTIONS (blue: up at once; red: a wait or a wall
+  bump first) and h integrates them (actions and h both read it at 0.939; z and zp at the junction at chance): memory
+  through behaviour, which the fixed walk removed. `replace` seed 2 shows the same pattern but failed P-T0 (+0.55 against
+  +0.78), so P-T2 is not read. Any later memory test must stop actions from carrying the cue (owner's call). Tool
+  `tools/reftest/cue_otprobe.py` (version 3, tree `ot_20261203_code_v3`, `MODE=otprobe`, `--score`). **A probe that acts
+  must play inside the real loop** (`ai.run`, hooks that only read): two dry probes that re-implemented the stepping body
+  (option columns, the controller mask, the loop-assembled body sense) did not play the brain as trained (ASS-042 7.1).
+- **`defend_the_center` A/A floor, read** (same instruction; ASS-038 4.6, job 422): at 16,384 decisions and 5 seeds the
+  floor is 17.97 decisions in length and 1.67 in score, above the paid arm's own gap over `base` (+13, +1.6). P-AA2: the
+  next reward screen there needs a longer budget or more seeds (owner's call). `base` seeds 4 and 5 were noise (twins
+  0.85 and 1.65 against 2.88 and 2.06). Slurm verification 441 reproduced both floors from retained logs.
+- **Next actions, proposed, each the owner's call** (recorded 2026-12-04: ASS-042 7.3, ASS-038 4.7):
+  - **M-1 stopped at its positive control** (read 2026-12-05; [ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md)
+    sections 6 to 6.2, ASS-013 section 45): the forced-walk maze (it walks the agent up the corridor; it chooses only at
+    the junction) with the cue VISIBLE failed the registered +0.5 in 3 of 3 seeds (+0.02, -0.07, -0.10; jobs 458, 469),
+    so the hidden screen never ran and M-1 says nothing about memory. All three LEARNED the cue by update 3 (about +82 of
+    84 choices), went deterministic while correct (entropy 0.007), and one large update (KL 0.38-0.65) turned them into
+    a fixed side they could not recover from (critic explained variance about 1.0, zero advantage). **M-1b withdrawn**
+    before any run (ASS-043 6.3): forced rows dilute the policy gradient and the entropy bonus EQUALLY, so the bonus was
+    never weak (the switch was just a 6x entropy coefficient; no local effect). Remaining suspect, not established:
+    per-update advantage normalisation scales a solved task's flat advantages (raw SD 0.02-0.07) into large steps
+    (KL 0.5-4.4) in 2 of the breaks. **M-1c withdrawn** before any run (owner 2026-12-05: "yes go ahead with M-1c";
+    ASS-043 6.4): a floor on the normalising SD failed its local gate. Under Adam, shrinking a flat batch does not
+    reliably shrink its step: in a check registered before fresh seeds, the floor cut the loss in 7 of 10 seeds and raised
+    it in 3. The local stand-in never reaches the live break's size. Common to every break: the policy at the logit
+    bound, and the rollout KL check firing at its first reading (16 minibatch steps), after the damage. Proposed, owner's
+    call: **M-1d**, the forced-visible control with `policy.kl_check_every` lowered in the arm's overlay (no code).
+    **M-1d failed its control** (same instruction; ASS-043 6.5.1; jobs 500-503, `runs/m1d_dispatch/score.json`):
+    `kl_check_every: 1` (effect present in the dry run). Last tenth +0.99, -0.07, +0.12: 1 of 3 above +0.5, so the cadence
+    is not the fix and the hidden screen does not run. Seed 1 is the first forced-visible run to hold the cue (0 of 6
+    before). Descriptive: whole-rollout KL now stays small (2 of 192 updates above 0.3), but single 32-row minibatch steps
+    still reach KL 4-5 at entropy about 0.01, which no after-the-step check can undo. Remaining suspect, not established:
+    saturation at the logit bound / single-step size. Next step is the owner's call.
+    **SB3 PPO on the forced-visible maze, read: HOLDS 3 of 3** (owner 2026-12-06: "go ahead with the SB3 PPO run on the
+    maze"; ASS-043 6.6.1; jobs 517-519): last tenth +1.00 in every seed, no break in about 26,000 trials after learning
+    (learned by trials 6,144-7,168; +0.55 to +0.72 at SkyBot's matched budget). The task is fine: **the breaks are in
+    SkyBot's learner**. Candidates, none isolated: its PPO settings (entropy 0.03, minibatch 32, logit bound 5.0), the
+    `hybrid` network, or the forced rows in its batches. Which first is the owner's call.
+    **T-1, SkyBot with SB3's PPO settings, read: HOLDS 2 of 3** (ASS-043 6.7.1; jobs 522-526): last tenth +1.00, +0.92,
+    +0.33 (1 of 9 with SkyBot's own settings). Seed 3 broke once at a near-certain junction (minibatch KL 17.25; no cap,
+    entropy down to 0.0004). The settings (with the cap off) are the cause; T-2/T-3/T-4 split them.
+    **PPO code audit** (owner 2026-12-06; [RES-019](docs/research/res-019-ppo-code-audit-2026-12.md)): no rebuild; F-1
+    confirmed: `policy.logit_range` RESCALES, so a saturated row gets zero gradient with two valid actions (none along
+    the spread with more), and a break flips the choice whole (KL 4.93 at range 5; 11 of 12 M-1d flips followed an
+    update at the cap). Witness `tests/policy/_logit_cap_gradient_smoke.py`. F-2: 8x more gradient steps per sample
+    than SB3. **T-2..T-6 queued at high priority behind T-1** (owner 2026-12-06: "Do all of T-1 to T-6 in order of your
+    recommended"; RES-019 6, ASS-043 6.8): tree `rf_20261206_code` (default-off switches `policy.logit_bound_mode`,
+    `policy.adv_norm_scope`, `policy.telemetry.ppo_extra`); jobs 529 pre-flight, 530 posctl, 531-535 dry, 536 effect
+    check, 537 T-2 nocap, 538 T-4 mb256, 539 T-5 nolat, 540 T-3 tanh, 541 T-6 advvalid, 542 reading
+    (`runs/rf_dispatch/score.json`). F-7 resolved: a time-out is stored as terminal (no leak; a small time-limit bias).
+    **T-2 (cap off alone): 0 of 3** (ASS-043 6.8.2): the cap is not the whole cause; the junction goes fully certain and
+    still flips; F-5: the encoder is then trained almost only by the critic (value/policy gradient 215 to 361,000).
+    **T-4 (minibatch 256, 4 epochs, cap ON): HOLDS 3 of 3** (ASS-043 6.8.3; +0.99, +1.00, +0.98, zero flips): the main
+    cause is update aggressiveness (RES-019 F-2). Candidate default `minibatch_size: 256`, `n_epochs: 4` (owner's call,
+    after RES-019 section 4's verification).
+    **T-5 (latent off): 1 of 3** (ASS-043 6.8.4): flips continue at full size; latent drift (F-3) is not the cause.
+    **T-3 (smooth cap): 1 of 3** (ASS-043 6.8.5): the policy keeps its gradient, but flips continue; the cap is a real
+    defect, not the main cause. Main cause: update aggressiveness (T-4).
+    **T-6: 0 of 3; the wave's reading (job 542) confirms: only T-4 holds** (ASS-043 6.8.6, RES-019 section 7). Proposed fix
+    `minibatch_size: 256`, `n_epochs: 4` (owner's call after `basic` regression beside the reference and the 5-seed claim).
+    **FIX MADE DEFAULT** (owner 2026-12-07: "Please fix SkyBot first"): `configs/minecraft_skybot.yaml` `minibatch_size: 256`,
+    `n_epochs: 4`; tree `fx_20261207_code`. **Fix check queued first** (RES-019 section 8): its positive control 570, then
+    ONE tour of one brain (maze -> ViZDoom basic -> maze, 8,192 decisions each) 571, reading 572 (`runs/fx_dispatch/fx.json`;
+    C1 maze learned and kept, C2 basic after the maze, C3 maze relearned, C4 posctl). **Read: FAILS, C1-C4 all false**
+    (RES-019 8.1): posctl -94 (old default +52), basic after maze -127, maze 0.43 / 0.44 (rises, never holds +0.5). The
+    reference PPO is ALSO below -50 on basic at 8,192 (-206/-150/-109; learns by about 24-32k in 2 of 3): the calm settings
+    are slower and the check's budget was sized to the old learner (a defect of the check). Do not read waves from
+    `fx_20261207_code` until the owner picks: re-run at 32,768, a middle setting, or revert the default.
+    **Owner picked the re-run** (2026-12-07: "go ahead with (a), the 4x longer check"; RES-019 8.2, same bars): jobs 575
+    posctl 32k, 576 tour 32k per leg, 577 reading (`runs/fx32_dispatch/fx32.json`).
+    **Read: PASSES, C1-C4 all true** (RES-019 8.3): maze learned by the 3rd tenth and held (0.98-1.00), `basic` after it
+    +68, maze relearned +0.98, posctl +77 (reference at the same budget -132/+48/+36). One seed, not a claim. The fixed
+    default is the working learner; read it at 32,768, not 8,192 (it is slower than the old one). `min_rows_per_update`
+    raised 128 -> 256 (owner 2026-12-07; CI contract: floor >= minibatch).
+    **5-seed confirmation queued** (owner 2026-12-07: "go ahead with the 5-seed confirmation of the fix"; RES-019 8.4):
+    tree `fx_20261207b_code` (+ floor 256), posctl 578, tours seeds 1-5 579-583, reading 584 (`runs/fx5_dispatch/fx5.json`);
+    confirmed if 4 of 5 seeds pass C1-C3 and posctl passes.
+    **Memory test queued after it** (owner 2026-12-07: "ok, queue the memory test after the confirmation"; ASS-043
+    section 7): M-1's hidden screen on `fx_20261207b_code`, same rules, prefix `m1fx`, jobs 585-594 behind 584
+    (`runs/m1fx_dispatch`). Hold 588 onwards if the confirmation is not confirmed (owner decides).
+    **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
+    need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
+    (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
+    trials 6,144-8,192, no breaks; `basic` +76 to +80 at 90-100k, as SB3.
+    Rule: a rung where SkyBot fails to learn or hold but the reference passes is a suspected defect. **MiniGrid 3.1.0
+    and Crafter 1.8.3 installed** (owner 2026-12-06: "yes install MiniGrid and Crafter"; GOV-034 section 6) in a separate
+    folder, `pylib_bench`, beside `pylib` on `main` and NFS; put it on `PYTHONPATH` to use them (`venv_mc` untouched).
+    Adapters `tools/reftest/bench_envs.py` (MiniGrid DoorKey/Memory first-person 56 px, Crafter 64 px; contracts pass
+    on `main`). A developmental track (D0 violation-of-expectation probes on the world model, D1 playroom, D2 infant
+    body, D3 locomotion) is proposed in GOV-034 section 7; installing MuJoCo and starting it are the owner's call.
+  - **D-1 decided (a)** (owner 2026-12-05; ASS-038 4.9, 4.10): stay at 16,384 decisions; no reward screens on
+    `defend_the_center` (its A/A floor is wider than the effects; 32,768 did not grow the gaps). `floor32k` not run.
+    **Reward-rung survey, read** (owner 2026-12-05; ASS-038 4.11 to 4.11.2; jobs 472-477, tree `rs_20261205_code`,
+    `runs/rs_20261205_dispatch/survey.json`). `defend_the_line` PASSES the screen: paid above base 3 of 3, gap 3.57
+    pooled SDs (paid 15.4/15.2/12.9 kills, base 8.9/10.5/10.9). `take_cover` fails (2 of 3, 0.42 SD; base learns it too).
+    The audit confirmed every number, but the pass is fragile:
+    - with 3 seeds the gap is 1.2-6.0 SDs (95 %), and dropping seed 1 or 2 gives 2.88 or 2.65;
+    - the score mostly follows survival (lives 27 % longer, kills 12 % faster);
+    - the runs carry no death counter, so R3 was not measured.
+
+    **A/A floor, read** (owner 2026-12-06: "go ahead with both, the floor wave first"; ASS-038 4.12, 4.12.1; jobs
+    492-499, tree `aa_20261206_code`, `runs/aa_20261206_dispatch/floor.json`): every gate passed (neutrality identical,
+    posctl 495, deaths only). Score floor **3.29** (A/A SD 2.46, the A/A does not claim) is below the survey's mean
+    paid-minus-base gap **+4.46**, so `defend_the_line` CAN carry a reward screen; 2 of 3 survey gaps lie beyond the floor
+    (seed 3's +1.99 does not): a 5-seed screen there is plausible, not assured. R3 measured: every episode ends `died`.
+    **5-seed screen, read: NO CLAIM** (owner 2026-12-06: "go ahead with the 5-seed reward screen on defend_the_line";
+    ASS-038 4.13.1; jobs 513-515): paid minus base +6.63, +4.77, +1.99, +3.87, +0.69, mean +3.59, 3 of 5 beyond the
+    floor 3.29 (4 needed). Paid is above base 5 of 5 but not beyond noise: `defend_the_line` cannot carry a reward
+    screen at 16,384 decisions; per the registered branch, next is a designed pixel rung (owner's call).
+  - **Developmental path adopted** (owner 2026-12-06; ADR-015, GOV-035): MuJoCo 3.17.0 installed and verified on `main`
+    (`pylib_bench`; physics and a 64 x 64 headless EGL camera). MIMo verified on paper (MIT; maintained), but it pins
+    mujoco 3.3.0, numpy 2.0.2 and torch 2.6.0; the plan is its body files on current MuJoCo, and downloading it is the owner's call.
+    D0 scene generator built and verified (`tools/devworld/voe_scenes.py`: five possible/impossible event pairs at 64 x 64
+    seen through SkyBot's own eye, contracts pass on `main` to the renderer's measured precision, inspected by eye;
+    GOV-035 section 3.4). MIMo downloaded (commit `040b0ae`, MIT) and checked: all scenes load and simulate on MuJoCo 3.17,
+    and the eye cameras `eye_left`/`eye_right` render first person; its pinned requirements are not installed. **D0
+    registered** ([ASS-044](docs/assurance/ass-044-d0-physical-expectation.md)): clip set rendered once (500 possible,
+    100 held-out pairs), watch world, surprise probe (KL posterior||prior at the onset), wave `tools/devworld/d0_watch.sbatch`,
+    reader `d0_check.py`; pass if VoE rate >= 0.70 and >= 0.20 over untrained in 2 of 3 seeds. Chain queued behind R0: jobs 552 pre-flight, 553-555 dry, 556-557
+    seeds 1-3 and probes, 558 reading (`runs/d0_dispatch/score.json`). Dry run passed end to end (ASS-044 section 5); recorded before
+    the full results: KL surprise grows with visual change, and 4 of 5 impossible versions show LESS change (vanish, hang
+    still, leave view), so a miss points at the measure first. **D0 read: INCOMPLETE as registered** (ASS-044 section 6):
+    seed 2 valid and passes (VoE 0.99 vs untrained 0.48); seeds 1 and 3 fail the absolute +-0.02 instrument bound (-0.07,
+    +0.13 against gaps of 17 and 10 nats) although their rates are 1.00 and 0.94. Surprise holds where impossible clips
+    move LESS, so motion does not explain it; "novelty, not physics" is not ruled out. Next (owner's call): 5 seeds with a
+    gap-relative bound, or the content-matched control first.
+  - **`reftest` workflow built** (owner 2026-12-07: "ok, build the run workflow meanwhile"; OPS-012 section 11): waves as
+    committed JSON requests (`tools/reftest/requests/`, validated by `tools/reftest/dispatch.py`), owner-only
+    `workflow_dispatch`, remote output scrubbed, tree built from the dispatched commit with a receipt. Remote paths checked
+    on the cluster with `sbatch` stubbed (nothing queued). Usable once the file is on `main` (the merge below); first
+    request `wf_first_posctl`.
+  - **Dependabot alerts reviewed** (owner 2026-12-07; SEC-001 "Dependency alerts"): all 60 are Pillow in
+    `docker/trainer/requirements.txt`. Pillow 13.0.0 (all fixed) needs Python >= 3.11 and every host venv is 3.10, so pins
+    are 12.3.0 below 3.11 and 13.0.0 from 3.11 (resize outputs bit-identical); 42 alerts stay open until the hosts move
+    to Python 3.11+ (owner's call). SkyBot never opens an outside image file with Pillow.
+  - **Python 3.15 move, in progress** (owner 2026-12-07: "Can you possibly update the python to the latest if nothing
+    breaks?"; ASS-013 section 9): `venv_py315` built on `main` BESIDE `venv_mc` (untouched; MineRL stays there). All 138
+    suites have identical outcomes under 3.10 and 3.15; GPU works (torch 2.15, CUDA 13.2). Learning check job 595 (posctl
+    32k under 3.15). Nothing switched yet: harness, CI and the Mac venv move only after 595 passes and jobs 578-594 end.
+  - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
+    pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
+- **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
+  otherwise CPU. Historical immutable trees (including D-1's comparison tree) can report `cpu` while using CUDA;
+  read their `Using device` log line. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
   2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
   1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
@@ -72,7 +246,15 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
   plans and reports); the GOV-030 phases continue only on the working learner (R-4).
 - **Campaign on `main`:** held after FL-3a (`stop-after`). Active driver: `driver_slurm_20261123/tools/campaign.py`
   (revision 41). CPU waves run on Slurm; GPU and real-time Doom stay in `main`'s campaign. Status: skill `campaign-status`.
-- **Version control:** branch `Adjustments`, catch-up commit `6ac672e` (2026-11-30) holds everything to that date.
+  On 2026-12-03 the board's Start button (pressed by mistake; it starts the campaign, not Slurm) ran FL-3a's report,
+  FL-3b's suites and FL-3b's dry run, which failed its own check (no event records written) and blocked 14 FL-3b stages;
+  the driver then stopped with nothing runnable (ASS-013 section 43). Leave them blocked: FL-3b predates the working
+  learner. The board shows campaign stages only; reference-test waves submitted straight to Slurm do not appear on it.
+- **Version control:** branch `Adjustments`. The repository is PUBLIC as `RyanMoore-phys/SkyBot` (owner, 2026-12-03).
+  Its history was rewritten that day (owner-approved one-off force-push of all four branches: noreply emails, no LAN or
+  tailnet addresses, no home paths), so every commit ID before 2026-12-03 changed: the catch-up commit `6ac672e` is now
+  `a069ae0`; OPS-001's dated note maps the other IDs the docs cite. Fork pull-request workflows need the owner's approval;
+  only GitHub-owned actions are allowed (use the CLI, not a third-party action). CI is green from `d9128fa`.
 
 ## 2. Standing rules (owner)
 

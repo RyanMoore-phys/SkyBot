@@ -24,7 +24,9 @@ class RefGymAdapter(GymPixelsAdapter):
             os.makedirs(os.path.dirname(self._ret_log) or ".", exist_ok=True)
             with open(self._ret_log, "a") as f:
                 f.write(json.dumps({"t": time.time(), "stream": self.stream_index, "episode": self.episodes,
-                                    "return": self.last_return, "len": self.last_len, "steps": self.steps + 1}) + "\n")
+                                    "return": self.last_return, "len": self.last_len, "steps": self.steps + 1,
+                                    # ASS-038 4.12 (R3 measured): the end event the loop is handed (died | exit | life_end)
+                                    "end": ((out or {}).get("events") or ["none"])[0]}) + "\n")
         return out
 
     def step(self, action):

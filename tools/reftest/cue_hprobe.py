@@ -155,6 +155,7 @@ def probe(run_dir, episodes, untrained):
         resumed = list(getattr(ai, "_resumed_ok", None) or [])
         if not untrained and "world_model" not in resumed:
             raise RuntimeError(f"the world model was not restored (restored: {resumed})")
+        cue_delay = 1 if find_maze(ai.env).variant == "forced" else 0
         H, E, P, y, path_ok = collect(ai, episodes)
         BP._close(ai)
     finally:
@@ -162,7 +163,7 @@ def probe(run_dir, episodes, untrained):
     out = {"run": run_dir, "untrained": untrained, "episodes": episodes, "red_share": round(float(y.mean()), 3),
            "at_junction": path_ok, "restored": resumed, "h_dim": int(H[0].shape[1]), "enc_dim": int(E[0].shape[1]),
            "delays": readings(H, E, P, y)}
-    out["instrument_ok"] = bool(out["delays"][0]["enc_acc"] >= 0.9)   # lint: key-ok (this probe's own keys)
+    out["instrument_ok"] = bool(out["delays"][cue_delay]["enc_acc"] >= 0.9)   # lint: key-ok (this probe's own keys)
     out["junction"] = out["delays"][-1]
     return out
 
@@ -172,10 +173,11 @@ def main(argv=None):
     ap.add_argument("run_dir")
     ap.add_argument("--episodes", type=int, default=400)
     ap.add_argument("--untrained", action="store_true")
+    ap.add_argument("--output", help="result file for an alternate probe variant")
     a = ap.parse_args(argv)
     res = probe(a.run_dir, a.episodes, a.untrained)
     name = "hprobe_untrained.json" if a.untrained else "hprobe.json"
-    with open(os.path.join(a.run_dir, name), "w") as f:
+    with open(a.output or os.path.join(a.run_dir, name), "w") as f:
         json.dump(res, f, indent=1)
     print("HPROBE " + json.dumps({k: res[k] for k in ("run", "untrained", "at_junction", "instrument_ok", "junction")}))
     return 0 if res["instrument_ok"] and res["at_junction"] == a.episodes else 1

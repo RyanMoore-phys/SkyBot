@@ -1,0 +1,16 @@
+{
+  "protocol": "ASS-043",
+  "training_commit": "47f878f",
+  "parent": "ot_20261203_code_v3",
+  "snapshot": "m1_47f878f_code",
+  "manifest": "67b43e70a963858233d1a0cff5c7a7a13f088766c9f483af01e9ae4ab1dc8180",
+  "report_commit": "0f5f4ee",
+  "preflight": {"files_verified": 1212, "suites_passed": 3, "suites_failed": 0},
+  "jobs": {"dry_off_and_twin": 453, "dry_replace": 454, "dry_score": 455, "dry_probe": 456,
+           "basic_positive_control": 457, "visible_positive_control": 458, "visible_score": 459,
+           "off_and_twin_screen": 460, "replace_screen": 461, "screen_score": 462,
+           "trained_and_untrained_probes": 463, "memory_report": 464},
+  "logs": "/srv/openmc/skybot/runs/m1_47f878f_dispatch",
+  "dry_prefix": "m1dry_47f878f",
+  "full_prefix": "m1_47f878f"
+}

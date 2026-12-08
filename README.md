@@ -2,11 +2,11 @@
 
 # SkyBot
 
-**One reinforcement-learning brain meant to learn any game from pixels and buttons alone, and keep learning.**
+**Human Artificial Intelligence: one brain meant to grow the way a human does, from an infant's physical world up to games and, one day, robots, and keep learning.**
 
 [![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.10](https://img.shields.io/badge/python-3.10-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
+[![Python 3.10 | 3.15](https://img.shields.io/badge/python-3.10%20%7C%203.15-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
 [![Status: research](https://img.shields.io/badge/status-active%20research-orange.svg)](#where-it-stands)
 
@@ -45,8 +45,20 @@ has to find out what they do.
 
 ## The goal
 
-An agent that learns forever, at the best quality it can, in any environment. One brain plays every game, and the
-same learning process runs in each one. Benchmarks and checkpoints measure it; they are never the reward.
+**Human Artificial Intelligence: creating a human mind from code** ([ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md)).
+SkyBot learns the way an infant does. It starts in a realistic, low-resolution physical world (MuJoCo), with only the
+senses a human body has, and climbs from there:
+- physical intuition;
+- control of its own body;
+- acting on objects;
+- games;
+- one day robots.
+
+The stages are in [GOV-035](docs/governance/gov-035-developmental-curriculum.md).
+
+Underneath sits the same aim the project always had: an agent that learns forever, at the best quality it can, in any
+environment. One brain, never reset, carries through every stage, and the same learning process runs in each one.
+Benchmarks and checkpoints measure it; they are never the reward.
 
 A change is judged by four things:
 
@@ -55,8 +67,10 @@ A change is judged by four things:
 - whether it stays able to learn as it ages;
 - whether there is a ceiling.
 
-The project started as a Minecraft agent. Minecraft remains a target, but work now climbs a ladder of small
-reference tasks first (see [ADR-010](docs/decisions/adr-010-learning-evidence-is-read-bottom-up.md)).
+The project started as a Minecraft agent. Games, Minecraft included, are now later stages on the developmental path.
+Until then they serve as benchmarks that check the learner works, each beside a known-good reference learner
+([GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)). Evidence is read bottom-up
+([ADR-010](docs/decisions/adr-010-learning-evidence-is-read-bottom-up.md)).
 
 ---
 
@@ -190,9 +204,10 @@ No game file is in this repository. See [`roms/README.md`](roms/README.md) for w
 
 | | needed for | notes |
 |---|---|---|
-| Python 3.10 | everything | use the repo venv |
+| Python 3.10, or 3.15 | everything | the hosts run 3.10; a 3.15 environment is tested and the switch is pending ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)) |
 | PyTorch | everything | CPU is enough for the test suites |
 | ViZDoom | Doom and the reference ladder | `pip install vizdoom` |
+| MuJoCo | the developmental worlds (D0 onward) | in `requirements.txt`; headless rendering needs `MUJOCO_GL=egl` |
 | NVIDIA GPU, 8 GB | training | see [Compute](#compute) |
 | MineRL + Java, a Paper server | Minecraft only | [OPS-003](docs/operations/ops-003-minerl-build.md), [OPS-002](docs/operations/ops-002-game-server.md) |
 | Ollama | optional | a local vision-language model, off by default |
@@ -207,6 +222,8 @@ The unit and contract tests need only Python and `requirements.txt`: no GPU, no 
 git clone https://github.com/RyanMoore-phys/SkyBot.git
 cd SkyBot
 python3.10 -m venv venv && ./venv/bin/pip install -r requirements.txt
+# or Python 3.15 with the exact tested versions:
+# python3.15 -m venv venv && ./venv/bin/pip install -r requirements-py315.lock.txt
 
 PYTHONPATH=. ./venv/bin/python tests/run_all.py unit
 PYTHONPATH=. ./venv/bin/python tests/run_all.py contract

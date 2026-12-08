@@ -116,6 +116,8 @@ CONTRACT = [
     # 2026-10-18: why the Doom policy stayed ~97 % uniform — the KL trust
     # region, the masked logit bound, the reward mixer, distillation, I(S;A).
     "tests/policy/_ppo_fixes_smoke.py",
+    "tests/policy/_logit_cap_gradient_smoke.py",
+    "tests/policy/_res019_switches_smoke.py",
     # Telemetry (2026-10-07): exploration / stuck metrics + 50k-cell latch.
     "tests/curiosity/_exploration_smoke.py",
     # Ops (2026-10-07): exit capture, incident bundles, crash-loop guard.
@@ -148,6 +150,25 @@ CONTRACT = [
     # 2026-10-17: the world model's latent must carry information.
     "tests/world_model/_posterior_collapse_smoke.py",
     "tests/world_model/_feed_probs_smoke.py",
+    # 2026-12-03 (ASS-042 section 7, ASS-038 section 4.6): the cue T-maze with both probes, and the A/A-floor scorer.
+    "tests/environments/_cue_tmaze_smoke.py",
+    "tests/environments/_forced_walk_score_smoke.py",
+    "tests/audits/_dtc_aa_check_smoke.py",
+    "tests/audits/_rung_survey_check_smoke.py",
+    "tests/audits/_m1d_check_smoke.py",
+    "tests/audits/_sb3_maze_smoke.py",
+    "tests/audits/_sb3ppo_check_smoke.py",
+    "tests/audits/_rf_check_smoke.py",
+    "tests/audits/_ppo_ref_smoke.py",
+    "tests/audits/_ppo_ref_check_smoke.py",
+    "tests/audits/_bench_envs_smoke.py",
+    "tests/audits/_fx_check_smoke.py",
+    "tests/audits/_fx5_check_smoke.py",
+    "tests/ops/_reftest_dispatch_smoke.py",
+    "tests/devworld/_voe_scenes_smoke.py",
+    "tests/devworld/_watch_env_smoke.py",
+    "tests/devworld/_d0_check_smoke.py",
+    "tests/devworld/_voe_probe_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
     # 2026-10-17: PPO warm start — features resume, action head fresh, explore.
@@ -269,8 +290,10 @@ def run(path: str, timeout: int = 900):
         # Deliberately narrow: only a missing HEAVY dependency at import
         # counts. An AssertionError, or a missing dep the repo owns, is
         # still a failure.
+        # mujoco (2026-12-07): D0's renderer suite needs MuJoCo + headless EGL, which live in `pylib_bench`
+        # on `main` (GOV-035 section 3), not in CI's image; it runs in `main`'s pre-flight (ASS-044 section 5).
         for dep in ("gymnasium", "minerl", "minedojo", "crafter", "minigrid",
-                    "vizdoom"):
+                    "vizdoom", "mujoco"):
             if f"No module named '{dep}'" in out:
                 return (f"SKIP:{dep}", dt, out)
         return ("FAIL", dt, out)

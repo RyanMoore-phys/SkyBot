@@ -23,9 +23,15 @@ TS=${1:-1000000}
 # signal 3x in 30 min (supervise_skybot.sh). It calls this script with
 # SKYBOT_SUPERVISED=1; anything else is a human (or host.yml) deciding to run
 # again, which is exactly the escape that guard needs (CLAUDE.md 4.1).
+# The latch is REMOVED only after the new agent's pid is in runlogs/skybot_run.pid (end of this
+# script). Removing it here, before the launch, let a supervisor that polled in between see "latch
+# cleared, no live agent" and launch a second agent (tests/ops/_incident_bundle_smoke.py contract F,
+# red on CI 2026-12-03 and in 1 of 5 local runs). A refused manual launch therefore leaves the latch;
+# the escapes stay `rm runlogs/CRASHLOOP` or a manual launch that succeeds.
+CLEAR_LATCH=""
 if [ -z "${SKYBOT_SUPERVISED:-}" ] && [ -f runlogs/CRASHLOOP ]; then
   echo "  manual launch: clearing runlogs/CRASHLOOP ($(head -1 runlogs/CRASHLOOP 2>/dev/null))"
-  rm -f runlogs/CRASHLOOP runlogs/crash_history
+  CLEAR_LATCH=1
 fi
 # ---- WHICH GAMES (2026-10-11, docs/architecture/arc-004-universal-games.md §6) -----------------
 # SkyBot's ONE universal brain plays every game listed in runlogs/games.enabled
@@ -307,5 +313,8 @@ done
 if [ -z "$PY" ]; then
   PY=$WRAPPER
   echo "$PY" > runlogs/skybot_run.pid
+fi
+if [ -n "$CLEAR_LATCH" ]; then
+  rm -f runlogs/CRASHLOOP runlogs/crash_history   # the pid file is written: a supervisor adopts this agent
 fi
 echo "LAUNCHED skybot pid=$PY"

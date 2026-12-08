@@ -57,8 +57,11 @@ If `CLAUDE.local.md` is missing on the machine you are working on, you do not ha
 
 1. Confirm you are using the login from `CLAUDE.local.md` and the MagicDNS name `main` over Tailscale.
 2. Confirm Tailscale is up on your machine and the host shows online.
-3. Confirm the machine's key is authorised on `main`. Deploys do not manage `authorized_keys`: a removed key must
-   be re-added by hand by the owner.
+3. Confirm the machine's key is authorised on `main`. Since 2026-11-23 every account's `authorized_keys` on every
+   machine is owned by the homelab-infra repository (its `authorized_keys` role and its private inventory): a key
+   added by hand is removed by that repository's next deploy. One key per job, each limited with `from=` to the
+   machine it runs on; since 2026-12-03 the monitoring collector and the Actions runner on `node1` each have their
+   own (`skybot_collector_ed25519`, `skybot_runner_ed25519`), and the old "RunPod" key is gone.
 4. If it still fails: **stop and report** the exact error text (without pasting any value into a public place).
    Do not try other logins or keys.
 

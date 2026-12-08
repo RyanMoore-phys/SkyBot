@@ -12,7 +12,7 @@ Host values (addresses) are never written here; they are in the untracked `CLAUD
 |---|---|---|---|
 | `skybot` | the Paper server's machine; Slurm controller; serves the NFS share | 4 CPUs, 6,000 MB | 3.14.4 |
 | `node1` | the Actions runner and the monitor stack (Grafana) | 4 CPUs, 6,000 MB | 3.14.4 |
-| `node2` | the brain mirror and the GOV-027 node queue (cron; idle since 2026-11-11) | 4 CPUs, 6,000 MB; **an older CPU without AVX2 or FMA (SSE4.2 only): torch jobs run about 2.7 x slower than on the others, and 2 of 4 hazard jobs died at start-up with SIGILL (illegal instruction; not reproduced by a plain torch matmul). Keep torch waves off it (`--exclude=node2`) until that is understood** | 3.14.4 |
+| `node2` | the GOV-027 node queue (cron; idle since 2026-11-11); the brain mirror is retired (2026-12-03, `scripts/brain_mirror/README.md`) | 4 CPUs, 6,000 MB; **an older CPU without AVX2 or FMA (SSE4.2 only): torch jobs run about 2.7 x slower than on the others, and 2 of 4 hazard jobs died at start-up with SIGILL (illegal instruction; not reproduced by a plain torch matmul). Keep torch waves off it (`--exclude=node2`) until that is understood** | 3.14.4 |
 | `main` (after section 5) | the gateway (router, firewall, Tailscale) and the campaign's host, the GPU | uncapped: 12 CPUs, 15,000 MB with 2,048 MB held back for the gateway (`MemSpecLimit`), `gpu:rtx5050:1` | 3.10 (its own `venv_mc`) |
 
 One partition, `compute`, `OverSubscribe=NO`, time limit 7 days (default 1 h: always ask for the maximum). `MaxMemPerNode=6000` today; removed when `main` joins (each 6 GB node is still bounded by its `RealMemory`). Submit from `skybot`. The cluster's configuration is Ansible in the owner's `homelab-infra` repository (roles `slurm`, `nfs_server`; decision ADR-0007 there).
@@ -102,6 +102,69 @@ A resumed job can have one episode cut short: the training loop's 120 s step tim
 The switch counts `step hung/failed` lines in the job's open `run.log` before and after, and marks the job affected or
 clean. Job states while gaming: SUSPENDED, or PENDING (BeginTime) for a requeued one, which restarts by itself about
 two minutes after release. Records on `main`: `sudo homelab-gaming status`, `/var/log/homelab-gaming.log`.
+
+## 11. Reference-test waves from a committed request: the `reftest` workflow (2026-12-07)
+
+**Owner (verbatim):** "Is it a possibility to keep these runs as workflows (without anything exposed in the logs)?", then
+"ok, build the run workflow meanwhile".
+
+**Why.** Until now each wave was a hand-written queue script copied to the share (for example
+`tools/reftest/m1fx_queue.sh`), so a result was tied to its code only through notes. With the workflow, a wave is a JSON
+**request** committed under `tools/reftest/requests/`. The run that submits it records the commit and the Actions run in
+`/srv/openmc/skybot/runs/<name>_dispatch/receipt.json`, and with `"snapshot": true` it builds the code tree from that same
+commit (`git archive`; `SNAPSHOT_NOTE` names the commit; an existing tree is never overwritten).
+
+**Use.** Actions → `reftest` → Run workflow, choose the branch, then:
+- `plan`: validate the request and show what would run (GitHub's machine only; nothing on the cluster);
+- `submit`: build the tree if asked, then queue the jobs. A request runs ONCE: its dispatch folder must not exist, so a
+  re-run is a new request name;
+- `status`: the request's job ids, what is still queued or running, and which outputs exist;
+- `collect`: the readers' JSON results.
+
+**Request format** (`tools/reftest/dispatch.py` docstring). Waves are `tools/reftest/*.sbatch` scripts and readers are
+`tools/reftest/*.py` tools, both taken from the tree, with `--array`, `--mem`, `KEY=value` exports and dependencies on
+earlier jobs (`afterok`/`afterany`) or on already-queued Slurm jobs. Every job gets `--exclude=node1,node2,skybot`
+(section 4, CLAUDE.md section 3). The first request, `wf_first_posctl`, builds a tree from the dispatched commit and runs
+its positive control (R-1) at 32,768 decisions.
+
+**Safety on a public repository** (contracts `tests/ops/_reftest_dispatch_smoke.py` A-F, each with falsifiers):
+- `workflow_dispatch` is the only trigger, and both jobs run only for the repository owner, so no pull request or fork
+  reaches the self-hosted runner;
+- the request NAME is the only free input. It is matched against a pattern and passed through the environment, never
+  pasted into a script. Every value from the request that reaches a shell (tree, exports, arrays, reader arguments, job
+  names) is matched against a character allowlist; injection attempts are refused (contract B);
+- the runner's host settings are masked, and every line from the cluster passes through `tools/reftest/log_scrub.py`.
+  It removes addresses, e-mails, home folders, tailnet names and the runner's host values, and keeps version strings
+  and job numbers (contract D);
+- only GitHub-owned actions are used (repository policy).
+
+**Before first use:** the workflow file must be on the default branch (GitHub lists a `workflow_dispatch` workflow only
+from there), so it becomes usable when the `Adjustments` pull request is merged. Hand-written queue scripts stay valid;
+waves already queued (jobs 578-594) are unaffected.
+
+## 12. Python environments on `main` (2026-12-07)
+
+**Owner (verbatim):** "Can you possibly update the python to the latest if nothing breaks?"
+
+| Environment | Python | Key versions | Used by |
+|---|---|---|---|
+| `/workspace/devai/venv_mc` | 3.10.22 | torch 2.11.0+cu128, numpy 2.2.6, ViZDoom 1.3.1, Pillow 12.3.0, MineRL | every wave and tree today (the `*.sbatch` scripts name it), MineRL |
+| `/workspace/devai/venv_py315` | 3.15.2 (deadsnakes package `python3.15`) | torch 2.15.0 (CUDA 13.2), numpy 2.5.5, ViZDoom 1.3.3, MuJoCo 4.1.0, Pillow 13.0.0, Crafter, MiniGrid | the learning check only (job 595), until the switch |
+| `/srv/openmc/skybot/venv` (shared) | 3.14 | torch 2.11.0 CPU | cluster CPU nodes |
+
+- **Built beside, not over.** `venv_py315` was built next to `venv_mc`, which is untouched, so waves already queued
+  read nothing new. Its exact package list is `requirements-py315.lock.txt`; the build script is
+  `/workspace/devai/build_venv_py315.sh` on `main`.
+- **Checks passed** (ASS-013 section 9): all 138 unit and contract suites give the same outcomes under 3.10 and 3.15.
+  The ViZDoom, benchmark-env and MuJoCo suites pass under 3.15 once the game files and `MUJOCO_GL=egl` are in place.
+  The GPU runs torch 2.15.
+- **Still to pass:** the positive control under 3.15 (job 595: `rw/posctl_py315.sbatch`, a copy of `rw/posctl.sbatch`
+  that differs only in its Python and its output folder, `runs/posctl_py315_fx_20261207b_code_s1`). Bar: `pass` true,
+  as under 3.10 (+76.7). A new torch and CUDA do not reproduce a run bit for bit, so the comparison is the bar, not
+  equality.
+- **The switch, after 595 passes and jobs 578-594 end:** new trees and waves use `venv_py315`; then CI and the Mac
+  venv move to 3.15, and the Python 3.10 markers in `requirements.txt` are removed. Pillow 13 then closes the
+  Dependabot alerts (SEC-001). `venv_mc` stays for MineRL and for re-reading old trees.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

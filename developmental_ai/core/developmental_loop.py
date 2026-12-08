@@ -304,7 +304,10 @@ class DevelopmentalAI:
                 pass
             logger.info(f"Deterministic seed set: {self.seed}")
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        requested_device = self.config.get("device")
+        if requested_device is None or requested_device == "auto":
+            requested_device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(requested_device)
         logger.info(f"Using device: {self.device}")
 
         # ---- Create environment ----
@@ -2093,6 +2096,10 @@ class DevelopmentalAI:
             diagnostic_warmup_updates=int((self.config.get("diagnostic") or {}).get("warmup_updates", 0) or 0),
             kl_check=str(pol_cfg.get("kl_check", "minibatch")),
             kl_check_every=int(pol_cfg.get("kl_check_every", 32) or 32),
+            # RES-019 T-3, T-6, F-4/F-5 (default off: the policy unchanged)
+            logit_bound_mode=str(pol_cfg.get("logit_bound_mode", "rescale")),
+            adv_norm_scope=str(pol_cfg.get("adv_norm_scope", "all")),
+            ppo_telemetry=bool((pol_cfg.get("telemetry") or {}).get("ppo_extra", False)),
             advantage=pol_cfg.get("advantage"),          # RES-015 IMP-49; absent / source gae = the critic, unchanged
             entropy_coef=float(pol_cfg.get("entropy_coef", 0.01)),
             value_coef=float(pol_cfg.get("value_coef", 0.5)),
@@ -5452,7 +5459,7 @@ class DevelopmentalAI:
                 world_model=self.world_model, wm_lock=self._wm_param_lock,
                 wm_proprio_fn=self._wm_proprio_batch, device=self.device,
                 action_dim=P,
-                beliefs={e: {"h": st["h"][e:e + 1], "z": st["z"][e:e + 1]}
+                beliefs={e: {k: st[k][e:e + 1] for k in ("h", "z", "zp") if k in st}
                          for e in rt},
                 obs={e: self._stream_obs[e] for e in rt},
                 infos={e: (step_infos[e] if e < len(step_infos) else {})
@@ -5494,8 +5501,9 @@ class DevelopmentalAI:
             self._stream_obs[e] = r["obs"]
             if st is not None:
                 with torch.no_grad():
-                    st["h"][e] = r["h"][0]
-                    st["z"][e] = r["z"][0]
+                    for key in ("h", "z", "zp"):
+                        if key in st:
+                            st[key][e] = r[key][0]
             if pp is not None and e < len(pp) and r["aug"] is not None:
                 pp[e] = r["aug"]
             # replay: the next stored row starts a new sequence

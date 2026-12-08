@@ -175,8 +175,10 @@ def main():
                         f.write(json.dumps({"return": v if e >= 50 else 0.0, "steps": e * 10, "len": 5}) + "\n")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            FC.score(root)
+            status = FC.score(root)
         r = json.loads(buf.getvalue())["hid_lat_fpreplace"]
+        check("F-probes", status == 1 and r["P-F1_cue_reaches_h"] is None and r["P-F2_h_holds_one_frame_cue"] is None,
+              "missing probe files suppress memory verdicts while play scores remain readable")
         return r["hid_lat_fpreplace_vs_hid_lat_better"], r["P-F3_policy_uses_it"]
     (up, p_up), (down, p_down) = planted(0.0, 0.6), planted(0.6, 0.0)
     check("F", all(v > 0 for v in up.values()) and p_up and all(v < 0 for v in down.values()) and not p_down
