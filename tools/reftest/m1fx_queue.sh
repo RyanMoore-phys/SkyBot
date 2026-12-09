@@ -5,7 +5,7 @@ cd /srv/openmc/skybot
 CODE=fx_20261207b_code
 T=/srv/openmc/skybot/code/$CODE/tools/reftest
 W=$T/cue_wave.sbatch
-D=runs/m1fx_dispatch
+D=/srv/openmc/skybot/runs/m1fx_dispatch  # absolute: readers cd into $T first (ASS-013 2026-12-08 defect)
 R=/srv/openmc/skybot/reftest_20261123/runs
 test -d $D && { echo "dispatch exists"; exit 3; }
 mkdir -p $D

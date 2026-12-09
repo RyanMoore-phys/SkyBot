@@ -167,6 +167,8 @@ read until it holds.
     **Memory test queued after it** (owner 2026-12-07: "ok, queue the memory test after the confirmation"; ASS-043
     section 7): M-1's hidden screen on `fx_20261207b_code`, same rules, prefix `m1fx`, jobs 585-594 behind 584
     (`runs/m1fx_dispatch`). Hold 588 onwards if the confirmation is not confirmed (owner decides).
+    **Requeued 2026-12-08** (ASS-043 7.1): my queue script's readers wrote to a relative path, so the chain stalled after
+    valid dry runs. The dry reading by hand PASSES. Steps 2-4 were requeued unchanged as jobs 604-610.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
@@ -228,7 +230,7 @@ read until it holds.
     32k under 3.15). **595 FAILED** (2026-12-08; OPS-012 section 12): last tenth -54.6 against +76.7 under 3.10 (same tree).
     It learns about 4x more slowly. One seed, so the cause is not established. **No switch:** everything stays on 3.10 /
     `venv_mc`. **Matched check queued** (owner 2026-12-08: "ok, run the matched python seeds after it"; OPS-012 section 12):
-    posctl seeds 2-4 under 3.10 (597, 599, 601) and 3.15 (598, 600, 602) after 594. 3.15 is fine if it passes 3 of 4
+    posctl seeds 2-4 under 3.10 (611, 599, 601) and 3.15 (612, 600, 602) after 610. 3.15 is fine if it passes 3 of 4
     (seed 1 included), and the check is informative only if 3.10 also passes 3 of 4.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
