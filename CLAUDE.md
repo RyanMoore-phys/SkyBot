@@ -169,6 +169,12 @@ read until it holds.
     (`runs/m1fx_dispatch`). Hold 588 onwards if the confirmation is not confirmed (owner decides).
     **Requeued 2026-12-08** (ASS-043 7.1): my queue script's readers wrote to a relative path, so the chain stalled after
     valid dry runs. The dry reading by hand PASSES. Steps 2-4 were requeued unchanged as jobs 604-610.
+    **M-1 on the fixed learner, read** (ASS-043 7.2):
+    - The visible control PASSES (+0.99), for the first time.
+    - The hidden screen finds 0 of 3 favourable: every arm plays at chance, feed off included. Futility stop.
+    - The h probes show the cue IS in h at the junction (1.00 in every `replace` brain, live too; by construction under
+      `replace`), but the policy does not use it within 16,384 decisions.
+    - The bottleneck is now the policy's use of h, not storage. Next is the owner's call.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
