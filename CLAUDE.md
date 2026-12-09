@@ -175,6 +175,10 @@ read until it holds.
     - The h probes show the cue IS in h at the junction (1.00 in every `replace` brain, live too; by construction under
       `replace`), but the policy does not use it within 16,384 decisions.
     - The bottleneck is now the policy's use of h, not storage. Next is the owner's call.
+    **Latent-only diagnostic queued** (owner 2026-12-08: "go ahead with the one-switch diagnostic after the python check";
+    ASS-043 section 8): `policy.arch: rssm` (latent alone, no CNN), everything else as in section 7. Dry 623, visible
+    control 625, hidden seeds 1-3 627, readings 624/626/628, after the Python check. Favourable seed: rssm > +0.3 and
+    beats 7.2's hybrid by more than the twin spread.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

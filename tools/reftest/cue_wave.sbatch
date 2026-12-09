@@ -76,6 +76,12 @@ if [ -n "${PPO:-}" ]; then
   esac
 fi
 if [[ ${TEL:-0} == 1 ]]; then POLX=$POLX',"telemetry":{"ppo_extra":true}'; fi
+# ARCH=rssm (ASS-043 section 8; owner 2026-12-08: "go ahead with the one-switch diagnostic"): policy.arch becomes 'rssm',
+#   so the policy reads the world model's latent ALONE (no CNN of its own). Arm <arm>_rssm. An existing key; no code
+#   change. The later "arch" key wins when the overlay is parsed (json.loads); probe.jsonl's "arch" is the effect counter.
+if [ -n "${ARCH:-}" ]; then
+  case $ARCH in rssm) POLX=$POLX',"arch":"rssm"'; ARM=${ARM}_rssm ;; *) echo "ARCH must be rssm"; exit 2 ;; esac
+fi
 MODE=${MODE:-full}
 driver_args=()
 if [[ ${FORCED_WALK:-0} == 1 ]]; then
