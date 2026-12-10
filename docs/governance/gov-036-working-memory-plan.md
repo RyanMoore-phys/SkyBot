@@ -109,6 +109,30 @@ matched-budget `hybrid` without memory does not exist at that length; L4 supplie
 Budgets follow the existing runs (CLAUDE.md "no run longer than it needs"): L3 matches the fix
 confirmation. Times are plans, not limits.
 
+### 4.1 L1 record (2026-12-10)
+
+**Built** (commits `b826446`, `fefad46`, `2e5494f` on `Adjustments`): `policy.memory: none | lstm` and
+`policy.memory_distill: zero | skip` (defaults `none`, `zero`; `configs/universal.yaml`). Suite
+`tests/policy/_policy_memory_smoke.py`: R-1..R-10 plus R-1h, R-2b, R-12, each with a falsifier, ALL PASS on the Mac
+(Python 3.15, CPU). Measured: exact re-run KL about 1e-8 (policy level) and 0.0 (live body, `rssm` and `hybrid`); the
+falsifier that drops the stored state 7.7e-3; no leak between streams (0.0 against 0.342 shared); resets at every episode
+start; the state carried across segments exactly (0.0 against 0.983 with a per-segment reset); all three stepping bodies
+store the state on every row (continuity 0.92-0.98). Existing suites unchanged before and after (14 policy suites, unit
+tier). Speed, policy level, 1,024 rows: `lstm` 1.6-6.8x `none` per update (noisy on the Mac; L3 measures it on `main`).
+Known gaps, written down: the episodic body's scout reset and the standby hand-back are not exercised live (the waves
+are synchronous and store stream 0 only in that body); offline growth refuses an LSTM policy until `verify_policy` checks
+the LSTM (R-12).
+
+**Lab checks, registered before they run** (tree `mem_20261210_code` = commit `2e5494f`):
+1. **Pre-flight on `main`:** `_policy_memory_smoke.py` and the unit tier under `venv_py315` (not evidence).
+2. **Positive control** (R-1 rule), `rw/posctl.sbatch` on the new tree, memory unset (the default `none`), 32,768
+   decisions, seed 1. Bar: `pass` (last tenth above -50), as the fixed learner passes (+76.7 to +79.0).
+3. **Dry run**, `rw/cue_wave_arch.sbatch` `MEM=lstm`, forced walk, `FEED` unset, `MODE=keep`, `SEGS=4`, visible and hidden
+   seed 1 (`PFX=l1dry`). Bar: both runs complete; every PPO record in `probe.jsonl` has `memory` `lstm` and
+   `mem_chunks` >= 1 and a finite policy loss; peak memory recorded (it sizes L2's slots).
+If 2 and 3 pass, L2 is queued as registered in section 4 (visible control first, then hidden seeds 1-3 at 65,536
+decisions per stream, `hybrid`, forced walk, feed off).
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
