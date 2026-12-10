@@ -8,6 +8,11 @@ builds nothing and changes nothing. Contracts follow GOV-036 section 3.2; each h
        state in training (chunks start from zero) gives KL > 1e-6.
   R-2  NO CROSS-STREAM LEAK: two streams fed different sequences, interleaved; each stream's final (h, c) equals a
        single-stream replay of its own rows. FALSIFIER: one state shared by both streams differs.
+  R-1h EXACT RE-RUN on arch `hybrid` (stored frames re-read by its CNN) in the live lifelong body: KL < 1e-6 at lr 0.
+  R-2b OTHER CALLERS: the planner's ActorCriticFallback keeps its own memory key ("planner"); stream 0's state is
+       untouched. FALSIFIER: the same steps routed to stream 0 move it.
+  R-12 GROWTH: tools/grow_brain.py leaves an LSTM policy checkpoint as is with the GOV-036 reason (verify_policy does
+       not check the LSTM). FALSIFIER: a `none` checkpoint is not refused for that reason.
   R-3  RESET: every stored episode-start row has mem_in == 0; every second row of an episode has mem_in != 0.
        FALSIFIER: the same run without the reset hook has non-zero mem_in at episode starts.
   R-4  SEGMENTS (live lifelong body, `_collect_segment`): the first row of stream 0 in segment 2 has mem_in equal to stream
@@ -589,10 +594,83 @@ def r4_r5():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def r2b():
+    """R-2b: callers outside training (the planner's ActorCriticFallback) keep their own memory key and never step a
+    training stream's state. Falsifier: the same call routed to stream 0 changes stream 0's state."""
+    from developmental_ai.foundation.planning import ActorCriticFallback
+    p = make()
+    rng = np.random.default_rng(5)
+    collect(p, rng, 3, streams=(0,))
+    before = [t.clone() for t in p._mem_state[0]]
+    kn = np.zeros(KN, np.float32)
+    pr = np.zeros(PRO, np.float32)
+    fb = ActorCriticFallback(p, knowledge=kn, proprio=pr)
+    for _ in range(3):
+        fb(rng.standard_normal(OBS).astype(np.float32))
+    moved = max(float((a - b).abs().max()) for a, b in zip(p._mem_state[0], before))
+    check("R-2b", moved == 0.0 and "planner" in p._mem_state,
+          f"planner fallback leaves stream 0's memory untouched (change {moved}) and keeps its own key")
+    for _ in range(3):
+        p.select_action(rng.standard_normal(OBS).astype(np.float32), knowledge=kn, proprio=pr, stream=0)
+    moved_f = max(float((a - b).abs().max()) for a, b in zip(p._mem_state[0], before))
+    check("R-2b-falsifier", moved_f > 0.0, f"routed to stream 0 instead, the state moves ({moved_f:.3f})")
+
+
+def r1h():
+    """R-1h: the exact re-run holds for arch `hybrid` (the arch every rung uses, GOV-036 L2) in the live lifelong body:
+    its CNN re-reads STORED frames, so any difference between the stored and the acted frame would enter the memory's
+    input and compound along a chunk. With lr 0 over two live segments the update's KL is below 1e-6 (measured 0.0 for
+    seeds 0 and 1, with and without the LSTM, 2026-12-10)."""
+    tmp = tempfile.mkdtemp(prefix="_policy_memory_hyb_")
+    try:
+        def run(ai):
+            ai._collect_segment()
+            ai._collect_segment()
+        live("R-1h", crafter_cfg(os.path.join(tmp, "h"), arch="hybrid", lr=0.0, steps=200), run, check_kl=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def r12():
+    """R-12 growth: tools/grow_brain.py leaves an LSTM policy checkpoint as is (verify_policy does not check the LSTM),
+    with the GOV-036 reason. FALSIFIER: a `none` checkpoint is not refused for that reason (it goes on to growth)."""
+    from types import SimpleNamespace
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import grow_brain as G
+
+    class WM:
+        def __init__(self, d):
+            self.d = d
+
+        def eval(self):
+            return self
+
+        def observe_sequence(self, obs, act, pro=None):
+            n = obs.shape[0] * obs.shape[1]
+            return {"h": torch.zeros(n, self.d // 2), "z": torch.zeros(n, self.d - self.d // 2)}, None
+
+    b = {"observations": torch.zeros(2, 3, 4), "actions": torch.zeros(2, 3, 2)}
+    out = {}
+    for mem in ("lstm", "none"):
+        d = tempfile.mkdtemp(prefix="_policy_memory_grow_")
+        try:
+            torch.save(make(memory=mem).get_state_dict(), os.path.join(d, "policy.pt"))
+            rep = {}
+            G._grow_readers(d, WM(8), WM(16), SimpleNamespace(latent=8), SimpleNamespace(latent=16), b, 1e-4, 0, rep)
+            out[mem] = str(rep.get("readers", {}).get("policy.pt"))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    check("R-12", out["lstm"].startswith("left as is (policy.memory lstm"), f"lstm policy: {out['lstm'][:90]}")
+    check("R-12-falsifier", "policy.memory lstm" not in out["none"], f"none policy: {out['none'][:90]}")
+
+
 def main() -> int:
     print("[policy-memory] GOV-036 L1, policy.memory lstm")
+    r12()
+    r1h()
     r1()
     r2()
+    r2b()
     r3()
     r6()
     r7_unit()

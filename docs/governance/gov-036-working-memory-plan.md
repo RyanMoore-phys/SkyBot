@@ -86,6 +86,9 @@ minibatches are random single rows; dream distillation and consolidation feed fl
 | R-9 speed | chunked re-run, one LSTM call per chunk | seconds per update recorded; L3 compares throughput with `none` |
 | R-10 `none` changes | everything behind the switch | `none` byte-identical: the same update stats and actions on a fixed seed before and after the change |
 | R-11 forgetting between games | section 7 | L3 measures retention; section 7 lists the options |
+| R-12 offline growth (`tools/grow_brain.py`) would pass an LSTM policy unchecked (`verify_policy` compares actor and critic only) | an LSTM policy is left as is, with the reason, until `verify_policy` also compares the LSTM | an LSTM checkpoint is refused for that reason [a `none` checkpoint is not] |
+| R-13 other callers of `select_action` (the planner's fallback, the dream visualizer) step stream 0's memory | each keeps its own memory key (`planner`, `viz`; evaluation `eval`) | the fallback leaves stream 0 untouched [routed to stream 0, it moves] |
+| R-14 `hybrid` re-reads STORED frames, so a stored-vs-acted difference would compound along a chunk | none needed: measured exact | live lifelong body, arch `hybrid`, lr 0: update KL 0.0 (contract R-1h) |
 
 ## 4. The test ladder (each step waits for the one before; one question per wave)
 

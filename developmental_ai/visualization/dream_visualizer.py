@@ -186,7 +186,10 @@ class DreamVisualizer:
                     latent = self.wm.rssm.get_latent(rssm_state)
                     action, _ = self.agent.dream_actor.select_action(latent)
                 else:
-                    action, _ = self.agent.policy.select_action(obs)
+                    # GOV-036: the visualizer keeps its own working memory ("viz"), never a training stream's.
+                    _pol = self.agent.policy
+                    _mk = {"stream": "viz"} if getattr(_pol, "mem_lstm", None) is not None else {}
+                    action, _ = _pol.select_action(obs, **_mk)
 
             next_obs, reward, terminated, truncated, _ = env.step(action)
 

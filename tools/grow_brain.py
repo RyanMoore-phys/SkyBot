@@ -192,6 +192,11 @@ def _grow_readers(ckpt: str, old_wm, grown, old: Dims, new: Dims, b: Dict,
             continue
         try:
             sd = torch.load(p, map_location="cpu", weights_only=False)
+            if isinstance(sd, dict) and sd.get("memory_lstm") is not None:
+                # GOV-036 R-12: verify_policy compares the actor and critic only; an LSTM policy's grown memory would
+                # pass unchecked. Left as is until verify_policy also compares the LSTM's output (that lifts this).
+                readers[name] = "left as is (policy.memory lstm: verify_policy does not yet check the LSTM, GOV-036)"
+                continue
             g = grow_fn(sd, old, new, seed=seed)
             diff = check_fn(sd, g)
         except Exception as e:                      # GrowthError, shape, load
