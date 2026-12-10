@@ -29,7 +29,7 @@ case ${MODE:?MODE must be dry, keep or probe} in
   *) echo "MODE must be dry, keep or probe"; exit 2 ;;
 esac
 test -s "$CLIPS" || { echo "d0: no clip set at $CLIPS"; exit 2; }
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 unset PORT_DEVICE
 W=$(mktemp -d /tmp/d0_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code

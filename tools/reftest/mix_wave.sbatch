@@ -24,7 +24,7 @@ seed=$SLURM_ARRAY_TASK_ID
 MODE=${MODE:-full}; if [ "$MODE" = dry ]; then SEGS=1; P=mixdry; else SEGS=2; P=mix; fi
 # the falsifier wave writes its own folders (runs/mixf_*), so it never overwrites the screen's seeds 1 to 3
 if [ "${PORT_MIX_FALSIFIER:-0}" = 1 ]; then P=${P/mix/mixf}; fi
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/mixab_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +

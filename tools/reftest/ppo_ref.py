@@ -18,6 +18,17 @@ pylib_bench on PYTHONPATH), "bandit" (a tiny colour -> action task for the contr
 
 Writes <out>/episodes.csv (timesteps, return) and <out>/summary.json.
 Run: PYTHONPATH=<dir of this file> python ppo_ref.py --env maze --steps 32768 --seed 1 --out <dir>
+
+MEMORY (ASS-043 section 9; owner 2026-12-10: "yes, go ahead with the LSTM reference after 3.15"). `--memory lstm` is the
+standard recurrent PPO (CleanRL's ppo_atari_lstm layout): one frame (no stack), the same NatureCNN and 512 layer, then an
+LSTM(512 -> 128) whose state is carried across steps, zeroed at each episode start, and trained BY THE PPO LOSS through
+time: each update re-runs every rollout from its saved initial state, minibatched by whole environments (8 envs / 4
+minibatches = 2 sequences of 128 steps). `--memory none` (default) is the learner above, unchanged.
+Envs for it: "maze_seq:hidden" / "maze_seq:visible" play EVERY frame of the forced cue maze (cue_tmaze_env `forced` /
+`forced_visible`): five forced up-moves, then the junction choice (0 = left, 1 = right), 6 frames a trial. In `hidden` the
+cue is on frame 1 only. Only the junction frame's action does anything, so the env marks it (`decides`) and the policy loss,
+its advantage normalisation and the entropy use those rows only; the value loss uses every row. "delay_bandit" (a colour,
+then 2 grey frames, then the choice) is the contracts' small memory task.
 """
 from __future__ import annotations
 
@@ -59,6 +70,68 @@ class Bandit:
         return self._frame(), r, True, False
 
 
+class DelayBandit:
+    """A colour (red or blue) on frame 0, then `delay` grey frames, then the choice: action 0 on red / 1 on blue pays +1,
+    otherwise -1. Only the last frame's action counts (`decides`). A learner without memory scores 0 on average."""
+
+    def __init__(self, seed=0, size=40, delay=2):
+        self.rng = np.random.default_rng(seed)
+        self.size, self.delay = size, delay
+        self.n_actions = 2
+
+    @property
+    def decides(self):
+        return self.t >= self.delay
+
+    def _frame(self):
+        img = np.full((self.size, self.size, 3), 60, np.uint8)
+        if self.t == 0:
+            img[...] = 0
+            img[..., 0 if self.c == 0 else 2] = 200
+        return img
+
+    def reset(self):
+        self.c, self.t = int(self.rng.integers(2)), 0
+        return self._frame()
+
+    def step(self, a):
+        if not self.decides:
+            self.t += 1
+            return self._frame(), 0.0, False, False
+        r = 1.0 if int(a) == self.c else -1.0
+        return self._frame(), r, True, False
+
+
+class MazeSeq:
+    """Every frame of the forced cue maze (see the module note): the junction frame alone `decides`."""
+
+    def __init__(self, variant, seed, size=64):
+        from cue_tmaze_env import CueTMazeEnv
+        self.maze = CueTMazeEnv({"hidden": "forced", "visible": "forced_visible"}[variant])
+        self.size, self._seed = size, seed
+        self.n_actions = 2
+
+    @property
+    def decides(self):
+        from sb3_maze import FORCED
+        return self.maze.t >= FORCED
+
+    def _obs(self, img):
+        from vizdoom_scenario_env import _resize
+        return _resize(np.ascontiguousarray(img), self.size, self.size)
+
+    def reset(self):
+        img, _ = self.maze.reset(seed=self._seed)
+        self._seed = None                       # seed the first trial only; later trials draw from the env's own rng
+        return self._obs(img)
+
+    def step(self, a):
+        from sb3_maze import NATIVE
+        native = NATIVE[int(a)] if self.decides else 1      # the env forces up-moves anyway before the junction
+        img, r, te, tr, _ = self.maze.step(native)
+        return self._obs(img), float(r), bool(te), bool(tr)
+
+
 class GymWrap:
     def __init__(self, env, n_actions):
         self.env, self.n_actions = env, n_actions
@@ -74,6 +147,10 @@ class GymWrap:
 def make_env(name, seed):
     if name == "bandit":
         return Bandit(seed)
+    if name == "delay_bandit":
+        return DelayBandit(seed)
+    if name.startswith("maze_seq:"):
+        return MazeSeq(name.split(":", 1)[1], seed)
     if name == "maze":
         from sb3_maze import JunctionOnly
         return GymWrap(JunctionOnly(seed=seed), 2)
@@ -110,6 +187,44 @@ class Agent(nn.Module):
     def forward(self, x):
         h = self.body(x / 255.0)
         return self.pi(h), self.v(h).squeeze(-1)
+
+
+class LSTMAgent(nn.Module):
+    """CleanRL ppo_atari_lstm: NatureCNN -> 512 -> LSTM(128) -> policy and value heads."""
+
+    def __init__(self, in_ch, size, n_actions, hidden=128):
+        super().__init__()
+        cnn = nn.Sequential(layer(nn.Conv2d(in_ch, 32, 8, 4)), nn.ReLU(), layer(nn.Conv2d(32, 64, 4, 2)), nn.ReLU(),
+                            layer(nn.Conv2d(64, 64, 3, 1)), nn.ReLU(), nn.Flatten())
+        with torch.no_grad():
+            n = cnn(torch.zeros(1, in_ch, size, size)).shape[1]
+        self.body = nn.Sequential(cnn, layer(nn.Linear(n, 512)), nn.ReLU())
+        self.lstm = nn.LSTM(512, hidden)
+        for name, p in self.lstm.named_parameters():
+            if "bias" in name:
+                nn.init.constant_(p, 0)
+            elif "weight" in name:
+                nn.init.orthogonal_(p, 1.0)
+        self.hidden = hidden
+        self.pi = layer(nn.Linear(hidden, n_actions), std=0.01)
+        self.v = layer(nn.Linear(hidden, 1), std=1.0)
+
+    def zero_state(self, n):
+        return (torch.zeros(1, n, self.hidden), torch.zeros(1, n, self.hidden))
+
+    def forward(self, x, state, start):
+        """x: [T*N, C, H, W] time-major; state: (h, c) each [1, N, H]; start: [T*N], 1 where the frame begins an episode
+        (the state is zeroed before that frame). Returns logits, values ([T*N]) and the state after the last frame."""
+        n = state[0].shape[1]
+        feat = self.body(x / 255.0).reshape(-1, n, 512)
+        start = start.reshape(-1, n)
+        outs = []
+        for f, s in zip(feat, start):
+            keep = (1.0 - s).view(1, -1, 1)
+            o, state = self.lstm(f.unsqueeze(0), (keep * state[0], keep * state[1]))
+            outs.append(o)
+        h = torch.cat(outs).flatten(0, 1)
+        return self.pi(h), self.v(h).squeeze(-1), state
 
 
 def gae(rewards, values, dones, last_value, gamma, lam):
@@ -150,7 +265,11 @@ class RunningReturnScale:
 
 # ---- training -------------------------------------------------------------------------------------------------------------
 def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches=4, lr=2.5e-4, clip=0.1, ent=0.01,
-          vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print):
+          vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print, memory="none"):
+    if memory != "none":
+        return train_seq(env_name, steps, seed, out, memory, envs=envs, n_steps=n_steps, epochs=epochs,
+                         minibatches=minibatches, lr=lr, clip=clip, ent=ent, vf=vf, gamma=gamma, lam=lam,
+                         max_grad=max_grad, stack=stack, threads=threads, log=log)
     torch.manual_seed(seed)
     np.random.seed(seed)
     torch.set_num_threads(threads)
@@ -246,6 +365,134 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
     return summary
 
 
+def train_seq(env_name, steps, seed, out, memory, envs=8, n_steps=128, epochs=4, minibatches=4, lr=2.5e-4, clip=0.1,
+              ent=0.01, vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print):
+    """The same PPO with sequence minibatches and the `decides` mask (module note, MEMORY). memory "lstm": LSTMAgent on
+    one frame; "stack": the feed-forward Agent on `stack` frames (the no-memory control beside it)."""
+    assert memory in ("lstm", "stack"), memory
+    assert envs % minibatches == 0
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    torch.set_num_threads(threads)
+    os.makedirs(out, exist_ok=True)
+    E = [make_env(env_name, seed * 1000 + i) for i in range(envs)]
+    nA = E[0].n_actions
+    k = 1 if memory == "lstm" else stack
+    frames = [deque(maxlen=k) for _ in range(envs)]
+
+    def push(i, o, reset=False):
+        o = np.ascontiguousarray(o).transpose(2, 0, 1)
+        if reset:
+            frames[i].clear()
+            for _ in range(k - 1):
+                frames[i].append(np.zeros_like(o))
+        frames[i].append(o)
+        return np.concatenate(list(frames[i]), 0)
+
+    def decides(e):
+        return bool(getattr(e, "decides", True))
+
+    obs = np.stack([push(i, e.reset(), True) for i, e in enumerate(E)])
+    lstm = memory == "lstm"
+    agent = (LSTMAgent if lstm else Agent)(obs.shape[1], obs.shape[2], nA)
+
+    def act(x, st, s0):
+        if lstm:
+            return agent(x, st, s0)
+        lg, v = agent(x)
+        return lg, v, st
+
+    opt = torch.optim.Adam(agent.parameters(), lr=lr, eps=1e-5)
+    scale = RunningReturnScale(envs, gamma)
+    state = agent.zero_state(envs) if lstm else None
+    start = np.ones(envs, np.float32)
+    dec = np.array([decides(e) for e in E], np.float32)
+    ep_ret = np.zeros(envs)
+    f = open(os.path.join(out, "episodes.csv"), "w", newline="")
+    w = csv.writer(f)
+    w.writerow(["timesteps", "return"])
+    n_ep, t_done, t0 = 0, 0, time.time()
+    kl_max, clipfr, n_upd, n_dec = 0.0, [], 0, 0
+    per = envs // minibatches
+    while t_done < steps:
+        init = tuple(s.clone() for s in state) if lstm else None
+        B_o = np.zeros((n_steps, envs) + obs.shape[1:], np.uint8)
+        B_a, B_lp, B_v, B_r, B_d, B_s, B_m = (np.zeros((n_steps, envs), np.float32) for _ in range(7))
+        for t in range(n_steps):
+            with torch.no_grad():
+                lg, v, state = act(torch.as_tensor(obs, dtype=torch.float32), state, torch.as_tensor(start))
+            dist = torch.distributions.Categorical(logits=lg)
+            a = dist.sample()
+            B_o[t], B_a[t], B_lp[t], B_v[t] = obs, a.numpy(), dist.log_prob(a).numpy(), v.numpy()
+            B_s[t], B_m[t] = start, dec
+            nxt, rew, done = [], np.zeros(envs), np.zeros(envs, bool)
+            for i, e in enumerate(E):
+                o, r, te, tr = e.step(int(a[i]))
+                ep_ret[i] += r
+                if tr and not te:                      # time-out: bootstrap with V(final frame), state carried on
+                    with torch.no_grad():
+                        st_i = (state[0][:, i:i + 1], state[1][:, i:i + 1]) if lstm else None
+                        _, vb, _ = act(torch.as_tensor(push(i, o)[None], dtype=torch.float32), st_i, torch.zeros(1))
+                    r = r + gamma * float(vb)
+                if te or tr:
+                    w.writerow((t_done + (t + 1) * envs, ep_ret[i]))
+                    n_ep += 1
+                    ep_ret[i] = 0.0
+                    nxt.append(push(i, e.reset(), True))
+                else:
+                    nxt.append(push(i, o))
+                rew[i], done[i] = r, te or tr
+                dec[i] = decides(e)
+            B_r[t], B_d[t] = scale(rew, done), done
+            start = done.astype(np.float32)
+            obs = np.stack(nxt)
+        t_done += n_steps * envs
+        n_dec += int(B_m.sum())
+        with torch.no_grad():
+            _, lv, _ = act(torch.as_tensor(obs, dtype=torch.float32), state, torch.as_tensor(start))
+        adv = gae(B_r, B_v, B_d, lv.numpy(), gamma, lam)
+        ret = adv + B_v
+        T = torch.as_tensor
+        o_all = T(B_o, dtype=torch.float32)
+        for _ in range(epochs):
+            perm = torch.randperm(envs)
+            for s in range(0, envs, per):
+                ix = perm[s:s + per]
+                st0 = (init[0][:, ix], init[1][:, ix]) if lstm else None
+                lg, v, _ = act(o_all[:, ix].flatten(0, 1), st0, T(B_s)[:, ix].flatten())
+                a_t = T(B_a)[:, ix].flatten().long()
+                m = T(B_m)[:, ix].flatten() > 0
+                dist = torch.distributions.Categorical(logits=lg)
+                lr_ = dist.log_prob(a_t) - T(B_lp)[:, ix].flatten()
+                vloss = ((v - T(ret)[:, ix].flatten()) ** 2).mean()
+                if m.sum() < 2:                        # no decision in this slice: train the value only
+                    loss = vf * vloss
+                else:
+                    ratio = lr_[m].exp()
+                    with torch.no_grad():
+                        kl_max = max(kl_max, float(((ratio - 1) - lr_[m]).mean()))
+                        clipfr.append(float(((ratio - 1).abs() > clip).float().mean()))
+                    ad = T(adv)[:, ix].flatten()[m]
+                    ad = (ad - ad.mean()) / (ad.std() + 1e-8)
+                    pg = -torch.min(ratio * ad, ratio.clamp(1 - clip, 1 + clip) * ad).mean()
+                    loss = pg + vf * vloss - ent * dist.entropy()[m].mean()
+                opt.zero_grad()
+                loss.backward()
+                nn.utils.clip_grad_norm_(agent.parameters(), max_grad)
+                opt.step()
+                n_upd += 1
+        f.flush()
+    f.close()
+    summary = {"learner": "ppo_ref", "memory": memory, "env": env_name, "seed": seed, "steps": int(t_done),
+               "episodes": n_ep, "decisions": n_dec, "seconds": round(time.time() - t0), "host": os.uname().nodename,
+               "minibatch_steps": n_upd, "approx_kl_max": kl_max,
+               "clipfrac_mean": float(np.mean(clipfr)) if clipfr else None}
+    with open(os.path.join(out, "summary.json"), "w") as g:
+        json.dump(summary, g, indent=1)
+    log(json.dumps(summary))
+    return summary
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--env", required=True)
@@ -253,8 +500,10 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--memory", choices=("none", "lstm", "stack"), default="none",
+                    help="none: the R0 learner unchanged; lstm / stack: sequence training with the decides mask")
     a = ap.parse_args()
-    train(a.env, a.steps, a.seed, a.out, threads=a.threads)
+    train(a.env, a.steps, a.seed, a.out, threads=a.threads, memory=a.memory)
     return 0
 
 

@@ -653,6 +653,72 @@ this chain had begun before, so every run here is whole.
   not the input. Seed 3 (0.58 correct) is descriptive only: one seed, under the bar.
 - What to test next is the owner's call.
 
+## 9. The LSTM reference on the hidden maze (registered 2026-12-10 before any run; owner: "yes, go ahead with the LSTM reference after 3.15")
+
+**Why.** Every agent that solves memory tasks like this one (IMPALA, R2D2, recurrent PPO) trains its recurrent memory BY
+THE REWARD, through time. SkyBot's policy reads the world model's GRU state detached ("PPO cannot reshape it",
+`developmental_loop.py`), so its memory is shaped only to predict frames. Before changing SkyBot (GOV-034: a reference on
+every rung), this asks whether the standard method learns the hidden forced maze at all. It is step L0 of the plan to
+give SkyBot's policy such a memory and, if it proves well, turn it on by default
+([GOV-036](../governance/gov-036-working-memory-plan.md)).
+
+**The learner.** `tools/reftest/ppo_ref.py --memory lstm` (contracts `tests/audits/_ppo_ref_lstm_smoke.py` A-D):
+CleanRL's ppo_atari_lstm layout, one frame, NatureCNN -> 512 -> LSTM(128), state zeroed at each episode start, each update
+re-running every rollout from its saved state (8 envs, 4 minibatches of 2 whole sequences); otherwise R0's recipe
+(GOV-034 section 8). `--memory none` is byte-identical to R0 (checked: the same `episodes.csv` before and after on the
+bandit and the maze, 4,096 decisions each).
+- **Env** `maze_seq:hidden`: the forced maze frame by frame (cue_tmaze_env `forced`), 6 frames a trial, the cue on frame
+  1 only (contract A3: frames 0 and 2-5 identical for red and blue). Only the junction frame's action does anything, so
+  the policy loss, its advantage normalisation and the entropy use that row only; the value loss uses every row.
+- **Local checks** (Mac, Python 3.15, CPU): the update re-runs what was acted exactly (KL 0; a learner that drops the
+  saved state gives 6.2e-5); on a colour, 2 grey frames, then a choice, the LSTM reaches +0.99 and the same trainer with
+  no memory -0.11.
+
+**Wave** (`tools/reftest/ppo_lstm.sbatch`, `main`, CPU, Python 3.15), 196,608 frames = 32,768 trials each (R0's maze
+budget in trials):
+
+| Index | Run | Role |
+|---|---|---|
+| 0-2 | `ppo_lstm_hid_s1..3` | LSTM, hidden cue: the question |
+| 3 | `ppo_lstm_vis_s1` | LSTM, visible cue: positive control |
+| 4 | `ppo_stack_hid_s1` | no memory (4 stacked frames: the cue on frame 1 is out of the stack at frame 5), hidden: negative control |
+
+**Registered reading** (`tools/reftest/lstm_ref_check.py`, contracts `tests/audits/_lstm_ref_check_smoke.py` A-E):
+- **Valid** only if the visible control's last tenth is above +0.5 AND the no-memory control's is within +-0.2 (nothing
+  leaks the cue to the choice).
+- **LEARNS:** the hidden LSTM's last tenth is above +0.5 in at least 2 of 3 seeds. The hidden maze is then learnable by
+  the standard method, and SkyBot's 0 of 3 (sections 7.2, 8.1) is a suspected defect (GOV-034 rule). The proposed next
+  step is a policy-side LSTM in SkyBot trained the same way, behind a default-off switch (owner's call).
+- **DOES NOT LEARN** (0-1 of 3, valid): the rung is beyond the standard method at this budget; SkyBot's 0 of 3 is then
+  not evidence of a defect. Budget or rung is the owner's call.
+- **Descriptive:** the first 512-trial block above +0.9; the mean over trials 4,915-5,460, which is where SkyBot's hidden
+  screen ended (5,460 trials), for the matched-budget comparison.
+- A reference result, not a claim under ASS-007.
+
+### 9.1 Result (read 2026-12-10; jobs 636 dry, 639 wave, 640 reading; `runs/lstm_dispatch/score.json`)
+
+Dry run (636, 6,144 frames each, `lstmdry_*`): every run complete with its memory named in `summary.json`, one decision
+per 6-frame trial, 23 s, peaks 1.1-1.4 GB. Wave 639 on `main`, CPU, Python 3.15: 623-730 s a run.
+
+| Run | Last tenth | First 512-trial block above +0.9 | Blocks below +0.5 after it | Trials 4,915-5,460 (SkyBot's budget) |
+|---|---|---|---|---|
+| LSTM hidden s1 | +0.999 | 4,096 | 10 | +0.963 |
+| LSTM hidden s2 | +0.999 | 5,120 | 3 | +0.971 |
+| LSTM hidden s3 | +0.999 | 6,144 | 8 | +0.009 |
+| LSTM visible s1 (control) | +0.999 | 1,536 | 2 | +0.993 |
+| no memory, hidden s1 (control) | +0.009 | never | - | +0.013 |
+
+- **Valid:** the visible control learns (+0.999) and the no-memory control stays at chance (+0.009): nothing leaks the cue.
+- **Registered reading: LEARNS, 3 of 3.** The hidden forced maze is learnable by the standard recurrent PPO. By the GOV-034
+  rule, SkyBot's 0 of 3 (sections 7.2, 8.1) is a suspected defect: its policy has no memory trained by reward. Next per the
+  registration and GOV-036: L1, a policy-side LSTM in SkyBot behind a default-off switch.
+- **Descriptive, and it changes L2's budget:** even this learner first learns at 4,096-6,144 trials, then loses the cue and
+  relearns it once or twice (block means fall to about 0.0, e.g. s1 trials 9,700-11,300, s3 trials 13,300-15,400 and
+  18,900-20,500) before it holds; the last steady stretch starts at about trial 18,400 (s1), 9,700 (s2) and 21,000 (s3).
+  The visible control also dropped once (trials 18,900-19,500). At SkyBot's hidden budget (5,460 trials, 7.2 and 8.1)
+  the reference itself had learned in only 2 of 3 seeds. A SkyBot screen at that budget could not have shown memory
+  reliably even with a working one; GOV-036 L2 is resized to match (4x, about 21,800 trials).
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

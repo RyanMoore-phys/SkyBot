@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.10 | 3.15](https://img.shields.io/badge/python-3.10%20%7C%203.15-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
 [![Status: research](https://img.shields.io/badge/status-active%20research-orange.svg)](#where-it-stands)
 
@@ -204,7 +204,7 @@ No game file is in this repository. See [`roms/README.md`](roms/README.md) for w
 
 | | needed for | notes |
 |---|---|---|
-| Python 3.10, or 3.15 | everything | the hosts run 3.10; a 3.15 environment passes the test suites but failed its learning check, so the switch is on hold ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)) |
+| Python 3.15 | everything | pinned 2026-12-10 after the matched learning check passed ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)); 3.10 only for MineRL |
 | PyTorch | everything | CPU is enough for the test suites |
 | ViZDoom | Doom and the reference ladder | `pip install vizdoom` |
 | MuJoCo | the developmental worlds (D0 onward) | in `requirements.txt`; headless rendering needs `MUJOCO_GL=egl` |
@@ -221,9 +221,8 @@ The unit and contract tests need only Python and `requirements.txt`: no GPU, no 
 ```bash
 git clone https://github.com/RyanMoore-phys/SkyBot.git
 cd SkyBot
-python3.10 -m venv venv && ./venv/bin/pip install -r requirements.txt
-# or Python 3.15 with the exact tested versions:
-# python3.15 -m venv venv && ./venv/bin/pip install -r requirements-py315.lock.txt
+python3.15 -m venv venv && ./venv/bin/pip install -r requirements-py315.lock.txt   # exact tested versions
+# or the looser floors: ./venv/bin/pip install -r requirements.txt
 
 PYTHONPATH=. ./venv/bin/python tests/run_all.py unit
 PYTHONPATH=. ./venv/bin/python tests/run_all.py contract

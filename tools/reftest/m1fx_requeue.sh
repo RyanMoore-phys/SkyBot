@@ -12,7 +12,7 @@ D=/srv/openmc/skybot/runs/m1fx_dispatch
 R=/srv/openmc/skybot/reftest_20261123/runs
 test -s $D/dry.json || { echo "no dry reading"; exit 3; }
 ls -d $R/m1fx_* 2>/dev/null && { echo "outputs exist for m1fx"; exit 3; }
-PY=/workspace/devai/venv_mc/bin/python
+PY=/workspace/devai/venv_py315/bin/python
 SC="--mem=2000 --cpus-per-task=1 --exclude=node1,node2,skybot"
 RD="cd $T && PYTHONPATH=$T:/srv/openmc/skybot/code/$CODE/tools:/srv/openmc/skybot/code/$CODE $PY forced_check.py $R"
 E="ALL,CODE=$CODE,FORCED_WALK=1,MODE=keep"

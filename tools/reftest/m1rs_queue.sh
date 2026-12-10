@@ -15,7 +15,7 @@ grep -q 'ARCH=rssm' $W || { echo "wave lacks the ARCH switch"; exit 3; }
 test -d $D && { echo "dispatch exists"; exit 3; }
 for p in m1rsdry m1rs; do ls -d $R/${p}_* 2>/dev/null && { echo "outputs exist for $p"; exit 3; }; done
 mkdir -p $D
-PY=/workspace/devai/venv_mc/bin/python
+PY=/workspace/devai/venv_py315/bin/python
 SC="--mem=2000 --cpus-per-task=1 --exclude=node1,node2,skybot"
 RD="cd $T && PYTHONPATH=$T:/srv/openmc/skybot/code/$CODE/tools:/srv/openmc/skybot/code/$CODE $PY $RW/rssm_check.py $R"
 E="ALL,CODE=$CODE,FORCED_WALK=1,MODE=keep,FEED=replace,ARCH=rssm"

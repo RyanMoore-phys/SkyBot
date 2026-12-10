@@ -183,6 +183,21 @@ read until it holds.
     hidden seeds end -0.029, -0.007, +0.165 (seed 3 beats hybrid by 0.154 > spread 0.128, under +0.3). The policy does
     not use h even when h is all it sees: the CNN path is not the cause. Next suspects: credit over the forced steps,
     budget. Next step is the owner's call.
+    **Working-memory plan adopted** (owner 2026-12-10: LSTM "as a default on if it proves well";
+    [GOV-036](docs/governance/gov-036-working-memory-plan.md)): the policy reads h DETACHED, so its memory is never
+    shaped by reward; every agent that solves such tasks trains a recurrent memory by the reward through time. Plan:
+    `policy.memory: lstm` (default-off switch, not built yet) through L0 reference, L1 build, L2 screen, L3 no harm,
+    L4 claim, then default on (owner's go-ahead). **L0 queued** (ASS-043 section 9): `tools/reftest/ppo_ref.py --memory
+    lstm` (recurrent PPO; `--memory none` byte-identical to R0), wave `rw/ppo_lstm.sbatch` job 639, reading 640
+    (`runs/lstm_dispatch/score.json`); dry run 636 clean (13 min a run, 1.1-1.4 GB). **L0 read: LEARNS 3 of 3**
+    (ASS-043 9.1; controls valid: visible +0.999, no-memory +0.009): the standard method learns the hidden maze, so
+    SkyBot's 0 of 3 is a suspected defect. Even the reference learns late (4,096-6,144 trials) and relearns 1-2 times
+    before holding; at SkyBot's old budget (5,460 trials) it had learned in 2 of 3: **L2 resized to 65,536 decisions per
+    stream**. Owner 2026-12-10: "Follow through with the L0-L4 plan ... test the risks ... works across the step loops
+    and segments ... prevent forgetting between games as much as possible": design and risks R-1..R-11 with fixes and
+    tests in GOV-036 3.1-3.2, forgetting options in GOV-036 section 7. **`rssm` check queued** (GOV-036 6.1; owner:
+    "yes, queue the rssm check"): `rw/posctl.sbatch` `ARCH=rssm` (new setting; unset = hybrid as before), 32,768
+    decisions, seeds 1-3, jobs 645-647 (`runs/rssmpc_dispatch`).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
@@ -248,7 +263,10 @@ read until it holds.
     (seed 1 included), and the check is informative only if 3.10 also passes 3 of 4.
     **Read 2026-12-10: 3.10 passes 4 of 4, 3.15 passes 3 of 4** (seeds 2-4 +78.0 to +79.0, as fast as 3.10; seed 1 stays
     the only slow run in 8). By the registered rule 3.15 does not break learning; switching the hosts is the owner's call.
-    Until then everything stays on 3.10 / `venv_mc`.
+    **PINNED TO 3.15** (owner 2026-12-10: "I want you to pin skybot and the lab to 3.15 python"; OPS-012 section 12):
+    every lab job script (repo `tools/reftest`, `tools/devworld`; NFS `rw/`, `ladder/`, backups `*.py310_20261210`), the
+    dispatcher, CI (torch 2.15.0 CPU, numpy 2.5.5, as `venv_py315`), the Mac venv, requirements (Pillow 13.0.0 only)
+    and the trainer image. `venv_mc` (3.10) stays ONLY for MineRL and the old SB3 scripts; old trees are re-read with it.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
@@ -336,7 +354,7 @@ read until it holds.
 
 ## 3. Running things
 
-- **Repo venv only** (`./venv/bin/python`, Python 3.10); prefix `PYTHONPATH=.`. Tests are standalone `__main__` scripts that
+- **Repo venv only** (`./venv/bin/python`, Python 3.15; lab: `/workspace/devai/venv_py315`); prefix `PYTHONPATH=.`. Tests are standalone `__main__` scripts that
   print numbered contracts and end with `[name] ALL PASS`; `tests/run_all.py unit|contract|legacy|all` shells out to them.
   Suites live in `tests/<group>/`, offline tools in `scripts/<group>/`. A `contract` failure is a design claim that stopped
   holding: a finding, not a chore.

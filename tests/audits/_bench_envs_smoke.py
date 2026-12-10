@@ -13,7 +13,8 @@
   E  ppo_ref.make_env("gym:Bench-MiniGrid-DoorKey-5x5-v0") steps through the reference's wrapper.
 
 Run (on main):
-    PYTHONPATH=.:/workspace/experiments/reftest_20261123/pylib_bench /workspace/devai/venv_mc/bin/python tests/audits/_bench_envs_smoke.py
+    PYTHONPATH=. /workspace/devai/venv_py315/bin/python tests/audits/_bench_envs_smoke.py
+(Python 3.15, 2026-12-10: MiniGrid and Crafter are installed in venv_py315 itself; pylib_bench was the 3.10 route.)
 """
 import os
 import sys

@@ -10,7 +10,7 @@ R=/srv/openmc/skybot/reftest_20261123/runs
 test -d $D && { echo "dispatch exists"; exit 3; }
 mkdir -p $D
 for p in m1fxdry m1fx; do ls -d $R/${p}_* 2>/dev/null && { echo "outputs exist for $p"; exit 3; }; done
-PY=/workspace/devai/venv_mc/bin/python
+PY=/workspace/devai/venv_py315/bin/python
 SC="--mem=2000 --cpus-per-task=1 --exclude=node1,node2,skybot"
 RD="cd $T && PYTHONPATH=$T:/srv/openmc/skybot/code/$CODE/tools:/srv/openmc/skybot/code/$CODE $PY forced_check.py $R"
 E="ALL,CODE=$CODE,FORCED_WALK=1,MODE=keep"

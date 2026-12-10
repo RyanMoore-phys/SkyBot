@@ -19,7 +19,7 @@ i=$SLURM_ARRAY_TASK_ID; seed=$(( i % 3 + 1 ))
 if (( i < 3 )); then ENV=maze; KIND=maze; STEPS=32768; else ENV=doom:basic; KIND=basic; STEPS=100000; fi
 out=$B/runs/ppo_ref_${KIND}_s${seed}
 mkdir "$out"   # never overwrite a retained run
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/ppo_ref_XXXX)
 cp $HERE/ppo_ref.py $HERE/sb3_maze.py $HERE/cue_tmaze_env.py $HERE/vizdoom_scenario_env.py $W/
 "$PY" -c 'import torch, vizdoom; print("versions torch", torch.__version__, "vizdoom", vizdoom.__version__)'

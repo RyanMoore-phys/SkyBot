@@ -431,4 +431,5 @@ section 7, jobs 585-594) was queued behind this reading and runs now on the same
 ## Referenced by
 
 - [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md): Human Artificial Intelligence: SkyBot follows the path of human development
+- [GOV-036](../governance/gov-036-working-memory-plan.md): Working memory: a policy LSTM trained by reward, from reference to default
 <!-- backlinks:end -->
