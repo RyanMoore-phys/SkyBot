@@ -10,6 +10,7 @@
 
 # ---- environments / build artifacts ----
 venv/
+venv310/
 .venv/
 env/
 __pycache__/
