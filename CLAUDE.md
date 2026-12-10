@@ -179,6 +179,10 @@ read until it holds.
     ASS-043 section 8): `policy.arch: rssm` (latent alone, no CNN), everything else as in section 7. Dry 623, visible
     control 625, hidden seeds 1-3 627, readings 624/626/628, after the Python check. Favourable seed: rssm > +0.3 and
     beats 7.2's hybrid by more than the twin spread.
+    **Read: 0 of 3** (ASS-043 8.1): the visible control PASSES (+0.993; the first latent-only policy ever to learn), but
+    hidden seeds end -0.029, -0.007, +0.165 (seed 3 beats hybrid by 0.154 > spread 0.128, under +0.3). The policy does
+    not use h even when h is all it sees: the CNN path is not the cause. Next suspects: credit over the forced steps,
+    budget. Next step is the owner's call.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
