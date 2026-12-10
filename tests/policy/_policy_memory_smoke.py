@@ -525,7 +525,7 @@ def r4_r5():
                     p.reset_memory()             # a body that resets the memory every segment
                 ai._collect_segment()
                 j = next(i for i in range(n1, len(p.rollout_obs)) if p.rollout_stream[i] == 0)
-                out[falsify] = (float(np.abs(p.rollout_mem_h[j] - h_end.numpy()).max()), bool(p.rollout_mem_cont[j]),
+                out[falsify] = (float(np.abs(p.rollout_mem_h[j] - h_end.cpu().numpy()).max()), bool(p.rollout_mem_cont[j]),
                                 float(h_end.abs().max()))
             finally:
                 ai.close()
