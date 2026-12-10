@@ -82,6 +82,12 @@ if [[ ${TEL:-0} == 1 ]]; then POLX=$POLX',"telemetry":{"ppo_extra":true}'; fi
 if [ -n "${ARCH:-}" ]; then
   case $ARCH in rssm) POLX=$POLX',"arch":"rssm"'; ARM=${ARM}_rssm ;; *) echo "ARCH must be rssm"; exit 2 ;; esac
 fi
+# MEM=lstm (GOV-036 L1-L4; owner 2026-12-10: "Follow through with the L0-L4 plan"): policy.memory becomes 'lstm' (the
+#   working-memory switch; needs a tree that has it, e.g. mem_20261210_code). Arm <arm>_lstm. probe.jsonl's "memory" and
+#   "mem_chunks" (copied from the update record) are the effect counters.
+if [ -n "${MEM:-}" ]; then
+  case $MEM in lstm) POLX=$POLX',"memory":"lstm"'; ARM=${ARM}_lstm ;; *) echo "MEM must be lstm"; exit 2 ;; esac
+fi
 MODE=${MODE:-full}
 driver_args=()
 if [[ ${FORCED_WALK:-0} == 1 ]]; then

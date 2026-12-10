@@ -33,6 +33,10 @@ seed=${SEED:-1}; SEGS=${SEGS:-32}; SCEN=basic; NB=3
 #   latent-only default; output runs/posctl_rssm_<CODE>_s<seed>.
 ARCH=${ARCH:-hybrid}
 case $ARCH in hybrid) TAG="" ;; rssm) TAG=rssm_ ;; *) echo "ARCH must be hybrid or rssm"; exit 2 ;; esac
+# MEM (GOV-036 L1/L3): unset = no memory key in the overlay (the control exactly as before). MEM=lstm adds
+#   policy.memory lstm; output runs/posctl_<TAG>lstm_<CODE>_s<seed>.
+MEMX=""
+case ${MEM:-} in "") ;; lstm) MEMX=',"memory":"lstm"'; TAG=${TAG}lstm_ ;; *) echo "MEM must be lstm"; exit 2 ;; esac
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/posctl_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
@@ -62,7 +66,7 @@ $CTRL
   return_log: $out/returns.jsonl
 primary: {}
 EOG
-OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}}}'
+OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}'"$MEMX"'}}'
 echo "posctl host $(hostname) code $CODE seed $seed segs $SEGS"
 cd $W/code
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \
