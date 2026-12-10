@@ -242,6 +242,9 @@ read until it holds.
     `venv_mc`. **Matched check queued** (owner 2026-12-08: "ok, run the matched python seeds after it"; OPS-012 section 12):
     posctl seeds 2-4 under 3.10 (611, 599, 601) and 3.15 (612, 600, 602) after 610. 3.15 is fine if it passes 3 of 4
     (seed 1 included), and the check is informative only if 3.10 also passes 3 of 4.
+    **Read 2026-12-10: 3.10 passes 4 of 4, 3.15 passes 3 of 4** (seeds 2-4 +78.0 to +79.0, as fast as 3.10; seed 1 stays
+    the only slow run in 8). By the registered rule 3.15 does not break learning; switching the hosts is the owner's call.
+    Until then everything stays on 3.10 / `venv_mc`.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
