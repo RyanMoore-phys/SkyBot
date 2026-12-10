@@ -306,6 +306,10 @@ read until it holds.
 - **Learned, not declared — always.** Meaning, skill, goals and checkpoints are earned from experience, never scripted.
   Enforced by `tests/policy/_no_scripted_skills_smoke.py`. Only universal, learned signals: no surprise-times-agency
   drive, no hard-wired cue ("red flash = pain").
+- **No outside-model weights in a SkyBot brain** (owner 2026-12-10; [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)):
+  never start from, distil from or edit towards weights an LLM (or any outside model) wrote. It is declared knowledge,
+  it would void the developmental measurements, and early gains can cost lifelong plasticity. Instinct comes from
+  structure, the body and SkyBot's own earlier experience. Only a far-future, throwaway benchmark brain may test it.
 - **One universal brain, one learning process for every game.** No legacy brain (ADR-004). Every reward term, world-model
   loss and drive runs identically in every game; no `if game == ...`. A term that needs engine state is re-derived from
   pixels, sound, own-body senses and buttons, never switched off per game. Telemetry too.
@@ -414,6 +418,8 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 | Question | Document |
 |---|---|
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
+| Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
+| Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |
 | Reward repair, death label, the current screen | [ASS-038](docs/assurance/ass-038-reward-repair-quick-ab-protocol.md) |
 | Policy-learning improvements (IMP-nn) | [RES-015](docs/research/res-015-ppo-investigation-and-policy-improvement-register.md) |

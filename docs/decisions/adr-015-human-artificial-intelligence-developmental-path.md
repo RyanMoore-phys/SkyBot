@@ -85,4 +85,5 @@ drive and no score. Games skip that foundation and reward shortcuts. The project
 ## Referenced by
 
 - [ASS-044](../assurance/ass-044-d0-physical-expectation.md): D0: does SkyBot's world model come to expect physics by watching?
+- [ADR-016](adr-016-no-llm-written-weights-in-skybot.md): No weights written by a language model in a SkyBot brain
 <!-- backlinks:end -->
