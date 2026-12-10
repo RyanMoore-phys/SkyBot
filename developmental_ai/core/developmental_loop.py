@@ -2109,6 +2109,8 @@ class DevelopmentalAI:
             arch=_arch,
             enc_dim=_enc_dim,
             hybrid=(_hy_cfg if _arch == "hybrid" else None),    # ASS-037 3.6
+            # GOV-036: the policy's own working memory ('none' default: nothing built, nothing changed)
+            memory=str(pol_cfg.get("memory", "none") or "none"),
             # PROPRIOCEPTION: width comes from the ENV, so an env with no
             # body sense yields 0 and the policy is byte-identical to before.
             # +1 for the loop-computed REACH sense (see _reach_sense). The
@@ -2150,6 +2152,11 @@ class DevelopmentalAI:
                                 wm_cfg.get("obs_uint8", True))),
         )
         self.policy.distill_weight = float(getattr(self, "_fast_distill", 0.0))     # GOV-032 FL-3a (0 = off)
+        # GOV-036 R-7: with memory 'lstm', dream distillation trains the actor on rows with a ZERO memory input ('zero',
+        # default) or not at all ('skip'). Read only when memory is on.
+        self._memory_distill = str(pol_cfg.get("memory_distill", "zero") or "zero")
+        assert self._memory_distill in ("zero", "skip"), f"unknown policy.memory_distill {self._memory_distill!r}"
+        self._memory_distill_logged = False
         # A CONFIG KEY THAT DOES NOTHING MUST SAY SO — second instance
         # (2026-09-01). `world_model.decoder_hidden` is read by nothing in the
         # tree, and CNNDecoder ignores the hidden_dim it is handed anyway.
@@ -4572,6 +4579,7 @@ class DevelopmentalAI:
 
         # RSSM state tracking — encode initial obs for dream policy
         rssm_state = self.world_model.rssm.initial_state(1, self.device)
+        self._mem_reset()                      # GOV-036: a new episode starts with an empty working memory
         with torch.no_grad():
             _init_obs_t = torch.FloatTensor(obs).unsqueeze(0).to(self.device)
             _init_encoded = self.world_model.embed(_init_obs_t)
@@ -5333,6 +5341,8 @@ class DevelopmentalAI:
         everything else is stored exactly as before."""
         row = dict(row)
         row["stream"] = int(stream)
+        if getattr(self.policy, "mem_lstm", None) is not None and "mem" not in row:
+            row["mem"] = self.policy.mem_take(int(stream))      # GOV-036: the state this decision was acted from
         if getattr(self, "_fast_advice", None):           # GOV-032 FL-3a: used once, never carried to a later decision
             row["advice"] = self._fast_advice.pop(int(stream), None)
         rs = self._rt_store_rows(max(int(stream) + 1, int(self._num_envs or 1)))
@@ -5495,6 +5505,9 @@ class DevelopmentalAI:
             return
         self._standby = None
         out = sb.stop()
+        if getattr(self.policy, "mem_lstm", None) is not None:      # GOV-036: the memory lived on through the standby's play
+            for e in out:
+                self.policy.mem_set_state(e, sb._policy.mem_get_state(e))
         st = self._ll.rssm_state if self._ll is not None else None
         pp = getattr(self, "_proprio_per_env", None)
         for e, r in out.items():
@@ -5935,6 +5948,7 @@ class DevelopmentalAI:
 
         # Batched RSSM state, initialised exactly like the single-env path.
         rssm_state = self.world_model.rssm.initial_state(n, self.device)
+        self._mem_reset()                      # GOV-036: every stream starts with an empty working memory
         with torch.no_grad():
             obs_t = torch.from_numpy(np.stack(obs_list)).to(self.device)
             encoded = self.world_model.embed(obs_t)
@@ -7073,6 +7087,7 @@ class DevelopmentalAI:
                         # Reset that env's latent row to the initial state.
                         rssm_state["h"][e_i] = 0.0
                         rssm_state["z"][e_i] = 0.0
+                        self._mem_reset(e_i)           # GOV-036: and its working memory
                         # That stream just started a NEW episode: clear its
                         # achieved mask so unlocks re-count and its baseline
                         # re-establishes (else a mid-episode autoreset makes
@@ -7212,6 +7227,7 @@ class DevelopmentalAI:
 
         # Batched RSSM state, initialised exactly like the single-env path.
         rssm_state = self.world_model.rssm.initial_state(n, self.device)
+        self._mem_reset()                      # GOV-036: every stream starts with an empty working memory
         with torch.no_grad():
             obs_t = torch.from_numpy(np.stack(obs_list)).to(self.device)
             encoded = self.world_model.embed(obs_t)
@@ -8960,6 +8976,8 @@ class DevelopmentalAI:
                     _keep = (bool(getattr(self, "_carry_death", False)) and not _crashed     # GOV-030 AF-17: a death is lived through;
                              and not bool(restarted[e_i]))                                    # a crash or loop restart still resets
                     self._ll.death_reset(e_i, keep_state=_keep)        # zero h/z row + mask row (AF-17: h, z kept at a death)
+                    if not _keep:
+                        self._mem_reset(e_i)                                # GOV-036: memory resets with h, z
                     if getattr(self, "_carry_death", False):
                         self._carry_act["deaths_kept" if _keep else "crash_resets"] += 1
                     self._drop_curiosity_batch()
@@ -9233,12 +9251,12 @@ class DevelopmentalAI:
             _f0, _p0 = _boot(0)
             last_v = {0: self.policy.compute_last_value(
                 obs_list[0], knowledge=self._current_knowledge_feature(),
-                proprio=_p0, feats=_f0)}
+                proprio=_p0, feats=_f0, **self._mem_kw(0))}
             if self._scouts_in_ppo:
                 for _e in range(1, n):
                     _fe, _pe = _boot(_e)
                     last_v[_e] = self.policy.compute_last_value(
-                        obs_list[_e], knowledge=None, proprio=_pe, feats=_fe)
+                        obs_list[_e], knowledge=None, proprio=_pe, feats=_fe, **self._mem_kw(_e))
             pm = self.policy.train_step(
                 n_epochs=self.config.get("policy", {}).get("n_epochs", 10),
                 last_value=last_v)
@@ -11741,6 +11759,13 @@ class DevelopmentalAI:
         off this is None and reduces to the obs-only path. (Previously hardcoded
         None, which silently RuntimeError'd the whole distill whenever symbolic was
         on — the dream-augment never actually trained the policy.)"""
+        if getattr(self.policy, "mem_lstm", None) is not None and self._memory_distill == "skip":
+            # GOV-036 R-7: replay rows carry no working memory; 'skip' leaves the actor to PPO alone
+            if not self._memory_distill_logged:
+                self._memory_distill_logged = True
+                logger.info("dream distillation skipped: policy.memory lstm with memory_distill skip (GOV-036 R-7)")
+            return {"dream_distill_loss": 0.0, "dream_distill_gate_frac": 0.0, "dream_distill_eff_weight": 0.0,
+                    "dream_distill_skipped": True, "dream_distill_memory_skip": 1.0}
         data = self.replay_buffer.sample_sequences(batch_size, seq_len, device=self.device)
         obs = data["observations"]                       # (B, L, obs_dim)
         acts = data["actions"]                            # (B, L, A) one-hot
@@ -13136,8 +13161,19 @@ class DevelopmentalAI:
     def _act_kw(self, e_i: int) -> Dict:
         """The no-options path's kwarg: {} when neither the explore drive nor the fast learner is on (unchanged)."""
         if self._explore is None and getattr(self, "_fast", None) is None:
-            return {}
-        return {"explore": self._act_provider(e_i)}
+            return self._mem_kw(e_i)
+        return {"explore": self._act_provider(e_i), **self._mem_kw(e_i)}
+
+    def _mem_kw(self, e_i: int) -> Dict:
+        """GOV-036: which stream's working memory a decision steps; {} under memory 'none' (the call is as before)."""
+        return {"stream": int(e_i)} if getattr(self.policy, "mem_lstm", None) is not None else {}
+
+    def _mem_reset(self, stream=None) -> None:
+        """GOV-036: zero the policy's working memory wherever a stream's world-model state is reset (None = every
+        stream). No-op under memory 'none'."""
+        _r = getattr(getattr(self, "policy", None), "reset_memory", None)
+        if _r is not None:
+            _r(stream)
 
     def _appraisal_step(self, latent, rssm_prev, act, obs_mi, dones, restarted, step_infos):
         """GOV-030 AF-06 (developmental_ai/affect/appraisal.py): the appraisal channels S (surprise), K (control), C (consequence)

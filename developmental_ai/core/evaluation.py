@@ -86,6 +86,8 @@ class EvalEpisodeRunner:
         rssm_state = self.agent.world_model.rssm.initial_state(
             1, self.agent.device
         )
+        if getattr(self.agent.policy, "mem_lstm", None) is not None:
+            self.agent.policy.reset_memory("eval")      # GOV-036: each evaluation episode starts empty
 
         with torch.no_grad():
             init_obs_t = torch.FloatTensor(obs).unsqueeze(0).to(
@@ -115,8 +117,10 @@ class EvalEpisodeRunner:
                     # it trained with — the old call omitted it, silently
                     # evaluating on a zero knowledge vector (July 2026 review).
                     knowledge = self.agent._current_knowledge_feature()
+                    # GOV-036: evaluation keeps its own working memory ("eval"), never a training stream's
+                    _mk = ({"stream": "eval"} if getattr(self.agent.policy, "mem_lstm", None) is not None else {})
                     action, _ = self.agent.policy.select_action(
-                        obs, knowledge=knowledge, deterministic=True)
+                        obs, knowledge=knowledge, deterministic=True, **_mk)
 
             next_obs, reward, terminated, truncated, step_info = env.step(
                 action

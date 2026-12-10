@@ -81,6 +81,11 @@ class StandbyActor:
 
     # -- the policy can be swapped while running (after the PPO update) --
     def set_policy(self, policy) -> None:
+        old = self._policy
+        if getattr(policy, "mem_lstm", None) is not None and old is not None:
+            # GOV-036: the fresh snapshot carries the memory the standby has been living with, not the loop's older one
+            for e in self.envs:
+                policy.mem_set_state(e, old.mem_get_state(e))
         self._policy = policy                      # atomic reference swap
 
     def start(self) -> None:
@@ -130,6 +135,8 @@ class StandbyActor:
                     kw["feats"] = lat.detach()
                 else:
                     kw["feats"] = self.world_model.rssm.get_latent(self.state[e]).detach()
+        if getattr(pol, "mem_lstm", None) is not None:
+            kw["stream"] = int(e)                  # GOV-036: each stream's own working memory
         a, _info = pol.select_action(
             self.obs[e], knowledge=(self.knowledge if e == 0 else None), **kw)
         return int(a)

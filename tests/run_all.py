@@ -210,6 +210,7 @@ CONTRACT = [
     "tests/policy/_split_half_smoke.py",
     "tests/policy/_policy_bench_smoke.py",
     "tests/policy/_policy_bench_loop_smoke.py",
+    "tests/policy/_policy_memory_smoke.py",       # GOV-036 L1: policy.memory lstm (R-1..R-10)
     "tests/environments/_vizdoom_counters_smoke.py",
     "tests/campaign/_policy_bench_program_smoke.py",
     "tests/infra/_step_profile_smoke.py",

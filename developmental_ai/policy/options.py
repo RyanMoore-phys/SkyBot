@@ -361,7 +361,8 @@ class SkillOptionBank:
         actor_sd, in_dim, hidden = adapt_actor_sd(
             sd, self.P, primitive_dim=getattr(sk, "action_dim", None))
         p_own = int(getattr(sk, 'action_dim', None) or self.P)
-        kdim = in_dim - self.obs_dim
+        mem_dim = int((sd.get("memory") or {}).get("hidden", 0) or 0)    # GOV-036: zero columns at act time
+        kdim = in_dim - self.obs_dim - mem_dim
         if kdim < 0 or kdim > 512:
             raise SlotRefused(f"unexplainable input_dim {in_dim}")
         cond_sd = sd.get("conditioner") if kdim > 0 else None
@@ -413,7 +414,7 @@ class SkillOptionBank:
             # today's P would raise a shape mismatch at first materialize for
             # every skill minted under a narrower action space.
             "p_own": p_own,
-            "in_dim": in_dim, "kdim": kdim, "hidden": hidden,
+            "in_dim": in_dim, "kdim": kdim, "hidden": hidden, "memory_dim": mem_dim,
             "cond_sd": cond_sd, "ctx": ctx,
             "mtime": os.path.getmtime(sk.policy_path),
         }
@@ -495,12 +496,15 @@ class SkillOptionBank:
         # only evidence was one warning line.
         # The conditioner's own weight shape is (kdim, enc_dim) — ground
         # truth. Fall back to subtraction only when it is absent.
+        # GOV-036: a memory policy's last columns read its LSTM; a skill copy is a habit, not a working memory, and
+        # acts with zeros there
+        mem_dim = int((sd.get("memory") or {}).get("hidden", 0) or 0)
         cond_sd = sd.get("conditioner")
         _cw = (cond_sd or {}).get("gate_net.0.weight")
         if _cw is not None:
             kdim = int(_cw.shape[0])
         else:
-            kdim = in_dim - int(enc_dim)
+            kdim = in_dim - int(enc_dim) - mem_dim
         if kdim < 0 or kdim > 512:
             raise SlotRefused(f"conv skill {sk.skill_id}: unexplainable "
                               f"in_dim {in_dim} for enc_dim {enc_dim}")
@@ -508,7 +512,7 @@ class SkillOptionBank:
             cond_sd = None
         # whatever the actor's input width has left over after perception and
         # knowledge IS the proprio block the skill was trained with
-        proprio_dim = max(0, in_dim - int(enc_dim) - int(kdim))
+        proprio_dim = max(0, in_dim - int(enc_dim) - int(kdim) - mem_dim)
         ctx = None
         if kdim > 0 and cond_sd is not None:
             raw = sk.context_embedding
@@ -556,7 +560,7 @@ class SkillOptionBank:
             "slot_map": slot_map,
             "enc_dim": int(enc_dim),
             "proprio_dim": int(proprio_dim),
-            "in_dim": in_dim, "kdim": kdim, "hidden": hidden,
+            "in_dim": in_dim, "kdim": kdim, "hidden": hidden, "memory_dim": mem_dim,
             "cond_sd": cond_sd, "ctx": ctx,
             "mtime": os.path.getmtime(sk.policy_path),
         }
@@ -962,6 +966,9 @@ class SkillOptionBank:
             else:
                 tail = torch.zeros(1, b["kdim"], device=self.device)
             feats = torch.cat([feats, tail], dim=-1)
+        _mdim = int(b.get("memory_dim", 0) or 0)
+        if _mdim > 0:            # GOV-036: zero memory input (the copy keeps no state)
+            feats = torch.cat([feats, torch.zeros(1, _mdim, device=feats.device, dtype=feats.dtype)], dim=-1)
         logits = actor.action_head(actor.shared(feats))
         # the skill's OWNED adjustment (infra #35): zero at mint, grown by
         # practice — this line is where individuation becomes behaviour
@@ -1306,7 +1313,7 @@ class OptionExecutor:
                             getattr(self.bank, "K", 0) or 0)), e_i)
                     a, _info = policy.select_action(
                         obs_list[e_i], feats=_feats(e_i),
-                        verify_feats=verify_feats, **_pk, **self._explore_kw(e_i))
+                        verify_feats=verify_feats, **_pk, **self._explore_kw(e_i), **self._mem_kw(policy, e_i))
                     # RECORD IT (2026-09-01): this decision was made by the
                     # shared policy under a known mask, so it is on-policy
                     # experience and belongs in the rollout. See
@@ -1379,7 +1386,8 @@ class OptionExecutor:
                 _pk = {"proprio": _pro(e_i)} if _pro(e_i) is not None else {}
                 a, info = policy.select_action(
                     obs_list[e_i], knowledge=kv, action_mask=mask,
-                    feats=_feats(e_i), verify_feats=verify_feats, **_pk, **self._explore_kw(e_i))
+                    feats=_feats(e_i), verify_feats=verify_feats, **_pk, **self._explore_kw(e_i),
+                    **self._mem_kw(policy, e_i))
                 if int(a) >= P:
                     self.option_picks += 1
                 if a < P:
@@ -1835,6 +1843,11 @@ class OptionExecutor:
     def _explore_kw(self, e_i: int) -> Dict:
         """RES-015 IMP-41/42: the drive's (eps, held) for this decision, or nothing when there is no drive (call is then as before)."""
         return {} if self.explore_provider is None else {"explore": self.explore_provider(int(e_i))}
+
+    @staticmethod
+    def _mem_kw(policy, e_i: int) -> Dict:
+        """GOV-036: the stream whose working memory this decision steps; nothing under memory 'none' (call as before)."""
+        return {"stream": int(e_i)} if getattr(policy, "mem_lstm", None) is not None else {}
 
     @staticmethod
     def _isw(info: Dict) -> Dict:

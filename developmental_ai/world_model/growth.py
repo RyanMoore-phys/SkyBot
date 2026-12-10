@@ -347,7 +347,10 @@ def build_from_arch(arch: Dict, dims: Optional[Dims] = None):
 # (the knowledge gate): the latent is always the first block.
 POLICY_LATENT_KEYS = (("actor", "shared.0.weight"),
                       ("critic", "net.0.weight"),
-                      ("conditioner", "gate_net.0.weight"))
+                      ("conditioner", "gate_net.0.weight"),
+                      # GOV-036 (policy.memory lstm): the LSTM reads the same row, latent first; its output columns
+                      # sit at the END of the heads' input, so the heads' leading latent block is unchanged
+                      ("memory_lstm", "weight_ih_l0"))
 # DreamActorCritic: every first layer reads the latent alone.
 DREAM_LATENT_KEYS = ("actor_net.0.weight", "critic_net.0.weight",
                      "target_net.0.weight")

@@ -824,6 +824,11 @@ policy:
   # ASS-037 3.6 (owner 2026-11-27): arch hybrid = the policy's own conv (trained by PPO) beside LayerNorm(latent, detached).
   # Off: arch stays rssm (base config). Arm overlay: {policy: {arch: hybrid, hybrid: {latent: true}}}. BUILT, UNTESTED.
   # hybrid: {latent: true, latent_dropout: 0.0}   # latent: false = conv only through the same path (ablation); conv_dim defaults to policy.enc_dim
+  # GOV-036 (L1): lstm = the policy's own working memory, an LSTM(128) over its input row, stepped once per decision per
+  # stream and trained by PPO through time; its output is appended to the actor's and critic's input. none = unchanged.
+  memory: none
+  # with memory lstm, dream distillation trains the actor with a zero memory input (zero) or not at all (skip)
+  memory_distill: zero
   hold_intrinsic_without_extrinsic: true   # no anneal toward a reward never earned
   # every stream's PPO row paid by the same game-agnostic terms as stream 0
   # (view novelty, imagination, habituation, empowerment, farm damp), each

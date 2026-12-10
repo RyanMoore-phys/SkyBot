@@ -564,6 +564,9 @@ class StandaloneActorCritic:
     _VALUE_SYMLOG_CLAMP = 20.0
 
     ARCHS = ("flat", "conv", "wm", "rssm", "hybrid")
+    MEMORIES = ("none", "lstm")      # GOV-036: policy.memory
+    MEMORY_HIDDEN = 128              # LSTM width (GOV-036 section 3)
+    MEMORY_CHUNK = 32                # longest stretch trained through time in one piece (GOV-036 3.1)
 
     def __init__(
         self,
@@ -622,6 +625,10 @@ class StandaloneActorCritic:
         advantage: Optional[Dict[str, Any]] = None,
         # ASS-037 3.6: arch 'hybrid' options {latent: true, latent_dropout: 0.0, conv_dim: 256}; read only by arch 'hybrid'
         hybrid: Optional[Dict[str, Any]] = None,
+        # GOV-036 (L1): 'lstm' adds a working memory of the policy's own, an LSTM(128) over the full input row, stepped once
+        # per decision per stream and trained by PPO through time; its output is appended to the actor's and critic's
+        # input. 'none' (default) builds nothing and changes nothing.
+        memory: str = "none",
     ):
         assert arch in self.ARCHS, f"unknown policy arch {arch!r}"
         assert kl_check in ("minibatch", "rollout"), f"unknown kl_check {kl_check!r}"
@@ -895,6 +902,26 @@ class StandaloneActorCritic:
         # Moved to self.device so forward passes match the input-tensor device.
         self.actor = ActorNetwork(input_dim, action_dim, hidden_dim, continuous).to(self.device)
         self.critic = CriticNetwork(input_dim, hidden_dim).to(self.device)
+        # ---- WORKING MEMORY (GOV-036 3.1) ----------------------------------
+        # Built AFTER the heads so 'none' draws exactly the random numbers it always drew. Under 'lstm' the heads read
+        # [row, memory]: the memory columns are appended at the END, so every reader of the row's leading blocks (the
+        # knowledge gate, growth's latent columns) is unchanged.
+        assert memory in self.MEMORIES, f"unknown policy.memory {memory!r}"
+        self.memory = str(memory)
+        self.mem_hidden = self.MEMORY_HIDDEN if self.memory == "lstm" else 0
+        self.mem_lstm = None
+        if self.memory == "lstm":
+            self.base_input_dim = int(input_dim)
+            self.actor = ActorNetwork(input_dim + self.mem_hidden, action_dim, hidden_dim, continuous).to(self.device)
+            self.critic = CriticNetwork(input_dim + self.mem_hidden, hidden_dim).to(self.device)
+            self.mem_lstm = nn.LSTM(input_dim, self.mem_hidden).to(self.device)
+            self._mem_state: Dict[Any, Tuple[torch.Tensor, torch.Tensor]] = {}   # stream -> (h, c), each (1, 1, H)
+            self._mem_t: Dict[Any, int] = {}             # stream -> index of its latest LSTM step (+1 extra per reset)
+            self._mem_pend: Dict[Any, Tuple] = {}        # stream -> (h_in, c_in, t) of its latest step, until a row takes it
+            self._mem_last_t: Dict[Any, Optional[int]] = {}   # stream -> t of its latest STORED row
+            self.rollout_mem_h = []                      # per row: h before its step (H,)
+            self.rollout_mem_c = []                      # per row: c before its step (H,)
+            self.rollout_mem_cont = []                   # per row: its step directly follows this stream's previous row
 
         # Single optimizer for actor + critic (+ encoder, + the knowledge
         # gate) so the whole stack is trained end-to-end by the policy loss
@@ -903,6 +930,8 @@ class StandaloneActorCritic:
             params += list(self.encoder.parameters())
         if self.conditioner is not None:
             params += list(self.conditioner.parameters())
+        if self.mem_lstm is not None:
+            params += list(self.mem_lstm.parameters())
         # NOTE (arch="wm"): _shared_encoder is intentionally absent here. The
         # world model's encoder is trained by PREDICTION (reconstruction+KL on
         # every frame of every stream), never by REWARD. Adding it to this
@@ -927,6 +956,9 @@ class StandaloneActorCritic:
             # the shared trunk serves both heads; clipped with the actor so
             # perception is never starved by a value spike either
             self._clip_actor += list(self.encoder.parameters())
+        if self.mem_lstm is not None:
+            # the memory serves both heads, clipped with the actor like the encoder
+            self._clip_actor += list(self.mem_lstm.parameters())
         self._clip_critic = list(self.critic.parameters())
 
         # ---- VALUE SPACE (2026-09-01) ------------------------------------
@@ -1202,6 +1234,22 @@ class StandaloneActorCritic:
         self, feats_tensor: torch.Tensor,
         knowledge_tensor: Optional[torch.Tensor],
         proprio_tensor: Optional[torch.Tensor] = None,
+        mem: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """The heads' input. memory 'none': the row from _augment_base, exactly as before. memory 'lstm': the row with
+        the memory columns appended, `mem` (N, H) if given, else ZEROS: every flat-row reader that has no stored state
+        (dream distillation, consolidation, prospection, probes) acts with a zero memory input (GOV-036 3.1)."""
+        row = self._augment_base(feats_tensor, knowledge_tensor, proprio_tensor)
+        if self.mem_lstm is None:
+            return row
+        if mem is None:
+            mem = torch.zeros(row.shape[0], self.mem_hidden, device=row.device, dtype=row.dtype)
+        return torch.cat([row, mem.to(device=row.device, dtype=row.dtype)], dim=-1)
+
+    def _augment_base(
+        self, feats_tensor: torch.Tensor,
+        knowledge_tensor: Optional[torch.Tensor],
+        proprio_tensor: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """Build the policy input: [features, proprio, gated_knowledge].
 
@@ -1237,6 +1285,111 @@ class StandaloneActorCritic:
             parts.append(gated)
         return parts[0] if len(parts) == 1 else torch.cat(parts, dim=-1)
 
+    # ---- WORKING MEMORY (GOV-036 3.1): acting, rows, chunks -----------------
+    def _mem_zero(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        z = torch.zeros(1, 1, self.mem_hidden, device=self.device)
+        return z, z.clone()
+
+    def _mem_act(self, row: torch.Tensor, stream) -> torch.Tensor:
+        """One LSTM step of `stream` on this decision's row (1, D); returns [row, memory]. stream None = a reader with
+        no state of its own: zero memory, nothing stepped. Records (h, c) BEFORE the step for the row that will store
+        this decision."""
+        if stream is None:
+            return torch.cat([row, torch.zeros(1, self.mem_hidden, device=row.device, dtype=row.dtype)], dim=-1)
+        h, c = self._mem_state.get(stream) or self._mem_zero()
+        out, (h2, c2) = self.mem_lstm(row.unsqueeze(0), (h, c))
+        t = self._mem_t.get(stream, -1) + 1
+        self._mem_t[stream] = t
+        self._mem_pend[stream] = (h.reshape(-1).cpu().numpy().copy(), c.reshape(-1).cpu().numpy().copy(), t)
+        self._mem_state[stream] = (h2, c2)
+        return torch.cat([row, out[0]], dim=-1)
+
+    def _mem_peek(self, row: torch.Tensor, stream) -> torch.Tensor:
+        """[row, memory] for `stream`'s NEXT step without taking it (the GAE bootstrap reads it)."""
+        if stream is None:
+            return torch.cat([row, torch.zeros(1, self.mem_hidden, device=row.device, dtype=row.dtype)], dim=-1)
+        h, c = self._mem_state.get(stream) or self._mem_zero()
+        out, _ = self.mem_lstm(row.unsqueeze(0), (h, c))
+        return torch.cat([row, out[0]], dim=-1)
+
+    def reset_memory(self, stream=None) -> None:
+        """Zero a stream's working memory (every stream when None) wherever its world-model state is reset (episode
+        start, death without carry, a scout's reset, a new world). The next row cannot continue across it."""
+        if self.mem_lstm is None:
+            return
+        for s in (list(set(self._mem_state) | set(self._mem_t)) if stream is None else [stream]):
+            self._mem_state.pop(s, None)
+            self._mem_t[s] = self._mem_t.get(s, -1) + 1      # a gap: the next step does not follow the last stored row
+
+    def mem_get_state(self, stream):
+        """(h, c) of a stream, or None (zero). The standby actor hands it back to the loop."""
+        if self.mem_lstm is None:
+            return None
+        st = self._mem_state.get(stream)
+        return None if st is None else (st[0].clone(), st[1].clone())
+
+    def mem_set_state(self, stream, st) -> None:
+        """Carry a stream's memory over steps this policy did not record (the standby actor's): no row continues across."""
+        if self.mem_lstm is None:
+            return
+        if st is None:
+            self._mem_state.pop(stream, None)
+        else:
+            self._mem_state[stream] = (st[0].to(self.device).clone(), st[1].to(self.device).clone())
+        self._mem_t[stream] = self._mem_t.get(stream, -1) + 1
+
+    def mem_take(self, stream):
+        """The state the latest decision of `stream` was made from, consumed by the row that stores it: (h_in, c_in, t).
+        No pending decision (a row acted by something else): the stream's current state and t None (no continuity)."""
+        if self.mem_lstm is None:
+            return None
+        rec = self._mem_pend.pop(stream, None)
+        if rec is not None:
+            return rec
+        h, c = self._mem_state.get(stream) or self._mem_zero()
+        return (h.reshape(-1).cpu().numpy().copy(), c.reshape(-1).cpu().numpy().copy(), None)
+
+    def _mem_chunks(self):
+        """Rows grouped per stream in time order into pieces of at most MEMORY_CHUNK, split wherever continuity breaks."""
+        chunks, open_ = [], {}
+        for i, (s, cont) in enumerate(zip(self.rollout_stream, self.rollout_mem_cont)):
+            j = open_.get(s)
+            if cont and j is not None and len(chunks[j]) < self.MEMORY_CHUNK:
+                chunks[j].append(i)
+            else:
+                open_[s] = len(chunks)
+                chunks.append([i])
+        return [np.asarray(c, dtype=np.int64) for c in chunks]
+
+    def _mem_ctx(self):
+        """(h_all, c_all, chunks) of the current rollout, or None under memory 'none'."""
+        if self.mem_lstm is None or not self.rollout_mem_h:
+            return None
+        h = torch.from_numpy(np.stack(self.rollout_mem_h).astype(np.float32, copy=False)).to(self.device)
+        c = torch.from_numpy(np.stack(self.rollout_mem_c).astype(np.float32, copy=False)).to(self.device)
+        return h, c, self._mem_chunks()
+
+    def _mem_seq(self, rows: torch.Tensor, h0: torch.Tensor, c0: torch.Tensor, lens) -> torch.Tensor:
+        """Re-run the LSTM over chunks laid out back to back in `rows` (sum(lens), D), each from its first row's stored
+        (h0, c0) (B, H). Returns the memory output (sum(lens), H) in the same order. Padding sits after each chunk's
+        end, so it never reaches an output that is kept."""
+        lens = [int(n) for n in lens]
+        x = nn.utils.rnn.pad_sequence(list(torch.split(rows, lens)))     # (T, B, D)
+        out, _ = self.mem_lstm(x, (h0.unsqueeze(0).contiguous(), c0.unsqueeze(0).contiguous()))
+        L = torch.as_tensor(lens, device=out.device)
+        keep = torch.arange(out.shape[0], device=out.device)[None, :] < L[:, None]   # (B, T)
+        return out.transpose(0, 1)[keep]
+
+    def _mem_rollout(self, rows: torch.Tensor, ctx) -> torch.Tensor:
+        """Memory output for rows in ROLLOUT order, re-run chunk by chunk (ctx = (h_all, c_all, chunks))."""
+        h_all, c_all, chunks = ctx
+        order = torch.as_tensor(np.concatenate(chunks), device=rows.device)
+        first = torch.as_tensor([int(c[0]) for c in chunks], device=rows.device)
+        out_o = self._mem_seq(rows[order], h_all[first], c_all[first], [len(c) for c in chunks])
+        out = torch.empty_like(out_o)
+        out[order] = out_o
+        return out
+
     def select_action(
         self, obs: np.ndarray, knowledge: Optional[np.ndarray] = None,
         deterministic: bool = False,
@@ -1245,12 +1398,16 @@ class StandaloneActorCritic:
         feats: Optional[torch.Tensor] = None,
         verify_feats: bool = False,
         explore: Optional[Tuple[float, Optional[int]]] = None,
+        stream: Any = 0,
     ) -> Tuple[int, Dict[str, float]]:
         """
         Select an action given an observation (and optional KG knowledge vector).
 
         deterministic=True takes the policy mode (argmax / Gaussian mean) —
         use for evaluation; training must keep the default sampling.
+
+        `stream` (memory 'lstm' only): whose working memory this decision steps; None acts with a zero memory and
+        steps nothing. Ignored under memory 'none'.
 
         Returns:
             action: The chosen action (int for discrete, array for continuous)
@@ -1310,8 +1467,12 @@ class StandaloneActorCritic:
                          if self.arch == "hybrid" else _f)
             if _feat is None:
                 _feat = self._encode(obs_tensor)
-            aug = self._augment(_feat, knowledge_tensor,
-                                self._prep_proprio(proprio))
+            if self.mem_lstm is None:
+                aug = self._augment(_feat, knowledge_tensor,
+                                    self._prep_proprio(proprio))
+            else:                                   # GOV-036: one step of this stream's memory per decision
+                aug = self._mem_act(self._augment_base(_feat, knowledge_tensor,
+                                                       self._prep_proprio(proprio)), stream)
             _eps = float(explore[0]) if explore is not None else 0.0
             if (_eps > 0.0 and not deterministic and not self.continuous
                     and not (self.diagnostic_random or self.diagnostic_warmup_left > 0)):
@@ -1413,7 +1574,8 @@ class StandaloneActorCritic:
     def compute_last_value(self, obs: np.ndarray,
                            knowledge: Optional[np.ndarray] = None,
                            proprio: Optional[np.ndarray] = None,
-                           feats: Optional[np.ndarray] = None) -> float:
+                           feats: Optional[np.ndarray] = None,
+                           stream: Any = 0) -> float:
         """V(s) for the state AFTER the last stored transition — the GAE
         bootstrap for a rollout that ends MID-trajectory (a lifelong segment
         boundary). Mirrors select_action's value path; stores nothing, no
@@ -1429,8 +1591,12 @@ class StandaloneActorCritic:
             else:
                 obs_tensor = torch.FloatTensor(obs).unsqueeze(0).to(self.device)
                 _f = self._encode(obs_tensor)   # raises for arch='rssm'
-            aug = self._augment(_f, knowledge_tensor,
-                                self._prep_proprio(proprio))
+            if self.mem_lstm is None:
+                aug = self._augment(_f, knowledge_tensor,
+                                    self._prep_proprio(proprio))
+            else:                               # GOV-036: the memory the next decision would read, not taken
+                aug = self._mem_peek(self._augment_base(_f, knowledge_tensor,
+                                                        self._prep_proprio(proprio)), stream)
             return float(self._value_of(aug).item())
 
     def store_transition(
@@ -1449,6 +1615,7 @@ class StandaloneActorCritic:
         feats: Optional[np.ndarray] = None,
         is_weight: Optional[float] = None,
         advice: Optional[int] = None,
+        mem: Optional[Tuple] = None,
     ) -> None:
         """Store a transition (tau = env steps this decision spanned).
 
@@ -1456,7 +1623,16 @@ class StandaloneActorCritic:
         streams may be interleaved in the buffer in any order; GAE segments
         them before running its recursion. Default 0 keeps every existing
         caller single-stream and byte-identical.
+
+        `mem` (memory 'lstm' only): (h_in, c_in, t) from mem_take at the decision; absent = taken here.
         """
+        if self.mem_lstm is not None:          # GOV-036: the state this decision was acted from, and its continuity
+            _h, _c, _t = mem if mem is not None else self.mem_take(int(stream))
+            _last = self._mem_last_t.get(int(stream))
+            self.rollout_mem_h.append(np.asarray(_h, dtype=np.float32).reshape(-1))
+            self.rollout_mem_c.append(np.asarray(_c, dtype=np.float32).reshape(-1))
+            self.rollout_mem_cont.append(bool(_t is not None and _last is not None and _t == _last + 1))
+            self._mem_last_t[int(stream)] = _t
         if self.arch in ("rssm", "hybrid"):
             if feats is None:
                 raise ValueError(
@@ -1526,7 +1702,8 @@ class StandaloneActorCritic:
                    self.rollout_log_probs, self.rollout_values,
                    self.rollout_knowledge, self.rollout_proprio,
                    self.rollout_taus, self.rollout_masks,
-                   self.rollout_stream, self.rollout_feats, self.rollout_is_w, self.rollout_advice, self.rollout_age):
+                   self.rollout_stream, self.rollout_feats, self.rollout_is_w, self.rollout_advice, self.rollout_age,
+                   *((self.rollout_mem_h, self.rollout_mem_c, self.rollout_mem_cont) if self.mem_lstm is not None else ())):
             _c.clear()
 
     def should_update(self, env_step_target: int) -> bool:
@@ -1646,6 +1823,7 @@ class StandaloneActorCritic:
         if sd_arch != self.arch:
             raise ValueError(f"policy features: arch stored={sd_arch} live={self.arch}")
         self._check_hybrid_layout(state_dict, "policy features")
+        state_dict = self._mem_adopt(state_dict, "policy features")
         actor_sd = {k: v for k, v in (state_dict.get("actor") or {}).items()
                     if k.startswith("shared.")}
         live = self.actor.state_dict()
@@ -1677,6 +1855,8 @@ class StandaloneActorCritic:
         if enc_ok:
             self.encoder.load_state_dict(enc)
             plan["encoder"] = "loaded"
+        if self.mem_lstm is not None:
+            plan["memory_lstm"] = self._mem_load(state_dict)
         plan["action_head"] = "fresh"
         plan["critic"] = "fresh"
         return plan
@@ -1704,6 +1884,7 @@ class StandaloneActorCritic:
         if sd_arch != self.arch:
             raise ValueError(f"policy full: arch stored={sd_arch} live={self.arch}")
         self._check_hybrid_layout(state_dict, "policy full")
+        state_dict = self._mem_adopt(state_dict, "policy full")
         if state_dict.get("value_space") != self.value_space:
             raise ValueError(f"policy full: value_space stored="
                              f"{state_dict.get('value_space')} live={self.value_space}")
@@ -1726,6 +1907,8 @@ class StandaloneActorCritic:
         _check("conditioner", state_dict.get("conditioner"), self.conditioner)
         if self.encoder is not None:
             _check("encoder", state_dict.get("encoder"), self.encoder)
+        if self.mem_lstm is not None and isinstance(state_dict.get("memory_lstm"), dict):
+            _check("memory_lstm", state_dict["memory_lstm"], self.mem_lstm)
         # every check passed: copy
         self.actor.load_state_dict(state_dict["actor"])
         self.critic.load_state_dict(state_dict["critic"])
@@ -1736,6 +1919,8 @@ class StandaloneActorCritic:
         if self.encoder is not None:
             self.encoder.load_state_dict(state_dict["encoder"])
             plan["encoder"] = "loaded"
+        if self.mem_lstm is not None:
+            plan["memory_lstm"] = self._mem_load(state_dict)
         plan["optimizer"] = "fresh"
         if optimizer_state is not None:
             try:
@@ -1891,6 +2076,8 @@ class StandaloneActorCritic:
             if self.proprio_dim > 0 and self.rollout_proprio
             else None
         )
+        # GOV-036: (stored h, stored c, chunks) of this rollout; None under memory 'none'
+        _mctx = self._mem_ctx()
 
         # Compute GAE advantages (numpy on the CPU values copy).
         # taus: SMDP decision spans (all-ones == shipped behaviour).
@@ -2033,7 +2220,7 @@ class StandaloneActorCritic:
         if self.split_half and not self.continuous and streams_np is not None:
             try:
                 self.last_split_half = self._split_half_stats(feats_t, obs, knowledge, proprio_t, masks_t, actions, advantages, streams_np,
-                                                              old_values_np, returns_np)
+                                                              old_values_np, returns_np, mem_ctx=_mctx)
                 self.last_split_half.update(self._critic_heldout_stats(rewards, dones, taus_np, streams_np, old_values_np))
                 if self.last_split_half:
                     logger.info("policy/split_half: %s", " ".join(f"{k}={v:.4f}" for k, v in sorted(self.last_split_half.items())))
@@ -2084,7 +2271,7 @@ class StandaloneActorCritic:
             no grad, no RNG — the same masked, bounded distribution the
             update and the acting path use."""
             lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t,
-                                    masks_t)
+                                    masks_t, mem_ctx=_mctx)
             nl = lp.gather(-1, actions.reshape(-1, 1)).reshape(-1)
             lr = nl - old_log_probs
             return float(((lr.exp() - 1.0) - lr).mean().item())
@@ -2117,7 +2304,21 @@ class StandaloneActorCritic:
             if _collect:
                 _st_rows = []
                 _st_vals = []
-            if _use_mb:
+            if _mctx is not None:
+                # GOV-036: minibatches are whole chunks (a chunk is trained through time from its first row's state)
+                _cl = _mctx[2]
+                _co = torch.randperm(len(_cl)).tolist() if _use_mb else list(range(len(_cl)))
+                _chunks, _cur, _nr = [], [], 0
+                for _j in _co:
+                    _cur.append(_j)
+                    _nr += len(_cl[_j])
+                    if _use_mb and _nr >= _mb:
+                        _chunks.append(_cur)
+                        _cur, _nr = [], 0
+                if _cur:
+                    _chunks.append(_cur)
+                _chunks = [c for c in _chunks if sum(len(_cl[j]) for j in c) >= 8] or _chunks[:1]
+            elif _use_mb:
                 _perm = torch.randperm(_n_rows, device=self.device)
                 _chunks = [_perm[i:i + _mb] for i in range(0, _n_rows, _mb)]
                 # A trailing slice of 1-7 rows is noise, not a gradient: its
@@ -2129,6 +2330,12 @@ class StandaloneActorCritic:
             else:
                 _chunks = [None]
             for _ix in _chunks:
+                _mb_mem = None
+                if _mctx is not None:
+                    _ixn = np.concatenate([_mctx[2][j] for j in _ix])
+                    _first = torch.as_tensor([int(_mctx[2][j][0]) for j in _ix], device=self.device)
+                    _mb_mem = (_mctx[0][_first], _mctx[1][_first], [len(_mctx[2][j]) for j in _ix])
+                    _ix = torch.as_tensor(_ixn, device=self.device)
                 _obs = obs if _ix is None else obs[_ix]
                 _act = actions if _ix is None else actions[_ix]
                 _olp = old_log_probs if _ix is None else old_log_probs[_ix]
@@ -2150,7 +2357,11 @@ class StandaloneActorCritic:
                 # from an observation, and the update must see exactly the
                 # input the action was sampled from or every importance ratio
                 # is against a different distribution.
-                aug = self._augment(self._feats_of(_obs, _ft), _kn, _pro)
+                if _mb_mem is None:
+                    aug = self._augment(self._feats_of(_obs, _ft), _kn, _pro)
+                else:                   # GOV-036: the row, then its chunk's memory re-run through time
+                    _row = self._augment_base(self._feats_of(_obs, _ft), _kn, _pro)
+                    aug = torch.cat([_row, self._mem_seq(_row, *_mb_mem)], dim=-1)
 
                 # For discrete actions, we need log_prob of the TAKEN action
                 features = self.actor.shared(aug)
@@ -2341,6 +2552,7 @@ class StandaloneActorCritic:
                     _kl_trip = (_epochs_run, _n_updates)
 
         # Clear rollout buffer
+        _mem_cont_n = list(self.rollout_mem_cont) if _mctx is not None else []
         self._clear_rollout()
 
         self.last_epochs_run = _epochs_run
@@ -2360,6 +2572,8 @@ class StandaloneActorCritic:
             _applied_gn["grad_norm_actor_applied_max"] = float(_g.max())
         if COLLECT_STATS and self.last_update_stats is not None:
             self.last_update_stats.update(_applied_gn)
+            if _mctx is not None:
+                self.last_update_stats.update({"memory": self.memory, "mem_chunks": len(_mctx[2])})
             self.last_update_stats.update({
                 "kl_trip_epoch": (None if _kl_trip is None else int(_kl_trip[0])),
                 "kl_trip_update": (None if _kl_trip is None else int(_kl_trip[1]))})
@@ -2369,7 +2583,7 @@ class StandaloneActorCritic:
         if COLLECT_STATS and not self.continuous:
             try:
                 _pol = self._policy_info_stats(obs, feats_t, knowledge,
-                                               proprio_t, masks_t)
+                                               proprio_t, masks_t, mem_ctx=_mctx)
             except Exception as _e:              # never into the update
                 logger.warning("policy info stats failed: %s", _e)
                 _pol = {}
@@ -2385,7 +2599,8 @@ class StandaloneActorCritic:
             with torch.no_grad():
                 _f = self.actor.shared(self._augment(
                     self._feats_of(obs, feats_t),
-                    knowledge, proprio_t))
+                    knowledge, proprio_t,
+                    mem=(None if _mctx is None else self._rollout_mem_out(obs, feats_t, knowledge, proprio_t, _mctx))))
                 _lg = self._bound_logits(self.actor.action_head(_f), masks_t)
                 if masks_t is not None:
                     _lg = _lg.masked_fill(~masks_t, -1e9)
@@ -2474,11 +2689,14 @@ class StandaloneActorCritic:
             "clip_frac": ((self.last_update_stats or {}).get("clip_frac")
                           if COLLECT_STATS else None),
             **_pol,
+            # GOV-036 effect counters (absent under memory 'none')
+            **({"memory": self.memory, "mem_chunks": len(_mctx[2]),
+                "mem_rows_cont": int(sum(_mem_cont_n))} if _mctx is not None else {}),
         }
 
     # ---- rollout-wide policy reads (no grad, no RNG) ----------------------
     def _split_half_stats(self, feats_t, obs, knowledge, proprio_t, masks_t, actions, advantages, streams_np, values_np, returns_np,
-                          lr: float = 0.01, cap: int = 2048) -> Dict[str, float]:
+                          lr: float = 0.01, cap: int = 2048, mem_ctx=None) -> Dict[str, float]:
         """WP-30, ASS-027 M-07, M-08. Can two independent halves of a rollout agree on what to prefer? Streams are split by stream index mod 3:
         two folds each drive ONE detached policy-gradient step on a COPY of the actor, the third fold's states measure the change. Neither copy
         is kept, and no RNG is drawn, so the live update is untouched. Also the critic's explained variance BEFORE this update's fit: the
@@ -2488,12 +2706,14 @@ class StandaloneActorCritic:
         rows = {k: torch.nonzero(fold == k).reshape(-1) for k in range(3)}
         if min(len(v) for v in rows.values()) < 8:
             return {}
+        mem_all = None if mem_ctx is None else self._rollout_mem_out(obs, feats_t, knowledge, proprio_t, mem_ctx)
 
         def inputs(ix):
             ix = ix[:: max(1, len(ix) // cap)][:cap]
             with torch.no_grad():
                 f = self._feats_of(obs[ix], None if feats_t is None else feats_t[ix])
-                a = self._augment(f, None if knowledge is None else knowledge[ix], None if proprio_t is None else proprio_t[ix])
+                a = self._augment(f, None if knowledge is None else knowledge[ix], None if proprio_t is None else proprio_t[ix],
+                                  mem=None if mem_all is None else mem_all[ix])
             return ix, a.detach(), (None if masks_t is None else masks_t[ix])
 
         def logits_of(actor, aug, m):
@@ -2618,20 +2838,38 @@ class StandaloneActorCritic:
         var = float(np.var(G))
         return {"critic_mc_r": r_of(V, G), "critic_mc_within_r": r_of(W[0], W[1]), "critic_mc_ev": (1.0 - float(np.var(G - V)) / var) if var > 1e-12 else 0.0, "critic_mc_rows": float(len(G))}
 
+    def _rollout_mem_out(self, obs, feats_t, knowledge, proprio_t, mem_ctx,
+                         chunk: int = 2048) -> torch.Tensor:
+        """GOV-036: the memory output (N, H) of every rollout row, re-run chunk by chunk from the stored states (the
+        same path the update trains through). No grad."""
+        n = int(obs.shape[0]) if feats_t is None else int(feats_t.shape[0])
+        rows = []
+        with torch.no_grad():
+            for i in range(0, n, chunk):
+                sl = slice(i, i + chunk)
+                _f = self._feats_of(None if obs is None else obs[sl], None if feats_t is None else feats_t[sl])
+                rows.append(self._augment_base(_f, None if knowledge is None else knowledge[sl],
+                                               None if proprio_t is None else proprio_t[sl]))
+            return self._mem_rollout(torch.cat(rows, dim=0), mem_ctx)
+
     def _rollout_logp(self, obs, feats_t, knowledge, proprio_t, masks_t,
-                      chunk: int = 2048) -> torch.Tensor:
+                      chunk: int = 2048, mem_ctx=None) -> torch.Tensor:
         """log pi(.|s) for every rollout row, exactly as train_step builds it
         (stored latent / encoded obs, knowledge, proprio, bounded, masked).
-        Shape (N, A)."""
+        Shape (N, A). `mem_ctx` (memory 'lstm'): the rows' memory through the
+        chunk path."""
         out = []
         n = int(obs.shape[0]) if feats_t is None else int(feats_t.shape[0])
+        mem_all = (None if mem_ctx is None
+                   else self._rollout_mem_out(obs, feats_t, knowledge, proprio_t, mem_ctx, chunk))
         with torch.no_grad():
             for i in range(0, n, chunk):
                 sl = slice(i, i + chunk)
                 _f = self._feats_of(None if obs is None else obs[sl],
                                     None if feats_t is None else feats_t[sl])
                 a = self._augment(_f, None if knowledge is None else knowledge[sl],
-                                  None if proprio_t is None else proprio_t[sl])
+                                  None if proprio_t is None else proprio_t[sl],
+                                  mem=None if mem_all is None else mem_all[sl])
                 m = None if masks_t is None else masks_t[sl]
                 lg = self._bound_logits(self.actor.action_head(self.actor.shared(a)), m)
                 if m is not None:
@@ -2679,14 +2917,14 @@ class StandaloneActorCritic:
                 "n_valid_mean": nv}
 
     def _policy_info_stats(self, obs, feats_t, knowledge, proprio_t,
-                           masks_t) -> Dict[str, Any]:
+                           masks_t, mem_ctx=None) -> Dict[str, Any]:
         """Per-update policy readouts (measurement only, see train_step):
         the rollout's I(S;A) and valid-action-normalised entropy, plus a
         FIXED probe captured at the process's first update — up to 1024
         rows chosen by stride (no RNG) — re-read every update:
         probe_mutual_info, probe_cond_entropy_norm and probe_kl_from_first =
         mean KL(pi_first || pi_now). Nothing here is persisted."""
-        lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t, masks_t)
+        lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t, masks_t, mem_ctx=mem_ctx)
         out = self._info_from_probs(lp.exp(), masks_t)
         n = int(lp.shape[0])
         if self._probe is None and n > 0:
@@ -2703,11 +2941,19 @@ class StandaloneActorCritic:
                 "masks": (None if masks_t is None else masks_t[idx].detach().clone()),
                 "logp0": lp[idx].detach().clone(),
             }
+            if mem_ctx is not None:
+                # GOV-036: each probe row reads ONE memory step from its own stored state, the first reading included
+                _pi = idx.cpu().numpy()
+                self._probe["mem"] = (mem_ctx[0][idx].clone(), mem_ctx[1][idx].clone(),
+                                      [np.asarray([i]) for i in range(len(_pi))])
+                self._probe["logp0"] = self._rollout_logp(
+                    self._probe["obs"], self._probe["feats"], self._probe["knowledge"], self._probe["proprio"],
+                    self._probe["masks"], mem_ctx=self._probe["mem"]).detach().clone()
         pr = self._probe
         if pr is not None:
             try:
                 plp = self._rollout_logp(pr["obs"], pr["feats"], pr["knowledge"],
-                                         pr["proprio"], pr["masks"])
+                                         pr["proprio"], pr["masks"], mem_ctx=pr.get("mem"))
                 pi = self._info_from_probs(plp.exp(), pr["masks"])
                 p0 = pr["logp0"]
                 kl0 = float((p0.exp() * (p0 - plp)).sum(-1).mean().item())
@@ -2996,7 +3242,44 @@ class StandaloneActorCritic:
             # training — a real property of this arch, not an oversight.
             sd["arch"] = "rssm"
             sd["enc_dim"] = int(self.enc_dim)
+        if self.mem_lstm is not None:
+            # GOV-036: the memory's weights and its width (a skill copy reads the width to append zero columns)
+            sd["memory"] = {"kind": self.memory, "hidden": int(self.mem_hidden)}
+            sd["memory_lstm"] = self.mem_lstm.state_dict()
         return sd
+
+    def _mem_adopt(self, state_dict: Dict, what: str) -> Dict:
+        """GOV-036 R-8: make a stored policy fit this one's memory layout, BEFORE any copy.
+        live 'none': a stored memory policy is refused. live 'lstm' and a stored policy without memory: its first
+        actor/critic layers gain ZERO columns for the memory (so it computes exactly what it did) and the LSTM stays
+        fresh. Returns the (possibly widened) copy; never mutates the argument."""
+        stored = (state_dict.get("memory") or {}).get("kind", "none")
+        if self.mem_lstm is None:
+            if stored != "none":
+                raise ValueError(f"{what}: stored policy has memory {stored!r}, live has none — refusing before any copy")
+            return state_dict
+        if stored == "none":
+            sd = dict(state_dict)
+            for part, key in (("actor", "shared.0.weight"), ("critic", "net.0.weight")):
+                if isinstance(sd.get(part), dict) and key in sd[part]:
+                    W = sd[part][key]
+                    if W.dim() == 2 and int(W.shape[1]) == self.base_input_dim:
+                        sd[part] = dict(sd[part])
+                        sd[part][key] = torch.cat([W, W.new_zeros(W.shape[0], self.mem_hidden)], dim=1)
+            return sd
+        if stored != self.memory or int((state_dict.get("memory") or {}).get("hidden", -1)) != self.mem_hidden:
+            raise ValueError(f"{what}: stored memory {state_dict.get('memory')} live {self.memory}/{self.mem_hidden} — "
+                             f"refusing before any copy")
+        return state_dict
+
+    def _mem_load(self, state_dict: Dict) -> str:
+        """Load the stored LSTM if present (shapes checked by torch); absent = fresh."""
+        if self.mem_lstm is None:
+            return "none"
+        if isinstance(state_dict.get("memory_lstm"), dict):
+            self.mem_lstm.load_state_dict(state_dict["memory_lstm"])
+            return "loaded"
+        return "fresh"
 
     def load_state_dict(self, state_dict: Dict) -> None:
         """Load policy weights from skill bank.
@@ -3020,6 +3303,9 @@ class StandaloneActorCritic:
                 f"policy arch mismatch: stored={sd_arch} live={self.arch} "
                 f"— refusing before any partial copy")
         self._check_hybrid_layout(state_dict, "policy load")
+        state_dict = self._mem_adopt(state_dict, "policy load")
+        if self.mem_lstm is not None and isinstance(state_dict.get("memory_lstm"), dict):
+            self.mem_lstm.load_state_dict(state_dict["memory_lstm"])    # before the heads: a bad shape changes nothing
         self.actor.load_state_dict(state_dict["actor"])
         # ---- VALUE-SPACE MIGRATION (2026-09-01) --------------------------
         # A checkpoint with no `value_space` marker holds a critic trained on
