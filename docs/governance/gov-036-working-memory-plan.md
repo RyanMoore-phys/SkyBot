@@ -1,0 +1,288 @@
+# Working memory: a policy LSTM trained by reward, from reference to default
+
+> **Document control:** [GOV-036](../README.md#governance) · Governance / plan · **State:** Planned 2026-12-10; L0 PASSED (LEARNS 3 of 3, ASS-043 9.1); L1 next · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Date:** 2026-12-10. **Authority:** the owner, 2026-12-10: "For the memory issue could we perhaps look towards LTSM models
+for inspiration for proven methods to fix this issue", then "yes, go ahead with the LSTM reference after 3.15", then "Make
+sure to schedule and plan tests for the learning including LSTM which I plan to keep as a default on if it proves well."
+**Stage served:** S0 ([GOV-035](gov-035-developmental-curriculum.md)): a policy that learns and holds a choice, here a choice that needs what was seen earlier.
+
+## 1. The problem and the proposed fix
+
+SkyBot stores the maze's cue in its world model's memory (the GRU state h reads the cue at 1.00 at the junction, [ASS-043](../assurance/ass-043-forced-walk-memory-screen.md)
+7.2) but its policy does not use it: 0 of 3 seeds with the policy's own CNN beside the latent (7.2), 0 of 3 with the
+latent alone (8.1). The policy reads h DETACHED ("PPO cannot reshape it", `developmental_loop.py`): h is trained only to
+predict frames, and its code for the cue is whatever prediction needed, moving as the world model learns.
+
+Every agent that solves memory tasks of this kind (IMPALA, R2D2, recurrent PPO) trains its recurrent memory **by the
+reward, through time**: a choice's result flows back into what the memory kept. The fix proposed here gives SkyBot's
+policy a small LSTM of its own, trained that way, beside the world model and leaving it unchanged.
+
+## 2. Fit with SkyBot (assessment, 2026-12-10)
+
+**For:**
+- **A known-good method.** Recurrent PPO is the standard, well-measured answer to partial observability; the reference ([GOV-034](gov-034-reference-anchored-foundation-ladder.md))
+  ladder can show it on the same task first (L0).
+- **Human-like division of labour.** A predictive memory of the world (the world model, cortex-like) beside a working
+  memory shaped by reward (the policy LSTM, prefrontal-like, trained by a dopamine-like signal). Both are learned.
+- **The standing rules hold.** Learned, not declared: the LSTM learns what to keep; nothing names the cue. Universal:
+  the same switch and the same training in every game, no per-game code. One brain: an addition to it, never reset.
+
+**Risks, each with its check:**
+- **Speed.** Sequence training re-runs every rollout through time: slower updates. Checked: L1 records seconds per update
+  and L3 the throughput against the default.
+- **Two stepping bodies and segments.** The state must be carried across segments and both stepping bodies
+  (`_collect_segment`, `_run_episode_parallel`; CLAUDE.md section 4), zeroed at each episode start, and stored per row so
+  each update can re-run its rollout. Checked: L1 contracts.
+- **Dreams.** The dream actor is distilled into the real policy (`dream_training` augment mode, on by default). A recurrent
+  policy needs that distillation to run over sequences or to skip the LSTM. Decided in L1, with a contract either way;
+  the L2-L4 arms run with dreams as configured by default.
+- **Forgetting across games.** The LSTM is weights like the rest of the policy; L3's tour measures it.
+- **Lifelong runs have no episodes.** The state then carries indefinitely, as a person's does; the gradient window is the
+  rollout. Nothing to change; noted.
+
+**GRU or LSTM?** The reference uses an LSTM (the published recipe). A GRU is equivalent in practice; the switch takes
+`lstm` first and may take `gru` later, one question at a time.
+
+## 3. The switch
+
+`policy.memory: none | lstm` (default `none`: byte-identical). Under `lstm`, an LSTM(128) reads the policy's full input
+row (`_augment`: features, body sense, knowledge) once per DECISION, and its output is appended to that row for the
+actor and the critic (a side path: the heads still see everything they saw before). Effect counter: `memory` and the
+chunk count in the update record (`last_update_stats`, `learning.jsonl`).
+
+### 3.1 Design, from the code map (2026-12-10)
+
+SkyBot acts one stream at a time through several callers (the option executor's scouts and meta decisions, the
+options-off loops, the single-env body, the standby actor, evaluation); a decision row can span several steps (an
+option's `tau`); rows can be dropped (real-time credit) or never stored (standby, scouts inside an option); PPO
+minibatches are random single rows; dream distillation and consolidation feed flat rows. The design follows from that:
+
+- **State per stream, stepped per decision.** The policy keeps one (h, c) per stream, steps it only inside
+  `select_action` for that stream, and zeroes it wherever the stream's world-model state is reset (episode start, death
+  without `carry_death`, a scout's reset, a new leg).
+- **Each row stores the state it was acted from** (`mem_in`) and a continuity flag: true only when the previous LSTM step
+  of that stream was the previous stored row of that stream.
+- **Training re-runs chunks.** Rows are grouped per stream in time order into chunks of at most 32 rows, split wherever
+  continuity breaks; each chunk starts from its first row's stored state and is back-propagated through; minibatches are
+  whole chunks (about 256 rows). Every place that recomputes log-probs over the rollout (the rollout KL check, the
+  diagnostics) uses the same chunk path.
+- **Frozen skill copies and flat-row paths act with a zero memory input** (a skill is a habit, not a working memory;
+  dream distillation and consolidation have no stored state). `policy.memory_distill: zero | skip` chooses whether dream
+  distillation still trains the actor on such rows; `zero` by default (measured in L3, see R-7).
+
+### 3.2 Risks, fixes and the short test for each (L1 contracts, all before any wave)
+
+| Risk | Fix | Test (falsifier in brackets) |
+|---|---|---|
+| R-1 the re-run does not reproduce what was acted (the classic recurrent-PPO bug) | chunks start from the stored state; same inputs | with lr 0, KL between acting and the first training pass < 1e-6 over 3 updates across segments [dropping the stored state > 1e-6] |
+| R-2 a stream's state leaks into another stream | state keyed by stream in every `select_action` caller | two streams fed different cues: each stream's state depends only on its own rows [a shared state fails] |
+| R-3 state not zeroed at an episode start, or zeroed mid-episode | reset hooked where the world-model state resets | state is zero at every stored episode-start row and non-zero at the second row [no reset hook fails] |
+| R-4 segments break the sequence | state lives on the policy across segments; rows carry across segments until an update | a 2-segment run: the second segment's first row's `mem_in` equals the last LSTM output of the first [a per-segment reset fails] |
+| R-5 the two stepping bodies differ (CLAUDE.md section 4) | the same hooks in `_collect_segment`, `_run_episode_parallel`, `_run_episode` | each body run with `lstm`: rows stored with `mem_in`, continuity true inside an episode, resets at starts |
+| R-6 dropped or unstored steps (real-time credit, standby, scouts in an option) | the continuity flag splits the chunk there | a dropped row starts a new chunk from its own stored state; R-1 still holds |
+| R-7 dream distillation trains a memory-free actor input | `memory_distill: zero` (default) or `skip`; contract both | `skip`: the actor's memory columns get no gradient from distillation; `zero`: distillation loss unchanged from `none` |
+| R-8 checkpoints: an old brain must still load; a new brain must save its LSTM | LSTM keys optional on load (absent = fresh LSTM), saved when present | save/load round trip identical; a `none` checkpoint loads into `lstm` with a fresh LSTM and its old weights intact [strict loading fails] |
+| R-9 speed | chunked re-run, one LSTM call per chunk | seconds per update recorded; L3 compares throughput with `none` |
+| R-10 `none` changes | everything behind the switch | `none` byte-identical: the same update stats and actions on a fixed seed before and after the change |
+| R-11 forgetting between games | section 7 | L3 measures retention; section 7 lists the options |
+| R-12 offline growth (`tools/grow_brain.py`) would pass an LSTM policy unchecked (`verify_policy` compares actor and critic only) | an LSTM policy is left as is, with the reason, until `verify_policy` also compares the LSTM | an LSTM checkpoint is refused for that reason [a `none` checkpoint is not] |
+| R-13 other callers of `select_action` (the planner's fallback, the dream visualizer) step stream 0's memory | each keeps its own memory key (`planner`, `viz`; evaluation `eval`) | the fallback leaves stream 0 untouched [routed to stream 0, it moves] |
+| R-14 `hybrid` re-reads STORED frames, so a stored-vs-acted difference would compound along a chunk | none needed: measured exact | live lifelong body, arch `hybrid`, lr 0: update KL 0.0 (contract R-1h) |
+
+## 4. The test ladder (each step waits for the one before; one question per wave)
+
+| Step | Question | Runs | Pass | Est. time on `main` |
+|---|---|---|---|---|
+| **L0** reference | Does the standard recurrent PPO learn the hidden forced maze? (ASS-043 section 9) | 3 hidden + visible control + no-memory control, 32,768 trials each | LEARNS: 2 of 3 above +0.5, controls valid | **done: LEARNS 3 of 3** (ASS-043 9.1) |
+| **L1** build | Does SkyBot's `policy.memory: lstm` run as specified? | local contracts; positive control (posctl) on the new tree (R-1); a dry run with the effect counter | contracts: exact re-run (KL 0) with falsifier, reset at episode start, state across segments, both stepping bodies; dry run: `memory: lstm` in every PPO record | build 1-2 sessions; checks about 1 h |
+| **L2** screen | Does SkyBot with an LSTM learn the hidden maze? | visible control 1 seed, then hidden seeds 1-3, `hybrid`, forced walk, **65,536 decisions per stream** (about 21,800 trials; resized 2026-12-10, below), feed off | visible above +0.5 first; a hidden seed is favourable above +0.5 in its last tenth (the reference's bar; every memory-less arm so far sits at chance, ASS-043 7.2, 8.1, 9.1); 2 of 3 to go on | about 11 h (2.6 h a run, 2 at a time) |
+| **L3** no harm | Does the LSTM cost anything where memory is not needed? (plus the latent-reliance check, 6.2) | posctl (`basic`, 32,768) seeds 1-3, and the fix tour (maze, `basic`, maze; [RES-019](../research/res-019-ppo-code-audit-2026-12.md) section 8) seeds 1-3, `lstm` on | posctl passes 3 of 3; tours pass C1-C3 in at least 2 of 3 (the default's 5 of 5 is the reference); throughput recorded | about 7 h |
+| **L4** claim | Is the gain real? ([ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md) claim rule) | hidden maze, 5 seeds `lstm` against 5 `none`, plus the A/A twins for the floor | 4 of 5 favourable beyond the t-adjusted A/A floor, positive mean | about 8 h |
+| **L5** beyond the maze | Does it carry to another memory task and a longer delay? | MiniGrid Memory (GOV-034 R2b adapter), reference beside SkyBot; the maze with a longer corridor | reference first; SkyBot learns where the reference does | planned after L4 |
+
+**L2 resized (2026-12-10, after L0):** the reference first learned the hidden maze at 4,096-6,144 trials and held it only
+from about 9,700-21,000 trials (ASS-043 9.1); at 7.2/8.1's budget (5,460 trials) it had learned in 2 of 3 seeds. L2
+therefore runs 4x longer (65,536 decisions per stream, about 21,800 trials), and its bar is absolute (+0.5) because a
+matched-budget `hybrid` without memory does not exist at that length; L4 supplies the matched comparison.
+
+Budgets follow the existing runs (CLAUDE.md "no run longer than it needs"): L3 matches the fix
+confirmation. Times are plans, not limits.
+
+### 4.1 L1 record (2026-12-10)
+
+**Built** (commits `b826446`, `fefad46`, `2e5494f` on `Adjustments`): `policy.memory: none | lstm` and
+`policy.memory_distill: zero | skip` (defaults `none`, `zero`; `configs/universal.yaml`). Suite
+`tests/policy/_policy_memory_smoke.py`: R-1..R-10 plus R-1h, R-2b, R-12, each with a falsifier, ALL PASS on the Mac
+(Python 3.15, CPU). Measured: exact re-run KL about 1e-8 (policy level) and 0.0 (live body, `rssm` and `hybrid`); the
+falsifier that drops the stored state 7.7e-3; no leak between streams (0.0 against 0.342 shared); resets at every episode
+start; the state carried across segments exactly (0.0 against 0.983 with a per-segment reset); all three stepping bodies
+store the state on every row (continuity 0.92-0.98). Existing suites unchanged before and after (14 policy suites, unit
+tier). Speed, policy level, 1,024 rows: `lstm` 1.6-6.8x `none` per update (noisy on the Mac; L3 measures it on `main`).
+Known gaps, written down: the episodic body's scout reset and the standby hand-back are not exercised live (the waves
+are synchronous and store stream 0 only in that body); offline growth refuses an LSTM policy until `verify_policy` checks
+the LSTM (R-12).
+
+**Lab checks, registered before they run** (tree `mem_20261210_code` = commit `2e5494f`):
+1. **Pre-flight on `main`:** `_policy_memory_smoke.py` and the unit tier under `venv_py315` (not evidence).
+2. **Positive control** (R-1 rule), `rw/posctl.sbatch` on the new tree, memory unset (the default `none`), 32,768
+   decisions, seed 1. Bar: `pass` (last tenth above -50), as the fixed learner passes (+76.7 to +79.0).
+3. **Dry run**, `rw/cue_wave_arch.sbatch` `MEM=lstm`, forced walk, `FEED` unset, `MODE=keep`, `SEGS=4`, visible and hidden
+   seed 1 (`PFX=l1dry`). Bar: both runs complete; every PPO record in `probe.jsonl` has `memory` `lstm` and
+   `mem_chunks` >= 1 and a finite policy loss; peak memory recorded (it sizes L2's slots).
+If 2 and 3 pass, L2 is queued as registered in section 4 (visible control first, then hidden seeds 1-3 at 65,536
+decisions per stream, `hybrid`, forced walk, feed off).
+
+**L1 lab checks, read (2026-12-10):**
+1. **Pre-flight on `main`:** unit tier pass; the L1 suite failed once on a CUDA-only fault in the TEST (ASS-013 section 9),
+   then ALL PASS on the GPU (live re-run KL 2.1e-9 `hybrid`, 3.7e-9 `rssm`).
+2. **Positive control, job 648: FAILS its bar** (last tenth -54.63, bar -50; first tenth -143.18; 1,876 episodes; peak
+   4.83 GB). It is **identical, episode by episode in each stream (973 and 903 episodes), to job 595**, the 3.15 seed-1
+   run on the parent tree `fx_20261207b_code`, which failed the same way. So: (a) with `memory` unset the new tree plays
+   EXACTLY as the parent over 32,768 decisions (R-10 at system level); (b) the 3.15 seed-1 failure is deterministic, a
+   property of that seed under 3.15 (seeds 2-4 passed, OPS-012 section 12), not chance and not this tree. This harness
+   therefore repeats per seed under 3.15 (unlike ASS-040's GPU note under 3.10).
+3. **Dry run, job 649: PASS.** Both runs complete; all 4 PPO records of each name `memory` `lstm` and arch `hybrid`, with
+   86 chunks per update and a finite policy loss; no traceback; peaks 3.90 GB at 1,024 decisions per stream.
+
+**Follow-up, registered before it runs:** because the registered control failed, its seed-2 twin decides. Positive
+control seed 2 on `mem_20261210_code`, memory unset, 32,768 decisions. **Prediction:** it reproduces the parent tree's
+3.15 seed 2 (job 612, +78.04) episode by episode per stream. Pass = `pass` true; identity is recorded either way. The L2
+visible control (`MEM=lstm`, seed 1, 65,536 decisions per stream) is queued `afterok` on it, so it runs only if it passes
+(jobs 651 control, 652 visible; `runs/l2_dispatch/jobs.txt`).
+
+**Seed-2 control, read: PASS and identical as predicted** (job 651): +78.04, 6,412 episodes, identical episode by
+episode in each stream (3,188 and 3,224) to the parent tree's job 612. **L1 passes.**
+
+**L2 chain** (`runs/l2_dispatch/jobs.txt`; reader `tools/reftest/l2_check.py`, contracts `tests/audits/_l2_check_smoke.py`
+A-C with falsifiers; its exact job command was run on `main` from `/` on the dry run's folders first: correct output, exit 1
+below the bar as expected): visible control 652 (`l2_vis_lat_lstm_s1`) -> reading 653 (exit 1 below +0.5 stops the
+chain) -> hidden seeds 1-3 654 (`afterok`; 6,800 MB each, one at a time until the visible run's peak is known) -> reading
+655 (`runs/l2_dispatch/screen.json`). Registered reading as in section 4: favourable above +0.5; 2 of 3 to pass.
+
+**L2 visible control, read (2026-12-10):** PASSES. Job 652 (`l2_vis_lat_lstm_s1`, 65,536 decisions, 8,519 s on `main`)
+ends its last tenth at **+0.878** (first tenth +0.858, 256 PPO records, every one `memory` `lstm`); the reading 653 wrote
+`runs/l2_dispatch/visible.json` and exited 0, so the hidden seeds 654 started (`afterok`). The memory-on learner learns
+and holds the visible cue as the memory-off learner did (+0.99, ASS-043 7.2); it is lower, so the memory costs a little
+on the visible task (one seed: not read further). The job script does not record peak memory (`/usr/bin/time` is not in
+the cue wave), so the hidden seeds stay one at a time at 6,800 MB (about 7.5 h for the three).
+
+## 5. Turning it on by default
+
+The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
+dry run pass; L2 2 of 3; L3 no harm; L4 the claim. Then `policy.memory: lstm` goes into `configs/minecraft_skybot.yaml`
+(and, if needed, `policy.arch: hybrid`, see section 6) in one change with the owner's go-ahead, and CLAUDE.md section 1
+records it. A failure at any step stops the ladder there and is recorded; what follows is the owner's call.
+
+## 6. Other switches that are still off (review, 2026-12-10)
+
+| Switch | Default | Evidence | Recommendation |
+|---|---|---|---|
+| `policy.arch` | `rssm` (latent alone) | `hybrid` learns `basic` 3 of 3 (ASS-037); every rung since runs `hybrid`. `rssm` never learned `basic` before the PPO fix; on the fixed learner it learned the visible maze (ASS-043 8.1), `basic` untested | **The most important one.** Before the LSTM default: posctl with `rssm` on the fixed tree, 3 seeds (about 3 h). If `rssm` fails, `hybrid` becomes the default together with the LSTM (owner's call) |
+| `world_model.feed_probs` | `off` | puts the cue into h (ASS-042, 7.2); the policy still did not use it | Leave off; re-test only if L2 fails |
+| `world_model.new_data_share` (MEM-1) | off | a firm claim on CliffWalking (gym), measured on the old learner | Re-screen on the working learner after L4 |
+| `world_model.cross_episode_windows` (MEM-1b) | off | a firm claim on FrozenLake; conflicts with episode resets | After MEM-1, if at all |
+| `policy.logit_bound_mode: tanh` | hard cap | a real defect, not the main cause (RES-019 T-3) | A cheap screen after L3 |
+
+Nothing else needs turning on for the LSTM ladder. `policy.arch` is the open default that matters most.
+
+### 6.1 The `rssm` check (registered 2026-12-10 before any run; owner: "yes, queue the rssm check after the LSTM reference")
+
+- **Question:** on the fixed learner, does the default `policy.arch: rssm` (latent alone) learn ViZDoom `basic`?
+- **Runs:** `rw/posctl.sbatch` with `ARCH=rssm` (a new setting; unset is the `hybrid` control exactly as before), tree
+  `fx_20261207b_code`, 32,768 decisions (`SEGS=128`), seeds 1-3, Python 3.15; jobs 645-647
+  (`runs/rssmpc_dispatch/jobs.txt`), outputs `runs/posctl_rssm_fx_20261207b_code_s{1,2,3}`.
+- **Effect counter:** every PPO record in `probe.jsonl` must name `rssm` (read by hand, as `rssm_check.py` does).
+- **Bar per run:** `posctl.json` `pass` (last tenth above -50). `hybrid` on the same tree and budget passed 4 of 4 under
+  3.10 and 3 of 4 under 3.15 (+76.7 to +79.0; OPS-012 section 12).
+- **Reading:** `rssm` passes in at least 2 of 3: it learns `basic` on the fixed learner and stays a possible default
+  (the owner chooses). It passes in 0 or 1: `rssm` still cannot learn here, and `hybrid` is proposed as the default
+  together with the LSTM (section 5). The LSTM ladder runs on `hybrid` either way (every rung since ASS-037 does).
+- Descriptive: each run's first tenth above -50, its last tenth beside `hybrid`'s, its peak memory.
+
+**Result (read 2026-12-10; jobs 645-647):**
+
+| Seed | Last tenth | Tenths (mean return) | Pass | Peak |
+|---|---|---|---|---|
+| 1 | -58.3 | -167, -134, -103, -113, -59, -92, -106, -98, -100, -61 | no | 5.45 GB |
+| 2 | -163.4 | -141, -159, -142, -134, -128, -188, -154, -178, -183, -167 | no | 5.44 GB |
+| 3 | -144.6 | -165, -152, -124, -132, -131, -179, -132, -131, -105, -145 | no | 5.40 GB |
+
+- Effect counter: all 128 PPO records of each run name `rssm`.
+- **Registered reading: 0 of 3. `rssm` still cannot learn `basic`, even on the fixed learner** (`hybrid` on the same tree
+  and budget: +76.7 to +79.0). No tenth of any seed ever rose above -50. **Proposed: `policy.arch: hybrid` becomes the
+  default together with `policy.memory: lstm`** (section 5), the owner's call at that point.
+- Descriptive, not tested: `rssm` did learn the forced maze's visible cue (ASS-043 8.1), one colour filling a wall row;
+  `basic` needs where a target is on the screen, which the latent alone does not seem to carry well enough to act on
+  (the November finding, ASS-037, still holds after the PPO fix).
+
+### 6.2 Decision: `hybrid` is the default now, the LSTM later (owner, 2026-12-10)
+
+The owner: "okay make hybrid the default together with the LSTM", then, asked when, chose "Hybrid now, LSTM later":
+`policy.arch: hybrid` became the default in `configs/minecraft_skybot.yaml` on 2026-12-10; `policy.memory: lstm` becomes
+the default only when L2-L4 pass (section 5). The owner then asked whether this goes against the project's causal
+model; the answer, recorded for future readers:
+
+- **The world model, SkyBot's causal model, is unchanged.** It still learns from its own first-person frames what
+  follows an action, its memory h lives inside it, and dreams, curiosity and the D0 physics tests all read it. Both
+  `hybrid` and the LSTM read its state DETACHED, so reward never reaches it: it is still shaped only by prediction.
+- **Only the decision-maker changes.** `hybrid` gives the policy its own small vision network, trained by reward, beside
+  the world model's summary (goal-directed attention to task details, such as where a target is); the LSTM gives it a
+  working memory trained by reward. A predictive world model beside reward-shaped attention and working memory is also
+  how brains divide the work.
+- **The standing rules hold:** learned, not declared (both learned from experience); first person (the same eyes); one
+  brain (additions; the world model and its memories carry over; only the old `rssm` policy, which never learned,
+  restarts); universal (no per-game code); ADR-016 (standard initialisation only).
+- **The same behaviour surface:** the same senses, actions, curiosity, dreams and skills. New: it can act on fine detail
+  and on what it saw moments ago; each skill carries a small vision network of its own (about 2 MB); training with the
+  LSTM is slower (measured in L3).
+- **Caveat, now measured in L3:** with its own eyes the policy relies less exclusively on the world model, so it could
+  learn to bypass it. L3 adds a latent-reliance check: the same trained brains acting with the policy's latent input
+  zeroed, against intact; a large drop means decisions use the world model. The D0 tests measure the world model
+  directly, independent of the policy.
+
+**Switch checks** (2026-12-10): the start-up suite `tests/loop/_skybot_boot_smoke.py` (in CI's core gate) failed twice
+under `hybrid` on assumptions written for `rssm` in the TEST, not in SkyBot: it fed a skill the bound slot's perception
+width (conv + latent, 512) where the loop hands a hybrid skill the live latent (256), and it called a hybrid skill's
+encoder without the latent. Fixed to feed what production feeds; all 7 steps pass under `hybrid` (build, mint, bind and
+act, practise, persist and reload, the encoder stored as a delta). The same kind of assumption in
+`tests/audits/_throughput_wave_smoke.py` (A2i: the encoder-feature carry must be ON except under `rssm`; `hybrid` also
+reads the live latent and the loop forces the carry off for both) was fixed too: CI's core list 31 of 31 under `hybrid`.
+ASS-013 section 9 records it.
+
+## 7. Forgetting between games (owner 2026-12-10: "We want to prevent forgetting between games as much as possible")
+
+**What is known.** On the fixed learner the tour maze -> `basic` -> maze relearns the maze in every seed (RES-019 8.5), but
+what survives of the maze right after `basic`, before any relearning, varied from almost nothing to about half by seed.
+Earlier, a toured brain learned new games worse because of the old world-model replay, not the weights (GOV-025, ASS-030).
+
+**Why an LSTM could make it worse.** It is more weights trained by each game's reward; a recurrent memory tuned to one
+game's timing can be overwritten by the next. **Why it could make it better.** A recurrent policy can recognise WHICH
+world it is in from what it has seen and switch its behaviour (meta-learning agents do this); the same weights can hold
+two games apart if they can tell them apart.
+
+**Measure first (in L3, no new code).** For every tour, with `none` and with `lstm`: maze score in the first 512 trials
+of the return leg (retention, before relearning), trials to relearn to +0.9, and `basic`'s score after the maze
+(transfer). Retention is the number to protect.
+
+**Options, in the order to try them** (each a default-off switch, one per wave, every one universal: no game names):
+1. **Consolidation, already built** (`developmental_ai/policy/consolidation.py`, WP-2, off and untested): after each PPO
+   update, pull the policy toward older snapshots of itself on replayed states (snapshot distillation) and penalise moving
+   weights that mattered (online EWC). Needs: run on the working learner, then make it sequence-aware for the LSTM (it
+   feeds flat rows today).
+2. **Policy rehearsal from older experience:** a small share of each update from older rollouts kept for the purpose
+   (behaviour kept by replaying it, as the brain replays during sleep), learning from them only through distillation to
+   the policy that acted, not PPO (PPO cannot learn from old rows).
+3. **A slower memory:** the LSTM's learning rate at a fraction of the heads' (two speeds of plasticity), so working
+   memory changes slowly across games while the heads adapt.
+4. **Context from the past:** nothing to build; measure whether the LSTM's state separates the games (a probe on h by
+   game). If it does, option 1 or 2 on top of it is the strongest combination.
+
+Each option's bar: retention above `none`'s by more than the twin spread, no loss of learning speed on the new game.
+Order after L4 (or earlier, at the owner's call, if L3 shows the LSTM makes retention worse).
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md): No weights written by a language model in a SkyBot brain
+<!-- backlinks:end -->

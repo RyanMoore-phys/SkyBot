@@ -1291,10 +1291,12 @@ class ActorCriticFallback:
         self.calls = 0
 
     def __call__(self, obs):
+        # GOV-036: a planner's fallback keeps its own working memory ("planner"), never a training stream's.
+        mk = {"stream": "planner"} if getattr(self.ac, "mem_lstm", None) is not None else {}
         a, _info = self.ac.select_action(np.asarray(obs, np.float32),
                                          knowledge=self.knowledge,
                                          deterministic=self.deterministic,
-                                         proprio=self.proprio)
+                                         proprio=self.proprio, **mk)
         self.calls += 1
         return self.command_map(int(a)) if self.command_map is not None else int(a)
 

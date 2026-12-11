@@ -2,9 +2,9 @@
 # Developmental AI Framework — Python Dependencies
 # ============================================================
 # Install: pip install -r requirements.txt
-# Python: the hosts run 3.10 today (`venv_mc` on main, the Mac venv, CI). A tested Python 3.15 environment exists;
-# its exact versions are in requirements-py315.lock.txt and the switch waits on one learning check (OPS-012 s.12).
-# Version markers below keep this file installable on both.
+# Python: 3.15, pinned (owner 2026-12-10: "pin skybot and the lab to 3.15 python"; OPS-012 section 12). Exact versions:
+# requirements-py315.lock.txt (`venv_py315` on main, the Mac venv, CI). Python 3.10 (`venv_mc`) remains only for MineRL,
+# whose chain cannot run on 3.11+.
 # No GPU required for the test suites; CUDA optional for training
 # ============================================================
 
@@ -34,8 +34,7 @@ huggingface-hub>=0.20.0    # Push/pull skills to Hugging Face Hub (optional)
                             # pip install "ray[rllib]>=2.10.0"
 
 # --- Image Processing (for pixel observations) ---
-Pillow>=12.3.0; python_version < "3.11"   # Image resizing; 13.0.0 (all alerts fixed) needs Python >= 3.11 (SEC-001)
-Pillow>=13.0.0; python_version >= "3.11"
+Pillow>=13.0.0             # Image resizing; 13.0.0 fixes every open Dependabot alert (SEC-001)
 
 # --- Game and physics worlds ---
 vizdoom>=1.3.1             # Doom and the reference ladder (tools/reftest)

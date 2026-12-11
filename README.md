@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.10 | 3.15](https://img.shields.io/badge/python-3.10%20%7C%203.15-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg?logo=python&logoColor=white)](requirements.txt)
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
 [![Status: research](https://img.shields.io/badge/status-active%20research-orange.svg)](#where-it-stands)
 
@@ -82,14 +82,20 @@ As of December 2026, written plainly:
   fixed features and could not learn even ViZDoom's simplest task. This was found on 25 November by comparing
   SkyBot with a standard reference learner on the same game. Every behaviour result before then measured a learner
   that could not learn, so those results are unmeasurable rather than failures.
-- **The `hybrid` policy learns.** It has its own image encoder beside the world model's latent, and it learns
-  ViZDoom `basic` as well as the reference learner does (3 of 3 seeds). It is the setting used for all current
-  work. It is not yet the default.
-- **Memory is the current question.** On a T-maze with a cue that shows only at the start, the world model's
-  latent gives the policy no usable memory. The cue survives in the posterior's probabilities but is lost when
-  they are sampled ([ASS-041](docs/assurance/ass-041-latent-memory-cue-tmaze.md)). Feeding those probabilities to
-  the recurrent state produced the first runs ever to learn the hidden-cue maze: 2 of 6 seeds, against 0 of 18
-  before. That is not yet a claim ([ASS-042](docs/assurance/ass-042-posterior-probabilities-screen.md)).
+- **The `hybrid` policy learns, and is now the default** (owner, 2026-12-10). It has its own image encoder beside
+  the world model's latent. On the fixed learner it learns ViZDoom `basic` in 4 of 4 seeds, where the old default
+  (the latent alone) failed 0 of 3 ([GOV-036](docs/governance/gov-036-working-memory-plan.md) section 6.1). The
+  world model itself is unchanged and still learns only by predicting; reward never reaches it.
+- **The learner's instability was found and fixed** (December). Too many large update steps per sample flipped
+  learned choices; calmer settings (minibatch 256, 4 epochs) hold what is learned, confirmed in 5 of 5 seeds over a
+  maze, then `basic`, then the maze again ([RES-019](docs/research/res-019-ppo-code-audit-2026-12.md) section 8).
+- **Memory is the current question.** On a maze where a cue shows only at the start, SkyBot's world model stores
+  the cue, but its policy does not use it ([ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md) sections
+  7-8). A standard recurrent learner (an LSTM trained by reward) solves the same maze in 3 of 3 seeds (section 9),
+  so SkyBot is being given such a working memory, `policy.memory: lstm`: built and tested, off by default, and
+  being tested step by step before it is turned on ([GOV-036](docs/governance/gov-036-working-memory-plan.md)).
+- **No outside knowledge in the brain:** weights written by a language model or any other outside model are never
+  used in a SkyBot brain ([ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)).
 - **Firm findings so far:**
   - a larger share of new data in replay helps;
   - replay windows that cross episode boundaries help;
@@ -159,7 +165,7 @@ One loop, `developmental_ai/core/developmental_loop.py`, owns stepping, reward a
 |---|---|---|
 | RSSM world model | `world_model/rssm.py` | predicts the next latent; its two cores are selectable ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md)) |
 | Replay memory | `world_model/`, `memory/` | what the world model trains from |
-| PPO actor-critic | `policy/` | chooses actions; `policy.arch: hybrid` is the one that learns |
+| PPO actor-critic | `policy/` | chooses actions; default `policy.arch: hybrid` (own CNN beside the detached latent); working memory `policy.memory: lstm` built, off by default ([GOV-036](docs/governance/gov-036-working-memory-plan.md)) |
 | Curiosity and learning progress | `curiosity/` | intrinsic drives |
 | Affect | `affect/` | learned appraisal of events ([ADR-012](docs/decisions/adr-012-affective-memory-principles.md)) |
 | Senses and spatial memory | `sensors/`, `spatial/` | transducers that report, never classify |
@@ -204,7 +210,7 @@ No game file is in this repository. See [`roms/README.md`](roms/README.md) for w
 
 | | needed for | notes |
 |---|---|---|
-| Python 3.10, or 3.15 | everything | the hosts run 3.10; a 3.15 environment is tested and the switch is pending ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)) |
+| Python 3.15 | everything | pinned 2026-12-10 after the matched learning check passed ([OPS-012 section 12](docs/operations/ops-012-slurm-cluster.md)); 3.10 only for MineRL |
 | PyTorch | everything | CPU is enough for the test suites |
 | ViZDoom | Doom and the reference ladder | `pip install vizdoom` |
 | MuJoCo | the developmental worlds (D0 onward) | in `requirements.txt`; headless rendering needs `MUJOCO_GL=egl` |
@@ -221,9 +227,8 @@ The unit and contract tests need only Python and `requirements.txt`: no GPU, no 
 ```bash
 git clone https://github.com/RyanMoore-phys/SkyBot.git
 cd SkyBot
-python3.10 -m venv venv && ./venv/bin/pip install -r requirements.txt
-# or Python 3.15 with the exact tested versions:
-# python3.15 -m venv venv && ./venv/bin/pip install -r requirements-py315.lock.txt
+python3.15 -m venv venv && ./venv/bin/pip install -r requirements-py315.lock.txt   # exact tested versions
+# or the looser floors: ./venv/bin/pip install -r requirements.txt
 
 PYTHONPATH=. ./venv/bin/python tests/run_all.py unit
 PYTHONPATH=. ./venv/bin/python tests/run_all.py contract

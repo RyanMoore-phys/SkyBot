@@ -16,7 +16,7 @@ set -uo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:-dl_20261129_code}
 OUT=$B/runs/gpubench_$(date -u +%Y%m%dT%H%M); mkdir -p $OUT
-PY=/workspace/devai/venv_mc/bin/python
+PY=/workspace/devai/venv_py315/bin/python
 W=$(mktemp -d /tmp/gpub_XXXX); cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $B/ladder/probe.py $W/

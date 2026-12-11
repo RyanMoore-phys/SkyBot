@@ -28,7 +28,16 @@ set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE to a tree under /srv/openmc/skybot/code}
 seed=${SEED:-1}; SEGS=${SEGS:-32}; SCEN=basic; NB=3
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+# ARCH (GOV-036 section 6.1; owner 2026-12-10: "yes, queue the rssm check after the LSTM reference"): the policy arch
+#   under test. Unset = hybrid, the control exactly as before (same overlay, same output folder). ARCH=rssm: the
+#   latent-only default; output runs/posctl_rssm_<CODE>_s<seed>.
+ARCH=${ARCH:-hybrid}
+case $ARCH in hybrid) TAG="" ;; rssm) TAG=rssm_ ;; *) echo "ARCH must be hybrid or rssm"; exit 2 ;; esac
+# MEM (GOV-036 L1/L3): unset = no memory key in the overlay (the control exactly as before). MEM=lstm adds
+#   policy.memory lstm; output runs/posctl_<TAG>lstm_<CODE>_s<seed>.
+MEMX=""
+case ${MEM:-} in "") ;; lstm) MEMX=',"memory":"lstm"'; TAG=${TAG}lstm_ ;; *) echo "MEM must be lstm"; exit 2 ;; esac
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/posctl_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +
@@ -38,7 +47,7 @@ done
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $B/ladder/probe.py $W/
 CTRL="  - {}"; for k in $(seq 0 $NB); do CTRL="$CTRL
   - {A$k: 1}"; done; CTRL=$(printf "$CTRL")
-out=$B/runs/posctl_${CODE}_s${seed}
+out=$B/runs/posctl_${TAG}${CODE}_s${seed}
 rm -rf $out; mkdir -p $W/games $out
 cat > $W/games/ref_${SCEN}.yaml <<EOG
 game:
@@ -57,7 +66,7 @@ $CTRL
   return_log: $out/returns.jsonl
 primary: {}
 EOG
-OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":true,"latent_dropout":0.0}}}'
+OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}'"$MEMX"'}}'
 echo "posctl host $(hostname) code $CODE seed $seed segs $SEGS"
 cd $W/code
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \

@@ -49,7 +49,10 @@ read until it holds.
 - **The default policy cannot learn.** `policy.arch: rssm` reads the world model's latent and never learns ViZDoom `basic`,
   even when paid the score. Every policy that reads FIXED features failed (frozen world model, encoder alone, 4x training,
   4x time, no dreams, SB3 with a frozen CNN). **`policy.arch: hybrid`** (its own CNN beside the detached latent) learns
-  `basic` like `conv` (last tenth +72 to +78, 3 of 3). Use `hybrid` for every rung; it is not the default (owner's call).
+  `basic` like `conv` (last tenth +72 to +78, 3 of 3). **`hybrid` IS THE DEFAULT since 2026-12-10** (owner: "make hybrid
+  the default together with the LSTM", then "Hybrid now, LSTM later"; GOV-036 6.1-6.2): `rssm` failed `basic` 0 of 3 on
+  the fixed learner. The world model stays detached (reward never reaches it); a stored `rssm` policy is refused on
+  resume and starts fresh.
   Whether the latent adds memory is untested. **Every behaviour result before 2026-11-26 measured a learner that could not
   learn: read those as "unmeasurable", not "the change failed".**
 - **Death label fixed** (ASS-038 4.3): `game.death` (`terminal` | `info` | `never` | `{reward_below: X}`, per gym YAML);
@@ -161,9 +164,48 @@ read until it holds.
     **5-seed confirmation queued** (owner 2026-12-07: "go ahead with the 5-seed confirmation of the fix"; RES-019 8.4):
     tree `fx_20261207b_code` (+ floor 256), posctl 578, tours seeds 1-5 579-583, reading 584 (`runs/fx5_dispatch/fx5.json`);
     confirmed if 4 of 5 seeds pass C1-C3 and posctl passes.
+    **FIX CONFIRMED, 5 of 5** (read 2026-12-08; RES-019 8.5): every seed learns the maze and holds it, learns `basic` after it
+    (+57 to +75; the reference ends at -132/+48/+36 at the same budget) and relearns the maze (0.97-0.99). Posctl +76.7. The
+    fixed default (minibatch 256, 4 epochs, read at 32,768) is the working learner.
     **Memory test queued after it** (owner 2026-12-07: "ok, queue the memory test after the confirmation"; ASS-043
     section 7): M-1's hidden screen on `fx_20261207b_code`, same rules, prefix `m1fx`, jobs 585-594 behind 584
     (`runs/m1fx_dispatch`). Hold 588 onwards if the confirmation is not confirmed (owner decides).
+    **Requeued 2026-12-08** (ASS-043 7.1): my queue script's readers wrote to a relative path, so the chain stalled after
+    valid dry runs. The dry reading by hand PASSES. Steps 2-4 were requeued unchanged as jobs 604-610.
+    **M-1 on the fixed learner, read** (ASS-043 7.2):
+    - The visible control PASSES (+0.99), for the first time.
+    - The hidden screen finds 0 of 3 favourable: every arm plays at chance, feed off included. Futility stop.
+    - The h probes show the cue IS in h at the junction (1.00 in every `replace` brain, live too; by construction under
+      `replace`), but the policy does not use it within 16,384 decisions.
+    - The bottleneck is now the policy's use of h, not storage. Next is the owner's call.
+    **Latent-only diagnostic queued** (owner 2026-12-08: "go ahead with the one-switch diagnostic after the python check";
+    ASS-043 section 8): `policy.arch: rssm` (latent alone, no CNN), everything else as in section 7. Dry 623, visible
+    control 625, hidden seeds 1-3 627, readings 624/626/628, after the Python check. Favourable seed: rssm > +0.3 and
+    beats 7.2's hybrid by more than the twin spread.
+    **Read: 0 of 3** (ASS-043 8.1): the visible control PASSES (+0.993; the first latent-only policy ever to learn), but
+    hidden seeds end -0.029, -0.007, +0.165 (seed 3 beats hybrid by 0.154 > spread 0.128, under +0.3). The policy does
+    not use h even when h is all it sees: the CNN path is not the cause. Next suspects: credit over the forced steps,
+    budget. Next step is the owner's call.
+    **Working-memory plan adopted** (owner 2026-12-10: LSTM "as a default on if it proves well";
+    [GOV-036](docs/governance/gov-036-working-memory-plan.md)): the policy reads h DETACHED, so its memory is never
+    shaped by reward; every agent that solves such tasks trains a recurrent memory by the reward through time. Plan:
+    `policy.memory: lstm` (default-off switch, not built yet) through L0 reference, L1 build, L2 screen, L3 no harm,
+    L4 claim, then default on (owner's go-ahead). **L0 queued** (ASS-043 section 9): `tools/reftest/ppo_ref.py --memory
+    lstm` (recurrent PPO; `--memory none` byte-identical to R0), wave `rw/ppo_lstm.sbatch` job 639, reading 640
+    (`runs/lstm_dispatch/score.json`); dry run 636 clean (13 min a run, 1.1-1.4 GB). **L0 read: LEARNS 3 of 3**
+    (ASS-043 9.1; controls valid: visible +0.999, no-memory +0.009): the standard method learns the hidden maze, so
+    SkyBot's 0 of 3 is a suspected defect. Even the reference learns late (4,096-6,144 trials) and relearns 1-2 times
+    before holding; at SkyBot's old budget (5,460 trials) it had learned in 2 of 3: **L2 resized to 65,536 decisions per
+    stream**. Owner 2026-12-10: "Follow through with the L0-L4 plan ... test the risks ... works across the step loops
+    and segments ... prevent forgetting between games as much as possible": design and risks R-1..R-11 with fixes and
+    tests in GOV-036 3.1-3.2, forgetting options in GOV-036 section 7. **`rssm` check queued** (GOV-036 6.1; owner:
+    "yes, queue the rssm check"): `rw/posctl.sbatch` `ARCH=rssm` (new setting; unset = hybrid as before), 32,768
+    decisions, seeds 1-3, jobs 645-647 (`runs/rssmpc_dispatch`). **Read: 0 of 3** (last tenths -58, -163, -145; `hybrid` +77 to +79):
+    `rssm` still cannot learn `basic` on the fixed learner, so `hybrid` is proposed as the default WITH the LSTM (GOV-036
+    5, 6.1; owner's call). L1 built and tested (GOV-036 4.1; suite ALL PASS on the Mac and on `main`'s GPU); L1 lab
+    checks: posctl 648 on tree `mem_20261210_code`, dry 649 (`MEM=lstm`). **L1 passes** (dry run clean; posctl seed 2
+    +78.04, identical to the parent tree). **L2 visible control PASSES** (job 652, last tenth +0.878; GOV-036 4.1); hidden
+    seeds 1-3 run one at a time as job 654, reading 655 (`runs/l2_dispatch/screen.json`; 2 of 3 above +0.5 to go on).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
@@ -222,7 +264,17 @@ read until it holds.
   - **Python 3.15 move, in progress** (owner 2026-12-07: "Can you possibly update the python to the latest if nothing
     breaks?"; ASS-013 section 9): `venv_py315` built on `main` BESIDE `venv_mc` (untouched; MineRL stays there). All 138
     suites have identical outcomes under 3.10 and 3.15; GPU works (torch 2.15, CUDA 13.2). Learning check job 595 (posctl
-    32k under 3.15). Nothing switched yet: harness, CI and the Mac venv move only after 595 passes and jobs 578-594 end.
+    32k under 3.15). **595 FAILED** (2026-12-08; OPS-012 section 12): last tenth -54.6 against +76.7 under 3.10 (same tree).
+    It learns about 4x more slowly. One seed, so the cause is not established. **No switch:** everything stays on 3.10 /
+    `venv_mc`. **Matched check queued** (owner 2026-12-08: "ok, run the matched python seeds after it"; OPS-012 section 12):
+    posctl seeds 2-4 under 3.10 (611, 599, 601) and 3.15 (612, 600, 602) after 610. 3.15 is fine if it passes 3 of 4
+    (seed 1 included), and the check is informative only if 3.10 also passes 3 of 4.
+    **Read 2026-12-10: 3.10 passes 4 of 4, 3.15 passes 3 of 4** (seeds 2-4 +78.0 to +79.0, as fast as 3.10; seed 1 stays
+    the only slow run in 8). By the registered rule 3.15 does not break learning; switching the hosts is the owner's call.
+    **PINNED TO 3.15** (owner 2026-12-10: "I want you to pin skybot and the lab to 3.15 python"; OPS-012 section 12):
+    every lab job script (repo `tools/reftest`, `tools/devworld`; NFS `rw/`, `ladder/`, backups `*.py310_20261210`), the
+    dispatcher, CI (torch 2.15.0 CPU, numpy 2.5.5, as `venv_py315`), the Mac venv, requirements (Pillow 13.0.0 only)
+    and the trainer image. `venv_mc` (3.10) stays ONLY for MineRL and the old SB3 scripts; old trees are re-read with it.
   - **Housekeeping:** merge `Adjustments` into `main` (pull request, the owner merges); ask GitHub Support to purge the
     pre-rewrite commits (OPS-001's 2026-12-03 note); FL-3b stays blocked.
 - **Device:** the current portability harness honours explicit `PORT_DEVICE` and defaults to CUDA when available,
@@ -262,6 +314,10 @@ read until it holds.
 - **Learned, not declared — always.** Meaning, skill, goals and checkpoints are earned from experience, never scripted.
   Enforced by `tests/policy/_no_scripted_skills_smoke.py`. Only universal, learned signals: no surprise-times-agency
   drive, no hard-wired cue ("red flash = pain").
+- **No outside-model weights in a SkyBot brain** (owner 2026-12-10; [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)):
+  never start from, distil from or edit towards weights an LLM (or any outside model) wrote. It is declared knowledge,
+  it would void the developmental measurements, and early gains can cost lifelong plasticity. Instinct comes from
+  structure, the body and SkyBot's own earlier experience. Only a far-future, throwaway benchmark brain may test it.
 - **One universal brain, one learning process for every game.** No legacy brain (ADR-004). Every reward term, world-model
   loss and drive runs identically in every game; no `if game == ...`. A term that needs engine state is re-derived from
   pixels, sound, own-body senses and buttons, never switched off per game. Telemetry too.
@@ -310,7 +366,7 @@ read until it holds.
 
 ## 3. Running things
 
-- **Repo venv only** (`./venv/bin/python`, Python 3.10); prefix `PYTHONPATH=.`. Tests are standalone `__main__` scripts that
+- **Repo venv only** (`./venv/bin/python`, Python 3.15; lab: `/workspace/devai/venv_py315`); prefix `PYTHONPATH=.`. Tests are standalone `__main__` scripts that
   print numbered contracts and end with `[name] ALL PASS`; `tests/run_all.py unit|contract|legacy|all` shells out to them.
   Suites live in `tests/<group>/`, offline tools in `scripts/<group>/`. A `contract` failure is a design claim that stopped
   holding: a finding, not a chore.
@@ -370,6 +426,8 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 | Question | Document |
 |---|---|
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
+| Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
+| Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |
 | Reward repair, death label, the current screen | [ASS-038](docs/assurance/ass-038-reward-repair-quick-ab-protocol.md) |
 | Policy-learning improvements (IMP-nn) | [RES-015](docs/research/res-015-ppo-investigation-and-policy-improvement-register.md) |

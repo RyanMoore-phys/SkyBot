@@ -499,6 +499,226 @@ learns the hidden maze on the fixed learner anyway, that finding was confounded 
 All wait for job 584. Each later step needs the one before it to pass, so a failed dry run or visible control cancels
 the rest.
 
+### 7.1 Requeue after a queue defect (2026-12-08; design unchanged)
+
+**What went wrong:** the chain stalled after its dry runs.
+- Every reading job `cd`s into the tree and then wrote to a RELATIVE dispatch path.
+- The dry reading (job 587) could not create its file, so the visible control (588) could never start. The defect is
+  recorded in ASS-013 section 9.
+- The dry runs themselves (585, 586) were complete and valid.
+
+**Dry reading, run by hand:** same command, absolute path, on `main`. It PASSES: every audit holds, the `replace` arm
+fed probabilities, and the outcomes are reachable. Descriptive only, 1,024 decisions: last tenth base +0.18, twin
+-0.12, replace +0.24.
+
+**The fix was tested at the job's own shape.** A Slurm job (603) ran the corrected reader from the job's working
+directory, and its output is byte-identical to the by-hand reading.
+
+**Requeue:** jobs 588-594 were cancelled before they started. Steps 2 to 4 were requeued by
+`tools/reftest/m1fx_requeue.sh`. They are the same commands as `m1fx_queue.sh`, now fixed, apart from the first step's
+dependency.
+
+| Step | Jobs |
+|---|---|
+| Visible control | 604 |
+| Visible reading | 605 |
+| Hidden screen | 606 (feed off and its twins), 607 (`replace`) |
+| Screen reading | 608 |
+| Probes | 609 |
+| Memory reading | 610 |
+
+### 7.2 Result: the visible control PASSES; the hidden screen finds NO memory use, 0 of 3; the cue IS in h (read 2026-12-08; jobs 604-610, `runs/m1fx_dispatch`)
+
+**Visible control (step 2): PASSES**, for the first time.
+- Last tenth **+0.993** (bar +0.5): goal reached 100 %, correct side 99.6 %. The first tenth was +0.53.
+- The old default failed this control in 3 of 3 seeds, and M-1d in 2 of 3 (sections 6 to 6.5.1).
+- The fixed learner learns the forced maze and holds it.
+
+**Hidden screen (step 3): 0 favourable seeds of 3. Futility stop**: no seeds 4 and 5, no claim. Last tenths:
+
+| Seed | Feed off (`hid_lat`) | Twin (seed + 1000) | `replace` |
+|---|---|---|---|
+| 1 | -0.062 | -0.022 | -0.055 |
+| 2 | -0.066 | +0.062 | +0.044 |
+| 3 | +0.022 | -0.062 | +0.011 |
+
+Spread (largest twin-minus-off gap): 0.128. No arm is above +0.3, so every arm plays at chance.
+
+**Registered descriptive check:** the default arm (feed off) does NOT learn the hidden maze on the fixed learner
+(-0.06, -0.07, +0.02; bar +0.5). ASS-041/042's "no memory" therefore stands on a working learner. It was not caused by
+the unstable one.
+
+**h probes (step 4), `replace` brains:**
+- The cue is in h at the junction, five forced moves after it vanished. h reads it at **1.00** in every brain:
+  - fixed walk, trained;
+  - fixed walk, untrained;
+  - the live run's own junction states.
+- Chance floors are 0.54 to 0.56. The posterior reads it at 1.00; the encoder alone reads it at chance (0.47 to 0.54).
+- Untrained brains hold it too. Under `replace` this is by construction (ASS-042), so it shows the INPUT carries the
+  cue, not that the world model learned to keep it.
+
+**What this says** (descriptive; the cause is not established):
+- On the working learner, the information is present in the policy's input at the moment of choice. The policy does not
+  use it within 16,384 decisions per stream.
+- The bottleneck has moved from storage (ASS-041/042) to the policy's use of h.
+- Candidates, none tested:
+  - the hybrid's detached latent is a small share of its input beside its own CNN, whose view is the same for both
+    colours at the junction;
+  - the budget: the visible maze needed a few thousand trials;
+  - the credit for one binary choice, five steps after the cue.
+
+**Next (owner's call):** none is queued. Options:
+- a longer hidden run on the `replace` arm;
+- a policy that reads h alone at the junction, a one-switch diagnostic;
+- stop here and return to the developmental track (D0).
+
+## 8. The latent-only diagnostic (registered 2026-12-08 before any run; owner: "go ahead with the one-switch diagnostic after the python check")
+
+**Question.** Section 7.2 found the cue in h at the junction (1.00) in every `replace` brain, yet the `hybrid` policy
+plays the hidden maze at chance. Does the policy use h when h is ALL it sees?
+
+The `hybrid` policy also reads the frame through its own CNN. At the junction the frame is the same for both colours, so
+that path is useless there and may drown the latent.
+
+**The one difference.** `policy.arch: rssm` instead of `hybrid`: the policy reads the world model's latent alone, with no
+CNN of its own. This is an existing key, so there is no code change.
+- It is set by `ARCH=rssm` in `rw/cue_wave_arch.sbatch`. That script is the repository's `tools/reftest/cue_wave.sbatch`
+  with one hunk added.
+- Section 7 ran the tree's copy. For `MODE=keep` with only `FEED` and `ARCH` set, the two copies differ only in that
+  overlay key. Their other differences are unset switches or probe-mode code.
+- Everything else stays as in section 7: tree `fx_20261207b_code`, forced walk, `world_model.feed_probs: replace`,
+  16,384 decisions per stream, `MODE=keep`.
+
+**Effect counter.** Every PPO record in the run's `probe.jsonl` names the live policy's arch. The reader
+(`tools/reftest/rssm_check.py`, contracts `tests/audits/_rssm_check_smoke.py` A-D with falsifiers) requires `rssm` in
+every record. On section 7's real runs it reads `hybrid` (64 records) and rejects them as `rssm`.
+
+**Chain**, after the matched Python check (afterany 599-602, 611, 612); each step gated:
+1. **Dry run**, 1,024 decisions: `vis_lat_fpreplace_rssm` and `hid_lat_fpreplace_rssm`, seed 1 (prefix `m1rsdry`). The
+   `dry` reading requires complete runs, arch `rssm` in every record, and reachable outcomes.
+2. **Visible control:** `vis_lat_fpreplace_rssm` seed 1 (prefix `m1rs`). It must score above +0.5 in its last tenth.
+   - If it fails, the latent-only policy cannot learn even the visible maze, and interpretation stops. That is itself
+     the answer: the policy cannot use the latent when the cue IS on screen.
+   - The `rssm` policy never learned `basic` before the PPO fix (ASS-037), so this control is the first test of whether
+     the fix changed that.
+3. **Hidden screen:** `hid_lat_fpreplace_rssm` seeds 1-3, then the `screen` reading.
+
+**Registered reading:**
+- A seed is favourable when rssm's last tenth is above +0.3 AND rssm minus section 7.2's `hybrid` `replace` (same seed)
+  is greater than section 7.2's twin spread (0.128, recomputed by the reader from the runs).
+- **2 or 3 of 3 favourable:** the latent alone carries a usable memory, and in `hybrid` the CNN path keeps the policy
+  from using it. Seeds 4 and 5 and any change to `hybrid` are the owner's call.
+- **0 or 1 of 3:** the policy does not use h even alone. The next suspects are credit over five steps and the budget,
+  not the input.
+- Descriptive: each seed's first tenth above +0.3.
+
+This is a diagnostic, not a claim under ASS-007.
+
+**Queued 2026-12-08** (`tools/reftest/m1rs_queue.sh`; `runs/m1rs_dispatch/jobs.txt`):
+
+| Step | Jobs |
+|---|---|
+| Dry runs | 623 |
+| Dry reading | 624 |
+| Visible control | 625 |
+| Visible reading | 626 |
+| Hidden screen | 627 |
+| Screen reading | 628 |
+
+All wait for the Python check: `afterany` on 599-602, 611 and 612. The reader's exact command was run on `main` from `/`
+before queuing. It imported cleanly, wrote to the absolute path, and stopped at the first run that does not exist yet.
+
+### 8.1 Result (read 2026-12-10; `runs/m1rs_dispatch/{dry,visible,screen}.json`)
+
+The chain started after the matched Python check, after `main` was switched back on (ASS-013 section 9); no job of
+this chain had begun before, so every run here is whole.
+
+- **Dry (624): PASS.** Every PPO record of both dry runs names `rssm` (`arch_effective: true`; 4 records each). Last
+  tenths: visible +0.647, hidden +0.176.
+- **Visible control (626): PASS, +0.993** (first tenth +0.469; 64 PPO records). This is the first time a latent-only
+  policy has learned anything: before the PPO fix `rssm` never learned `basic` (ASS-037). On the fixed learner the
+  latent alone carries a visible cue to the choice.
+- **Hidden screen (628): 0 of 3 favourable.**
+
+  | Seed | rssm first tenth | rssm last tenth | 7.2 `hybrid` `replace` | rssm minus hybrid | Correct side, last tenth |
+  |---|---|---|---|---|---|
+  | 1 | +0.044 | -0.029 | -0.055 | +0.026 | 0.485 |
+  | 2 | -0.066 | -0.007 | +0.044 | -0.051 | 0.496 |
+  | 3 | -0.022 | +0.165 | +0.011 | +0.154 | 0.582 |
+
+  Twin spread 0.128 (recomputed by the reader). Seed 3 beats `hybrid` by more than the spread but stays under +0.3, so it
+  is not favourable. No seed's first tenth is above +0.3. Every seed reaches the goal in every episode (goal rate 1.0).
+- **Registered reading, 0 of 3: the policy does not use h even when h is all it sees.** The CNN path in `hybrid` is
+  not what hides the memory. The next suspects, as registered, are credit over the five forced steps and the budget,
+  not the input. Seed 3 (0.58 correct) is descriptive only: one seed, under the bar.
+- What to test next is the owner's call.
+
+## 9. The LSTM reference on the hidden maze (registered 2026-12-10 before any run; owner: "yes, go ahead with the LSTM reference after 3.15")
+
+**Why.** Every agent that solves memory tasks like this one (IMPALA, R2D2, recurrent PPO) trains its recurrent memory BY
+THE REWARD, through time. SkyBot's policy reads the world model's GRU state detached ("PPO cannot reshape it",
+`developmental_loop.py`), so its memory is shaped only to predict frames. Before changing SkyBot (GOV-034: a reference on
+every rung), this asks whether the standard method learns the hidden forced maze at all. It is step L0 of the plan to
+give SkyBot's policy such a memory and, if it proves well, turn it on by default
+([GOV-036](../governance/gov-036-working-memory-plan.md)).
+
+**The learner.** `tools/reftest/ppo_ref.py --memory lstm` (contracts `tests/audits/_ppo_ref_lstm_smoke.py` A-D):
+CleanRL's ppo_atari_lstm layout, one frame, NatureCNN -> 512 -> LSTM(128), state zeroed at each episode start, each update
+re-running every rollout from its saved state (8 envs, 4 minibatches of 2 whole sequences); otherwise R0's recipe
+(GOV-034 section 8). `--memory none` is byte-identical to R0 (checked: the same `episodes.csv` before and after on the
+bandit and the maze, 4,096 decisions each).
+- **Env** `maze_seq:hidden`: the forced maze frame by frame (cue_tmaze_env `forced`), 6 frames a trial, the cue on frame
+  1 only (contract A3: frames 0 and 2-5 identical for red and blue). Only the junction frame's action does anything, so
+  the policy loss, its advantage normalisation and the entropy use that row only; the value loss uses every row.
+- **Local checks** (Mac, Python 3.15, CPU): the update re-runs what was acted exactly (KL 0; a learner that drops the
+  saved state gives 6.2e-5); on a colour, 2 grey frames, then a choice, the LSTM reaches +0.99 and the same trainer with
+  no memory -0.11.
+
+**Wave** (`tools/reftest/ppo_lstm.sbatch`, `main`, CPU, Python 3.15), 196,608 frames = 32,768 trials each (R0's maze
+budget in trials):
+
+| Index | Run | Role |
+|---|---|---|
+| 0-2 | `ppo_lstm_hid_s1..3` | LSTM, hidden cue: the question |
+| 3 | `ppo_lstm_vis_s1` | LSTM, visible cue: positive control |
+| 4 | `ppo_stack_hid_s1` | no memory (4 stacked frames: the cue on frame 1 is out of the stack at frame 5), hidden: negative control |
+
+**Registered reading** (`tools/reftest/lstm_ref_check.py`, contracts `tests/audits/_lstm_ref_check_smoke.py` A-E):
+- **Valid** only if the visible control's last tenth is above +0.5 AND the no-memory control's is within +-0.2 (nothing
+  leaks the cue to the choice).
+- **LEARNS:** the hidden LSTM's last tenth is above +0.5 in at least 2 of 3 seeds. The hidden maze is then learnable by
+  the standard method, and SkyBot's 0 of 3 (sections 7.2, 8.1) is a suspected defect (GOV-034 rule). The proposed next
+  step is a policy-side LSTM in SkyBot trained the same way, behind a default-off switch (owner's call).
+- **DOES NOT LEARN** (0-1 of 3, valid): the rung is beyond the standard method at this budget; SkyBot's 0 of 3 is then
+  not evidence of a defect. Budget or rung is the owner's call.
+- **Descriptive:** the first 512-trial block above +0.9; the mean over trials 4,915-5,460, which is where SkyBot's hidden
+  screen ended (5,460 trials), for the matched-budget comparison.
+- A reference result, not a claim under ASS-007.
+
+### 9.1 Result (read 2026-12-10; jobs 636 dry, 639 wave, 640 reading; `runs/lstm_dispatch/score.json`)
+
+Dry run (636, 6,144 frames each, `lstmdry_*`): every run complete with its memory named in `summary.json`, one decision
+per 6-frame trial, 23 s, peaks 1.1-1.4 GB. Wave 639 on `main`, CPU, Python 3.15: 623-730 s a run.
+
+| Run | Last tenth | First 512-trial block above +0.9 | Blocks below +0.5 after it | Trials 4,915-5,460 (SkyBot's budget) |
+|---|---|---|---|---|
+| LSTM hidden s1 | +0.999 | 4,096 | 10 | +0.963 |
+| LSTM hidden s2 | +0.999 | 5,120 | 3 | +0.971 |
+| LSTM hidden s3 | +0.999 | 6,144 | 8 | +0.009 |
+| LSTM visible s1 (control) | +0.999 | 1,536 | 2 | +0.993 |
+| no memory, hidden s1 (control) | +0.009 | never | - | +0.013 |
+
+- **Valid:** the visible control learns (+0.999) and the no-memory control stays at chance (+0.009): nothing leaks the cue.
+- **Registered reading: LEARNS, 3 of 3.** The hidden forced maze is learnable by the standard recurrent PPO. By the GOV-034
+  rule, SkyBot's 0 of 3 (sections 7.2, 8.1) is a suspected defect: its policy has no memory trained by reward. Next per the
+  registration and GOV-036: L1, a policy-side LSTM in SkyBot behind a default-off switch.
+- **Descriptive, and it changes L2's budget:** even this learner first learns at 4,096-6,144 trials, then loses the cue and
+  relearns it once or twice (block means fall to about 0.0, e.g. s1 trials 9,700-11,300, s3 trials 13,300-15,400 and
+  18,900-20,500) before it holds; the last steady stretch starts at about trial 18,400 (s1), 9,700 (s2) and 21,000 (s3).
+  The visible control also dropped once (trials 18,900-19,500). At SkyBot's hidden budget (5,460 trials, 7.2 and 8.1)
+  the reference itself had learned in only 2 of 3 seeds. A SkyBot screen at that budget could not have shown memory
+  reliably even with a working one; GOV-036 L2 is resized to match (4x, about 21,800 trials).
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

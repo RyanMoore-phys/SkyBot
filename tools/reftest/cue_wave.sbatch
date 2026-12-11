@@ -76,6 +76,18 @@ if [ -n "${PPO:-}" ]; then
   esac
 fi
 if [[ ${TEL:-0} == 1 ]]; then POLX=$POLX',"telemetry":{"ppo_extra":true}'; fi
+# ARCH=rssm (ASS-043 section 8; owner 2026-12-08: "go ahead with the one-switch diagnostic"): policy.arch becomes 'rssm',
+#   so the policy reads the world model's latent ALONE (no CNN of its own). Arm <arm>_rssm. An existing key; no code
+#   change. The later "arch" key wins when the overlay is parsed (json.loads); probe.jsonl's "arch" is the effect counter.
+if [ -n "${ARCH:-}" ]; then
+  case $ARCH in rssm) POLX=$POLX',"arch":"rssm"'; ARM=${ARM}_rssm ;; *) echo "ARCH must be rssm"; exit 2 ;; esac
+fi
+# MEM=lstm (GOV-036 L1-L4; owner 2026-12-10: "Follow through with the L0-L4 plan"): policy.memory becomes 'lstm' (the
+#   working-memory switch; needs a tree that has it, e.g. mem_20261210_code). Arm <arm>_lstm. probe.jsonl's "memory" and
+#   "mem_chunks" (copied from the update record) are the effect counters.
+if [ -n "${MEM:-}" ]; then
+  case $MEM in lstm) POLX=$POLX',"memory":"lstm"'; ARM=${ARM}_lstm ;; *) echo "MEM must be lstm"; exit 2 ;; esac
+fi
 MODE=${MODE:-full}
 driver_args=()
 if [[ ${FORCED_WALK:-0} == 1 ]]; then
@@ -94,7 +106,7 @@ case $MODE in
   otprobe) SEGS=0; P=${PFX:-cuek};;
   *) echo "MODE must be calib, dry, full, keep, probe or otprobe"; exit 2;;
 esac
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 W=$(mktemp -d /tmp/cueab_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +

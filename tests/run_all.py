@@ -165,6 +165,10 @@ CONTRACT = [
     "tests/audits/_fx_check_smoke.py",
     "tests/audits/_fx5_check_smoke.py",
     "tests/ops/_reftest_dispatch_smoke.py",
+    "tests/audits/_rssm_check_smoke.py",
+    "tests/audits/_ppo_ref_lstm_smoke.py",
+    "tests/audits/_lstm_ref_check_smoke.py",
+    "tests/audits/_l2_check_smoke.py",
     "tests/devworld/_voe_scenes_smoke.py",
     "tests/devworld/_watch_env_smoke.py",
     "tests/devworld/_d0_check_smoke.py",
@@ -207,6 +211,7 @@ CONTRACT = [
     "tests/policy/_split_half_smoke.py",
     "tests/policy/_policy_bench_smoke.py",
     "tests/policy/_policy_bench_loop_smoke.py",
+    "tests/policy/_policy_memory_smoke.py",       # GOV-036 L1: policy.memory lstm (R-1..R-10)
     "tests/environments/_vizdoom_counters_smoke.py",
     "tests/campaign/_policy_bench_program_smoke.py",
     "tests/infra/_step_profile_smoke.py",

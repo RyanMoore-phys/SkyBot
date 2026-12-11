@@ -1932,7 +1932,15 @@ policy:
   # (refresh_slots catches it per skill), but the old bank is effectively
   # orphaned, so skill_bank.storage_dir is versioned below. The old directory
   # is NEVER wiped — see CLAUDE.md section 3.
-  arch: rssm
+  #
+  # DEFAULT -> hybrid (owner 2026-12-10: "okay make hybrid the default together with the LSTM", then "Hybrid now, LSTM
+  # later"; GOV-036 section 6.1). On the fixed learner `rssm` (latent alone) failed ViZDoom `basic` 0 of 3 (last tenths
+  # -58, -163, -145) where `hybrid` passed 4 of 4 (+76.7 to +79.0). `hybrid` = the policy's own CNN beside the detached
+  # latent; with no `hybrid:` block the code's defaults (latent on, no dropout, conv_dim = latent width) are exactly the
+  # configuration every reference rung ran. A stored `rssm` policy is refused cleanly on resume (_ResumePreflightRefusal):
+  # the world model and replay resume, the policy starts fresh. `policy.memory: lstm` becomes the default only after
+  # GOV-036 L2-L4 (owner).
+  arch: hybrid
   # ---- POLICY TRUNK WIDTH (2026-09-01) ---------------------------------
   # Newly exposed; it was hardcoded at 256 in the loop. 256 was sized for
   # arch: wm, where the actor read 512-d encoder features — a 2:1 squeeze.

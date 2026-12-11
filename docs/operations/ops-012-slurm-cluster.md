@@ -165,6 +165,73 @@ waves already queued (jobs 578-594) are unaffected.
 - **The switch, after 595 passes and jobs 578-594 end:** new trees and waves use `venv_py315`; then CI and the Mac
   venv move to 3.15, and the Python 3.10 markers in `requirements.txt` are removed. Pillow 13 then closes the
   Dependabot alerts (SEC-001). `venv_mc` stays for MineRL and for re-reading old trees.
+- **Job 595, read (2026-12-08): FAILS the bar. No switch.** Under 3.15 the positive control ends at **-54.6** in its
+  last tenth (bar: above -50; the same tree under 3.10 ended at +76.7, job 578). Mean return by tenth: 3.15 -143, -133,
+  -117, -114, -86, -83, -48, -45, -75, -54 (1,876 episodes); 3.10 -134, -91, +33, +55, +73, +73, +73, +76, +76, +77
+  (4,655 episodes). It improves, but about 4 times more slowly, and never holds. Peak memory 5.40 GB, 1 h 10 min on
+  `main`. Gaming mode was off; no `step hung` lines.
+  Not established: whether 3.15 causes this. It is one seed, the GPU harness does not repeat per seed (ASS-040
+  section 5), and the reference PPO's own seeds spread from -132 to +48 at this budget (RES-019 8.3). Python, torch
+  (2.11 to 2.15), CUDA (12.8 to 13.2) and numpy all changed at once.
+  Under the owner's rule "if nothing breaks", the hosts, CI and the Mac stay on 3.10 and `venv_mc`. The requirements
+  files keep their 3.10 markers. The next check is the owner's call: matched seeds under both environments after jobs
+  578-594 end, or leave 3.10 in place. `venv_py315` stays on disk, unused.
+- **Matched Python check** (registered 2026-12-08 before any run; owner: "ok, run the matched python seeds after it").
+  - **Question:** does 595's failure come from the Python 3.15 environment, or from chance in one seed?
+  - **Runs:** the same positive control on the same tree (`fx_20261207b_code`, 32,768 decisions, `SEGS=128`) for seeds
+    **2, 3 and 4** under each environment. Under 3.10 it is `rw/posctl.sbatch` (`venv_mc`); under 3.15 it is
+    `rw/posctl_py315.sbatch`. The two scripts differ only in the Python and the output folder.
+  - **Scheduling:** queued after the memory test's last job (594, `afterany`). Each seed's two runs share `main`
+    (`--mem=6000`, so 2 at a time; peaks 5.0 and 5.4 GB).
+  - **Seed 1 counts as well:** +76.7 under 3.10 (job 578), -54.6 under 3.15 (job 595). That makes 4 seeds per
+    environment. GPU runs do not repeat per seed (ASS-040 section 5), so a "matched" seed is a fresh draw under the
+    same settings, not an exact pair.
+  - **Bar per run:** as before, last tenth above -50 (`posctl.json` `pass`).
+  - **Reading** (fixed now):
+    - **Informative** only if 3.10 passes in at least 3 of its 4 seeds. Otherwise the bar does not separate at this
+      budget, and the owner decides.
+    - **3.15 does not break learning** if it passes in at least 3 of 4. The switch planned above may then go ahead
+      (owner's call).
+    - **3.15 is slower:** if it passes in 2 or fewer while 3.10 passes in 3 or more. The hosts stay on 3.10.
+  - **Descriptive:** per seed, the last tenth and the first tenth above -50. Also the mean last tenth under each
+    Python.
+  - This is a go/no-go check for a tool change. It is not a claim under ASS-007, so there is no A/A floor.
+  - **Queued 2026-12-08:** 3.10 jobs 597, 599, 601 and 3.15 jobs 598, 600, 602 (seeds 2, 3, 4), all `afterany:594`.
+  - **Requeued the same day:** the memory chain was requeued (ASS-043 7.1), and its last job is now 610. Cancelling 594
+    released 597 and 598 early, so they were cancelled after seconds. Seed 2 is now 611 (3.10) and 612 (3.15). Every
+    job now waits on `afterany:610`. The job
+    list is in `runs/pymatch_dispatch/jobs.txt`.
+  - **Interrupted 2026-12-09:** `main` was switched off during seed 4 (601, 602). Slurm requeued it and seed 2 (611,
+    612); both scripts begin with `rm -rf $out`, so every reading below comes from one whole run (ASS-013 section 9).
+- **Matched Python check, read** (2026-12-10; `runs/posctl_*fx_20261207b_code_s{1..4}/posctl.json`):
+
+  | Seed | 3.10 last tenth | 3.15 last tenth | 3.10 first tenth above -50 | 3.15 first tenth above -50 |
+  |---|---|---|---|---|
+  | 1 | +76.72 pass | -54.63 FAIL | 3rd | 7th (falls back below) |
+  | 2 | +78.57 pass | +78.04 pass | 2nd | 2nd |
+  | 3 | +77.64 pass | +78.98 pass | 2nd | 2nd |
+  | 4 | +78.08 pass | +78.32 pass | 2nd | 2nd |
+
+  - **Informative:** 3.10 passes 4 of 4. **3.15 passes 3 of 4, so by the registered rule 3.15 does not break
+    learning.** The switch may go ahead; that is the owner's call.
+  - Mean last tenth: 3.10 +77.75; 3.15 +45.18 (seed 1 included), +78.45 over seeds 2-4.
+  - Seeds 2-4 under 3.15 are indistinguishable from 3.10. Seed 1 (job 595) stays the only slow run in 8; its cause is
+    not established (a bad draw is consistent with the rest, not proven).
+  - First tenths above -50 are counted over episodes in time order, as `posctl_check.py` makes its tenths.
+  - Peak memory: 3.15 runs peak 4.87-5.50 GB against 3.10's 5.00-5.02 GB. A 3.15 wave keeps `--mem=6000`, 2 at a time.
+- **PINNED TO 3.15** (2026-12-10; owner: "I want you to pin skybot and the lab to 3.15 python"):
+  - **Lab:** every active job script uses `/workspace/devai/venv_py315` (repo `tools/reftest/*.sbatch`, `tools/devworld/
+    d0_watch.sbatch`, the queue scripts, `tools/reftest/dispatch.py`; on NFS `rw/` and `ladder/ladder.sbatch`, each with a
+    backup `*.py310_20261210`). `rw/cue_wave.sbatch` on NFS is an OLDER copy without the forced walk; the current script
+    is `rw/cue_wave_arch.sbatch` (= the repo's `cue_wave.sbatch`).
+  - **Stay on 3.10 (`venv_mc`):** MineRL and the live Minecraft launchers, `tools/reftest/sb3_maze.sbatch`,
+    `sb3_array.sbatch`, `sky_basic.sbatch` (SB3 is not installed for 3.15; `ppo_ref.py` replaced it), and old trees when
+    re-read. The shared CPU venv (`/srv/openmc/skybot/venv`, 3.14) is unchanged: reference waves do not use CPU nodes.
+  - **CI** (`ci.yml`, `cluster.yml`): Python 3.15, torch 2.15.0 CPU and the versions of `venv_py315`. **Mac:** a new venv
+    from `requirements-py315.lock.txt` minus the Linux-only CUDA packages (`nvidia-*`, `triton`).
+  - **Checks:** the forced-walk maze dry run under 3.15 (job 634, `py315dryb_*`): complete, no errors, peak 3.9 GB, visible
+    +0.77 at 1,024 decisions. Unit and contract tiers on the Mac: ASS-013 section 9 (2026-12-10), including the
+    `opensimplex` shadowing defect this switch found and fixed (`tests/__init__.py`).
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

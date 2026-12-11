@@ -37,7 +37,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 NFS = "/srv/openmc/skybot"
 RUNS = f"{NFS}/reftest_20261123/runs"
-PY = "/workspace/devai/venv_mc/bin/python"
+PY = "/workspace/devai/venv_py315/bin/python"
 EXCLUDE = "node1,node2,skybot"      # CLAUDE.md section 3: node1 and skybot are slow; node2 stays off torch jobs
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{1,40}$")

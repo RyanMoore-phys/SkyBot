@@ -564,6 +564,7 @@ Limit: when the arm and the A/A share a base arm the floor is approximate. The t
 - [GOV-028](../governance/gov-028-simple-to-doom-transfer-and-replay-fix.md): Simple world to Doom: MEM-1 transfer A/B, the replay fix, and MEM-1 on in the continuous run
 - [GOV-029](../governance/gov-029-implementation-plan-from-ass-033.md): Implementation plan from the ASS-033 audit
 - [GOV-033](../governance/gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)
+- [GOV-036](../governance/gov-036-working-memory-plan.md): Working memory: a policy LSTM trained by reward, from reference to default
 - [RES-007](../research/res-007-hard-and-deferred-differences.md): Hard and deferred differences: what cannot yet be built reliably
 - [RES-010](../research/res-010-predictive-coding-core.md): Predictive coding as the world model's latent core
 - [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning

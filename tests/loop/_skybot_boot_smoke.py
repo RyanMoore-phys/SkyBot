@@ -173,17 +173,20 @@ def test_boot_mint_bind_invoke_practise_persist():
         # system never produces proves nothing about the path it guards.
         # BOTH types are exercised below: tensor first (production), then
         # numpy (still accepted, so an offline/eval caller keeps working).
-        _feats_t = torch.rand(int(b["enc_dim"]), dtype=torch.float32)
+        # arch="hybrid" (the default from 2026-12-10, GOV-036 6.1): the slot's enc_dim is its PERCEPTION width (own conv +
+        # latent); what the loop hands a hybrid skill is the LIVE latent alone (_feats_for_act), so feed that width.
+        _w = (int((b.get("hybrid") or {}).get("latent_dim", 0)) if b.get("arch") == "hybrid" else int(b["enc_dim"]))
+        _feats_t = torch.rand(_w, dtype=torch.float32)
         acts = {ob.skill_action(slot, obs, env=0, feats=_feats_t)
                 for _ in range(24)}
         _np_act = ob.skill_action(
             slot, obs, env=0,
-            feats=np.random.rand(int(b["enc_dim"])).astype(np.float32))
+            feats=np.random.rand(_w).astype(np.float32))
         assert isinstance(_np_act, int), "numpy feats must still be accepted"
         assert acts, "bound skill produced no action"
         assert max(acts) < P + K
         # the encoded family keeps its FULL head, so nesting is reachable
-        assert b["arch"] in ("conv", "wm", "rssm"), b["arch"]
+        assert b["arch"] in ("conv", "wm", "rssm", "hybrid"), b["arch"]
         assert int(b["head_dim"]) == P + K, (
             "stored head was truncated — skill-invokes-skill is dead")
         print(f"  4. bind + act ok (slot {slot}, head {b['head_dim']}, "
@@ -220,7 +223,10 @@ def test_boot_mint_bind_invoke_practise_persist():
         # two _logits calls then differ in proprio and nothing else, which is
         # exactly the property being tested.
         torch.manual_seed(0)
-        if enc is not None:
+        if enc is not None and b.get("arch") == "hybrid":
+            # hybrid (default from 2026-12-10): its own conv of the frame BESIDE the live latent, as skill_action does
+            _feat = enc(torch.from_numpy(obs).reshape(1, -1), torch.rand(1, _w, dtype=torch.float32))
+        elif enc is not None:
             _feat = enc(torch.from_numpy(obs).reshape(1, -1))
         else:
             _feat = torch.rand(1, int(b["enc_dim"]), dtype=torch.float32)

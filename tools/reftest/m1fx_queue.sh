@@ -5,12 +5,12 @@ cd /srv/openmc/skybot
 CODE=fx_20261207b_code
 T=/srv/openmc/skybot/code/$CODE/tools/reftest
 W=$T/cue_wave.sbatch
-D=runs/m1fx_dispatch
+D=/srv/openmc/skybot/runs/m1fx_dispatch  # absolute: readers cd into $T first (ASS-013 2026-12-08 defect)
 R=/srv/openmc/skybot/reftest_20261123/runs
 test -d $D && { echo "dispatch exists"; exit 3; }
 mkdir -p $D
 for p in m1fxdry m1fx; do ls -d $R/${p}_* 2>/dev/null && { echo "outputs exist for $p"; exit 3; }; done
-PY=/workspace/devai/venv_mc/bin/python
+PY=/workspace/devai/venv_py315/bin/python
 SC="--mem=2000 --cpus-per-task=1 --exclude=node1,node2,skybot"
 RD="cd $T && PYTHONPATH=$T:/srv/openmc/skybot/code/$CODE/tools:/srv/openmc/skybot/code/$CODE $PY forced_check.py $R"
 E="ALL,CODE=$CODE,FORCED_WALK=1,MODE=keep"

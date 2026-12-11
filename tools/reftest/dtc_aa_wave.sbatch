@@ -41,7 +41,7 @@ if [[ $ARM == paid ]]; then
 else
   EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'
 fi
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 if [[ ${MODE:-aa} != aa ]]; then
   "$PY" -c 'import torch; assert torch.cuda.is_available(), "sizing requires the historical CUDA backend"'
 fi

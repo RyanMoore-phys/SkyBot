@@ -66,7 +66,7 @@ if [[ $ARM == paid ]]; then
 else
   EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'
 fi
-if [ -x /workspace/devai/venv_mc/bin/python ]; then PY=/workspace/devai/venv_mc/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
 if [[ $MODE != neutral ]]; then
   unset PORT_DEVICE        # never inherit a CPU request into a GPU run
   "$PY" -c 'import torch; assert torch.cuda.is_available(), "the survey runs on the CUDA backend (main)"'

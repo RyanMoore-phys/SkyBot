@@ -1,7 +1,9 @@
 # Exact package set of the Python 3.15 environment `venv_py315` on `main` (built 2026-12-07; owner: "Can you possibly
 # update the python to the latest if nothing breaks?"). Tested: all 138 unit and contract suites have the same outcomes
 # as under Python 3.10 (ASS-013 section 9); GPU (RTX 5050, CUDA 13.2) works. The learning check (posctl job 595) decides
-# whether hosts switch to it (OPS-012 section 12). torch comes from PyPI (CUDA 13.2 build).
+# whether hosts switch to it: it FAILED on 2026-12-08 (-54.6 against +76.7 under 3.10; OPS-012 section 12); the matched
+# check then passed 3 of 4 (2026-12-10), and the owner pinned SkyBot and the lab to it ("pin skybot and the lab to 3.15
+# python"). This is now THE environment: main, the Mac venv, CI. torch comes from PyPI (CUDA 13.2 build).
 #
 #   python3.15 -m venv venv && ./venv/bin/pip install -r requirements-py315.lock.txt
 certifi==2026.11.20
