@@ -133,6 +133,24 @@ the LSTM (R-12).
 If 2 and 3 pass, L2 is queued as registered in section 4 (visible control first, then hidden seeds 1-3 at 65,536
 decisions per stream, `hybrid`, forced walk, feed off).
 
+**L1 lab checks, read (2026-12-10):**
+1. **Pre-flight on `main`:** unit tier pass; the L1 suite failed once on a CUDA-only fault in the TEST (ASS-013 section 9),
+   then ALL PASS on the GPU (live re-run KL 2.1e-9 `hybrid`, 3.7e-9 `rssm`).
+2. **Positive control, job 648: FAILS its bar** (last tenth -54.63, bar -50; first tenth -143.18; 1,876 episodes; peak
+   4.83 GB). It is **identical, episode by episode in each stream (973 and 903 episodes), to job 595**, the 3.15 seed-1
+   run on the parent tree `fx_20261207b_code`, which failed the same way. So: (a) with `memory` unset the new tree plays
+   EXACTLY as the parent over 32,768 decisions (R-10 at system level); (b) the 3.15 seed-1 failure is deterministic, a
+   property of that seed under 3.15 (seeds 2-4 passed, OPS-012 section 12), not chance and not this tree. This harness
+   therefore repeats per seed under 3.15 (unlike ASS-040's GPU note under 3.10).
+3. **Dry run, job 649: PASS.** Both runs complete; all 4 PPO records of each name `memory` `lstm` and arch `hybrid`, with
+   86 chunks per update and a finite policy loss; no traceback; peaks 3.90 GB at 1,024 decisions per stream.
+
+**Follow-up, registered before it runs:** because the registered control failed, its seed-2 twin decides. Positive
+control seed 2 on `mem_20261210_code`, memory unset, 32,768 decisions. **Prediction:** it reproduces the parent tree's
+3.15 seed 2 (job 612, +78.04) episode by episode per stream. Pass = `pass` true; identity is recorded either way. The L2
+visible control (`MEM=lstm`, seed 1, 65,536 decisions per stream) is queued `afterok` on it, so it runs only if it passes
+(jobs 651 control, 652 visible; `runs/l2_dispatch/jobs.txt`).
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
