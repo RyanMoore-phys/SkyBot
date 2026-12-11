@@ -160,6 +160,13 @@ below the bar as expected): visible control 652 (`l2_vis_lat_lstm_s1`) -> readin
 chain) -> hidden seeds 1-3 654 (`afterok`; 6,800 MB each, one at a time until the visible run's peak is known) -> reading
 655 (`runs/l2_dispatch/screen.json`). Registered reading as in section 4: favourable above +0.5; 2 of 3 to pass.
 
+**L2 visible control, read (2026-12-10):** PASSES. Job 652 (`l2_vis_lat_lstm_s1`, 65,536 decisions, 8,519 s on `main`)
+ends its last tenth at **+0.878** (first tenth +0.858, 256 PPO records, every one `memory` `lstm`); the reading 653 wrote
+`runs/l2_dispatch/visible.json` and exited 0, so the hidden seeds 654 started (`afterok`). The memory-on learner learns
+and holds the visible cue as the memory-off learner did (+0.99, ASS-043 7.2); it is lower, so the memory costs a little
+on the visible task (one seed: not read further). The job script does not record peak memory (`/usr/bin/time` is not in
+the cue wave), so the hidden seeds stay one at a time at 6,800 MB (about 7.5 h for the three).
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and

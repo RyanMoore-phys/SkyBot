@@ -203,7 +203,9 @@ read until it holds.
     decisions, seeds 1-3, jobs 645-647 (`runs/rssmpc_dispatch`). **Read: 0 of 3** (last tenths -58, -163, -145; `hybrid` +77 to +79):
     `rssm` still cannot learn `basic` on the fixed learner, so `hybrid` is proposed as the default WITH the LSTM (GOV-036
     5, 6.1; owner's call). L1 built and tested (GOV-036 4.1; suite ALL PASS on the Mac and on `main`'s GPU); L1 lab
-    checks: posctl 648 on tree `mem_20261210_code`, dry 649 (`MEM=lstm`).
+    checks: posctl 648 on tree `mem_20261210_code`, dry 649 (`MEM=lstm`). **L1 passes** (dry run clean; posctl seed 2
+    +78.04, identical to the parent tree). **L2 visible control PASSES** (job 652, last tenth +0.878; GOV-036 4.1); hidden
+    seeds 1-3 run one at a time as job 654, reading 655 (`runs/l2_dispatch/screen.json`; 2 of 3 above +0.5 to go on).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
