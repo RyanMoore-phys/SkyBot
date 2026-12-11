@@ -206,6 +206,9 @@ read until it holds.
     checks: posctl 648 on tree `mem_20261210_code`, dry 649 (`MEM=lstm`). **L1 passes** (dry run clean; posctl seed 2
     +78.04, identical to the parent tree). **L2 visible control PASSES** (job 652, last tenth +0.878; GOV-036 4.1); hidden
     seeds 1-3 run one at a time as job 654, reading 655 (`runs/l2_dispatch/screen.json`; 2 of 3 above +0.5 to go on).
+    **L2 PASSES 3 of 3** (2026-12-11; +0.983, +0.985, +0.988 on the hidden forced-walk maze where every memory-less arm
+    played at chance): the first SkyBot that remembers a cue it no longer sees. **L3 queued** (GOV-036 4.1): posctl `lstm`
+    658-660, fix tours `lstm` 661/663/665 and matched `none` 662/664/666 on `mem_20261210_code` (`runs/l3_dispatch`).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

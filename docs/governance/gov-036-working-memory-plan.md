@@ -167,6 +167,29 @@ and holds the visible cue as the memory-off learner did (+0.99, ASS-043 7.2); it
 on the visible task (one seed: not read further). The job script does not record peak memory (`/usr/bin/time` is not in
 the cue wave), so the hidden seeds stay one at a time at 6,800 MB (about 7.5 h for the three).
 
+**L2 screen, read (2026-12-11): PASSES 3 of 3** (job 654, reading 655, `runs/l2_dispatch/screen.json`). On the hidden
+forced-walk maze (arm `hid_lat_lstm`, variant `forced`: the same maze on which every memory-less arm played at chance,
+ASS-043 7.2 and 8.1), seeds 1-3 end their last tenth at **+0.983, +0.985, +0.988** (first tenths +0.41, +0.33, +0.56; 256
+PPO records each, all `memory` `lstm`; 8,388-8,569 s each). Bar: above +0.5 in 2 of 3. For the first time SkyBot carries a
+cue it no longer sees to the decision that needs it. A 3-seed screen, not a claim (L4 is the claim).
+
+**L3 registered (2026-12-11, before any result; owner 2026-12-10: "Follow through with the L0-L4 plan").** Tree
+`mem_20261210_code`, 32,768 decisions (`SEGS=128`), Python 3.15, jobs in `runs/l3_dispatch/jobs.txt`:
+- posctl `MEM=lstm` seeds 1-3: jobs 658-660 (`runs/posctl_lstm_mem_20261210_code_s<n>`).
+- the fix tour (maze, `basic`, maze; RES-019 section 8) with `MEM=lstm` seeds 1-3 (661, 663, 665; `runs/fxlstm_tour32k_s<n>`)
+  and, matched, memory off seeds 1-3 (662, 664, 666; `runs/fxnone_tour32k_s<n>`) on the same tree, so retention (section
+  7: the return leg's first tenth, `maze_b_first_tenth_kept`) is compared `none` against `lstm` under one Python and one
+  tree. Script `tools/reftest/fx_tour.sbatch` gained a default-off `MEM` (unset: the overlay exactly as before; tested
+  both ways and on a bad value), shipped as `rw/fx_tour_mem.sbatch` (the code tree is not edited).
+- Reading: `fx_check.py` per tour (`--decisions 32768`, `--posctl` the same seed's posctl). **Amendment to section 4's
+  posctl bar, written before results:** posctl seed 1 fails with memory OFF under 3.15 on this tree, deterministically
+  (job 648, -54.63; identical to 595), so "posctl passes 3 of 3" cannot be met by the control itself. The posctl part is
+  read seed for seed against memory off (seed 1: no harm if it is not below -54.63 by more than the twin spread; seeds 2
+  and 3: pass above +50 as the control does). Tours: C1-C3 in at least 2 of 3 `lstm` seeds, as registered. Retention:
+  `lstm` minus `none` on `maze_b_first_tenth_kept` per seed, descriptive (3 seeds; no claim). Throughput: seconds per
+  run, `lstm` against `none`.
+- Two at a time on `main` (5,000 MB posctl, 6,000 MB tours; peaks recorded by `/usr/bin/time` in the tours).
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and

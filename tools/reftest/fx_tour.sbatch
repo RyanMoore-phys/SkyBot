@@ -82,6 +82,9 @@ game:
 primary: {}
 EOG
 OVL='{"diagnostic":{"enabled":true,"label":"fx_tour"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":true,"latent_dropout":0.0}}}'
+# MEM (GOV-036 L3): unset = the overlay exactly as before. MEM=lstm adds policy.memory lstm (give OUTNAME, e.g.
+#   fxlstm_tour32k_s1, so the run never shares a folder with a memory-off tour).
+case ${MEM:-} in "") ;; lstm) OVL=${OVL/'"arch":"hybrid",'/'"arch":"hybrid","memory":"lstm",'} ;; *) echo "MEM must be lstm"; exit 2 ;; esac
 echo "$OVL" > $out/overlay.json
 "$PY" -c 'import torch; print("versions torch", torch.__version__)'
 echo "fx host $(hostname) code $CODE seed $seed segs per leg $SEGS"
