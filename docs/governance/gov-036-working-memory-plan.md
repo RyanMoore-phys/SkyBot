@@ -166,6 +166,22 @@ Nothing else needs turning on for the LSTM ladder. `policy.arch` is the open def
   together with the LSTM (section 5). The LSTM ladder runs on `hybrid` either way (every rung since ASS-037 does).
 - Descriptive: each run's first tenth above -50, its last tenth beside `hybrid`'s, its peak memory.
 
+**Result (read 2026-12-10; jobs 645-647):**
+
+| Seed | Last tenth | Tenths (mean return) | Pass | Peak |
+|---|---|---|---|---|
+| 1 | -58.3 | -167, -134, -103, -113, -59, -92, -106, -98, -100, -61 | no | 5.45 GB |
+| 2 | -163.4 | -141, -159, -142, -134, -128, -188, -154, -178, -183, -167 | no | 5.44 GB |
+| 3 | -144.6 | -165, -152, -124, -132, -131, -179, -132, -131, -105, -145 | no | 5.40 GB |
+
+- Effect counter: all 128 PPO records of each run name `rssm`.
+- **Registered reading: 0 of 3. `rssm` still cannot learn `basic`, even on the fixed learner** (`hybrid` on the same tree
+  and budget: +76.7 to +79.0). No tenth of any seed ever rose above -50. **Proposed: `policy.arch: hybrid` becomes the
+  default together with `policy.memory: lstm`** (section 5), the owner's call at that point.
+- Descriptive, not tested: `rssm` did learn the forced maze's visible cue (ASS-043 8.1), one colour filling a wall row;
+  `basic` needs where a target is on the screen, which the latent alone does not seem to carry well enough to act on
+  (the November finding, ASS-037, still holds after the PPO fix).
+
 ## 7. Forgetting between games (owner 2026-12-10: "We want to prevent forgetting between games as much as possible")
 
 **What is known.** On the fixed learner the tour maze -> `basic` -> maze relearns the maze in every seed (RES-019 8.5), but

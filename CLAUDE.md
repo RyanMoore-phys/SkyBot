@@ -197,7 +197,10 @@ read until it holds.
     and segments ... prevent forgetting between games as much as possible": design and risks R-1..R-11 with fixes and
     tests in GOV-036 3.1-3.2, forgetting options in GOV-036 section 7. **`rssm` check queued** (GOV-036 6.1; owner:
     "yes, queue the rssm check"): `rw/posctl.sbatch` `ARCH=rssm` (new setting; unset = hybrid as before), 32,768
-    decisions, seeds 1-3, jobs 645-647 (`runs/rssmpc_dispatch`).
+    decisions, seeds 1-3, jobs 645-647 (`runs/rssmpc_dispatch`). **Read: 0 of 3** (last tenths -58, -163, -145; `hybrid` +77 to +79):
+    `rssm` still cannot learn `basic` on the fixed learner, so `hybrid` is proposed as the default WITH the LSTM (GOV-036
+    5, 6.1; owner's call). L1 built and tested (GOV-036 4.1; suite ALL PASS on the Mac and on `main`'s GPU); L1 lab
+    checks: posctl 648 on tree `mem_20261210_code`, dry 649 (`MEM=lstm`).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
