@@ -97,7 +97,7 @@ minibatches are random single rows; dream distillation and consolidation feed fl
 | **L0** reference | Does the standard recurrent PPO learn the hidden forced maze? (ASS-043 section 9) | 3 hidden + visible control + no-memory control, 32,768 trials each | LEARNS: 2 of 3 above +0.5, controls valid | **done: LEARNS 3 of 3** (ASS-043 9.1) |
 | **L1** build | Does SkyBot's `policy.memory: lstm` run as specified? | local contracts; positive control (posctl) on the new tree (R-1); a dry run with the effect counter | contracts: exact re-run (KL 0) with falsifier, reset at episode start, state across segments, both stepping bodies; dry run: `memory: lstm` in every PPO record | build 1-2 sessions; checks about 1 h |
 | **L2** screen | Does SkyBot with an LSTM learn the hidden maze? | visible control 1 seed, then hidden seeds 1-3, `hybrid`, forced walk, **65,536 decisions per stream** (about 21,800 trials; resized 2026-12-10, below), feed off | visible above +0.5 first; a hidden seed is favourable above +0.5 in its last tenth (the reference's bar; every memory-less arm so far sits at chance, ASS-043 7.2, 8.1, 9.1); 2 of 3 to go on | about 11 h (2.6 h a run, 2 at a time) |
-| **L3** no harm | Does the LSTM cost anything where memory is not needed? | posctl (`basic`, 32,768) seeds 1-3, and the fix tour (maze, `basic`, maze; [RES-019](../research/res-019-ppo-code-audit-2026-12.md) section 8) seeds 1-3, `lstm` on | posctl passes 3 of 3; tours pass C1-C3 in at least 2 of 3 (the default's 5 of 5 is the reference); throughput recorded | about 7 h |
+| **L3** no harm | Does the LSTM cost anything where memory is not needed? (plus the latent-reliance check, 6.2) | posctl (`basic`, 32,768) seeds 1-3, and the fix tour (maze, `basic`, maze; [RES-019](../research/res-019-ppo-code-audit-2026-12.md) section 8) seeds 1-3, `lstm` on | posctl passes 3 of 3; tours pass C1-C3 in at least 2 of 3 (the default's 5 of 5 is the reference); throughput recorded | about 7 h |
 | **L4** claim | Is the gain real? ([ASS-007](../assurance/ass-007-adaptability-evaluation-protocol.md) claim rule) | hidden maze, 5 seeds `lstm` against 5 `none`, plus the A/A twins for the floor | 4 of 5 favourable beyond the t-adjusted A/A floor, positive mean | about 8 h |
 | **L5** beyond the maze | Does it carry to another memory task and a longer delay? | MiniGrid Memory (GOV-034 R2b adapter), reference beside SkyBot; the maze with a longer corridor | reference first; SkyBot learns where the reference does | planned after L4 |
 
@@ -208,6 +208,40 @@ Nothing else needs turning on for the LSTM ladder. `policy.arch` is the open def
 - Descriptive, not tested: `rssm` did learn the forced maze's visible cue (ASS-043 8.1), one colour filling a wall row;
   `basic` needs where a target is on the screen, which the latent alone does not seem to carry well enough to act on
   (the November finding, ASS-037, still holds after the PPO fix).
+
+### 6.2 Decision: `hybrid` is the default now, the LSTM later (owner, 2026-12-10)
+
+The owner: "okay make hybrid the default together with the LSTM", then, asked when, chose "Hybrid now, LSTM later":
+`policy.arch: hybrid` became the default in `configs/minecraft_skybot.yaml` on 2026-12-10; `policy.memory: lstm` becomes
+the default only when L2-L4 pass (section 5). The owner then asked whether this goes against the project's causal
+model; the answer, recorded for future readers:
+
+- **The world model, SkyBot's causal model, is unchanged.** It still learns from its own first-person frames what
+  follows an action, its memory h lives inside it, and dreams, curiosity and the D0 physics tests all read it. Both
+  `hybrid` and the LSTM read its state DETACHED, so reward never reaches it: it is still shaped only by prediction.
+- **Only the decision-maker changes.** `hybrid` gives the policy its own small vision network, trained by reward, beside
+  the world model's summary (goal-directed attention to task details, such as where a target is); the LSTM gives it a
+  working memory trained by reward. A predictive world model beside reward-shaped attention and working memory is also
+  how brains divide the work.
+- **The standing rules hold:** learned, not declared (both learned from experience); first person (the same eyes); one
+  brain (additions; the world model and its memories carry over; only the old `rssm` policy, which never learned,
+  restarts); universal (no per-game code); ADR-016 (standard initialisation only).
+- **The same behaviour surface:** the same senses, actions, curiosity, dreams and skills. New: it can act on fine detail
+  and on what it saw moments ago; each skill carries a small vision network of its own (about 2 MB); training with the
+  LSTM is slower (measured in L3).
+- **Caveat, now measured in L3:** with its own eyes the policy relies less exclusively on the world model, so it could
+  learn to bypass it. L3 adds a latent-reliance check: the same trained brains acting with the policy's latent input
+  zeroed, against intact; a large drop means decisions use the world model. The D0 tests measure the world model
+  directly, independent of the policy.
+
+**Switch checks** (2026-12-10): the start-up suite `tests/loop/_skybot_boot_smoke.py` (in CI's core gate) failed twice
+under `hybrid` on assumptions written for `rssm` in the TEST, not in SkyBot: it fed a skill the bound slot's perception
+width (conv + latent, 512) where the loop hands a hybrid skill the live latent (256), and it called a hybrid skill's
+encoder without the latent. Fixed to feed what production feeds; all 7 steps pass under `hybrid` (build, mint, bind and
+act, practise, persist and reload, the encoder stored as a delta). The same kind of assumption in
+`tests/audits/_throughput_wave_smoke.py` (A2i: the encoder-feature carry must be ON except under `rssm`; `hybrid` also
+reads the live latent and the loop forces the carry off for both) was fixed too: CI's core list 31 of 31 under `hybrid`.
+ASS-013 section 9 records it.
 
 ## 7. Forgetting between games (owner 2026-12-10: "We want to prevent forgetting between games as much as possible")
 

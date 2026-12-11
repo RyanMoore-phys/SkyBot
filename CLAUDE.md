@@ -49,7 +49,10 @@ read until it holds.
 - **The default policy cannot learn.** `policy.arch: rssm` reads the world model's latent and never learns ViZDoom `basic`,
   even when paid the score. Every policy that reads FIXED features failed (frozen world model, encoder alone, 4x training,
   4x time, no dreams, SB3 with a frozen CNN). **`policy.arch: hybrid`** (its own CNN beside the detached latent) learns
-  `basic` like `conv` (last tenth +72 to +78, 3 of 3). Use `hybrid` for every rung; it is not the default (owner's call).
+  `basic` like `conv` (last tenth +72 to +78, 3 of 3). **`hybrid` IS THE DEFAULT since 2026-12-10** (owner: "make hybrid
+  the default together with the LSTM", then "Hybrid now, LSTM later"; GOV-036 6.1-6.2): `rssm` failed `basic` 0 of 3 on
+  the fixed learner. The world model stays detached (reward never reaches it); a stored `rssm` policy is refused on
+  resume and starts fresh.
   Whether the latent adds memory is untested. **Every behaviour result before 2026-11-26 measured a learner that could not
   learn: read those as "unmeasurable", not "the change failed".**
 - **Death label fixed** (ASS-038 4.3): `game.death` (`terminal` | `info` | `never` | `{reward_below: X}`, per gym YAML);

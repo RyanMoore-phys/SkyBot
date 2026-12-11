@@ -349,7 +349,9 @@ def test_A2_carried_features_are_right_or_refused():
     # dropped: for any arch where the carry IS live, the self-check must
     # still ship ON.
     _arch = pol.get("arch", "flat")
-    if _arch == "rssm":
+    # hybrid (the default from 2026-12-10, GOV-036 6.2) also reads the LIVE latent; the loop forces the carry off for
+    # both (developmental_loop: `elif _arch in ("rssm", "hybrid")` -> self._reuse_enc_feats = False).
+    if _arch in ("rssm", "hybrid"):
         assert pol.get("reuse_encoder_feats") is False, (
             "arch: rssm forces the carry off in the loop; leaving the config "
             "at true makes it assert a live self-check that is not running")
@@ -357,7 +359,7 @@ def test_A2_carried_features_are_right_or_refused():
         loop = open(LOOP).read()
         assert "self._reuse_enc_feats = False" in loop, (
             "the loop must be the thing that forces it, not the config alone")
-        print("  A2i. arch=rssm: carry + self-check correctly OFF in BOTH "
+        print(f"  A2i. arch={_arch}: carry + self-check correctly OFF in BOTH "
               "config and loop (the latent is never carried, so there is "
               "nothing to verify)")
     else:
