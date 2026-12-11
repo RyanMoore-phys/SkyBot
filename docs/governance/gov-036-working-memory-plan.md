@@ -151,6 +151,15 @@ control seed 2 on `mem_20261210_code`, memory unset, 32,768 decisions. **Predict
 visible control (`MEM=lstm`, seed 1, 65,536 decisions per stream) is queued `afterok` on it, so it runs only if it passes
 (jobs 651 control, 652 visible; `runs/l2_dispatch/jobs.txt`).
 
+**Seed-2 control, read: PASS and identical as predicted** (job 651): +78.04, 6,412 episodes, identical episode by
+episode in each stream (3,188 and 3,224) to the parent tree's job 612. **L1 passes.**
+
+**L2 chain** (`runs/l2_dispatch/jobs.txt`; reader `tools/reftest/l2_check.py`, contracts `tests/audits/_l2_check_smoke.py`
+A-C with falsifiers; its exact job command was run on `main` from `/` on the dry run's folders first: correct output, exit 1
+below the bar as expected): visible control 652 (`l2_vis_lat_lstm_s1`) -> reading 653 (exit 1 below +0.5 stops the
+chain) -> hidden seeds 1-3 654 (`afterok`; 6,800 MB each, one at a time until the visible run's peak is known) -> reading
+655 (`runs/l2_dispatch/screen.json`). Registered reading as in section 4: favourable above +0.5; 2 of 3 to pass.
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
