@@ -190,6 +190,28 @@ cue it no longer sees to the decision that needs it. A 3-seed screen, not a clai
   run, `lstm` against `none`.
 - Two at a time on `main` (5,000 MB posctl, 6,000 MB tours; peaks recorded by `/usr/bin/time` in the tours).
 
+**L3, read (2026-12-12): posctl PASSES; the tour bar is NOT met; retention is not improved by the memory.**
+- posctl `lstm`: **3 of 3** (last tenth +77.82, +78.29, +78.66; 1 h 12-13 m each, peak 5.5 GB). Seed 1 passes although its
+  memory-off twin fails (-54.63, job 648): the amended bar is met on every seed.
+- Fix tours (`fx_check.py`, 32,768 a leg; maze_a last tenth / `basic` after the maze / maze_b last tenth / maze_b first tenth):
+
+| seed | `lstm` | `none` |
+|---|---|---|
+| 1 | 0.94 / **-121** / 0.99 / 0.67 | 0.93 / +74 / 0.55 / -0.06 |
+| 2 | 0.97 / +76 / 0.98 / 0.06 | 0.97 / **-82** / 1.00 / 0.53 |
+| 3 | 0.98 / **-83** / 0.99 / 0.47 | 0.99 / +75 / 0.97 / 0.07 |
+
+  C1 and C3 hold in all six runs. C2 (`basic` learned after the maze) fails in `lstm` seeds 1 and 3 and in `none` seed 2:
+  `lstm` passes C1-C3 in **1 of 3** (bar: 2 of 3, **not met**), `none` in 2 of 3. Three seeds cannot separate 1 of 3 from
+  2 of 3. Memory off on this tree under 3.15 also fails C2 once, where the 3.10 confirmation passed 5 of 5 (RES-019 8.5).
+- Retention (`lstm` minus `none`, maze_b first tenth): +0.74, -0.47, +0.40 (mean +0.22), but descriptively it follows
+  `basic`, not the memory: the maze is kept in exactly the three runs that did NOT learn `basic` (0.67, 0.47, 0.53) and
+  forgotten in the three that did (-0.06, 0.06, 0.07), in either arm. This is interference by new learning (stability
+  against plasticity), not a memory effect. No retention claim either way.
+- Throughput: tours 3 h 32-38 m `lstm` against 3 h 30-33 m `none` (about 1-2 % slower); peaks 5.0-5.6 GB both.
+- Next (owner's call): seeds 4-5 of both tour arms (4 runs, about 7 h at two at a time) to see whether `basic`-after-maze
+  fails more often with the memory or is a fragility of the 3.15 learner in both; L4 waits on it.
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and

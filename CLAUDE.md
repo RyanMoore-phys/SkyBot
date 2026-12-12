@@ -209,6 +209,10 @@ read until it holds.
     **L2 PASSES 3 of 3** (2026-12-11; +0.983, +0.985, +0.988 on the hidden forced-walk maze where every memory-less arm
     played at chance): the first SkyBot that remembers a cue it no longer sees. **L3 queued** (GOV-036 4.1): posctl `lstm`
     658-660, fix tours `lstm` 661/663/665 and matched `none` 662/664/666 on `mem_20261210_code` (`runs/l3_dispatch`).
+    **L3 read** (2026-12-12): posctl `lstm` 3 of 3 (+77.8 to +78.7, seed 1 too); tours: `basic` after the maze fails in
+    `lstm` seeds 1 and 3 and `none` seed 2, so `lstm` passes C1-C3 1 of 3 (bar 2 of 3: NOT met), `none` 2 of 3; retention
+    follows whether `basic` was learned (interference), not the memory. Throughput equal. Next: seeds 4-5 both arms
+    (owner's call); L4 waits.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
