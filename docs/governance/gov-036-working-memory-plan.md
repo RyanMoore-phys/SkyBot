@@ -212,6 +212,23 @@ cue it no longer sees to the decision that needs it. A 3-seed screen, not a clai
 - Next (owner's call): seeds 4-5 of both tour arms (4 runs, about 7 h at two at a time) to see whether `basic`-after-maze
   fails more often with the memory or is a fragility of the 3.15 learner in both; L4 waits on it.
 
+**L3 extension and L4, registered (2026-12-12, before any result; owner 2026-12-12: "Follow your recommended. If can you
+queue at least 12+ hours of test that would be great").** Jobs in `runs/l3_dispatch/jobs.txt` (`l3x_*`) and
+`runs/l4_dispatch/jobs.txt`; tree `mem_20261210_code`; Python 3.15; two at a time on `main` (`--mem=6000`: peaks 5.0-5.7 GB).
+1. **L3 extension, first:** fix tours seeds 4 and 5, `lstm` and `none` (`runs/fx{lstm,none}_tour32k_s{4,5}`). Read with
+   section 4's bar over 5 seeds: `lstm` passes C1-C3 in at least 3 of 5, AND `basic`-after-maze fails in `lstm` no more
+   than 1 seed more often than in `none`. If `lstm` fails it, the memory harms learning a second game and goes to section
+   7 (a slower LSTM learning rate first) before any default. Retention stays descriptive.
+2. **L4, queued behind it so it runs while the owner is away; read ONLY if L3 passes** (otherwise it is recorded as
+   descriptive and the claim waits). Hidden forced-walk maze, 65,536 decisions (`SEGS=256`), `cue_wave_arch.sbatch`
+   `MODE=keep FORCED_WALK=1 PFX=l2`, arm `hid_lat` (latent on):
+   - `lstm` seeds 4-5 (`MEM=lstm`, `FORCED_SEED_OFFSET=3`); seeds 1-3 are L2's runs (screen seeds reused, as the
+     testing-economy rule's "seeds 4 and 5 for an arm that leans favourably").
+   - `none` seeds 1-5 (no `MEM`): the matched memory-off control at this budget.
+   - A/A: `hid_lat_aa` without `MEM`, seeds 1001-1005 (seed + 1000), twins of the control.
+   - Reading: paired difference `lstm` minus `none` per seed on the last tenth; A/A SD from `none` minus its twin (df 4);
+     `kofn_verdict(diffs, aa_sd, floor_rule="t", aa_df=4)`. Claim if 4 of 5 beyond the floor and a positive mean.
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
