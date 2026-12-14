@@ -229,6 +229,21 @@ queue at least 12+ hours of test that would be great").** Jobs in `runs/l3_dispa
    - Reading: paired difference `lstm` minus `none` per seed on the last tenth; A/A SD from `none` minus its twin (df 4);
      `kofn_verdict(diffs, aa_sd, floor_rule="t", aa_df=4)`. Claim if 4 of 5 beyond the floor and a positive mean.
 
+**L3 extension read (2026-12-14; jobs 667-670, `fx_check.py --decisions 32768`): L3 PASSES.** Last tenths, maze A /
+`basic` after the maze / maze B (first tenth of maze B in brackets):
+
+| seed | `lstm` | `none` |
+|---|---|---|
+| 4 | 0.99 / +71.2 / 0.99 (0.06): C1-C3 pass | 0.15 / +77.7 / 0.50 (0.01): C1, C3 fail (maze A never learned) |
+| 5 | 0.98 / +73.7 / 0.97 (0.07): C1-C3 pass | 0.91 / +70.0 / 0.96 (0.15): C1 fails (dips to 0.45 in tenth 7) |
+
+Over 5 seeds `lstm` passes C1-C3 in 3 of 5 (seeds 2, 4, 5; bar 3 of 5: met) and `none` in 2 of 5 (seeds 1, 3).
+`basic` after the maze fails in `lstm` 2 of 5 (seeds 1, 3) and in `none` 1 of 5 (seed 2): one more, within the bar. So the
+memory does not harm learning a second game by the registered rule, and L4 is read when its jobs end. Descriptive: the
+`basic` failures (3 of 10 tours) look like a fragility of the tour itself in both arms, not of the memory.
+L4's `lstm` seeds 4-5 (job 671) ended first: seed 4 last tenth +0.988 (first +0.23), seed 5 +0.005 (correct 0.503, chance).
+So `lstm` learns the hidden maze in 4 of 5; the claim is read only against the `none` and A/A runs (672-675).
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
