@@ -213,6 +213,9 @@ read until it holds.
     `lstm` seeds 1 and 3 and `none` seed 2, so `lstm` passes C1-C3 1 of 3 (bar 2 of 3: NOT met), `none` 2 of 3; retention
     follows whether `basic` was learned (interference), not the memory. Throughput equal. Next: seeds 4-5 both arms
     (owner's call); L4 waits.
+    **L3 extension read: L3 PASSES** (2026-12-14; GOV-036 4.1; jobs 667-670): over 5 seeds `lstm` passes C1-C3 3 of 5,
+    `none` 2 of 5; `basic` after the maze fails `lstm` 2, `none` 1 (within the bar). L4 (jobs 671-675) is read when it
+    ends: `lstm` hidden maze seeds 4/5 +0.988 / +0.005, so `lstm` learns it in 4 of 5; `none` and A/A twins still running.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
