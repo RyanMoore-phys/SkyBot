@@ -258,6 +258,7 @@ LEGACY = [
     "tests/audits/_learning_rate_wave_smoke.py",
     "tests/loop/_skybot_boot_smoke.py",
     "tests/loop/_step_timeout_grace_smoke.py",   # GOV-036 L4: a suspended host is not a hung client
+    "tests/infra/_composed_defaults_smoke.py",   # owner defaults in the COMPOSED config (ASS-013 section 49)
     "tests/environments/_cue_delay_smoke.py",    # GOV-036 L5b: the longer-delay maze (wait=0 is the original)
     "tests/audits/_minigrid_check_smoke.py",     # GOV-036 L5a reader
     "tests/infra/_metrics_sink_smoke.py",

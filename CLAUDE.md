@@ -223,6 +223,9 @@ read until it holds.
     **`policy.memory: lstm` IS THE DEFAULT since 2026-12-15** (owner: "turn memory on by default"; GOV-036 section 5):
     `configs/minecraft_skybot.yaml`, beside `arch: hybrid`. A memory-off checkpoint resumes with its weights and a fresh
     LSTM (R-8). The first lab tree with this default needs its positive control before any wave on it is read.
+    **Correction:** the first default check (job 684) FAILED: the run had no memory, because `configs/universal.yaml`
+    (merged OVER the base) still said `none` (ASS-013 section 49). Fixed there; the default takes effect from tree
+    `memdef_20261215e_code`, whose check reruns first. Test `tests/infra/_composed_defaults_smoke.py`.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
@@ -437,6 +440,9 @@ Each of these has bitten more than once. Check for them by name in review. (Less
   unquoted `$VAR`; do not copy `--nodelist` lines between job scripts; a parent snapshot is the newest one holding every fix
   the test reads; build a shared file as parent + this change's hunk and diff both ways; ship a suite's imports with it.
 - **Do not trust `STATE.md`** or any status note over the running system.
+- **A default is what `compose` returns** (`configs/universal.yaml` is merged OVER `minecraft_skybot.yaml`): change it
+  where it wins and check the composed config (`tests/infra/_composed_defaults_smoke.py`; the memory default was silently
+  overridden on 2026-12-15, ASS-013 section 49).
 - **Host facts worth knowing:** the campaign's checkpoints and replay data (before 2026-12-14) are on `main`'s 5.5 TB
   drive, `/mnt/temp_drive/archive/workspace-experiments/`, same paths; records stay in `stages/` (ASS-013 section 48);
   `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
