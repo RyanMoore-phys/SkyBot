@@ -324,6 +324,34 @@ grace 0 raises on the same late step). (b) Requeue guard in every job script tha
 `*.pre_requeue_20261215`): only when Slurm restarted the job (`SLURM_RESTART_COUNT` > 0) is the partial folder moved to
 `<out>_requeued_<time>_r<n>`; a fresh job still refuses (checked both ways on the Mac).
 
+### 5.1 L5, the reference first (registered 2026-12-15 before any full run; owner: "Okay follow you recommended 1-5 in order", step 3)
+
+Question (section 4 table, L5): does a memory carry beyond the one maze, to (a) another memory task and (b) a longer
+delay? GOV-034's rule: the reference runs first; SkyBot runs a rung only where the reference learns. (The table's "R2b
+adapter" is a slip: in GOV-034 MiniGrid Memory is R4b.) Tree `memdef_20261215c_code` (the reftest code below; the brain
+is that of `memdef_20261215b_code`); every run on `main`, CPU, Python 3.15, up to 3 at a time.
+
+**L5a, MiniGrid Memory S7** (`Bench-MiniGrid-MemoryS7-v0`, first person 56 x 56, 7 actions; the agent sees an object,
+walks a corridor out of sight of it, and must touch the matching one of two at the far end). `tools/reftest/ppo_minigrid.sbatch`:
+`ppo_ref.py --memory lstm` seeds 1-3 and `--memory none` seeds 1-3, 4,194,304 steps each (about 3 h at the dry run's
+400 steps a second). Reader `tools/reftest/minigrid_check.py` (contracts `tests/audits/_minigrid_check_smoke.py`):
+success = return above 0; score = the last tenth's success rate.
+- VALID only if every `none` run ends at or below 0.65 (memory-less picks the right object about half the time).
+- LEARNS if `lstm` ends at or above 0.90 in at least 2 of 3. Then SkyBot runs it beside the reference (registered then).
+- DOES NOT LEARN (valid): beyond the reference at this budget; a longer budget is the owner's call.
+- Dry run (job 685, 20,480 steps each, 2026-12-15): both ran (51 s, 1.1-1.3 GB); it found a reader defect, fixed before
+  any full run: the memory-less summary carries no `memory` key (contract F).
+
+**L5b, the longer delay** (`cue_tmaze_env` `wait=10`: 10 forced no-op steps at the corridor's foot before the forced
+walk, so the cue is gone for 14 frames before the choice instead of 4; `wait=0` is the original maze byte for byte;
+contracts `tests/environments/_cue_delay_smoke.py`; `forced_walk.py`, `forced_check.read_run(wait=)` and `ppo_ref`'s
+`MazeSeq("hidden_w10")` follow it). The reference exactly as L0 (ASS-043 section 9) with `WAIT=10`:
+`rw/ppo_lstm.sbatch` array 0-4, `PFX=ppow10`, `STEPS=524288` (the same 32,768 trials, now of 16 frames). Read by
+`lstm_ref_check.py --prefix ppow10 --frames 524288` with L0's registered rule unchanged: VALID if the visible control
+ends above +0.5 and the 4-frame-stack control within +-0.2; LEARNS if the hidden LSTM ends above +0.5 in 2 of 3.
+- LEARNS: SkyBot's forced-walk maze at `wait=10` runs next (`cue_wave_arch.sbatch` gains `WAIT`; registered then).
+- DOES NOT LEARN: the delay is beyond the reference at this budget; SkyBot does not run it.
+
 ## 6. Other switches that are still off (review, 2026-12-10)
 
 | Switch | Default | Evidence | Recommendation |

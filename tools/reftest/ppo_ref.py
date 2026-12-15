@@ -107,14 +107,16 @@ class MazeSeq:
 
     def __init__(self, variant, seed, size=64):
         from cue_tmaze_env import CueTMazeEnv
-        self.maze = CueTMazeEnv({"hidden": "forced", "visible": "forced_visible"}[variant])
+        # GOV-036 L5b: "hidden_w10" / "visible_w10" = the same maze with 10 forced waits before the walk (longer delay)
+        base, _, w = variant.partition("_w")
+        self.maze = CueTMazeEnv({"hidden": "forced", "visible": "forced_visible"}[base], wait=int(w or 0))
         self.size, self._seed = size, seed
         self.n_actions = 2
 
     @property
     def decides(self):
         from sb3_maze import FORCED
-        return self.maze.t >= FORCED
+        return self.maze.t >= FORCED + self.maze.wait
 
     def _obs(self, img):
         from vizdoom_scenario_env import _resize

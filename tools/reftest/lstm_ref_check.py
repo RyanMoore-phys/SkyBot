@@ -67,8 +67,18 @@ def score(root: Path) -> dict:
 
 
 def main(argv=None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    out = score(Path(argv[0]))
+    """RUNS_ROOT [--prefix P --frames N]: GOV-036 L5b reads the longer-delay runs (ppo_lstm.sbatch WAIT=10, PFX=ppow10,
+    STEPS=524288: the same 32,768 trials of 16 frames) with the same registered rule; no options = L0 exactly."""
+    import argparse
+    global FRAMES, RUNS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root")
+    ap.add_argument("--prefix", default="ppo")
+    ap.add_argument("--frames", type=int, default=FRAMES)
+    a = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    FRAMES = a.frames
+    RUNS = {k: (name.replace("ppo_", f"{a.prefix}_", 1), mem) for k, (name, mem) in RUNS.items()}
+    out = score(Path(a.root))
     print(json.dumps(out, indent=1))
     return 0 if out["complete"] else 1
 

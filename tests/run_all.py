@@ -256,6 +256,8 @@ LEGACY = [
     "tests/audits/_learning_rate_wave_smoke.py",
     "tests/loop/_skybot_boot_smoke.py",
     "tests/loop/_step_timeout_grace_smoke.py",   # GOV-036 L4: a suspended host is not a hung client
+    "tests/environments/_cue_delay_smoke.py",    # GOV-036 L5b: the longer-delay maze (wait=0 is the original)
+    "tests/audits/_minigrid_check_smoke.py",     # GOV-036 L5a reader
     "tests/infra/_metrics_sink_smoke.py",
     # Loop-detector damp (now applied to stream-0 intrinsic too, 2026-10-04).
     # Runner-only (not in ci.yml's core list); runs wherever gymnasium does.

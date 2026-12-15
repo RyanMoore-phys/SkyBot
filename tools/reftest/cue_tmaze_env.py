@@ -38,9 +38,15 @@ VARIANTS = ("hidden", "visible", "forced", "forced_visible")
 class CueTMazeEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"]}
 
-    def __init__(self, variant: str = "hidden", render_mode: str | None = None):
+    def __init__(self, variant: str = "hidden", render_mode: str | None = None, wait: int = 0):
         if variant not in VARIANTS:
             raise ValueError(f"variant {variant!r} not in {VARIANTS}")
+        # GOV-036 L5b (owner 2026-12-15, step 3: "a longer delay"): `wait` forced no-op steps at the corridor's foot
+        # BEFORE the forced walk, so the cue (frame 1) is gone for wait + 4 frames before the choice. Forced variants
+        # only; 0 = the maze exactly as before.
+        if wait and variant not in ("forced", "forced_visible"):
+            raise ValueError("wait needs a forced variant")
+        self.wait = int(wait)
         self.variant = variant
         self.render_mode = render_mode
         self.action_space = gym.spaces.Discrete(5)
@@ -80,7 +86,9 @@ class CueTMazeEnv(gym.Env):
     def step(self, action):
         a = int(action)
         if self.variant in ("forced", "forced_visible"):
-            if self.t < 5:
+            if self.t < self.wait:
+                a = 0
+            elif self.t < self.wait + 5:
                 a = 1
             elif a in (3, 4):
                 self.agent = LEFT if a == 3 else RIGHT
@@ -114,3 +122,10 @@ for _v in VARIANTS:
     _id = f"CueTMaze-{_v}-v0"
     if _id not in gym.registry:
         gym.register(id=_id, entry_point=f"{__name__}:CueTMazeEnv", kwargs={"variant": _v})
+# GOV-036 L5b longer delays: "CueTMaze-forced-w<W>-v0" / "CueTMaze-forced_visible-w<W>-v0" (W forced waits first).
+WAITS = (10,)
+for _v in ("forced", "forced_visible"):
+    for _w in WAITS:
+        _id = f"CueTMaze-{_v}-w{_w}-v0"
+        if _id not in gym.registry:
+            gym.register(id=_id, entry_point=f"{__name__}:CueTMazeEnv", kwargs={"variant": _v, "wait": _w})
