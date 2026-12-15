@@ -348,6 +348,13 @@ success = return above 0; score = the last tenth's success rate.
 - DOES NOT LEARN (valid): beyond the reference at this budget; a longer budget is the owner's call.
 - Dry run (job 685, 20,480 steps each, 2026-12-15): both ran (51 s, 1.1-1.3 GB); it found a reader defect, fixed before
   any full run: the memory-less summary carries no `memory` key (contract F).
+- **Amendment (2026-12-15, before any L5a result; owner: "Can't we place less important jobs on them [the slower
+  nodes]"):** moved off `main` to free it for the GPU work. I cancelled job 688 believing it all pending; its three `lstm`
+  runs had started 10-22 minutes earlier on `main` (0.19-0.38 M of 4.19 M steps; partial folders kept as
+  `runs/mg_lstm_s*_cancelled_20261215`, never read). My defect: check a job's state before cancelling it. Requeued whole:
+  seeds 1 and 3 on `skybot` (job 723), seed 2 on `node1` (job 724), one run at a time per node, each seed's `lstm` and
+  `none` on the same node; those nodes run Python 3.14 + torch 2.11 CPU (the shared venv), measured 3-4x slower than
+  `main` on this env (20,480 steps: 147 s `skybot`, 191 s `node1`, 51 s `main`). Bars, budget and reader unchanged.
 
 **L5b, the longer delay** (`cue_tmaze_env` `wait=10`: 10 forced no-op steps at the corridor's foot before the forced
 walk, so the cue is gone for 14 frames before the choice instead of 4; `wait=0` is the original maze byte for byte;

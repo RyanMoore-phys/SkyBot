@@ -261,7 +261,10 @@ read until it holds.
     D0 scene generator built and verified (`tools/devworld/voe_scenes.py`: five possible/impossible event pairs at 64 x 64
     seen through SkyBot's own eye, contracts pass on `main` to the renderer's measured precision, inspected by eye;
     GOV-035 section 3.4). MIMo downloaded (commit `040b0ae`, MIT) and checked: all scenes load and simulate on MuJoCo 3.17,
-    and the eye cameras `eye_left`/`eye_right` render first person; its pinned requirements are not installed. **D0
+    and the eye cameras `eye_left`/`eye_right` render first person; its pinned requirements are not installed.
+    **MuJoCo under Python 3.15** (checked 2026-12-15): `venv_py315` already has MuJoCo 4.1.0; it renders D0's clips
+    within the renderer's precision (`tests/devworld/_voe_novel_smoke.py` A, `_voe_scenes_smoke.py`). Do NOT put
+    `pylib_bench` on PYTHONPATH for MuJoCo under 3.15: its MuJoCo 3.17 is built for 3.10 and shadows 4.1.0. **D0
     registered** ([ASS-044](docs/assurance/ass-044-d0-physical-expectation.md)): clip set rendered once (500 possible,
     100 held-out pairs), watch world, surprise probe (KL posterior||prior at the onset), wave `tools/devworld/d0_watch.sbatch`,
     reader `d0_check.py`; pass if VoE rate >= 0.70 and >= 0.20 over untrained in 2 of 3 seeds. Chain queued behind R0: jobs 552 pre-flight, 553-555 dry, 556-557
