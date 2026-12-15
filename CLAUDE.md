@@ -427,7 +427,9 @@ Each of these has bitten more than once. Check for them by name in review. (Less
   unquoted `$VAR`; do not copy `--nodelist` lines between job scripts; a parent snapshot is the newest one holding every fix
   the test reads; build a shared file as parent + this change's hunk and diff both ways; ship a suite's imports with it.
 - **Do not trust `STATE.md`** or any status note over the running system.
-- **Host facts worth knowing:** `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
+- **Host facts worth knowing:** the campaign's checkpoints and replay data (before 2026-12-14) are on `main`'s 5.5 TB
+  drive, `/mnt/temp_drive/archive/workspace-experiments/`, same paths; records stay in `stages/` (ASS-013 section 48);
+  `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
   abrupt restarts (make waves restart-safe); `workflow_run` executes the DEFAULT branch's workflow file; Actions logs are
   public and `.env` values are not masked (never `echo` a host value).
 
