@@ -233,6 +233,8 @@ read until it holds.
     **Correction:** the first default check (job 684) FAILED: the run had no memory, because `configs/universal.yaml`
     (merged OVER the base) still said `none` (ASS-013 section 49). Fixed there; the default takes effect from tree
     `memdef_20261215e_code`, whose check reruns first. Test `tests/infra/_composed_defaults_smoke.py`.
+    **Rerun PASSES** (job 705): +77.82, identical to the explicit-memory run, memory on in every record. Trees from
+    `memdef_20261215e_code` on are the working default.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

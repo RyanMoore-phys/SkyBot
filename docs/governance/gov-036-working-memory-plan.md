@@ -303,6 +303,11 @@ shows only the config defaults, docs, tests and the reftest readers). `rw/posctl
 **Re-registered, same bar and prediction:** the same run on tree `memdef_20261215e_code` (the fix); F-1 (section 7.1)
 moves to that tree and is read only after it passes.
 
+**Default check rerun (job 705, tree `memdef_20261215e_code`, 2026-12-15): PASSES as predicted.** Last tenth +77.82 and
+first tenth -125.12, both identical to `posctl_lstm_mem_20261210_code_s1`; all 128 PPO records `memory lstm` (at least
+20 chunks each). The default (`hybrid` + `lstm`) is in force for every composed run from this tree on; F-1 (jobs
+706-715) was released by it.
+
 **Amendment before any result (2026-12-15):** job 683 (on `memdef_20261215_code`) was cancelled after 3 minutes, nothing
 read, so that ONE tree carries both step 1 and step 2 of the owner's list: tree `memdef_20261215b_code` adds the
 step-timeout grace below. Same run, bar and prediction (+77.82 exactly): the grace acts only after a step timeout, and an
