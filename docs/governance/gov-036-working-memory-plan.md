@@ -285,6 +285,17 @@ Mac (not evidence): `_config_keys_smoke`, `_policy_memory_smoke`, `_brain_portab
 `_collection_path_smoke` ALL PASS. No lab code tree carries this default yet: the next tree built from it is the first,
 and its positive control (R-1) runs before any wave on it is read.
 
+**Default check, registered before the run (2026-12-15; owner: "Okay follow you recommended 1-5 in order", step 1).**
+Tree `memdef_20261215_code` = commit `7507474` (+ the untracked files of `mem_20261210_code`; `diff -rq` against it
+shows only the config defaults, docs, tests and the reftest readers). `rw/posctl.sbatch` with `CODE=memdef_20261215_code`,
+`SEGS=128` (32,768 decisions), seed 1, **`MEM` unset**: the memory comes from the config default alone.
+- Effect counter: every PPO record in `probe.jsonl` names `memory` `lstm` with at least one chunk.
+- Bar: `posctl.json` `pass`.
+- Prediction: the run reproduces `posctl_lstm_mem_20261210_code_s1` (+77.82): the brain is the same (the overlay fixes
+  `arch: hybrid`; the only non-comment config change is the memory default) and this control repeats exactly on `main`'s
+  GPU (section 4.1, L1). A different number with the pass would mean the default path is not identical to the overlay
+  path; recorded either way, and the cause found before any wave on this tree is read.
+
 ## 6. Other switches that are still off (review, 2026-12-10)
 
 | Switch | Default | Evidence | Recommendation |
