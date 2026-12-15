@@ -30,9 +30,9 @@ out=$B/runs/${PFX:-mg}_${MEM}_s${seed}
 if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 # main: Python 3.15 (venv_py315); the CPU nodes (skybot, node1; owner 2026-12-15: "Can't we place less important jobs on
-# them") have only the shared CPU venv (Python 3.14, torch 2.11). A seed's lstm and none runs share one node (pairs never
+# them") use the shared CPU venv venv_py315 (Python 3.15, torch 2.15 CPU; OPS-012 section 13). A seed's lstm and none runs share one node (pairs never
 # split across machines, OPS-012 section 2).
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi
 W=$(mktemp -d /tmp/ppo_mg_XXXX)
 cp $HERE/ppo_ref.py $HERE/sb3_maze.py $HERE/cue_tmaze_env.py $HERE/vizdoom_scenario_env.py $HERE/bench_envs.py $W/
 export PYTHONPATH=$W:$B/pylib_bench

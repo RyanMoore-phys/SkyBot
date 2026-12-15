@@ -220,6 +220,13 @@ read until it holds.
     (A/A SD 0.026, t, df 4), 4 of 5 beyond, mean +0.79; every memory-off run and twin at chance. Two runs (`none` s5, twin
     1003) fail the reader's audit after host suspensions (AI/gaming mode) and are read from trial outcomes; the claim also
     holds without them. L0-L4 all passed: `policy.memory: lstm` default on is the owner's call (GOV-036 section 5).
+    **L5b (longer delay, reference first): DOES NOT LEARN** (2026-12-15, GOV-036 5.1): at a 14-frame delay the reference
+    LSTM stays at chance 3 of 3 over 32,768 trials (controls valid), so SkyBot does not run it; the memory claim holds for
+    short delays. L5a (MiniGrid Memory reference) runs on the CPU nodes (jobs 723-724).
+    **OWNER PRIORITY (2026-12-15): "go ahead and fix the learner reliability first."** About 1 in 4-5 runs under the
+    current learner never starts learning `basic` within 32,768 decisions (GOV-036 7.1). F-1 (fresh `basic`, seeds 5-14,
+    tree `memdef_20261215e_code`, jobs 706-715 behind the default check 705) measures the rate any fix must beat; then
+    screen fixes aimed at "the policy settles on a mediocre behaviour without finding the reward".
     **`policy.memory: lstm` IS THE DEFAULT since 2026-12-15** (owner: "turn memory on by default"; GOV-036 section 5):
     `configs/minecraft_skybot.yaml`, beside `arch: hybrid`. A memory-off checkpoint resumes with its weights and a fresh
     LSTM (R-8). The first lab tree with this default needs its positive control before any wave on it is read.
@@ -275,6 +282,10 @@ read until it holds.
     +0.13 against gaps of 17 and 10 nats) although their rates are 1.00 and 0.94. Surprise holds where impossible clips
     move LESS, so motion does not explain it; "novelty, not physics" is not ruled out. Next (owner's call): 5 seeds with a
     gap-relative bound, or the content-matched control first.
+    **D0b read: NOVELTY EXPLAINS D0** (2026-12-15; [ASS-045](docs/assurance/ass-045-d0b-novelty-control.md)): against a
+    possible-but-never-watched twin, the kept brains score 0.67 / 0.57 / 0.55 (bar 0.70). Gravity 1.00 in all three
+    (an expectation of falling), support 1.00/0.70/0.65, permanence 0.00 in all three (a slowing ball that stops hidden
+    surprises MORE than one that vanishes). Next by the registration: the world model's objective, before more seeds.
   - **`reftest` workflow built** (owner 2026-12-07: "ok, build the run workflow meanwhile"; OPS-012 section 11): waves as
     committed JSON requests (`tools/reftest/requests/`, validated by `tools/reftest/dispatch.py`), owner-only
     `workflow_dispatch`, remote output scrubbed, tree built from the dispatched commit with a receipt. Remote paths checked
@@ -363,7 +374,19 @@ read until it holds.
   works again.** Build no new package until the ladder reaches the layer it needs (R-4).
 - **Testing economy:** a dry run whose check asks for each switch's EFFECT counter; then a 3-seed screen; seeds 4 and 5
   only for an arm that leans favourably; stop for futility; one question per wave; no arm before its prerequisite passed;
-  budget sized to where learning shows; fast nodes only.
+  budget sized to where learning shows; GPU learning runs on `main`, everything CPU-only on the CPU nodes (section 3).
+- **Test tiers (owner 2026-12-15: "focus mainly on if it works or not types of tests and save the longer tests for
+  actually important tests"):** pick the cheapest tier that answers the question.
+  1. **Works / is the same (minutes):** local suites, the COMPOSED config (`tests/infra/_composed_defaults_smoke.py`),
+     and short exact-equivalence runs: GPU runs on `main` repeat exactly per seed, so a few segments compared number for
+     number against a known run show whether a change altered behaviour (this would have caught ASS-013 section 49 in
+     about 5 minutes instead of 75). Quick checks can go to the CPU nodes.
+  2. **Screen (hours, 3 seeds):** only for a real learning question.
+  3. **Claim (5 seeds + A/A twins):** only before changing a default.
+  Before shortening a budget, check on existing runs that the shorter reading agrees with the full one (GOV-036 7.1: a
+  half-length `basic` control misreads memory-on runs, so it was NOT shortened).
+- **No Python-version comparisons** (owner 2026-12-15: "no need to run tests for 3.15 vs 3.10 completely
+  unnecessary"): 3.15 is the environment; do not queue 3.10-vs-3.15 tests.
 - **Positive control first (R-1):** before reading any wave from a new code tree, run `rw/posctl.sbatch` on that tree
   (8,192 decisions, ~18 min on `main`).
 - **No run longer than it needs (owner, 2026-11-30):** before queuing, check where learning shows in existing runs and size
@@ -400,8 +423,12 @@ read until it holds.
   `pgrep -fa "incident_smoke|supervise_skybot"`.
 - **Slurm** ([OPS-012](docs/operations/ops-012-slurm-cluster.md)): submit on `skybot` through `main`
   (`ssh -o BatchMode=yes`, `timeout` on the inner hop, `nohup` for anything that must outlive the connection). Shared NFS
-  `/srv/openmc/skybot/`. **Exclude `node1`** (about 9x slower) and, for reference-test runs, **`skybot`** (about 6-7x slower than
-  `main`, 2026-11-30); `node2` stays off torch jobs. Scheduling is FIFO: `nice`
+  `/srv/openmc/skybot/`. **Use the CPU nodes** (owner 2026-12-15; OPS-012 section 13): `skybot` and `node1` have Python
+  3.15 and the shared CPU venv `/srv/openmc/skybot/venv_py315`; put CPU-only reference runs (`ppo_ref.py`, 3-4x slower
+  than `main`), suites, dry runs, readers and quick checks there (`--nodelist`/`--exclude=node2` override a script's
+  `--exclude`); keep SkyBot learning runs (GPU, 6-9x slower elsewhere) on `main`; never mix CPU and GPU machines inside one
+  comparison, and keep each seed's paired runs on one machine. `node2` stays off torch jobs (no AVX2). Check a job's
+  state (`squeue -j`) before `scancel`: a running array task is lost (GOV-036 5.1). Scheduling is FIFO: `nice`
   and `scontrol top` do nothing; `scontrol hold`/`release` to reorder. `main`'s NFS client can lag a minute: read anything a
   decision rests on through `skybot`.
 - **Reference-test harness:** `/srv/openmc/skybot/reftest_20261123/` (waves `rw/*.sbatch`, one JSON overlay per arm in

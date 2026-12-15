@@ -1,6 +1,6 @@
 # D0b: is D0's surprise physics, or surprise at the never-seen?
 
-> **Document control:** [ASS-045](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-15 before any probe · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-045](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-15 before any probe; read 2026-12-15: NOVELTY EXPLAINS D0 (section 4) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:**
 - [ASS-044](ass-044-d0-physical-expectation.md) section 6, option (b): "the content-matched control first";
@@ -68,4 +68,25 @@ Novelty: the objective first. Inconclusive: the owner's call.
 
 ## 4. Result
 
-(Appended when read.)
+**Read 2026-12-15 (jobs 690-691, all six probes rc 0; `d0b_check.py`): NOVELTY EXPLAINS D0, as registered.** Valid:
+every probe read 60 pairs of its own clip set and every trained probe restored the world model.
+
+| Seed | P (trained, impossible vs novel) | U (untrained) | A (A/A) | Reading |
+|---|---|---|---|---|
+| 1 | 0.667 | 0.600 | 0.450 | neither (P under 0.70) |
+| 2 | 0.567 | 0.450 | 0.450 | novelty only |
+| 3 | 0.550 | 0.367 | 0.450 | novelty only |
+
+Per event (P, the three seeds):
+- **permanence 0.00 / 0.00 / 0.00:** every brain is MORE surprised by the possible slowing ball that stops hidden than
+  by the fast ball that vanishes (mean gap -3.0 to -4.5 nats). After the onset the frames are the same (contract B), so
+  the surprise follows the unfamiliar motion before it, not the ball failing to reappear.
+- **gravity 1.00 / 1.00 / 1.00** (gaps 12-18 nats; A/A gaps within +-0.4): a ball rising on its own surprises far more
+  than a thrown ball that rises and falls. This is the one event read as physics in every brain.
+- **support 1.00 / 0.70 / 0.65:** physics-like in seed 1, weaker in 2 and 3.
+
+**What it means.** D0's 94-100 % was mostly surprise at the never-seen. There is a real hint of an expectation of
+falling (gravity), none of object permanence. As registered, D0 is not met in substance, and the world model's
+objective (small, brief and absent events; ASS-041 section 8.2) is the first suspect before more seeds. Descriptive,
+not tested: the objective rewards predicting what is SEEN, and a ball that should reappear but does not leaves nothing to
+see, so a pixel-prediction model has little reason to carry it; this fits the permanence result.
