@@ -359,6 +359,21 @@ ends above +0.5 and the 4-frame-stack control within +-0.2; LEARNS if the hidden
 - LEARNS: SkyBot's forced-walk maze at `wait=10` runs next (`cue_wave_arch.sbatch` gains `WAIT`; registered then).
 - DOES NOT LEARN: the delay is beyond the reference at this budget; SkyBot does not run it.
 
+**L5b reference read (2026-12-15; job 687, `lstm_ref_check.py --prefix ppow10 --frames 524288`): DOES NOT LEARN, valid.**
+
+| Run | Last tenth | Learned at trial |
+|---|---|---|
+| hidden LSTM seed 1 / 2 / 3 | -0.018 / +0.009 / -0.004 | never |
+| visible LSTM seed 1 (control) | +0.997 | 3,072 (one break after) |
+| 4-frame stack, hidden (control) | -0.004 | never |
+
+All five complete (32,768 trials, 25-34 min, peak 1.1-1.4 GB). The memory is not cut short by the method: the reference
+re-runs whole 128-step sequences from their saved state, so a 16-frame trial is inside every gradient. At a 4-frame delay
+the same reference learned 3 of 3 by trials 4,096-6,144 (L0); at 14 frames none of 3 learned in 32,768. Per the
+registered branch SkyBot does not run the longer delay; whether to try a longer budget or a middle delay (for example
+wait 4, a cue gone 8 frames) is the owner's call. Descriptive: this is the first rung where the standard method itself
+fails, so it marks where SkyBot's memory claim currently ends (4-frame delays), not a SkyBot defect.
+
 ## 6. Other switches that are still off (review, 2026-12-10)
 
 | Switch | Default | Evidence | Recommendation |
