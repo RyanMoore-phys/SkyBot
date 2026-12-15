@@ -220,6 +220,9 @@ read until it holds.
     (A/A SD 0.026, t, df 4), 4 of 5 beyond, mean +0.79; every memory-off run and twin at chance. Two runs (`none` s5, twin
     1003) fail the reader's audit after host suspensions (AI/gaming mode) and are read from trial outcomes; the claim also
     holds without them. L0-L4 all passed: `policy.memory: lstm` default on is the owner's call (GOV-036 section 5).
+    **`policy.memory: lstm` IS THE DEFAULT since 2026-12-15** (owner: "turn memory on by default"; GOV-036 section 5):
+    `configs/minecraft_skybot.yaml`, beside `arch: hybrid`. A memory-off checkpoint resumes with its weights and a fresh
+    LSTM (R-8). The first lab tree with this default needs its positive control before any wave on it is read.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

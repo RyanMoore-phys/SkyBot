@@ -1941,6 +1941,13 @@ policy:
   # the world model and replay resume, the policy starts fresh. `policy.memory: lstm` becomes the default only after
   # GOV-036 L2-L4 (owner).
   arch: hybrid
+  # ---- WORKING MEMORY: DEFAULT -> lstm (owner 2026-12-15: "turn memory on by default"; GOV-036 section 5) ----
+  # The policy's own LSTM, trained by PPO through time (the world model's h stays detached). Every step of the ladder
+  # passed: L0 the reference learns the hidden maze 3 of 3; L1 contracts and dry run; L2 3 of 3; L3 no harm to a second
+  # game (C1-C3 3 of 5 vs 2 of 5 without); L4 the claim (lstm minus none +0.97..+1.00 in 4 of 5, floor 0.012). Resume:
+  # a `none` checkpoint loads with its old weights intact, zero memory columns and a fresh LSTM (GOV-036 R-8);
+  # `memory: none` restores the old policy exactly (R-10).
+  memory: lstm
   # ---- POLICY TRUNK WIDTH (2026-09-01) ---------------------------------
   # Newly exposed; it was hardcoded at 256 in the loop. 256 was sized for
   # arch: wm, where the actor read 512-d encoder features — a 2:1 squeeze.

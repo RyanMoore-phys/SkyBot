@@ -277,6 +277,14 @@ dry run pass; L2 2 of 3; L3 no harm; L4 the claim. Then `policy.memory: lstm` go
 (and, if needed, `policy.arch: hybrid`, see section 6) in one change with the owner's go-ahead, and CLAUDE.md section 1
 records it. A failure at any step stops the ladder there and is recorded; what follows is the owner's call.
 
+**DONE (2026-12-15; owner: "turn memory on by default as well as anything else that the tests have openly supported").**
+`configs/minecraft_skybot.yaml` `policy.memory: lstm` beside `policy.arch: hybrid` (already the default since 2026-12-10).
+Nothing else qualifies: every other off switch in section 6 lacks a pass on the working learner (`feed_probs` did not help
+the policy; MEM-1/MEM-1b were measured on the old learner; the smooth logit cap held 1 of 3). Local pre-flight on the
+Mac (not evidence): `_config_keys_smoke`, `_policy_memory_smoke`, `_brain_portability_smoke`, `_universal_loop_smoke`,
+`_collection_path_smoke` ALL PASS. No lab code tree carries this default yet: the next tree built from it is the first,
+and its positive control (R-1) runs before any wave on it is read.
+
 ## 6. Other switches that are still off (review, 2026-12-10)
 
 | Switch | Default | Evidence | Recommendation |
