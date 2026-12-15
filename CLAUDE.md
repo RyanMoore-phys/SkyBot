@@ -216,6 +216,10 @@ read until it holds.
     **L3 extension read: L3 PASSES** (2026-12-14; GOV-036 4.1; jobs 667-670): over 5 seeds `lstm` passes C1-C3 3 of 5,
     `none` 2 of 5; `basic` after the maze fails `lstm` 2, `none` 1 (within the bar). L4 (jobs 671-675) is read when it
     ends: `lstm` hidden maze seeds 4/5 +0.988 / +0.005, so `lstm` learns it in 4 of 5; `none` and A/A twins still running.
+    **L4 read: CLAIM MADE** (2026-12-15; GOV-036 4.1): `lstm` minus `none` +0.97/+0.99/+0.99/+1.00/-0.01, floor 0.012
+    (A/A SD 0.026, t, df 4), 4 of 5 beyond, mean +0.79; every memory-off run and twin at chance. Two runs (`none` s5, twin
+    1003) fail the reader's audit after host suspensions (AI/gaming mode) and are read from trial outcomes; the claim also
+    holds without them. L0-L4 all passed: `policy.memory: lstm` default on is the owner's call (GOV-036 section 5).
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by

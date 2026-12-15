@@ -244,6 +244,32 @@ memory does not harm learning a second game by the registered rule, and L4 is re
 L4's `lstm` seeds 4-5 (job 671) ended first: seed 4 last tenth +0.988 (first +0.23), seed 5 +0.005 (correct 0.503, chance).
 So `lstm` learns the hidden maze in 4 of 5; the claim is read only against the `none` and A/A runs (672-675).
 
+**L4 read (2026-12-15; jobs 671-675 all ended): CLAIM MADE.** Last tenth on the hidden forced-walk maze, 65,536 decisions:
+
+| seed | `lstm` | `none` | `lstm` - `none` | A/A twin (seed+1000) | `none` - twin |
+|---|---|---|---|---|---|
+| 1 | +0.983 | +0.011 | +0.972 | +0.042 | -0.031 |
+| 2 | +0.985 | -0.006 | +0.991 | -0.024 | +0.018 |
+| 3 | +0.988 | -0.006 | +0.994 | +0.011 * | -0.017 |
+| 4 | +0.988 | -0.007 | +0.995 | -0.037 | +0.030 |
+| 5 | +0.005 | +0.013 * | -0.008 | -0.002 | +0.015 |
+
+`kofn_verdict(diffs, aa_sd=0.0258, floor_rule="t", aa_df=4)`: floor 0.012, 4 of 5 beyond it (k = 4), mean +0.789:
+**claim**. Every `none` run and every twin plays at chance (correct 0.48-0.52); `lstm` seed 5 never learned (0.503).
+\* **Two runs fail `forced_check.read_run`'s audit** and are read from their trial outcomes (`cue_check.tenths` on
+`forced_returns.jsonl`), not by the registered reader: `none` seed 5 (job 673_7) and twin 1003 (674_14). Both were
+SUSPENDED by the host mid-run (674_14 by AI mode on 2026-12-14 for about 4 min; 673_7 twice by gaming mode on 2026-12-15,
+both the owner's own use) and each carries one or two actions at a phase index 6 and one or two extra trials (21,846 and
+21,845 trials against 21,844), the step timeout's cut episode on waking (CLAUDE.md, gaming mode). Every other run,
+including suspended ones that came through clean (twin 1002, `none` seed 4), passes the audit. The verdict does not rest
+on them: with only the audited runs (seeds 1-4, A/A SD from twins 1001/1002/1004, df 2) the claim also holds (floor
+0.003, 4 of 4, mean +0.988); `none` seed 5 enters only seed 5's difference, which is not beyond the floor either way.
+Three requeued runs (`none` seed 5, twins 1001, 1002; AI mode `--now`, 2026-12-14) were rerun from scratch; their partial
+folders are kept as `runs/*_requeued_20261214`. Finding for the harness: a forced-walk run that is suspended can break its
+own audit; such runs should be rerun or the step timeout made suspension-aware (not done).
+Not yet run: an independent results audit. By section 5, L0-L4 have now all passed; turning `policy.memory: lstm` on by
+default is the owner's call.
+
 ## 5. Turning it on by default
 
 The owner's intent (2026-12-10): **default on if it proves well.** Proving well means all of: L0 LEARNS; L1 contracts and
