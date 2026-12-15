@@ -308,7 +308,10 @@ read until it holds.
   while memory is short) and resumes them when play ends; it refuses while a campaign stage or `sw_*` job runs. A resumed
   run can have one episode cut short (`step hung/failed` in its run.log, the 120 s step timeout firing on waking): read
   such a seed's timing and repeatability with that in mind. Every job it touched: `sudo homelab-gaming status` and
-  `/var/log/homelab-gaming.log` on `main` (OPS-012 section 10).
+  `/var/log/homelab-gaming.log` on `main` (OPS-012 section 10). **AI mode** (homelab-infra ADR-0014) does the same and
+  with `--now` REQUEUES running jobs. Since 2026-12-15 (GOV-036 harness fix): trees from `memdef_20261215b_code` on keep
+  a step that completes within `parallel_envs.step_timeout_grace_s` (60 s) after waking, and every lab/repo job script
+  moves a requeued job's own partial folder aside (`<out>_requeued_<time>_r<n>`). Older trees still cut the episode.
 - **Firm November findings** (claims, gym): MEM-1 (new-data share) on CliffWalking; MEM-1b (cross-episode windows) on
   FrozenLake; a toured brain learns new games worse because of the old replay, not the weights (GOV-025, ASS-030).
 - **Deferred:** IMP-50 to IMP-53 (GOV-033) until the reward work is read; the 3-day continuous run (owner: leave it out of

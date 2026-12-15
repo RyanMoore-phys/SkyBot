@@ -17,6 +17,7 @@ B=/srv/openmc/skybot/reftest_20261123
 HERE=${READER:?READER must name the reader directory}/tools/reftest
 seed=$(( SLURM_ARRAY_TASK_ID + 1 ))
 out=$B/runs/sb3maze_s${seed}
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 if [ -x /workspace/devai/venv_mc/bin/python ]; then
   PY=/workspace/devai/venv_mc/bin/python; LIB=/workspace/experiments/reftest_20261123/pylib

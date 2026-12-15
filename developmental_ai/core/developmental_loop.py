@@ -216,6 +216,24 @@ def _os_path_join_checkpoints(log_dir):
     return _os.path.join(str(log_dir), "checkpoints") if log_dir else None
 
 
+def _await_step(fut, timeout: float, grace: float):
+    """One env step's result, telling a SUSPENDED host apart from a hung client (GOV-036 L4 harness finding, 2026-12-15).
+
+    When Slurm suspends the job (gaming / AI mode on `main`), the waiting thread sleeps too; on waking its deadline has
+    passed, so `fut.result(timeout)` raises at once although the client finishes the step milliseconds later. The loop
+    then cut a healthy episode ("step hung/failed"), which put a stray step into two L4 runs (`none` seed 5: 2 events,
+    twin 1003: 1; the clean suspended runs had 0). With `grace` > 0 a timed-out step is waited for once more: a step that
+    completes within it is KEPT (returns late=True); one still running raises TimeoutError as before. `grace` <= 0 is the
+    old behaviour exactly. Returns (result, late)."""
+    from concurrent.futures import TimeoutError as _FT
+    try:
+        return fut.result(timeout=timeout), False
+    except _FT:
+        if not grace or grace <= 0:
+            raise
+        return fut.result(timeout=grace), True
+
+
 class DevelopmentalAI:
     """
     The complete developmental AI agent.
@@ -6104,6 +6122,9 @@ class DevelopmentalAI:
             from concurrent.futures import TimeoutError as _FTimeout
             _step_to = float(self.config.get("parallel_envs", {}).get(
                 "step_timeout_s", 120))
+            # extra wait after a timeout before calling a step hung (_await_step; 0 = the old behaviour)
+            _step_grace = float(self.config.get("parallel_envs", {}).get(
+                "step_timeout_grace_s", 0) or 0)
             # WHERE THE WALL CLOCK GOES (2026-08-17). The run holds ~3.4
             # steps/s against a 10 steps/s ceiling (20 server ticks/s over
             # action_repeat 2) while the GPU sits idle, so two thirds of
@@ -6138,7 +6159,11 @@ class DevelopmentalAI:
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
-                    nobs, rew, term, trunc, _inf = f.result(timeout=_step_to)
+                    (nobs, rew, term, trunc, _inf), _late = _await_step(f, _step_to, _step_grace)
+                    if _late:   # completed within the grace: a suspended host, not a hung client
+                        self._step_late_kept = getattr(self, "_step_late_kept", 0) + 1
+                        logger.warning("env %d step late beyond %.0fs but completed within grace — kept "
+                                       "(host suspended?; %d so far)", e_i, _step_to, self._step_late_kept)
                     if isinstance(_inf, dict):
                         step_infos[e_i] = _inf
                         if (self._proprio_per_env is not None
@@ -6157,6 +6182,8 @@ class DevelopmentalAI:
                     # obs, zero reward. One straggler can't freeze the fleet.
                     logger.warning("env %d step hung/failed (%s) — truncating",
                                    e_i, ex)
+                    if isinstance(ex, _FTimeout):
+                        self._step_hung = getattr(self, "_step_hung", 0) + 1
                     nobs = (obs_list[e_i]
                             if obs_list[e_i] is not None
                             else np.zeros(self.obs_dim, dtype=np.float32))
@@ -7409,6 +7436,9 @@ class DevelopmentalAI:
             from concurrent.futures import TimeoutError as _FTimeout
             _step_to = float(self.config.get("parallel_envs", {}).get(
                 "step_timeout_s", 120))
+            # extra wait after a timeout before calling a step hung (_await_step; 0 = the old behaviour)
+            _step_grace = float(self.config.get("parallel_envs", {}).get(
+                "step_timeout_grace_s", 0) or 0)
             # WHERE THE WALL CLOCK GOES (2026-08-17). The run holds ~3.4
             # steps/s against a 10 steps/s ceiling (20 server ticks/s over
             # action_repeat 2) while the GPU sits idle, so two thirds of
@@ -7439,7 +7469,11 @@ class DevelopmentalAI:
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
-                    nobs, rew, term, trunc, _inf = f.result(timeout=_step_to)
+                    (nobs, rew, term, trunc, _inf), _late = _await_step(f, _step_to, _step_grace)
+                    if _late:   # completed within the grace: a suspended host, not a hung client
+                        self._step_late_kept = getattr(self, "_step_late_kept", 0) + 1
+                        logger.warning("env %d step late beyond %.0fs but completed within grace — kept "
+                                       "(host suspended?; %d so far)", e_i, _step_to, self._step_late_kept)
                     self.__dict__.setdefault("_stream_fails", {}).pop(e_i, None)
                     if isinstance(_inf, dict):
                         step_infos[e_i] = _inf
@@ -7460,6 +7494,8 @@ class DevelopmentalAI:
                     # truncation. Carry last obs, zero reward.
                     logger.warning("env %d step hung/failed (%s) — restart",
                                    e_i, ex)
+                    if isinstance(ex, _FTimeout):
+                        self._step_hung = getattr(self, "_step_hung", 0) + 1
                     # ...but only MineRL's wrapper rebuilds itself. A Doom or
                     # Player stream whose engine/capture died raises on EVERY
                     # step forever; count it so the advance loop below can

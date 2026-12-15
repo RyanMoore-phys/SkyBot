@@ -27,6 +27,7 @@ case $i in
 esac
 STEPS=${STEPS:-196608}
 out=$B/runs/${PFX:-ppo}_${NAME}_s${seed}
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 PY=/workspace/devai/venv_py315/bin/python
 W=$(mktemp -d /tmp/ppo_lstm_XXXX)

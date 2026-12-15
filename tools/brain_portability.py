@@ -652,6 +652,8 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             "trained": trained(curve) if batch is not None else None, "wm_settled": settled, "async_wm": ASYNC_WM,
             "wm_every": WM_EVERY or None, "plasticity": {"before": plast0, "after": plast1}, "pk": PK,
             "effect_counters": effect_counters,
+            # parallel_envs.step_timeout_grace_s (GOV-036 L4 harness finding): steps kept after a suspension vs real hangs
+            "step_timeouts": {"late_kept": int(getattr(ai, "_step_late_kept", 0)), "hung": int(getattr(ai, "_step_hung", 0))},
             "pk_steps": getattr(getattr(ai.world_model, "plasticity_keep", None), "steps", None),
             "pk_events": getattr(getattr(ai.world_model, "plasticity_keep", None), "events", None),
             "replay_mix": replay_mix, "cross_episode": bool(getattr(ai.world_model, "cross_episode", False)),

@@ -119,6 +119,7 @@ if [ $MODE = probe ] || [ $MODE = otprobe ]; then
   test -d $out/tour/brain/logs/checkpoints || { echo "probe: $out has no kept brain"; exit 2; }
   mkdir -p $W/games
 else
+  if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
   if [[ ${FORCED_WALK:-0} == 1 ]]; then mkdir "$out"; else rm -rf "$out"; mkdir -p "$out"; fi
   mkdir -p "$W/games"
 fi

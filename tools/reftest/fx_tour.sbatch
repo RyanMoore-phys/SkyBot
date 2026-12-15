@@ -34,6 +34,7 @@ done
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $W/code/tools/reftest/cue_tmaze_env.py \
    $B/ladder/probe.py $W/
 out=$B/runs/${OUTNAME:-fx_tour_s${seed}}   # OUTNAME: a new name per re-run (RES-019 8.2: fx_tour32k_s1)
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 mkdir -p $W/games
 for leg in maze_a maze_b; do

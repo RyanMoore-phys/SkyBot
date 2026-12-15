@@ -296,6 +296,34 @@ shows only the config defaults, docs, tests and the reftest readers). `rw/posctl
   GPU (section 4.1, L1). A different number with the pass would mean the default path is not identical to the overlay
   path; recorded either way, and the cause found before any wave on this tree is read.
 
+**Amendment before any result (2026-12-15):** job 683 (on `memdef_20261215_code`) was cancelled after 3 minutes, nothing
+read, so that ONE tree carries both step 1 and step 2 of the owner's list: tree `memdef_20261215b_code` adds the
+step-timeout grace below. Same run, bar and prediction (+77.82 exactly): the grace acts only after a step timeout, and an
+unsuspended run has none (its leg records `step_timeouts` to show it). `memdef_20261215_code` stays, unused.
+
+**L4 independent audit (2026-12-15, results-auditor, read-only): CONFIRMED.** Every number reproduced from the raw
+files; all 15 runs on `main`, tree `mem_20261210_code`, 131,072 steps each, the memory switch as stated in every PPO
+record; the two audit failures verified (length-7 trials: `none` s5 at steps 55,489 and 55,688; twin 1003 at 9,781, each
+beside a `step hung/failed` line); the verdict holds under every floor variant tried (audited runs only 0.0025, 4 of 4;
+RMS SD df 5: 0.0106; plug-in: 0.0104). **Corrections to the L4 read above** (appended, not edited): job 673 (`none` s5)
+was suspended NINE times by gaming mode (05:28-08:19 UTC, about 2 h; two of those wakings cut a trial), not twice; twin
+1003's 4-minute suspension (22:57-23:01 UTC 2026-12-14) is confirmed in Slurm's log but its cause is not established (no
+gaming-mode record; AI mode drained `main` at that minute); the audited-only floor is 0.0025, not 0.003. **Recorded
+confounds:** reusing `lstm` seeds 1-3 was registered after their L2 results were known (none dropped, but not blind),
+and they ran alone where the others ran two at a time (same node and tree). The floor is small because every memory-off
+run sits at chance; the real uncertainty is reliability: the memory learns in 4 of 5 seeds. **Claimed:** on this maze at
+65,536 decisions per stream the policy memory learns a cue the agent no longer sees in 4 of 5 seeds; memory-off never
+does. **Not claimed:** that it learns reliably, or anything about other tasks or budgets (L5).
+
+**Harness fix (2026-12-15; owner's step 2: "keep paused runs from tripping their own check").** (a)
+`parallel_envs.step_timeout_grace_s` (code default 0 = old behaviour; `configs/minecraft_skybot.yaml` 60): after a step
+timeout the loop waits once more and KEEPS a step that completes (`_await_step`, both stepping bodies; counters
+`step_timeouts.late_kept` / `.hung` in each leg's result). Test `tests/loop/_step_timeout_grace_smoke.py` (falsifier:
+grace 0 raises on the same late step). (b) Requeue guard in every job script that refuses an existing run folder (repo
+`tools/reftest/*.sbatch`, lab `rw/cue_wave_arch.sbatch`, `fx_tour_mem.sbatch`, `ppo_lstm.sbatch`, backups
+`*.pre_requeue_20261215`): only when Slurm restarted the job (`SLURM_RESTART_COUNT` > 0) is the partial folder moved to
+`<out>_requeued_<time>_r<n>`; a fresh job still refuses (checked both ways on the Mac).
+
 ## 6. Other switches that are still off (review, 2026-12-10)
 
 | Switch | Default | Evidence | Recommendation |

@@ -1088,6 +1088,10 @@ parallel_envs:
   enabled: true
   reset_timeout_s: 300
   step_timeout_s: 120
+  # After a timeout, wait this much longer before calling the step hung (owner 2026-12-15: "follow you recommended 1-5",
+  # step 2: "keep paused runs from tripping their own check"). A Slurm-suspended job wakes past its deadline while the
+  # client finishes the step a moment later; two L4 runs lost an episode that way (GOV-036 4.1). 0 = the old behaviour.
+  step_timeout_grace_s: 60
   # 4 -> 2 (2026-08-17, MEASURED). Four clients on the shared server did
   # not work: 0 segments in 17 minutes, 9 client rebuilds, env 0 dying on
   # `TimeoutError` reading its own trainer<->java socket. The training host was NOT
