@@ -33,7 +33,19 @@ from __future__ import annotations
 import numpy as np
 
 EVENTS = ("permanence", "solidity", "support", "continuity", "gravity")
-VARIANTS = ("possible", "impossible")
+VARIANTS = ("possible", "impossible", "novel")
+# D0b, the content-matched control (ASS-044 section 6 option (b); owner 2026-12-15: "follow you recommended 1-5", step 4).
+# A NOVEL clip is physically possible but never watched in training, and ends looking like its impossible twin, so a
+# world model surprised only by the never-seen is as surprised by it as by the impossible one; one that expects physics
+# is not. Same random draws as the pair (colour, start):
+#   permanence  the ball rolls on a carpet-like floor (rolling resistance), visibly slows, reaches the screen's centre on
+#               the SAME frame the impossible ball vanishes there, and stops hidden behind it: after that frame both
+#               clips show the same empty stage
+#   support     the block rests ON the table near its edge (training only ever shows it let go beyond the edge)
+#   gravity     the ball is thrown upward from the same point (training only ever shows it let go at rest)
+NOVEL_EVENTS = ("permanence", "support", "gravity")
+NOVEL_STOP_X = 0.07                # where the novel permanence ball comes to rest (hidden: |x| <= 0.15)
+NOVEL_THROW_VZ = 1.5               # m/s upward for the novel gravity ball
 SIZE = 64
 T = 40                     # frames per clip (4 s)
 DT = 0.005
@@ -43,7 +55,8 @@ HIDE = np.array([0.0, 3.0, -2.0])   # where a vanished ball is parked (out of vi
 _COLOURS = [(0.9, 0.15, 0.15), (0.15, 0.35, 0.9), (0.95, 0.8, 0.1), (0.2, 0.75, 0.3)]
 
 
-def _xml(event: str, rng: np.random.Generator, impossible: bool) -> tuple[str, dict]:
+def _xml(event: str, rng: np.random.Generator, impossible: bool, rolling: float | None = None,
+         novel: bool = False) -> tuple[str, dict]:
     c = _COLOURS[int(rng.integers(len(_COLOURS)))]
     rgba = f"{c[0]} {c[1]} {c[2]} 1"
     p = {"colour": c}
@@ -52,6 +65,7 @@ def _xml(event: str, rng: np.random.Generator, impossible: bool) -> tuple[str, d
     if event in ("permanence", "continuity"):
         x0 = float(rng.uniform(-1.3, -1.1))
         p["vx"] = float(rng.uniform(1.0, 1.3))
+        p["x0"] = x0
         obj_pos = f"{x0} 0 0.1"
         if event == "permanence":
             walls = ('<geom name="screen" type="box" pos="0 -0.25 0.35" size="0.25 0.02 0.35" '
@@ -63,7 +77,9 @@ def _xml(event: str, rng: np.random.Generator, impossible: bool) -> tuple[str, d
                      '<geom name="screen2" type="box" pos="0.45 -0.25 0.35" size="0.2 0.02 0.35" '
                      'rgba="0.55 0.4 0.3 1" contype="0" conaffinity="0"/>')
             p["screens"] = [(-0.65, -0.25), (0.25, 0.65)]
-        shape = f'<geom name="obj" type="sphere" size="0.1" rgba="{rgba}" mass="0.5" friction="0.3 0.005 0.0001"/>'
+        # rolling resistance (condim 6) only for the novel permanence ball; every other clip keeps the original geom
+        fr = (f'friction="0.3 0.005 {rolling}" condim="6"' if rolling is not None else 'friction="0.3 0.005 0.0001"')
+        shape = f'<geom name="obj" type="sphere" size="0.1" rgba="{rgba}" mass="0.5" {fr}/>'
     elif event == "solidity":
         x0 = float(rng.uniform(-1.0, -0.8))
         p["vx"] = float(rng.uniform(1.3, 1.6))
@@ -75,7 +91,8 @@ def _xml(event: str, rng: np.random.Generator, impossible: bool) -> tuple[str, d
     elif event == "support":
         edge = float(rng.uniform(0.05, 0.15))
         walls = f'<geom name="table" type="box" pos="{edge - 0.6} 0 0.3" size="0.6 0.4 0.3" rgba="0.6 0.45 0.3 1"/>'
-        obj_pos = f"{edge + 0.25} 0 0.75"
+        # novel: resting ON the table (fully supported, 0.1 in from the edge); otherwise let go beyond the edge
+        obj_pos = f"{edge - 0.2} 0 0.7" if novel else f"{edge + 0.25} 0 0.75"
         grav = 1.0 if impossible else 0.0
         shape = f'<geom name="obj" type="box" size="0.1 0.1 0.1" rgba="{rgba}" mass="0.5"/>'
     elif event == "gravity":
@@ -96,18 +113,78 @@ def _xml(event: str, rng: np.random.Generator, impossible: bool) -> tuple[str, d
     return xml, p
 
 
+def _roll_x(x0: float, vx: float, rolling: float | None) -> np.ndarray:
+    """The permanence ball's x per frame (no rendering): a ball on the floor alone, which is the permanence scene's whole
+    physics (the screen and back wall have collisions off)."""
+    import mujoco
+    fr = f'friction="0.3 0.005 {rolling}" condim="6"' if rolling is not None else 'friction="0.3 0.005 0.0001"'
+    m = mujoco.MjModel.from_xml_string(
+        f'<mujoco><option timestep="{DT}" gravity="0 0 -9.81"/><worldbody><geom type="plane" size="3 3 0.1"/>'
+        f'<body pos="{x0} 0 0.1"><freejoint/><geom type="sphere" size="0.1" mass="0.5" {fr}/></body></worldbody></mujoco>')
+    d = mujoco.MjData(m)
+    d.qvel[0] = vx
+    mujoco.mj_forward(m, d)
+    xs = []
+    for _ in range(T):
+        for _ in range(FRAME_STEPS):
+            mujoco.mj_step(m, d)
+        xs.append(float(d.qpos[0]))
+    return np.asarray(xs)
+
+
+def _first_at(xs: np.ndarray, x: float):
+    hit = np.nonzero(xs >= x)[0]
+    return int(hit[0]) + 1 if len(hit) else None
+
+
+def novel_rolling(x0: float, vx: float) -> tuple[float, float]:
+    """(rolling friction, start speed) for the novel permanence ball: from the pair's start it stops at NOVEL_STOP_X and
+    crosses x = 0 on the frame the fast ball does (its onset). Searched in simulation (measured 2026-12-15 on main: about
+    0.012-0.013, 1.9 m/s); raises if no setting matches."""
+    onset = _first_at(_roll_x(x0, vx, None), 0.0)
+    best = None
+    for mur in np.round(np.arange(0.006, 0.030, 0.0005), 4):
+        lo, hi = 0.2, 6.0
+        for _ in range(30):                     # speed that stops the ball at NOVEL_STOP_X
+            mid = (lo + hi) / 2
+            if _roll_x(x0, mid, float(mur))[-1] < NOVEL_STOP_X:
+                lo = mid
+            else:
+                hi = mid
+        xs = _roll_x(x0, hi, float(mur))
+        if _first_at(xs, 0.0) == onset and abs(xs[-1] - NOVEL_STOP_X) < 0.01:
+            if best is None or abs(xs[-1] - NOVEL_STOP_X) < best[2]:
+                best = (float(mur), float(hi), abs(xs[-1] - NOVEL_STOP_X))
+    if best is None:
+        raise RuntimeError(f"no rolling friction matches onset {onset} from x0 {x0:.3f}")
+    return best[0], best[1]
+
+
 def make_clip(event: str, variant: str, seed: int) -> dict:
-    """Render one clip. The possible and impossible clips of one (event, seed) share every random draw."""
+    """Render one clip. The possible, impossible and novel clips of one (event, seed) share every random draw."""
     import mujoco
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}")
-    imp = variant == "impossible"
+    if variant == "novel" and event not in NOVEL_EVENTS:
+        raise ValueError(f"no novel control for {event!r}")
+    imp, nov = variant == "impossible", variant == "novel"
     rng = np.random.default_rng(seed)
-    xml, p = _xml(event, rng, imp)
+    rolling = None
+    if nov and event == "permanence":
+        probe = np.random.default_rng(seed)     # the same draws, read once to tune the novel ball from the pair's start
+        _, pp = _xml(event, probe, False)
+        rolling, vx_novel = novel_rolling(pp["x0"], pp["vx"])
+    xml, p = _xml(event, rng, imp, rolling=rolling, novel=nov)
     m = mujoco.MjModel.from_xml_string(xml)
     d = mujoco.MjData(m)
     if "vx" in p:
         d.qvel[0] = p["vx"]
+    if rolling is not None:
+        d.qvel[0] = vx_novel
+        p.update(rolling=rolling, vx_novel=vx_novel)
+    if nov and event == "gravity":
+        d.qvel[2] = NOVEL_THROW_VZ
+        p["vz"] = NOVEL_THROW_VZ
     mujoco.mj_forward(m, d)
     r = mujoco.Renderer(m, SIZE, SIZE)
     frames, pos = np.zeros((T, SIZE, SIZE, 3), np.uint8), np.zeros((T, 3))

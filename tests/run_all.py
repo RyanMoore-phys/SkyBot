@@ -172,6 +172,8 @@ CONTRACT = [
     "tests/devworld/_voe_scenes_smoke.py",
     "tests/devworld/_watch_env_smoke.py",
     "tests/devworld/_d0_check_smoke.py",
+    "tests/devworld/_voe_novel_smoke.py",    # ASS-045 D0b novel controls (needs MuJoCo, as _voe_scenes_smoke)
+    "tests/devworld/_d0b_check_smoke.py",    # ASS-045 reader
     "tests/devworld/_voe_probe_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",

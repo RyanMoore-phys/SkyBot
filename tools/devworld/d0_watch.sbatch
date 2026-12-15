@@ -68,9 +68,12 @@ export DEVWORLD_CLIPS=$CLIPS
 cd $W/code
 rc=0
 if [ $MODE = probe ]; then
+  # D0b (ASS-045): TAG names the outputs (voe_probe[_untrained]_<TAG>.json; unset = D0's names) and UNTRAINED=0 skips the
+  #   untrained probe (the A/A set needs only the trained brain). Both unset = D0 exactly.
   for u in "" --untrained; do
+    [ "$u" = --untrained ] && [ "${UNTRAINED:-1}" = 0 ] && continue
     DEVWORLD_MODE=probe PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=1 PORT_STREAMS=2 \
-    PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY $W/voe_probe.py "$out" $u || rc=$?
+    PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY $W/voe_probe.py "$out" $u ${TAG:+--tag $TAG} || rc=$?
   done
 else
   echo "$OVL" > $out/overlay.json
