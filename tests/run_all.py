@@ -176,6 +176,7 @@ CONTRACT = [
     "tests/devworld/_d0b_check_smoke.py",    # ASS-045 reader
     "tests/devworld/_wm_bench_smoke.py",     # GOV-037 P1 / ASS-046 WM2 reference bench (CPU, synthetic)
     "tests/devworld/_wm_bench_check_smoke.py",  # ASS-046 bench reader
+    "tests/devworld/_wm_bench_reread_smoke.py",  # ASS-046 8.2 gap-size permanence re-read
     "tests/devworld/_voe_probe_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
