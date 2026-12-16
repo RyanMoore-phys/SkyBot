@@ -57,9 +57,10 @@ surprise, a learning-progress drive) replaces it.
 **Now (2026-12-16):**
 - **P0:** F-1 read: F = 0 (10 of 10 fresh memory-on brains learn `basic`, +73 to +79; GOV-036 7.1). F-2 (tours seeds
   6-10, `f2_tour_s<seed>`, jobs 739-743) queued behind the bench: does the maze leg make `basic` fail?
-- **P1:** the WM2 reference bench is queued behind it ([ASS-046](docs/assurance/ass-046-wm2-reference-bench.md)):
-  - tree `wm2_20261216c_code`, `rw/wm_bench.sbatch`, prefix `wmb`, 12 runs, 3 at a time;
-  - reader `tools/devworld/wm_bench_check.py`.
+- **P1:** the WM2 bench read: NONE passes (ASS-046 7.1). `slotlat` diverged (a bench defect, fixed); `slots` passes
+  mid-training in every seed, then loses it (memorisation of 500 clips suspected). **P1b** (ASS-046 section 8), 15,000
+  fresh clips (`/workspace/devai/devworld_stream/`, on `main`), tree `wm2_20261216d_code`: dry 753, screen 754 (prefix
+  `wmbs`; F-2's 741-743 wait behind it).
 - **L5a** MiniGrid reference (jobs 723/724) is on the CPU nodes.
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
