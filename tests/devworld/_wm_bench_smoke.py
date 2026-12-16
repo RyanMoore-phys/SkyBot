@@ -2,7 +2,8 @@
 
 A  every design builds, takes a training step with a finite loss, and its effect counter is present
 B  one readout on a tiny synthetic clip set returns every registered measure (VoE, D0b, hidden probe) for every design
-C  occluded(): a ball fully behind a screen is hidden; at the screen's edge or in the open it is not
+C  occluded(): a ball fully behind a screen is hidden; at the screen's edge or in the open it is not; in_open(): in view
+   and clear of every screen
 D  voe_rates(): the share of pairs whose impossible clip is more surprising in the window, per event and overall
 E  hidden_probe(): reads a hidden ball's colour and speed from a state that holds them, NOT from pure noise (falsifier)
 F  the presence gate: a slot whose evidence share is far below the gate scale keeps its prediction; far above, it updates
@@ -57,6 +58,9 @@ def main() -> int:
         assert set(r["d0b_primary"]) == set(W.NOVEL_EVENTS) | {"all"}, r["d0b_primary"]
         assert {"colour_acc", "speed_r2", "x_r"} <= set(r["probe"]["hidden"]), r["probe"]
         assert r["probe"]["visible"] is not None, r["probe"]
+        assert "probe_pixels" not in r, "the raw-pixel reference is read only at step 0"
+    r0 = W.readout(W.build("pixel"), data, "cpu", 0, step=0)
+    assert r0["probe_pixels"]["visible"] is not None and W.raw_states(data["train_frames"]).shape == (4, 40, 1, 768)
     print("[B] readout returns VoE, D0b and the hidden probe for every design")
 
     hid = W.occluded("permanence", np.array([0.0, 0.2, -0.5, 0.12]))
@@ -64,6 +68,8 @@ def main() -> int:
     hid = W.occluded("continuity", np.array([-0.45, 0.0, 0.45]))
     assert hid.tolist() == [True, False, True], hid
     assert not W.occluded("gravity", np.array([0.0])).any()
+    op = W.in_open("permanence", np.array([-1.2, -0.8, -0.3, 0.0, 0.5]))
+    assert op.tolist() == [False, True, False, False, True], op
     print("[C] occluded(): behind the screen only")
 
     sp = np.zeros((4, 40))

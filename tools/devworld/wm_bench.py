@@ -27,7 +27,7 @@ runs"); step 0 is the untrained reference of the same seed. At each readout:
   - hidden-object probe: a small set probe (DeepSets: sum over slots; one item for the holistic models) trained on the
     training clips to read the ball's colour, speed and position (evaluator truth, never a learner input), scored on
     held-out possible clips while the ball is FULLY HIDDEN behind a screen (permanence, continuity) and while visible
-    (instrument check). Colour and speed cannot be read from elapsed time, so they show an object kept in mind;
+    (fully in the open and in view: instrument check). Colour and speed cannot be read from elapsed time, so they show an object kept in mind;
   - secondary surprise readouts and the effect counters (embedding spread, slots in use, gate).
 
     python tools/devworld/wm_bench.py positions --out POS.npz                    (once; needs MuJoCo)
@@ -63,6 +63,15 @@ def occluded(event: str, x: np.ndarray) -> np.ndarray:
     m = np.zeros(len(x), bool)
     for lo, hi in SCREENS.get(event, []):
         m |= (x > lo + OCC_MARGIN) & (x < hi - OCC_MARGIN)
+    return m
+
+
+def in_open(event: str, x: np.ndarray) -> np.ndarray:
+    """The ball is fully in view and clear of every screen (the instrument's 'visible' frames): inside the camera's
+    field (|x| < 1.1 at the stage; the view's half-width is about 1.27) and not overlapping a screen's edge."""
+    m = np.abs(x) < 1.1
+    for lo, hi in SCREENS.get(event, []):
+        m &= ~((x > lo - OCC_MARGIN) & (x < hi + OCC_MARGIN))
     return m
 
 
@@ -380,7 +389,7 @@ def hidden_probe(train_state, train_lab, train_ev, test_state, test_lab, test_ev
     torch.manual_seed(seed)
 
     def pick(state, lab, evs):
-        S, X, C, V, H = [], [], [], [], []
+        S, X, C, V, H, O = [], [], [], [], [], []
         for i, ev in enumerate(evs):
             if str(ev) in HIDDEN_EVENTS:
                 T = len(lab["x"][i])
@@ -389,10 +398,11 @@ def hidden_probe(train_state, train_lab, train_ev, test_state, test_lab, test_ev
                 C.append(np.repeat(int(lab["col"][i]), T))
                 V.append(np.repeat(float(lab["vx"][i]), T))
                 H.append(occluded(str(ev), lab["x"][i]))
-        return [np.concatenate(a) for a in (S, X, C, V, H)]
+                O.append(in_open(str(ev), lab["x"][i]))
+        return [np.concatenate(a) for a in (S, X, C, V, H, O)]
 
-    S, X, C, V, _ = pick(train_state, train_lab, train_ev)
-    St, Xt, Ct, Vt, Ht = pick(test_state, test_lab, test_ev)
+    S, X, C, V, _, _ = pick(train_state, train_lab, train_ev)
+    St, Xt, Ct, Vt, Ht, Ot = pick(test_state, test_lab, test_ev)
     flat = S.reshape(-1, S.shape[-1])
     mu, sd = flat.mean(0), flat.std(0) + 1e-6
     S, St = (S - mu) / sd, (St - mu) / sd
@@ -421,10 +431,17 @@ def hidden_probe(train_state, train_lab, train_ev, test_state, test_lab, test_ev
         return {"colour_acc": round(float((pc[m] == Ct[m]).mean()), 3), "speed_r2": round(float(r2v), 3),
                 "x_r": round(float(rx), 3), "frames": int(m.sum())}
 
-    return {"hidden": score(Ht), "visible": score(~Ht)}
+    return {"hidden": score(Ht), "visible": score(Ot)}
 
 
-def readout(model, data, dev, seed):
+def raw_states(frames):
+    """The instrument's own reference state: the frame itself, averaged to 16 x 16 x 3 (one item). Used once per run to show
+    the truths and the probe work (ASS-046 I-1): the visible ball's colour must be readable from it, the hidden one not."""
+    f = frames.astype(np.float32).reshape(*frames.shape[:2], 16, 4, 16, 4, 3).mean((3, 5)) / 255.0
+    return f.reshape(*frames.shape[:2], 1, 768)
+
+
+def readout(model, data, dev, seed, step=None):
     t0 = time.time()
     res = {}
     pos, imp = infer(model, data["probe_possible"], dev), infer(model, data["probe_impossible"], dev)
@@ -437,6 +454,10 @@ def readout(model, data, dev, seed):
     lab = lambda split, idx: {k: data[f"{split}_{k}"][idx] for k in ("x", "col", "vx")}
     res["probe"] = hidden_probe(tr["state"], lab("train", hi), data["train_event"][hi], pos["state"],
                                 lab("probe", slice(None)), data["probe_event"], dev, seed)
+    if step == 0:
+        res["probe_pixels"] = hidden_probe(raw_states(data["train_frames"][hi]), lab("train", hi), data["train_event"][hi],
+                                           raw_states(data["probe_possible"]), lab("probe", slice(None)),
+                                           data["probe_event"], dev, seed)
     if "mass" in pos:
         res["slots_in_use"] = int((pos["mass"].mean((0, 1)) > 0.02).sum())
     res["readout_s"] = round(time.time() - t0, 1)
@@ -485,7 +506,7 @@ def train(a) -> int:
 
     for step in range(a.steps + 1):
         if step in evals:
-            r = readout(model, data, dev, a.seed)
+            r = readout(model, data, dev, a.seed, step)
             r.update(step=step, wall_s=round(time.time() - t_start, 1), train=last)
             rec["readouts"].append(r)
             save()
