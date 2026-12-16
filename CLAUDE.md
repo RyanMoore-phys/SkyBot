@@ -55,7 +55,8 @@ surprise, a learning-progress drive) replaces it.
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
 
 **Now (2026-12-16):**
-- **P0:** F-1 (fresh `basic` seeds 5-14, jobs 706-715) is running; seeds 5 and 6 learned.
+- **P0:** F-1 read: F = 0 (10 of 10 fresh memory-on brains learn `basic`, +73 to +79; GOV-036 7.1). F-2 (tours seeds
+  6-10, `f2_tour_s<seed>`, jobs 739-743) queued behind the bench: does the maze leg make `basic` fail?
 - **P1:** the WM2 reference bench is queued behind it ([ASS-046](docs/assurance/ass-046-wm2-reference-bench.md)):
   - tree `wm2_20261216c_code`, `rw/wm_bench.sbatch`, prefix `wmb`, 12 runs, 3 at a time;
   - reader `tools/devworld/wm_bench_check.py`.
