@@ -25,13 +25,14 @@ runs"); step 0 is the untrained reference of the same seed. At each readout:
   - D0 VoE: share of the 100 held-out pairs with impossible > possible surprise in the window after onset, per event;
   - D0b: impossible vs the possible-but-never-watched twin (60 pairs; ASS-045), per event and overall (the physics test);
   - hidden-object probe: a small set probe (DeepSets: sum over slots; one item for the holistic models) trained on the
-    training clips to read the ball's true x (evaluator truth, never a learner input), scored by R^2 on held-out possible
-    clips while the ball is FULLY HIDDEN behind a screen (permanence, continuity) and while visible (instrument check);
+    training clips to read the ball's colour, speed and position (evaluator truth, never a learner input), scored on
+    held-out possible clips while the ball is FULLY HIDDEN behind a screen (permanence, continuity) and while visible
+    (instrument check). Colour and speed cannot be read from elapsed time, so they show an object kept in mind;
   - secondary surprise readouts and the effect counters (embedding spread, slots in use, gate).
 
     python tools/devworld/wm_bench.py positions --out POS.npz                    (once; needs MuJoCo)
     python tools/devworld/wm_bench.py train --model slotlat --seed 1 --clips D0.npz --novel D0B.npz --pos POS.npz \
-        --steps 15000 --evals 0,2000,6000 --out RUN_DIR
+        --steps 15000 --evals 0,100,500,2000,6000 --out RUN_DIR
 
 Writes RUN_DIR/bench.json after every readout and RUN_DIR/model.pt at the end.
 """
@@ -70,13 +71,21 @@ def make_positions(out: str) -> dict:
     (make_voe_dataset.build: events in EVENTS order, seeds TRAIN_SEED0+i / PROBE_SEED0+i). Physics only, no rendering."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import voe_scenes as V
-    tr, pr = [], []
+    out_d = {f"{s}_{k}": [] for s in ("train", "probe") for k in ("x", "col", "vx")}
+
+    def add(split, ev, seed):
+        c = V.make_clip(ev, "possible", seed, render=False)
+        out_d[f"{split}_x"].append(c["pos"][:, 0])
+        # the colour is the first draw of the clip's generator (voe_scenes._xml); the speed is 0 where none is set
+        out_d[f"{split}_col"].append(int(np.random.default_rng(seed).integers(len(V._COLOURS))))
+        out_d[f"{split}_vx"].append(float(c["params"].get("vx", 0.0)))
+
     for ev in EVENTS:
         for i in range(PER_EVENT_TRAIN):
-            tr.append(V.make_clip(ev, "possible", TRAIN_SEED0 + i, render=False)["pos"][:, 0])
+            add("train", ev, TRAIN_SEED0 + i)
         for i in range(PER_EVENT_PROBE):
-            pr.append(V.make_clip(ev, "possible", PROBE_SEED0 + i, render=False)["pos"][:, 0])
-    data = {"train_x": np.stack(tr).astype(np.float32), "probe_x": np.stack(pr).astype(np.float32)}
+            add("probe", ev, PROBE_SEED0 + i)
+    data = {k: np.array(v, np.float32 if not k.endswith("col") else np.int64) for k, v in out_d.items()}
     np.savez_compressed(out, **data)
     return data
 
@@ -357,52 +366,62 @@ def voe_rates(s_pos, s_imp, onset, events):
     return out
 
 
-def hidden_probe(train_state, train_x, train_ev, test_state, test_x, test_ev, dev, seed):
-    """A DeepSets probe (sum over items) reading the ball's x; R^2 on held-out clips, hidden and visible frames."""
+def hidden_probe(train_state, train_lab, train_ev, test_state, test_lab, test_ev, dev, seed):
+    """Does the state still hold the ball while it is FULLY HIDDEN? A DeepSets probe (sum over items) is trained on the
+    training clips' states (all frames) to read three evaluator truths, then scored on held-out possible clips:
+      - colour (4 classes, chance 0.25): WHAT is behind the screen; elapsed time cannot explain it;
+      - speed vx (R^2 across clips): HOW it was moving, which says when it will come out; time cannot explain it either;
+      - position x (Pearson r): where it is now (partly explained by time since the start, so secondary).
+    Scored on hidden frames (the registered measure) and on visible frames (instrument check). Labels: dict of
+    x [N,T], col [N], vx [N]."""
     import torch
     import torch.nn as nn
+    import torch.nn.functional as F
     torch.manual_seed(seed)
 
-    def pick(state, xs, evs):
-        S, X, H, E = [], [], [], []
+    def pick(state, lab, evs):
+        S, X, C, V, H = [], [], [], [], []
         for i, ev in enumerate(evs):
             if str(ev) in HIDDEN_EVENTS:
+                T = len(lab["x"][i])
                 S.append(state[i])
-                X.append(xs[i])
-                H.append(occluded(str(ev), xs[i]))
-                E.append(np.repeat(str(ev), len(xs[i])))
-        return np.concatenate(S), np.concatenate(X), np.concatenate(H), np.concatenate(E)
+                X.append(lab["x"][i])
+                C.append(np.repeat(int(lab["col"][i]), T))
+                V.append(np.repeat(float(lab["vx"][i]), T))
+                H.append(occluded(str(ev), lab["x"][i]))
+        return [np.concatenate(a) for a in (S, X, C, V, H)]
 
-    S, X, _, _ = pick(train_state, train_x, train_ev)
-    St, Xt, Ht, Et = pick(test_state, test_x, test_ev)
+    S, X, C, V, _ = pick(train_state, train_lab, train_ev)
+    St, Xt, Ct, Vt, Ht = pick(test_state, test_lab, test_ev)
     flat = S.reshape(-1, S.shape[-1])
     mu, sd = flat.mean(0), flat.std(0) + 1e-6
     S, St = (S - mu) / sd, (St - mu) / sd
+    xm, xs, vm, vs = X.mean(), X.std() + 1e-6, V.mean(), V.std() + 1e-6
     g = nn.Sequential(nn.Linear(S.shape[-1], 128), nn.SiLU(), nn.Linear(128, 128)).to(dev)
-    head = nn.Sequential(nn.SiLU(), nn.Linear(128, 64), nn.SiLU(), nn.Linear(64, 1)).to(dev)
+    head = nn.Sequential(nn.SiLU(), nn.Linear(128, 64), nn.SiLU(), nn.Linear(64, 2 + 4)).to(dev)
     opt = torch.optim.Adam(list(g.parameters()) + list(head.parameters()), 1e-3)
-    Sg, Xg = torch.as_tensor(S, device=dev).float(), torch.as_tensor(X, device=dev).float()
+    tt = lambda a, dt=torch.float32: torch.as_tensor(a, device=dev).to(dt)
+    Sg, Xg, Vg, Cg = tt(S), tt((X - xm) / xs), tt((V - vm) / vs), tt(C, torch.long)
     for _ in range(1500):
         idx = torch.randint(0, len(Sg), (256,), device=dev)
-        loss = ((head(g(Sg[idx]).sum(1)).squeeze(-1) - Xg[idx]) ** 2).mean()
+        o = head(g(Sg[idx]).sum(1))
+        loss = ((o[:, 0] - Xg[idx]) ** 2).mean() + ((o[:, 1] - Vg[idx]) ** 2).mean() + F.cross_entropy(o[:, 2:], Cg[idx])
         opt.zero_grad()
         loss.backward()
         opt.step()
     with torch.no_grad():
-        P = head(g(torch.as_tensor(St, device=dev).float()).sum(1)).squeeze(-1).cpu().numpy()
+        o = head(g(tt(St)).sum(1)).cpu().numpy()
+    px, pv, pc = o[:, 0] * xs + xm, o[:, 1] * vs + vm, o[:, 2:].argmax(-1)
 
-    def r2(m):
+    def score(m):
         if m.sum() < 5:
             return None
-        return round(float(1 - ((P[m] - Xt[m]) ** 2).sum() / (((Xt[m] - Xt[m].mean()) ** 2).sum() + 1e-9)), 3)
+        r2v = 1 - ((pv[m] - Vt[m]) ** 2).sum() / (((Vt[m] - Vt[m].mean()) ** 2).sum() + 1e-9)
+        rx = np.corrcoef(px[m], Xt[m])[0, 1] if px[m].std() > 1e-9 else 0.0
+        return {"colour_acc": round(float((pc[m] == Ct[m]).mean()), 3), "speed_r2": round(float(r2v), 3),
+                "x_r": round(float(rx), 3), "frames": int(m.sum())}
 
-    out = {"visible": r2(~Ht)}
-    for ev in HIDDEN_EVENTS:
-        out[f"hidden_{ev}"] = r2(Ht & (Et == ev))
-    hv = [out[f"hidden_{ev}"] for ev in HIDDEN_EVENTS if out[f"hidden_{ev}"] is not None]
-    out["hidden"] = round(float(np.mean(hv)), 3) if hv else None
-    out["hidden_frames"] = int(Ht.sum())
-    return out
+    return {"hidden": score(Ht), "visible": score(~Ht)}
 
 
 def readout(model, data, dev, seed):
@@ -415,8 +434,9 @@ def readout(model, data, dev, seed):
         res[f"d0b_{key}"] = voe_rates(nov[key], nimp[key], data["novel_onset"], data["novel_event"])
     hi = data["train_hidden_idx"]
     tr = infer(model, data["train_frames"][hi], dev)
-    res["probe"] = hidden_probe(tr["state"], data["train_x"][hi], data["train_event"][hi], pos["state"],
-                                data["probe_x"], data["probe_event"], dev, seed)
+    lab = lambda split, idx: {k: data[f"{split}_{k}"][idx] for k in ("x", "col", "vx")}
+    res["probe"] = hidden_probe(tr["state"], lab("train", hi), data["train_event"][hi], pos["state"],
+                                lab("probe", slice(None)), data["probe_event"], dev, seed)
     if "mass" in pos:
         res["slots_in_use"] = int((pos["mass"].mean((0, 1)) > 0.02).sum())
     res["readout_s"] = round(time.time() - t0, 1)
@@ -429,7 +449,8 @@ def load(clips, novel, posf):
     data = {k: a[k] for k in ("train_frames", "train_event", "probe_possible", "probe_impossible", "probe_event",
                               "probe_onset")}
     data.update(novel_possible=b["probe_possible"], novel_impossible=b["probe_impossible"],
-                novel_event=b["probe_event"], novel_onset=b["probe_onset"], train_x=p["train_x"], probe_x=p["probe_x"])
+                novel_event=b["probe_event"], novel_onset=b["probe_onset"],
+                **{f"{s}_{k}": p[f"{s}_{k}"] for s in ("train", "probe") for k in ("x", "col", "vx")})
     if data["train_x"].shape != data["train_frames"].shape[:2] or data["probe_x"].shape != data["probe_possible"].shape[:2]:
         raise SystemExit("positions do not match the clip set")
     data["train_hidden_idx"] = np.array([i for i, e in enumerate(data["train_event"]) if str(e) in HIDDEN_EVENTS])
@@ -468,8 +489,8 @@ def train(a) -> int:
             r.update(step=step, wall_s=round(time.time() - t_start, 1), train=last)
             rec["readouts"].append(r)
             save()
-            print(json.dumps({"step": step, "d0b": r.get("d0b_primary"), "hidden": r["probe"].get("hidden"),
-                              "visible": r["probe"].get("visible"), "wall_s": r["wall_s"]}), flush=True)
+            print(json.dumps({"step": step, "d0b": r.get("d0b_primary"), "hidden": r["probe"]["hidden"],
+                              "wall_s": r["wall_s"]}), flush=True)
         if step == a.steps:
             break
         ci = rng.integers(0, N, a.batch)
@@ -509,7 +530,7 @@ def main() -> int:
     t.add_argument("--novel", required=True)
     t.add_argument("--pos", required=True)
     t.add_argument("--steps", type=int, default=15000)
-    t.add_argument("--evals", default="0,2000,6000")
+    t.add_argument("--evals", default="0,100,500,2000,6000")
     t.add_argument("--batch", type=int, default=16)
     t.add_argument("--window", type=int, default=20)
     t.add_argument("--K", type=int, default=8)

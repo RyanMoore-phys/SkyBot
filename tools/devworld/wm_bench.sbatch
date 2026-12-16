@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=wm_bench
 #SBATCH --cpus-per-task=3
-#SBATCH --mem=2900
+#SBATCH --mem=3500
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=7-00:00:00
@@ -19,14 +19,14 @@ B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?CODE must name the code tree}
 CLIPS=${CLIPS:-/srv/openmc/skybot/devworld/d0_clips_20261206.npz}
 NOVEL=${NOVEL:-/srv/openmc/skybot/devworld/d0b_clips_20261215.npz}
-POS=${POS:-/srv/openmc/skybot/devworld/d0_pos_20261216.npz}
+POS=${POS:-/srv/openmc/skybot/devworld/d0_pos_20261216b.npz}
 MODELS=(pixel latent slots slotlat)
 i=$SLURM_ARRAY_TASK_ID
 model=${MODELS[$(( i % 4 ))]}
 seed=$(( i / 4 + 1 ))
 case ${MODE:?MODE must be dry or screen} in
   dry)    STEPS=200; EVALS=0,100; P=wmbdry ;;
-  screen) STEPS=${STEPS:-15000}; EVALS=${EVALS:-0,2000,6000}; P=${PFX:-wmb} ;;
+  screen) STEPS=${STEPS:-15000}; EVALS=${EVALS:-0,100,500,2000,6000}; P=${PFX:-wmb} ;;
   *) echo "MODE must be dry or screen"; exit 2 ;;
 esac
 test -s "$CLIPS" && test -s "$NOVEL" || { echo "wm_bench: clip sets missing"; exit 2; }

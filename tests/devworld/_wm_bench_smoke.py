@@ -4,7 +4,7 @@ A  every design builds, takes a training step with a finite loss, and its effect
 B  one readout on a tiny synthetic clip set returns every registered measure (VoE, D0b, hidden probe) for every design
 C  occluded(): a ball fully behind a screen is hidden; at the screen's edge or in the open it is not
 D  voe_rates(): the share of pairs whose impossible clip is more surprising in the window, per event and overall
-E  hidden_probe(): reads x from a state that carries it (R^2 > 0.9) and NOT from a state of pure noise (falsifier, < 0.3)
+E  hidden_probe(): reads a hidden ball's colour and speed from a state that holds them, NOT from pure noise (falsifier)
 F  the presence gate: a slot whose evidence share is far below the gate scale keeps its prediction; far above, it updates
 """
 from __future__ import annotations
@@ -29,6 +29,8 @@ def tiny_data(rng):
             "novel_onset": np.array([20, 1, 1])}
     data["train_x"] = np.tile(np.linspace(-1.2, 1.0, T, dtype=np.float32), (4, 1))
     data["probe_x"] = np.tile(np.linspace(-1.2, 1.0, T, dtype=np.float32), (5, 1))
+    data.update(train_col=np.array([0, 1, 2, 3]), probe_col=np.array([0, 1, 2, 3, 0]),
+                train_vx=np.array([1.0, 1.2, 0, 0], np.float32), probe_vx=np.array([1.1, 0, 0, 1.25, 0], np.float32))
     data["train_hidden_idx"] = np.array([0, 1])
     return data
 
@@ -53,7 +55,8 @@ def main() -> int:
         r = W.readout(W.build(kind), data, "cpu", 0)
         assert set(r["voe_primary"]) == set(W.EVENTS) | {"all"}, r["voe_primary"]
         assert set(r["d0b_primary"]) == set(W.NOVEL_EVENTS) | {"all"}, r["d0b_primary"]
-        assert {"visible", "hidden", "hidden_permanence", "hidden_continuity"} <= set(r["probe"]), r["probe"]
+        assert {"colour_acc", "speed_r2", "x_r"} <= set(r["probe"]["hidden"]), r["probe"]
+        assert r["probe"]["visible"] is not None, r["probe"]
     print("[B] readout returns VoE, D0b and the hidden probe for every design")
 
     hid = W.occluded("permanence", np.array([0.0, 0.2, -0.5, 0.12]))
@@ -72,15 +75,21 @@ def main() -> int:
     assert r == {"a": 0.5, "b": 0.5, "all": 0.5}, r
     print("[D] voe_rates(): per event and overall")
 
-    n, T = 6, 40
-    xs = np.tile(np.linspace(-1.2, 1.0, T, dtype=np.float32), (n, 1)) + rng.normal(0, 0.02, (n, T)).astype(np.float32)
-    good = np.stack([xs, rng.normal(size=(n, T)).astype(np.float32)], -1)[:, :, None]       # [n,T,1,2], item 1
-    noise = rng.normal(size=(n, T, 1, 2)).astype(np.float32)
-    ev = np.array(["permanence"] * 3 + ["continuity"] * 3)
-    pg = W.hidden_probe(good[:4], xs[:4], ev[[0, 1, 3, 4]], good[[2, 5]], xs[[2, 5]], ev[[2, 5]], "cpu", 0)
-    pn = W.hidden_probe(noise[:4], xs[:4], ev[[0, 1, 3, 4]], noise[[2, 5]], xs[[2, 5]], ev[[2, 5]], "cpu", 0)
-    assert pg["visible"] > 0.9 and pn["visible"] < 0.3, (pg, pn)
-    print(f"[E] hidden_probe(): carries x {pg['visible']}, noise {pn['visible']} (falsifier)")
+    n, T = 16, 40
+    ev = np.array(["permanence", "continuity"] * (n // 2))
+    xs = np.stack([np.linspace(-1.2 + 0.05 * (i % 3), 1.0, T) for i in range(n)]).astype(np.float32)
+    col, vx = rng.integers(0, 4, n), rng.uniform(1.0, 1.3, n).astype(np.float32)
+    feat = np.concatenate([np.repeat(np.eye(4)[col][:, None], T, 1), np.repeat(vx[:, None, None], T, 1),
+                           xs[..., None]], -1).astype(np.float32)
+    good = feat[:, :, None]                                                                    # [n,T,1 item,6]
+    noise = rng.normal(size=good.shape).astype(np.float32)
+    lab = lambda idx: {"x": xs[idx], "col": col[idx], "vx": vx[idx]}
+    tr, te = np.arange(12), np.arange(12, 16)
+    pg = W.hidden_probe(good[tr], lab(tr), ev[tr], good[te], lab(te), ev[te], "cpu", 0)["hidden"]
+    pn = W.hidden_probe(noise[tr], lab(tr), ev[tr], noise[te], lab(te), ev[te], "cpu", 0)["hidden"]
+    assert pg["colour_acc"] > 0.9 and pg["speed_r2"] > 0.8, pg
+    assert pn["colour_acc"] < 0.6 and pn["speed_r2"] < 0.3, pn
+    print(f"[E] hidden_probe(): hidden ball read from a state that holds it {pg}; not from noise {pn} (falsifier)")
 
     m = W.build("slots")
     f = m.features(x[:1, 0])
