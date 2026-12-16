@@ -160,8 +160,10 @@ def novel_rolling(x0: float, vx: float) -> tuple[float, float]:
     return best[0], best[1]
 
 
-def make_clip(event: str, variant: str, seed: int) -> dict:
-    """Render one clip. The possible, impossible and novel clips of one (event, seed) share every random draw."""
+def make_clip(event: str, variant: str, seed: int, render: bool = True) -> dict:
+    """Render one clip. The possible, impossible and novel clips of one (event, seed) share every random draw.
+    render=False runs the same physics loop without the renderer (frames stay zero): the object's true position per frame
+    for an evaluator probe (GOV-037 P1, ASS-046), never a learner input."""
     import mujoco
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}")
@@ -186,13 +188,14 @@ def make_clip(event: str, variant: str, seed: int) -> dict:
         d.qvel[2] = NOVEL_THROW_VZ
         p["vz"] = NOVEL_THROW_VZ
     mujoco.mj_forward(m, d)
-    r = mujoco.Renderer(m, SIZE, SIZE)
+    r = mujoco.Renderer(m, SIZE, SIZE) if render else None
     frames, pos = np.zeros((T, SIZE, SIZE, 3), np.uint8), np.zeros((T, 3))
     onset, hidden, jumped = None, False, False
     try:
         for t in range(T):
-            r.update_scene(d, camera="eyes")
-            frames[t] = r.render()
+            if r is not None:
+                r.update_scene(d, camera="eyes")
+                frames[t] = r.render()
             pos[t] = d.qpos[:3]
             for _ in range(FRAME_STEPS):
                 mujoco.mj_step(m, d)
@@ -213,7 +216,8 @@ def make_clip(event: str, variant: str, seed: int) -> dict:
             if event in ("support", "gravity") and onset is None:
                 onset = 1                       # the object is let go at the start: the clips differ from frame 1
     finally:
-        r.close()
+        if r is not None:
+            r.close()
     return {"event": event, "variant": variant, "seed": int(seed), "frames": frames, "pos": pos,
             "onset": onset, "params": {k: v for k, v in p.items() if k != "colour"}, "jumped": jumped}
 
