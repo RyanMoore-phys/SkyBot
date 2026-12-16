@@ -87,4 +87,6 @@ drive and no score. Games skip that foundation and reward shortcuts. The project
 - [ASS-044](../assurance/ass-044-d0-physical-expectation.md): D0: does SkyBot's world model come to expect physics by watching?
 - [ASS-045](../assurance/ass-045-d0b-novelty-control.md): D0b: is D0's surprise physics, or surprise at the never-seen?
 - [ADR-016](adr-016-no-llm-written-weights-in-skybot.md): No weights written by a language model in a SkyBot brain
+- [ADR-017](adr-017-world-model-rebuild.md): A new world model for SkyBot: objects, abstract prediction, learned from its own experience
+- [GOV-037](../governance/gov-037-world-model-rebuild-plan.md): WM2: rebuilding SkyBot's world model after the infant mind
 <!-- backlinks:end -->

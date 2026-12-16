@@ -38,9 +38,28 @@ One brain, never reset, carries through every stage. The stages, their measures 
 The foundation (stage S0: a policy that learns and holds a simple choice) is being fixed now. Nothing above it can be
 read until it holds.
 
+**The world model is being rebuilt (owner 2026-12-16; [ADR-017](docs/decisions/adr-017-world-model-rebuild.md),
+[GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md)).** D0b showed the RSSM is surprised by novelty, not physics.
+WM2 (object slots that persist, abstract multi-step prediction, blurry-to-sharp vision, action-conditioned, per-object
+surprise, a learning-progress drive) replaces it.
+- WM2 is the DEFAULT as soon as it is built; the old RSSM stays only as the control (`world_model.kind: rssm_v1`), never
+  the default. This overrides the default-off rule for this program only.
+- No step without its gate: proven equivalence, or a satisfactory result against the control.
+- Everything built on the old model gets a very short re-check on WM2 or is retired (GOV-037 section 6).
+- No old brain carries over; the first WM2 brain to pass GOV-037 P4 becomes the continuing SkyBot.
+- Policy reliability (P0) comes first wherever it would change WM2's results.
+- Run many tests per run (GOV-037 section 8).
+
 ---
 
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
+
+**Now (2026-12-16):**
+- **P0:** F-1 (fresh `basic` seeds 5-14, jobs 706-715) is running; seeds 5 and 6 learned.
+- **P1:** the WM2 reference bench is queued behind it ([ASS-046](docs/assurance/ass-046-wm2-reference-bench.md)):
+  - tree `wm2_20261216c_code`, `rw/wm_bench.sbatch`, prefix `wmb`, 12 runs, 3 at a time;
+  - reader `tools/devworld/wm_bench_check.py`.
+- **L5a** MiniGrid reference (jobs 723/724) is on the CPU nodes.
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
 [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) sections 3.2 to 3.6 and
@@ -319,9 +338,10 @@ read until it holds.
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
   2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
   1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
-  whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm does not enforce `--mem`**
-  (a cue run peaked at 4.97 GB under 4,300, job 337): size by measured peaks, which grow with run length (3.5 GB at
-  1,024 decisions, 4.97 GB at 16,384), so three runs fit only when their peaks sum under 12,952 MB.
+  whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm DOES enforce `--mem`
+  now** (2026-12-16, ASS-013 section 50: a job under a 900 MB request was killed at 1.45 GB; the 2026-11-30 note that it
+  did not is out of date): request at least the measured peak. **Memory-on SkyBot runs peak at 5.5 GB and request 6,000,
+  so `main` runs TWO at a time**; the WM2 bench requests 3,500 MB (three at a time when no SkyBot run is on `main`).
 - **Gaming mode can pause `main`** (homelab-infra ADR-0012, 2026-12-01): the owner lends `main`'s GPU to games from
   Grafana's Gaming dashboard. It drains `main`, SUSPENDS its running Slurm jobs (requeues `gpubench`, and the newest job
   while memory is short) and resumes them when play ends; it refuses while a campaign stage or `sw_*` job runs. A resumed
@@ -352,7 +372,8 @@ read until it holds.
 **Principles**
 - **Learned, not declared — always.** Meaning, skill, goals and checkpoints are earned from experience, never scripted.
   Enforced by `tests/policy/_no_scripted_skills_smoke.py`. Only universal, learned signals: no surprise-times-agency
-  drive, no hard-wired cue ("red flash = pain").
+  drive, no hard-wired cue ("red flash = pain"). A learning-progress drive on WM2's own prediction errors IS approved
+  (owner 2026-12-16, ADR-017 item 7: "learnable surprise").
 - **No outside-model weights in a SkyBot brain** (owner 2026-12-10; [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)):
   never start from, distil from or edit towards weights an LLM (or any outside model) wrote. It is declared knowledge,
   it would void the developmental measurements, and early gains can cost lifelong plasticity. Instinct comes from
@@ -486,6 +507,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 | Question | Document |
 |---|---|
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
+| The world-model rebuild (WM2): decision, plan, timeline | [ADR-017](docs/decisions/adr-017-world-model-rebuild.md), [GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md), [ASS-046](docs/assurance/ass-046-wm2-reference-bench.md) |
 | Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
 | Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |

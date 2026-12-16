@@ -179,4 +179,5 @@ Seed 2 per event (trained / untrained / pixel-change rate):
 ## Referenced by
 
 - [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md): No weights written by a language model in a SkyBot brain
+- [ADR-017](../decisions/adr-017-world-model-rebuild.md): A new world model for SkyBot: objects, abstract prediction, learned from its own experience
 <!-- backlinks:end -->

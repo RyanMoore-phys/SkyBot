@@ -545,4 +545,6 @@ effect counter; a candidate goes on only if it fails fewer seeds than F-1 and do
 ## Referenced by
 
 - [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md): No weights written by a language model in a SkyBot brain
+- [ADR-017](../decisions/adr-017-world-model-rebuild.md): A new world model for SkyBot: objects, abstract prediction, learned from its own experience
+- [GOV-037](gov-037-world-model-rebuild-plan.md): WM2: rebuilding SkyBot's world model after the infant mind
 <!-- backlinks:end -->

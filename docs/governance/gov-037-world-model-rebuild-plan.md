@@ -1,0 +1,278 @@
+# WM2: rebuilding SkyBot's world model after the infant mind
+
+> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 and P1 running · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Authority:** [ADR-017](../decisions/adr-017-world-model-rebuild.md) (the decision and the owner's words);
+[ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md) (the mission);
+[GOV-035](gov-035-developmental-curriculum.md) (the stages); [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md)
+(no outside weights). The owner, 2026-12-16:
+
+> "Please write up all of the documents and implementation plan pertaining to this project as well as a solid timeline and
+> series of changes to be made along the way along with the benefits, cons, and reasonins behind each change. ... Lets try
+> to run multiple tests during individual runs to save time if we can, I do not have that much compute. Remember we are
+> focusing on new ground research towards the larger goal of this project of creating the most human-like ai which has
+> been given the best possible tools and environments to learn in the best possible way. This is human artificial
+> inteligence"
+
+## 1. Why
+
+**The finding.** SkyBot's current world model (an RSSM in the DreamerV3 family) learns to predict and redraw its next
+frames. D0b ([ASS-045](../assurance/ass-045-d0b-novelty-control.md)) showed what that objective learns from watching:
+- falling, which is large, visible change frame to frame (gravity: 3 of 3 brains);
+- not that a hidden ball still exists (permanence: 0 of 3).
+
+The same limit explains two earlier findings:
+- the T-maze cue never reached its memory ([ASS-041](../assurance/ass-041-latent-memory-cue-tmaze.md) 8.2);
+- no policy could learn from its features alone ([ASS-037](../assurance/ass-037-default-path-audit-and-reference-test.md)).
+
+A pixel objective is paid for what covers the screen. It is never paid for remembering what is hidden, small, or
+important only later.
+
+**Why that matters for this project.** Every later stage of [GOV-035](gov-035-developmental-curriculum.md) stands on this
+layer: reaching, acting on objects, games, robots and, at the end, finding itself in a mirror (D4b). A mind built on
+pixel statistics would carry that flaw into every stage and need a workaround at each one. The policy LSTM
+([GOV-036](gov-036-working-memory-plan.md)) was the first such workaround.
+
+**What the outside work says** (leads to check, not facts relied on):
+- models that predict in an abstract space, not pixels, show intuitive physics after self-supervised video training;
+- object-slot models keep objects through occlusion;
+- infants' physical knowledge grows with their own reaching and crawling.
+
+None of these results was obtained from scratch on small data with no pretrained features, which is SkyBot's situation
+(ADR-016). This is new research: each phase below can end in an honest null.
+
+## 2. The target: what the finished world model should be
+
+| # | Property | Human parallel | How we will know |
+|---|---|---|---|
+| T1 | Holds the scene as a few persistent **things** (with position, motion, appearance), not as pixels | infant object files; ~3-4 items held at once | a hidden object's colour and speed can be read from the state while it is hidden (P1 probe) |
+| T2 | **Predicts events** seconds ahead, not only the next frame | expectation of where a rolling ball will come out | open-loop prediction error stays low through an occlusion |
+| T3 | **Surprised by violations, not by novelty** | violation-of-expectation looking | D0b: impossible vs possible-but-never-seen, P >= 0.70 per event |
+| T4 | Learns from **its own actions**: predicts their effects, and a self emerges as what its commands move | efference copy; contingency learning; mirror self-recognition | action-conditioned prediction beats action-blind; D4b later |
+| T5 | **Seeks learnable surprise** | infants attend to what they are learning, not to noise or the mastered | learning-progress drive: more time on learnable objects than on noise or the known |
+| T6 | Joins **touch and body sense** to what it sees | permanence through reaching; touching what it cannot see | a touched-but-unseen object stays in a slot |
+| T7 | **Feeds behaviour**: the policy uses the objects to act | searching where a toy went (A-not-B, then correct search) | reaching for a hidden object in the playroom |
+| T8 | Earns all of it: **learned, not declared**, from first person, with one learning process for every world | | the standing rules (CLAUDE.md section 2) and ADR-016 |
+
+## 3. The design: changes, each with its benefits, costs and reasons
+
+The order is the build order. A change is listed with the phase (section 5) that builds and checks it.
+
+### C-0. Learner reliability first (policy; P0, before WM2's behaviour tests)
+
+- **What:** about 1 in 4-5 SkyBot runs never starts learning `basic` within 32,768 decisions (GOV-036 7.1).
+  - F-1 measures the fresh rate.
+  - Then one-setting fixes are screened on the same seeds: R-A update batch 1,024 rows; R-B gamma 0.99; R-C entropy 0.01 if needed.
+- **Benefit:** every WM2 test that involves acting (P3 on) reads the world model, not the policy's bad luck.
+- **Cost:** main-GPU hours ahead of WM2's SkyBot runs; the reference bench (P1) does not wait, it has no policy.
+- **Reason:** owner, 2026-12-16: "If there are other changes that need to come beforehand such as policy issues then please
+  prioritize those especially if they will influence results for these other tests."
+
+### C-1. Object slots that persist (P1 bench; P2 build)
+
+- **What:** the scene is split into K slots (about 5-7) by slot attention, competing for image regions.
+  - **Tracking:** each frame's slots start from the slots it predicted for that frame.
+  - **Presence gate:** a slot that finds no evidence keeps its prediction instead of being overwritten, so an object
+    file survives occlusion by structure.
+  - The existing `developmental_ai/slots/attention.py` (SAVi-style, flow-decoding, built for GOV-026 and never tested on
+    a working learner) is reviewed at P2 and either adapted or replaced by the bench's winner.
+- **Benefit:** permanence and counting become representable at all; each object can be probed and predicted separately.
+  It matches infants' object files and the human limit of about four tracked items.
+- **Cost / risk:**
+  - From-scratch slot models split realistic textures badly; the usual fix (pretrained features) is forbidden by ADR-016.
+    Mitigations: a coarse or motion target (C-3, C-3b), and testing on Doom/Minecraft early (P3).
+  - Slots can swap identities.
+  - Compute rises: the bench measures about 5x the per-step time of the pixel model.
+- **Reason:** structure, not knowledge (ADR-016 allows instinct from structure). The bench (P1) tests whether slots, and
+  not only a better objective, are needed.
+
+### C-2. Predict the future in an abstract space, several steps ahead (P1; P2)
+
+- **What:** the model predicts its own representation of frames 1 to K steps ahead.
+  - The predictions run from its imagined state alone (open loop), as it must through an occlusion.
+  - For whole-scene models the target is a slow (EMA) copy of its encoder; for slot models, the slots it later infers
+    (stop-gradient, scale-normalised).
+  - Collapse is guarded: VICReg variance/covariance for the whole-scene model; the reconstruction anchor (C-3) for slots.
+- **Benefit:** detail that cannot be predicted stops dominating, and what matters for what happens next wins. Open-loop
+  steps force the model to carry hidden things.
+- **Cost / risk:**
+  - Collapse to a constant: it must be measured, not assumed away (embedding spread, slots in use).
+  - Less direct to check than a redrawn image.
+- **Reason:** the brain's sensory cortex predicts its own representations (predictive processing); the outside evidence
+  favours abstract over pixel prediction for intuitive physics.
+
+### C-3. Blurry-to-sharp vision: a coarse reconstruction anchor that fades (P1; P2)
+
+- **What:**
+  - Slots learn to bind objects by redrawing a 32 x 32 (blurred) version of the frame.
+  - The anchor's weight falls from 1.0 to 0.2 over training while abstract prediction takes over.
+  - Later, acuity rises (higher-resolution input) as a developmental schedule.
+- **Benefit:** binding objects from scratch without pretrained features; fine texture cannot dominate at low resolution.
+- **Cost:** it is still partly a pixel objective; the schedule is one more choice to verify.
+- **Reason:** newborn acuity is about 20/400 and sharpens over months. Coarse-first learning ("starting small") is a
+  human-like curriculum.
+
+### C-3b. Motion as the binding signal (held in reserve; P3 if slots fail on textured games)
+
+- **What:** decode optical flow or frame change instead of colour (the existing slot module's design).
+- **Benefit:** what moves together is an object (Spelke's common-fate cue), and it is robust to texture.
+- **Cost:** static objects are invisible to it; it needs a flow estimate.
+- **Reason:** kept for the known failure (textured games). It is not built until that failure is seen.
+
+### C-4. Predictions conditioned on its own actions (P2 interface; P5 tested in the playroom)
+
+- **What:** the slot dynamics read an action token (an efference copy of its motor command) beside the slots.
+- **Benefit:** it can learn what it causes, the basis for agency, tool use and a self (the D4b mirror test).
+- **Cost:** in watching-only worlds (D0) the token is a constant no-op and adds nothing; it is checked only in P5.
+- **Reason:** contingency learning is how infants discover their body; ADR-015 asks for a self discovered, not declared.
+
+### C-5. Surprise per object (the instrument; P1; P2)
+
+- **What:** surprise is the error of the prediction made before the frame was seen, read per slot: the frame decoded from
+  predicted slots, and each slot's own state error.
+- **Benefit:**
+  - Local, like an infant looking longer at the misbehaving object.
+  - It feeds C-7 (event boundaries) and C-8 (learning progress).
+  - It is read beside the novelty control from the start.
+- **Cost:** a gated slot that receives no evidence predicts its own absence poorly. That is why the primary readout is the
+  decoded predicted frame (the ball expected and not seen). Measured, not assumed.
+- **Reason:** D0's KL surprise followed novelty; the instrument must be one a physics-knowing model can pass.
+
+### C-6. A scene state beside the slots (P2)
+
+- **What:** a small recurrent whole-scene state h (context, background, uncertainty) next to the slots, as in SOLD and
+  OC-1's design (`world_model/object_dynamics.py`), which found slots alone weak on simple control.
+- **Benefit:** whole-scene context and the policy interface stay; the slots carry the things.
+- **Cost:** two representations must agree; more parameters.
+- **Reason:** humans hold scene gist and objects separately (gist vs object files).
+
+### C-7. Events and memory at several timescales (P4-P5)
+
+- **What:**
+  - Event boundaries are marked where per-object surprise peaks (event segmentation).
+  - Replay stores and replays whole events, as the hippocampus does in sleep.
+  - It builds on MEM-1/MEM-1b (GOV-025), re-verified on WM2.
+- **Benefit:** learning and memory organised by events, not fixed windows; efficient replay of what was surprising.
+- **Cost:** another interacting mechanism; boundaries can be noisy.
+- **Reason:** people remember in events; boundaries at prediction errors are a robust finding.
+
+### C-8. The learning-progress drive: seek learnable surprise (P5; owner-approved 2026-12-16)
+
+- **What:** an intrinsic reward for the recent DROP in WM2's per-object prediction error. It is high while SkyBot is
+  getting better at predicting something, and zero for pure noise and for what is mastered (Oudeyer's learning progress).
+  - The existing `curiosity/learning_progress.py` (bucketed, on the old ICM features) is rebuilt on WM2's own errors.
+  - It never pays the error itself (the noisy-TV trap) and never multiplies by agency.
+- **Benefit:** the most infant-like drive available. It puts practice where learning is possible, moves on when mastered,
+  and creates its own curriculum.
+- **Cost / risk:**
+  - Learning progress is noisy and needs a significance test (the old module has one).
+  - A drive can still be gamed: guard-becomes-latch and reward-channel checks apply (CLAUDE.md section 4).
+  - Before the policy is reliable (C-0), any drive's effect is unreadable.
+- **Reason:** infants look longest at what is moderately new and learnable (the "Goldilocks" effect).
+
+### C-9. Touch and body sense joined to the slots (P6, with the MIMo body, GOV-035 D2)
+
+- **What:** contact and proprioception enter as evidence for slots (a touched object updates its slot even unseen).
+- **Benefit:** permanence and solidity grounded in more than vision; the start of a body schema.
+- **Cost:** needs the infant body (MIMo's files on current MuJoCo, GOV-035 section 3) and touch sensors.
+- **Reason:** infants' object knowledge grows with reaching; cross-modal binding is how humans learn objects.
+
+### C-10. The policy reads the slots (P3)
+
+- **What:** the policy keeps its own CNN and LSTM (`hybrid` + `lstm`, both proven) and adds attention over WM2's slots
+  (detached at first). Whether reward should reach the slots is a later, separate test.
+- **Benefit:** behaviour can use objects (T7) without losing what works.
+- **Cost:** a wider policy input; the lesson that fixed features alone fail is respected, not retested.
+- **Reason:** ASS-037; GOV-036.
+
+## 4. Paths considered and not taken
+
+| Path | Why not (as the whole plan) |
+|---|---|
+| Whole-scene abstract prediction alone | Its published success used millions of videos; nothing forces hidden objects to persist. Kept as a bench arm (`latent`). |
+| Slots predicting pixels alone | Right structure, pixel objective. Kept as a bench arm (`slots`), so the objective's share is measured. |
+| Keep the RSSM and add an object module beside it | Two models of the world, against "one brain"; a workaround like the LSTM. |
+| Same model, more and richer data (acting, the body) | If the model cannot hold hidden things, data will not fix it. Data and acting come in P5-P6 on WM2. |
+| Scale the current model | Not human-like; the pixel objective stays; does not fit an 8 GB GPU. |
+| Pretrained features (the usual slot fix) | Forbidden (ADR-016). |
+
+## 5. Phases, gates and timeline
+
+Dates are plans, not limits (no task time limits). They assume `main` runs two SkyBot runs at once (memory-on runs peak at
+5.5 GB) and the CPU nodes carry references and probes.
+
+| Phase | What | Gate to move on | Planned |
+|---|---|---|---|
+| **P0** Policy reliability | F-1 (fresh `basic`, 10 seeds; running) then the R-A/R-B screen on the same seeds | a fix that lowers the never-learns rate without slowing learning, or F-1 shows the rate is low | 2026-12-16 to 12-20 |
+| **P1** Reference bench ([ASS-046](../assurance/ass-046-wm2-reference-bench.md)) | four from-scratch world models on D0 clips (`pixel`, `latent`, `slots`, `slotlat`) x 3 seeds; D0 VoE, D0b and the hidden-object probe read at 6 points of each run | ASS-046's decision rule picks the design to build; if none passes, P1b | 2026-12-16 to 12-18 |
+| **P1b** (only if P1 has no winner) | the cheapest follow-ups: longer K, more watching (new clips), the motion target (C-3b) | a design passes ASS-046's rule | 2026-12-18 to 12-23 |
+| **P2** Build WM2 into SkyBot | the winner as `world_model.kind: wm2`, the DEFAULT; `rssm_v1` the control; scene state (C-6), action token (C-4), per-object surprise (C-5); the policy keeps `hybrid` + `lstm` | tier 1 (minutes): suites, composed config, a dry run with effect counters, one positive control that learns `basic` | 2026-12-19 to 12-31 |
+| **P3** Re-verify everything built on the old model (section 6) and the foundation tour (section 8) | short checks per mechanism; slots on Doom textures; the policy reads slots (C-10) | foundation tour: D0b physics, maze memory, `basic`, retention all pass, each against the reference or the RSSM control | 2027-01-01 to 01-12 |
+| **P4** Claim | 5 seeds + A/A twins of the foundation tour, WM2 vs `rssm_v1` | the claim rule (4 of 5 beyond the floor, positive mean) on physics, no loss elsewhere; then `rssm_v1` leaves the live code | 2027-01-12 to 01-20 |
+| **P5** The playroom (GOV-035 D1): acting on objects | a MuJoCo playroom with a simple reaching effector; action-conditioned prediction (C-4); the learning-progress drive (C-8); event memory (C-7) | WM2 predicts its own actions' effects better than action-blind; the drive shifts practice to learnable objects (vs noise and mastered controls); reference beside | 2027-01-20 to 02-20 |
+| **P6** The infant body (GOV-035 D2-D3) | MIMo's body on current MuJoCo; touch and proprioception into slots (C-9); search for hidden objects | permanence via touch; correct search after the A-not-B phase; reference beside | 2027-02-20 to 04 |
+| **P7** The continuing brain | the first WM2 brain to pass P4 becomes SkyBot and is never reset (ADR-017 item 6); every later stage continues it | GOV-035 stages D3+ | from P4 |
+
+**Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
+new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
+repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
+the null.
+
+## 6. What the change affects, and how each is re-checked
+
+Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".
+
+**Rule:**
+- A mechanism that is **on by default** and reads the world model gets a tier-1 check on WM2 (minutes to an hour). If it
+  fails, it is rebuilt or removed.
+- A mechanism that is **off by default** and reads the world model is **retired** (switch and code removed in P4) unless a
+  phase here needs it, in which case it is rebuilt then.
+
+P2 starts with an inventory made by reading the COMPOSED config (`compose` of `configs/universal.yaml` over
+`configs/minecraft_skybot.yaml`), not the files: every enabled key whose code reads `WorldModel`/`rssm` outputs. It is
+recorded in this section before any check.
+
+| Area | Examples | Check on WM2 (tier 1 unless stated) |
+|---|---|---|
+| Training loop and replay | sequence replay, `replay_mix`, MEM-1/MEM-1b, prioritised replay | dry run with the counters (rows drawn, windows); MEM-1's share effect re-read in P3 (tier 2, 3 seeds) |
+| Dreams / imagination | `dream_training`, imagined rollouts, `imagination_curiosity` | off unless the inventory shows on; if on, a dream-off vs dream-on `basic` check |
+| Intrinsic drives | ICM, E3B, episodic and lifelong novelty, `learning_progress` | replaced by C-8 on WM2; the others retired unless on by default |
+| Affect | death predictor, appraisal, anticipation, emotion pay | the death predictor's AUC on WM2 features (it was 0.94-0.96 on the RSSM); emotion pay stays off (futility, ASS-038) |
+| Old object and latent work | `slots` (GOV-026 OC-2), `object_dynamics` (OC-1), `latent_target` (WP-22), `feed_probs` | absorbed into WM2 or retired |
+| Policy interface | `hybrid` reads the detached latent; the LSTM | `basic` positive control and the maze memory screen (the foundation tour) |
+| Symbolic / knowledge graph / skills | symbolizer, grounding head, skill bank, glue layer | inventory decides; any that is on gets a "runs and its counter moves" check |
+| Telemetry and tools | z-info, viewer, `cue_hprobe`, `voe_probe`, portability tour | each tool gets a WM2 path or is marked RSSM-only |
+| Checkpoints | `world_model.pt` shapes | old brains do not resume into WM2 (refused clearly, as for `rssm` policies) |
+
+## 7. Risks
+
+| Risk | Sign | Response |
+|---|---|---|
+| Slots do not bind objects from scratch | slots in use stays at 1 or all K equally; the hidden probe at the untrained level | C-3b motion target; more iterations; lower K |
+| Abstract prediction collapses | embedding spread falls to 0; the loss falls while the probes do not improve | stronger guard; EMA rate; the reconstruction anchor stays higher |
+| The bench passes but SkyBot's build does not | P2/P3 fail where P1 passed | the bench model IS the reference for P3 (GOV-034's rule: the reference passes, SkyBot fails = a suspected defect) |
+| Slots fail on Doom/Minecraft textures | P3 texture check | C-3b; acuity schedule |
+| Compute | runs too slow for two at a time | smaller K, smaller decoder, fewer readouts; the bench's measured per-step cost sets budgets |
+| The policy, not the world model, limits behaviour | P3 behaviour fails with physics passing | C-0 first; the policy reads slots only in P3 |
+| Novelty again | D0b P near 0.5 | the D0b control runs in every readout, so it cannot be missed |
+
+## 8. Compute plan: many tests per run
+
+Owner: "Lets try to run multiple tests during individual runs to save time if we can, I do not have that much compute."
+- **Every bench run reads all its tests at six points** (P1):
+  - step 0 is its own untrained reference (no separate untrained runs);
+  - step 100 matches SkyBot's D0 exposure (about 1.6 passes over the clips);
+  - later points show where learning shows, which sizes any later budget.
+- **The foundation tour** (P3, P4): one brain, one run, four tests: watch D0 clips (physics probes) -> the hidden maze
+  (memory) -> ViZDoom `basic` (control) -> the maze again (retention). Each leg's result carries its effect counters. It
+  replaces four separate waves.
+- **Readers and probes run on the CPU nodes** (`skybot`, `node1`, OPS-012 section 13); SkyBot learning runs stay on `main`.
+- **Slurm enforces `--mem`** (found 2026-12-16: a bench dry run was killed at 1.45 GB under a 900 MB request; ASS-013
+  section 50). Requests are sized from measured peaks: bench 3,500 MB; memory-on SkyBot runs 6,000 MB, so two at once
+  on `main`.
+
+## 9. Records
+
+- Every phase registers its protocol before its runs (ASS-046 for P1) and appends its results there.
+- CLAUDE.md section 1 carries the current phase.
+- Each new code tree on the cluster names this plan in its `SNAPSHOT_NOTE`.
