@@ -7,11 +7,17 @@ C  occluded(): a ball fully behind a screen is hidden; at the screen's edge or i
 D  voe_rates(): the share of pairs whose impossible clip is more surprising in the window, per event and overall
 E  hidden_probe(): reads a hidden ball's colour and speed from a state that holds them, NOT from pure noise (falsifier)
 F  the presence gate: a slot whose evidence share is far below the gate scale keeps its prediction; far above, it updates
+G  slot_space_err() (ASS-046 7.1 fix): bounded (<= 4) and finite on huge predictions against near-constant targets, where
+   the first loss (divided by the target variance, floor 1e-4) exceeds 1e6 (falsifier)
+H  --stream (ASS-046 section 8): training windows come from the stream, not the D0 training clips (all-zero stream ->
+   all-zero training input; without it the input is the D0 clips); a stream of the wrong clip shape is refused
 """
 from __future__ import annotations
 
 import os
 import sys
+import tempfile
+import types
 
 import numpy as np
 
@@ -108,6 +114,61 @@ def main() -> int:
     assert (kept - init).abs().max() < 1e-4, float((kept - init).abs().max())
     assert (moved - init).abs().max() > 1e-2, float((moved - init).abs().max())
     print("[F] presence gate: no evidence keeps the prediction; evidence updates it")
+
+    tgt = torch.ones(4, 5, 64) + 1e-5 * torch.randn(4, 5, 64)
+    big = 1e6 * torch.randn(4, 5, 64)
+    new = float(W.slot_space_err(big, tgt))
+    old = float(((big - tgt) ** 2).mean() / (tgt.var(dim=(0, 1)).mean() + 1e-4))
+    assert np.isfinite(new) and new <= 4.0 + 1e-3, new
+    assert old > 1e6, old
+    a_, b_ = torch.randn(2, 5, 64), torch.randn(2, 5, 64)
+    assert abs(float(W.slot_space_err(7 * a_, 7 * b_)) - float(W.slot_space_err(a_, b_))) < 1e-3
+    print(f"[G] slot_space_err(): bounded {new:.3f} where the first loss gave {old:.3g} (falsifier); scale-free")
+
+    with tempfile.TemporaryDirectory() as td:
+        clips, novel, pos = (os.path.join(td, n) for n in ("c.npz", "n.npz", "p.npz"))
+        np.savez(clips, **{k: data[k] for k in ("train_frames", "train_event", "probe_possible", "probe_impossible",
+                                                 "probe_event", "probe_onset")})
+        np.savez(novel, probe_possible=data["novel_possible"], probe_impossible=data["novel_impossible"],
+                 probe_event=data["novel_event"], probe_onset=data["novel_onset"])
+        np.savez(pos, **{f"{sp}_{k}": data[f"{sp}_{k}"] for sp in ("train", "probe") for k in ("x", "col", "vx")})
+        zero = os.path.join(td, "zero.npy")
+        np.save(zero, np.zeros((6, 40, 64, 64, 3), np.uint8))
+        bad = os.path.join(td, "bad.npy")
+        np.save(bad, np.zeros((6, 40, 32, 32, 3), np.uint8))
+        seen, real_build = [], W.build
+
+        def spy_build(kind):
+            m = real_build(kind)
+            run = m.run
+
+            def spy_run(self, x, **kw):
+                if kw.get("train"):
+                    seen.append(float(x.abs().sum()))
+                return run(x, **kw)
+            m.run = types.MethodType(spy_run, m)
+            return m
+        W.build = spy_build
+        try:
+            def go(name, stream):
+                ns = types.SimpleNamespace(model="latent", seed=1, clips=clips, novel=novel, pos=pos, steps=3, evals="0",
+                                           batch=2, window=20, K=8, lr=3e-4, cpu=True, stream=stream,
+                                           out=os.path.join(td, name))
+                return W.train(ns)
+            seen.clear()
+            assert go("s", zero) == 0 and seen and max(seen) == 0.0, seen
+            with open(os.path.join(td, "s", "bench.json")) as fh:
+                assert __import__("json").load(fh)["stream"]["clips"] == 6
+            seen.clear()
+            assert go("d", None) == 0 and min(seen) > 0.0, seen
+            try:
+                go("b", bad)
+                raise AssertionError("a wrong-shape stream was accepted")
+            except SystemExit:
+                pass
+        finally:
+            W.build = real_build
+    print("[H] --stream: training reads the stream (all-zero input) and not the D0 clips; wrong shape refused")
     print("[_wm_bench_smoke] ALL PASS")
     return 0
 

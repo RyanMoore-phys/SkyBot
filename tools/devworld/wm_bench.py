@@ -32,7 +32,12 @@ runs"); step 0 is the untrained reference of the same seed. At each readout:
 
     python tools/devworld/wm_bench.py positions --out POS.npz                    (once; needs MuJoCo)
     python tools/devworld/wm_bench.py train --model slotlat --seed 1 --clips D0.npz --novel D0B.npz --pos POS.npz \
-        --steps 15000 --evals 0,100,500,2000,6000 --out RUN_DIR
+        --steps 15000 --evals 0,100,500,2000,6000 --out RUN_DIR [--stream STREAM.npy]
+    python tools/devworld/wm_bench.py stream --out STREAM.npy --n 15000          (P1b: fresh possible clips; needs MuJoCo)
+
+--stream (ASS-046 section 8, P1b "more watching"): training windows come from a large set of FRESH possible clips
+(uint8 [N, 40, 64, 64, 3], read as a memory map) instead of the 500 D0 training clips; every readout is unchanged (the
+same probe, D0b and hidden-probe clips, the hidden probe still fitted on the 500 D0 training clips).
 
 Writes RUN_DIR/bench.json after every readout and RUN_DIR/model.pt at the end.
 """
@@ -55,6 +60,7 @@ SCREENS = {"permanence": [(-0.25, 0.25)], "continuity": [(-0.65, -0.25), (0.25, 
 OCC_MARGIN = 0.12          # ball radius 0.1 + 0.02: the ball's whole width is behind the screen
 WINDOW = 10                # frames read after the onset (as voe_probe.py)
 TRAIN_SEED0, PROBE_SEED0, PER_EVENT_TRAIN, PER_EVENT_PROBE = 100000, 900000, 100, 20
+STREAM_SEED0 = 300000      # P1b's fresh training clips (ASS-046 section 8): disjoint from train (100000+) and probe (900000+)
 MODELS = ("pixel", "latent", "slots", "slotlat")
 
 
@@ -100,6 +106,14 @@ def make_positions(out: str) -> dict:
 
 
 # --------------------------------------------------------------------------------------------------------------- model
+def slot_space_err(pred, target):
+    """`slotlat`'s prediction loss: squared error between per-slot LayerNormed slots (no learned scale), so the loss is
+    bounded (at most 4 per dimension) whatever the slot vectors' size. ASS-046 7.1: the first version divided by the
+    target slots' batch variance (floor 1e-4) and diverged (non-finite) in 3 of 3 seeds by step 2,075."""
+    import torch.nn.functional as F
+    return ((F.layer_norm(pred, pred.shape[-1:]) - F.layer_norm(target, target.shape[-1:])) ** 2).mean()
+
+
 def build(kind: str, K: int = 5):
     import torch
     import torch.nn as nn
@@ -309,7 +323,7 @@ def build(kind: str, K: int = 5):
                     slot_err.append(d.max(-1).values.detach())
                     if train:
                         if s.latent_pred:
-                            p1 = p1 + d.mean() / (sl.detach().var(dim=(0, 1)).mean() + 1e-4)
+                            p1 = p1 + slot_space_err(pred, sl.detach())
                         else:
                             p1 = p1 + pe.mean()
                 else:
@@ -327,8 +341,7 @@ def build(kind: str, K: int = 5):
                 for j in range(1, K + 1):
                     g = s.step(g)
                     if s.latent_pred:
-                        tg = post[t0 + j].detach()
-                        ol = ol + ((g - tg) ** 2).mean() / (tg.var(dim=(0, 1)).mean() + 1e-4)
+                        ol = ol + slot_space_err(g, post[t0 + j].detach())
                     else:
                         ol = ol + ((s.decode(g) - xl[:, t0 + j]) ** 2).mean()
             ol = ol / (starts * K)
@@ -478,6 +491,33 @@ def load(clips, novel, posf):
     return data
 
 
+def make_stream(out: str, n: int) -> dict:
+    """Render n fresh POSSIBLE clips (events interleaved, seeds STREAM_SEED0 + i) into a uint8 .npy memory map. Writes
+    out + '.part' and renames when complete, so a reader never sees a half-written stream."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import voe_scenes as V
+    if os.path.exists(out):
+        raise SystemExit(f"{out} exists: refuse to overwrite")
+    part = out + ".part"
+    first = V.make_clip(EVENTS[0], "possible", STREAM_SEED0)["frames"]
+    arr = np.lib.format.open_memmap(part, mode="w+", dtype=np.uint8, shape=(n,) + first.shape)
+    events = []
+    t0 = time.time()
+    for i in range(n):
+        ev = EVENTS[i % len(EVENTS)]
+        arr[i] = first if i == 0 else V.make_clip(ev, "possible", STREAM_SEED0 + i)["frames"]
+        events.append(ev)
+        if (i + 1) % 1000 == 0:
+            arr.flush()
+            print(json.dumps({"clips": i + 1, "s": round(time.time() - t0, 1)}), flush=True)
+    arr.flush()
+    del arr
+    with open(out + ".json", "w") as fh:
+        json.dump({"n": n, "seed0": STREAM_SEED0, "events": events, "variant": "possible"}, fh)
+    os.replace(part, out)
+    return {"n": n, "shape": list(first.shape), "s": round(time.time() - t0, 1)}
+
+
 def train(a) -> int:
     import torch
     if os.path.exists(os.path.join(a.out, "bench.json")):
@@ -494,6 +534,11 @@ def train(a) -> int:
            "window": a.window, "K": a.K, "params": int(sum(p.numel() for p in model.parameters())),
            "torch": torch.__version__, "readouts": [], "train_log": []}
     frames = data["train_frames"]
+    if a.stream:                                                     # P1b: train on fresh clips, read out as before
+        frames = np.load(a.stream, mmap_mode="r")
+        if frames.shape[1:] != data["train_frames"].shape[1:]:
+            raise SystemExit("stream clips do not match the D0 clip shape")
+        rec["stream"] = {"path": a.stream, "clips": int(frames.shape[0])}
     N, T = frames.shape[:2]
     rng = np.random.default_rng(a.seed)
     t_start, last = time.time(), {}
@@ -519,7 +564,7 @@ def train(a) -> int:
         x = np.stack([frames[c, s:s + a.window] for c, s in zip(ci, t0)])
         x = torch.as_tensor(x, device=dev).float().div_(255.0).movedim(-1, -3)
         loss, info = model.run(x, train=True, K=a.K, frac=step / a.steps)
-        if not math.isfinite(float(loss)):
+        if not math.isfinite(float(loss.detach())):
             rec["failed"] = f"non-finite loss at step {step}"
             save()
             return 3
@@ -544,6 +589,9 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("positions")
     p.add_argument("--out", required=True)
+    st = sub.add_parser("stream")
+    st.add_argument("--out", required=True)
+    st.add_argument("--n", type=int, default=15000)
     t = sub.add_parser("train")
     t.add_argument("--model", choices=MODELS, required=True)
     t.add_argument("--seed", type=int, required=True)
@@ -557,8 +605,12 @@ def main() -> int:
     t.add_argument("--K", type=int, default=8)
     t.add_argument("--lr", type=float, default=3e-4)
     t.add_argument("--cpu", action="store_true")
+    t.add_argument("--stream", default=None)
     t.add_argument("--out", required=True)
     a = ap.parse_args()
+    if a.cmd == "stream":
+        print(json.dumps(make_stream(a.out, a.n)))
+        return 0
     if a.cmd == "positions":
         d = make_positions(a.out)
         print(json.dumps({k: list(v.shape) for k, v in d.items()}))

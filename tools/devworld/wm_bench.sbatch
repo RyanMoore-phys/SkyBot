@@ -14,22 +14,28 @@
 #   dry:    sbatch --array=0-3 --export=ALL,MODE=dry,CODE=<tree> wm_bench.sbatch      (200 steps, prefix wmbdry)
 #   screen: sbatch --array=0-11%1 --export=ALL,MODE=screen,CODE=<tree> wm_bench.sbatch (STEPS default 15000, prefix wmb)
 #   read:   python3 tools/devworld/wm_bench_check.py RUNS_ROOT --prefix wmb
+# P1b (ASS-046 section 8): STREAM=<fresh-clip .npy> trains on the stream (readouts unchanged); MODEL_LIST="a b" limits the
+#   designs (index i -> MODEL_LIST[i % n], seed i / n + 1); dry accepts STEPS/EVALS/PFX overrides.
+#   stability dry: sbatch --array=0-2 --export=ALL,MODE=dry,MODEL_LIST=slotlat,STEPS=2500,EVALS=0,PFX=wmbsdry,STREAM=..,CODE=..
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?CODE must name the code tree}
 CLIPS=${CLIPS:-/srv/openmc/skybot/devworld/d0_clips_20261206.npz}
 NOVEL=${NOVEL:-/srv/openmc/skybot/devworld/d0b_clips_20261215.npz}
 POS=${POS:-/srv/openmc/skybot/devworld/d0_pos_20261216b.npz}
-MODELS=(pixel latent slots slotlat)
+read -r -a MODELS <<< "${MODEL_LIST:-pixel latent slots slotlat}"
+n=${#MODELS[@]}
 i=$SLURM_ARRAY_TASK_ID
-model=${MODELS[$(( i % 4 ))]}
-seed=$(( i / 4 + 1 ))
+model=${MODELS[$(( i % n ))]}
+seed=$(( i / n + 1 ))
 case ${MODE:?MODE must be dry or screen} in
-  dry)    STEPS=200; EVALS=0,100; P=wmbdry ;;
+  dry)    STEPS=${STEPS:-200}; EVALS=${EVALS:-0,100}; P=${PFX:-wmbdry} ;;
   screen) STEPS=${STEPS:-15000}; EVALS=${EVALS:-0,100,500,2000,6000}; P=${PFX:-wmb} ;;
   *) echo "MODE must be dry or screen"; exit 2 ;;
 esac
 test -s "$CLIPS" && test -s "$NOVEL" || { echo "wm_bench: clip sets missing"; exit 2; }
+SARG=()
+if [ -n "${STREAM:-}" ]; then test -s "$STREAM" || { echo "wm_bench: stream $STREAM missing"; exit 2; }; SARG=(--stream "$STREAM"); fi
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi
 T=/srv/openmc/skybot/code/$CODE/tools/devworld
 test -s $T/wm_bench.py || { echo "wm_bench: $CODE has no wm_bench.py"; exit 2; }
@@ -38,10 +44,10 @@ flock "$POS.lock" bash -c "[ -s '$POS' ] || MUJOCO_GL=egl PYTHONPATH=$T '$PY' $T
 out=$B/runs/${P}_${model}_s${seed}
 if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi
 mkdir "$out"
-echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS host=$(hostname)" > $out/job.txt
+echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS stream=${STREAM:-none} host=$(hostname)" > $out/job.txt
 rc=0
 /usr/bin/time -v -o $out/time.txt "$PY" $T/wm_bench.py train --model $model --seed $seed --clips "$CLIPS" \
-  --novel "$NOVEL" --pos "$POS" --steps $STEPS --evals $EVALS --out $out > $out/run.log 2>&1 || rc=$?
+  --novel "$NOVEL" --pos "$POS" --steps $STEPS --evals $EVALS "${SARG[@]}" --out $out > $out/run.log 2>&1 || rc=$?
 echo "rc=$rc" >> $out/job.txt
 grep -E "Maximum resident|Elapsed" $out/time.txt >> $out/job.txt || true
 exit $rc

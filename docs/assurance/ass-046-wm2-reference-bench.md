@@ -128,6 +128,86 @@ These numbers are dry-run checks of the instrument, not results.
 
 (appended; never edited into the sections above)
 
+### 7.1 Screen read (2026-12-16; job 735, tree `wm2_20261216c_code`, `runs/wmb_*`, reader output `runs/wmb_check.json`)
+
+**Registered verdict: NONE PASSES -> P1b.** No design has a physics seed at the final readout.
+
+| Design | Valid | Final P(perm) / P(all) per seed | U(all) | Hidden colour / speed R^2 per seed | Holding |
+|---|---|---|---|---|---|
+| `pixel` | 3 | 0.00/0.00, 0.00/0.00, 0.00/0.37 | 0.47, 0.68, 0.37 | 0.20/-0.02, 0.20/-0.03, 0.97/0.77 | 1 of 3 |
+| `latent` | 3 | 0.00/0.43, 0.15/0.53, 0.00/0.45 | 0.48, 0.37, 0.07 | 0.95/0.81, 0.65/0.90, 0.99/0.83 | 3 of 3 |
+| `slots` | 3 | 0.00/0.57, 0.00/0.60, 0.35/0.77 | 0.02, 0.05, 0.07 | 0.50/0.25, 0.89/0.42, 0.49/0.57 | 1 of 3 |
+| `slotlat` | **0** | void: non-finite loss at steps 1,638 / 1,095 / 2,075 | | | |
+
+Instrument checks passed in every completed run (I-1 1.00 / I-1b 0.20; I-2 `latent` spread 0.81-0.85; I-3 5 slots).
+
+**`slotlat` diverged in all 3 seeds (a defect of the bench, not a reading of the design).** The loss rose from about 3
+to 10^6-10^8 within 250 steps before going non-finite. Its slot-space loss divides by the target slots' own variance
+(floor 1e-4) and rolls the dynamics open-loop 8 steps on unbounded slot vectors; nothing bounds either. P-B2 is
+therefore not read, and the registered decision rule cannot rank `slotlat`.
+
+**Predictions:**
+- P-B1 NOT met: `pixel` at step 100 P(perm) 0.35 / 0.40 / 0.40 (bar <= 0.30); gravity 0.90 / 0.00 / 0.95. Two of its
+  three seeds then failed to train (final loss 114 and 97 against 3.1; visible colour 0.21 / 0.19; D0 VoE 0.00): the
+  KL readout of a collapsed model.
+- P-B2 not read (above).
+- P-B3 NOT met: hidden colour seed means `latent` 0.86 > `slots` 0.63 > `pixel` 0.46.
+- P-B4 met: `latent` P(perm) 0.00 / 0.15 / 0.00.
+
+**Descriptive (not a claim; registered rules read the final step only).** The slot model passes the physics bars
+(P(all) >= 0.70, P(perm) >= 0.70, over U by >= 0.20) at an EARLIER readout in every seed, then loses it:
+
+| `slots` seed | step 500 | step 2,000 | step 6,000 | step 15,000 |
+|---|---|---|---|---|
+| 1 | 1.00 / 1.00 | 0.95 / 0.98 | 0.55 / 0.80 | 0.00 / 0.57 |
+| 2 | 0.85 / 0.70 | 1.00 / 1.00 | 1.00 / 1.00 | 0.00 / 0.60 |
+| 3 | 0.80 / 0.93 | 0.15 / 0.72 | 1.00 / 1.00 | 0.35 / 0.77 |
+
+(P(perm) / P(all).) `latent` reaches P(perm) 1.00 at step 100 in all 3 seeds, then 0.00 by step 2,000; its D0 VoE
+against the WATCHED distribution stays 1.00 on every event at the end. 15,000 steps of 16 windows is about 480 passes over
+500 clips. Leading hypothesis (untested): with so few clips, longer training memorises them, and a memorised model is
+surprised by anything unwatched, which is D0b's "novelty, not physics" signature. An infant never sees one clip 480 times.
+This is what P1b's "more watching (new clips)" tests; a design that only passes when stopped early is not usable by a
+lifelong learner, so early stopping is NOT an option.
+
+## 8. P1b: more watching (registered 2026-12-16, before any run)
+
+**Why this follow-up first.** GOV-037 lists three P1b follow-ups: longer K, more watching (new clips), the motion
+target. Section 7.1's data point at one of them: every slot seed passed the physics bars at an earlier readout and lost
+them with more passes over the same 500 clips, and `latent` did the same at step 100. More watching is the follow-up that
+tests this directly. Longer K and the motion target wait for this answer (one question per wave).
+
+**One difference from the screen: the training data.**
+- Each run trains on a stream of 15,000 FRESH possible clips (3,000 per event; seeds 300000+, disjoint from the D0
+  training and probe seeds), rendered once by `wm_bench.py stream` and read as a memory map. That is about 16 windows
+  per clip over the run, against about 480 in section 7.
+- Everything else is as in sections 2 to 4: the same four designs, seeds 1-3, 15,000 steps, readouts and probes.
+  - The hidden probe is still fitted on the 500 D0 training clips.
+  - The D0 / D0b test clips are unchanged.
+- `slotlat` also carries the stability fix from section 7.1: its slot-space loss compares per-slot LayerNormed slots,
+  which is bounded. Contract G of `tests/devworld/_wm_bench_smoke.py` checks this, with the first loss as its falsifier.
+  It has no valid section 7 baseline, so this is not a second difference against one.
+- Code tree `wm2_20261216d_code`; prefix `wmbs`; `STREAM=/workspace/devai/devworld_stream/p1b_stream_15000.npy`.
+  `main` only, since the stream is on `main`'s disk.
+
+**Stability gate (dry, before the screen).** `slotlat` seeds 1-3, 2,500 steps on the stream, readout at step 0 and the
+end (prefix `wmbsdry`). In section 7 all three diverged by step 2,075. The screen is queued `afterok` on all three, so
+one non-finite loss (rc 3) stops it, and that is recorded here.
+
+**Pass rules and decision rule:** exactly section 4, read at the final step by `wm_bench_check.py --prefix wmbs`.
+
+**Predictions (before any run):**
+- **P-C1:** `slots` passes physics in >= 2 of 3 seeds on the stream (memorisation explained section 7's loss).
+- **P-C2:** `slotlat` completes 3 of 3 and passes physics in >= 2 of 3.
+- **P-C3:** `pixel` still has no physics seed. If it passes, data, not the design, was the main cause: decision rule 5
+  applies, and SkyBot's own D0 watching (500 clips) is suspect too.
+- **P-C4 (descriptive):** in >= 2 of 3 `slots` seeds, P(perm) falls by less than 0.5 from its best readout to the final.
+- **If none passes:** longer K and then the motion target, each registered here before it runs.
+
+**Queue order (the owner wants P0 first wherever it would change WM2's results).** F-2's tours do not touch the bench (it
+has no policy), and P1b is the critical path to P2. So F-2's remaining tours (741-743) wait for this screen; the two
+running tours (739, 740) are not touched.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
