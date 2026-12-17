@@ -274,6 +274,14 @@ is a row in section 6's inventory with its check.
    default (ADR-017; owner 2026-12-16), with `rssm_v1` kept as the control.
 5. D0 / D0b on the live WM2 brain (the bench rule, 9.5's amended gate) as the first P3 check.
 
+**Step 1 record (2026-12-17):** `developmental_ai/world_model/wm2.py` (`WM2WorldModel`, `WM2Core`) and
+`tests/world_model/_wm2_smoke.py` A-G pass locally (CPU): shapes at 128 x 128 (latent 576 = 256 + 5 x 64); the bench
+`slots` weights load and its machinery gives bench outputs bit for bit; deep copy and state_dict round trip exact; on a toy
+moving square the loss falls 68.5 -> 7.7 in 40 steps and held-out surprise 0.238 -> 0.025; the action-token falsifier;
+one surprise definition; `is_first` resets one row. Known difference from the bench, by design: the first prediction of
+an episode is step(init, no action) rather than init itself, so the acting path and the training path agree. Local
+pre-flight only; the step's gate on `main` runs with step 2.
+
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each

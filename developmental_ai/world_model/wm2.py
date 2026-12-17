@@ -1,0 +1,422 @@
+"""WM2: SkyBot's object-slot world model (GOV-037 P2; ADR-017; owner 2026-12-16 and 2026-12-17: "Yes please do this,
+follow your recommended").
+
+The design P1 chose (ASS-046 9.5): the bench `slots` model (tools/devworld/wm_bench.py, colour target), learned from
+first-person pixels only, plus what SkyBot's brain needs from a world model (GOV-037 5.3):
+
+    slots     K object slots (D = 64 each), inferred by slot attention seeded from the PREDICTED slots, with a presence
+              gate (a slot with no evidence keeps its prediction), predicted forward by a small transformer
+    action    the executed action enters the dynamics as one extra token (C-4)
+    scene     a GRU state h over the slots, the action and the body sense (C-6): the fixed-width part of the latent
+    latent    [h, slots flattened]: what the policy, dreams and drives read (det + K * D wide)
+    heads     reward (symlog) and continue, on the latent, as the RSSM's
+    surprise  the decoded PREDICTED frame against the observed one at 32 x 32 (C-5 primary), per stream per step
+
+Frames arrive as SkyBot's flat CHW [0, 1] rows (image_size x image_size, 128 live); the adapter average-pools them to
+64 x 64 for the encoder (ADR-005: shrink the input, not the model) and to 32 x 32 for the target, as the bench does.
+
+`WM2WorldModel` exposes the part of `rssm.WorldModel`'s interface the brain uses (its `rssm` attribute is the WM2 core:
+initial_state / observe_step / imagine_step / get_latent / latent_dim), so callers need no change. RSSM-only
+machinery (flow head, inverse dynamics, FiLM, growth surgery) does not exist here and is switched off under
+`world_model.kind: wm2` (GOV-037 5.3).
+"""
+from __future__ import annotations
+
+import contextlib
+import math
+from typing import Dict, Optional, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from developmental_ai.world_model.rssm import symexp, symlog
+
+BENCH_SIZE = 64            # the bench encoder's input
+TARGET_SIZE = 32           # the bench decoder's output (colour target)
+
+
+def _enc() -> nn.Sequential:
+    """The bench encoder, layer for layer: [N,3,64,64] -> [N,64,8,8]."""
+    return nn.Sequential(nn.Conv2d(3, 32, 4, 2, 1), nn.SiLU(), nn.Conv2d(32, 64, 4, 2, 1), nn.SiLU(),
+                         nn.Conv2d(64, 64, 4, 2, 1), nn.SiLU(), nn.Conv2d(64, 64, 3, 1, 1))
+
+
+class WM2Core(nn.Module):
+    """The slot machinery (parameter names as the bench SlotModel, so a bench state_dict loads into it) plus the action
+    token, the scene GRU and the RSSM-shaped state interface the brain calls."""
+
+    def __init__(self, action_dim: int, proprio_dim: int = 0, num_slots: int = 5, slot_dim: int = 64,
+                 deterministic_size: int = 256, action_token: bool = True, obs_dim: int = 0):
+        super().__init__()
+        if slot_dim != 64:
+            raise ValueError("WM2 slot_dim is the bench's 64 (the encoder's feature width)")
+        K, D = num_slots, slot_dim
+        self.K, self.D = K, D
+        self.action_dim, self.proprio_dim, self.obs_dim = action_dim, proprio_dim, obs_dim
+        self.deterministic_size = deterministic_size
+        self.stochastic_size, self.stochastic_classes = K, D        # callers multiply these: K * D = the slot width
+        self.stoch_dim = K * D
+        self.experiment = None
+        self.feed_probs_mode = None
+        self.hebbian = False
+        self.use_action_token = action_token
+        # ---- the bench SlotModel, same names ------------------------------------------------------------------
+        self.enc = _enc()
+        gy, gx = torch.meshgrid(torch.linspace(-1, 1, 8), torch.linspace(-1, 1, 8), indexing="ij")
+        self.register_buffer("grid8", torch.stack([gx, gy], -1).view(64, 2))
+        self.pos_in = nn.Linear(2, 64)
+        self.norm_in = nn.LayerNorm(64)
+        self.mlp_in = nn.Sequential(nn.Linear(64, 64), nn.SiLU(), nn.Linear(64, 64))
+        self.q = nn.Linear(D, D, bias=False)
+        self.k = nn.Linear(64, D, bias=False)
+        self.v = nn.Linear(64, D, bias=False)
+        self.norm_s = nn.LayerNorm(D)
+        self.upd = nn.GRUCell(D, D)
+        self.mlp_s = nn.Sequential(nn.LayerNorm(D), nn.Linear(D, 128), nn.SiLU(), nn.Linear(128, D))
+        self.init = nn.Parameter(torch.randn(K, D) * 0.5)
+        self.tau = nn.Parameter(torch.tensor(math.log(0.02)))
+        layer = nn.TransformerEncoderLayer(D, 4, 128, dropout=0.0, batch_first=True)
+        self.dyn = nn.TransformerEncoder(layer, 2, enable_nested_tensor=False)
+        self.dyn_out = nn.Linear(D, D)
+        nn.init.zeros_(self.dyn_out.weight)                       # starts as "nothing changes"
+        nn.init.zeros_(self.dyn_out.bias)
+        self.pos_dec = nn.Linear(2, D)
+        self.dec = nn.Sequential(nn.Conv2d(D, 64, 3, 1, 1), nn.SiLU(), nn.ConvTranspose2d(64, 64, 4, 2, 1), nn.SiLU(),
+                                 nn.ConvTranspose2d(64, 32, 4, 2, 1), nn.SiLU(), nn.Conv2d(32, 4, 3, 1, 1))
+        # ---- added for SkyBot (GOV-037 5.3) ----------------------------------------------------------------------
+        self.act_tok = nn.Linear(action_dim, D)                   # C-4
+        self.scene_in = nn.Linear(2 * D + action_dim + proprio_dim, deterministic_size)
+        self.scene = nn.GRUCell(deterministic_size, deterministic_size)   # C-6
+        self.scene_norm = nn.LayerNorm(deterministic_size)
+
+    # ------------------------------------------------------------------ the bench machinery
+    def features(self, x64: torch.Tensor) -> torch.Tensor:
+        f = self.enc(x64).flatten(2).transpose(1, 2)                                     # [N, 64 positions, 64]
+        return self.mlp_in(self.norm_in(f + self.pos_in(self.grid8)))
+
+    def attend(self, f: torch.Tensor, init: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        kf, vf = self.k(f), self.v(f)
+        sl = init
+        for _ in range(2):
+            q = self.q(self.norm_s(sl))
+            logits = torch.einsum("bnd,bkd->bnk", kf, q) / math.sqrt(self.D)
+            attn = torch.softmax(logits, -1) + 1e-8
+            w = attn / attn.sum(1, keepdim=True)
+            u = torch.einsum("bnk,bnd->bkd", w, vf)
+            sl = self.upd(u.reshape(-1, self.D), sl.reshape(-1, self.D)).view(u.shape)
+            sl = sl + self.mlp_s(sl)
+        mass = attn.mean(1)
+        g = (mass / (mass + self.tau.exp()))[..., None]
+        return init + g * (sl - init), mass
+
+    def step(self, sl: torch.Tensor, action: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """Predict the next slots. With the action token on, the action is one extra token the slots attend to."""
+        if not self.use_action_token or action is None:
+            return sl + self.dyn_out(self.dyn(sl))
+        tok = self.act_tok(action.to(sl.dtype))[:, None]
+        out = self.dyn(torch.cat([sl, tok], 1))[:, :self.K]
+        return sl + self.dyn_out(out)
+
+    def decode(self, sl: torch.Tensor) -> torch.Tensor:
+        B, Kk, D = sl.shape
+        b = sl.reshape(B * Kk, D, 1, 1).expand(-1, -1, 8, 8) + self.pos_dec(self.grid8).T.reshape(1, D, 8, 8)
+        o = self.dec(b).view(B, Kk, 4, TARGET_SIZE, TARGET_SIZE)
+        a = torch.softmax(o[:, :, 3:], 1)
+        return (torch.sigmoid(o[:, :, :3]) * a).sum(1)
+
+    # ------------------------------------------------------------------ the RSSM-shaped interface
+    @property
+    def latent_dim(self) -> int:
+        return self.deterministic_size + self.stoch_dim
+
+    def slots_of(self, state: Dict[str, torch.Tensor]) -> torch.Tensor:
+        return state["z"].view(-1, self.K, self.D)
+
+    def initial_state(self, batch_size: int, device) -> Dict[str, torch.Tensor]:
+        """h = 0 and the slots at their learned start (the bench's first prediction)."""
+        z = self.init.detach().reshape(1, -1).expand(batch_size, -1).to(device).clone()
+        return {"h": torch.zeros(batch_size, self.deterministic_size, device=device), "z": z}
+
+    def _scene(self, h, sl, action, proprio):
+        parts = [sl.mean(1), sl.max(1).values, action.to(sl.dtype)]
+        if self.proprio_dim > 0:
+            parts.append(proprio if proprio is not None else sl.new_zeros(sl.shape[0], self.proprio_dim))
+        return self.scene_norm(self.scene(F.silu(self.scene_in(torch.cat(parts, -1))), h))
+
+    def split_embed(self, embed: torch.Tensor):
+        """embed = [features (64 x 64) | 32 x 32 target (3 x 32 x 32) | proprio]: see WM2WorldModel.embed."""
+        nf, nt = 64 * 64, 3 * TARGET_SIZE * TARGET_SIZE
+        f = embed[:, :nf].view(-1, 64, 64)
+        tgt = embed[:, nf:nf + nt].view(-1, 3, TARGET_SIZE, TARGET_SIZE)
+        pr = embed[:, nf + nt:] if self.proprio_dim > 0 else None
+        return f, tgt, pr
+
+    def observe_step(self, prev_state: Dict[str, torch.Tensor], action: torch.Tensor,
+                     observation: torch.Tensor) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor]]:
+        """`observation` is WM2WorldModel.embed's vector. Returns the posterior state and, in info, the predicted and
+        inferred slots and the primary surprise (decoded predicted frame vs the observed one, per row)."""
+        f, tgt, pr = self.split_embed(observation)
+        prev = self.slots_of(prev_state)
+        pred = self.step(prev, action)
+        post, mass = self.attend(f, pred)
+        surprise = ((self.decode(pred) - tgt) ** 2).mean((1, 2, 3))
+        h = self._scene(prev_state["h"], post, action, pr)
+        state = {"h": h, "z": post.reshape(post.shape[0], -1)}
+        info = {"prior_z": pred.reshape(pred.shape[0], -1), "posterior_z": state["z"], "mass": mass,
+                "surprise": surprise, "slot_error": ((pred - post) ** 2).mean(-1).max(-1).values}
+        return state, info
+
+    def imagine_step(self, prev_state: Dict[str, torch.Tensor], action: torch.Tensor,
+                     knowledge: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
+        pred = self.step(self.slots_of(prev_state), action)
+        h = self._scene(prev_state["h"], pred, action, None)
+        return {"h": h, "z": pred.reshape(pred.shape[0], -1)}
+
+    def get_latent(self, state: Dict[str, torch.Tensor]) -> torch.Tensor:
+        return torch.cat([state["h"], state["z"]], dim=-1)
+
+    @contextlib.contextmanager
+    def sampling(self, mode: Optional[str] = None):
+        """WM2 is deterministic: every sampling mode is the same (kept for callers of the RSSM's context manager)."""
+        if mode not in (None, "default", "stochastic", "mode"):
+            raise ValueError(f"sampling mode must be default|stochastic|mode, got {mode!r}")
+        yield self
+
+
+class _Encoder(nn.Module):
+    """`world_model.encoder` for callers that read `vec_dim` / `image_size` or encode frames (the view key)."""
+
+    def __init__(self, wm: "WM2WorldModel"):
+        super().__init__()
+        self._wm = [wm]                                           # a list: not registered as a submodule twice
+        self.image_size = wm.image_size
+        self.vec_dim = 64 * 64 + 3 * TARGET_SIZE * TARGET_SIZE
+
+    def forward(self, observations: torch.Tensor) -> torch.Tensor:
+        return self._wm[0].embed(observations, None)[:, :self.vec_dim]
+
+
+class _Decoder(nn.Module):
+    """`world_model.decoder(latent)`: the slots' 32 x 32 frame, upsampled to the live frame, flat (N, C*H*W)."""
+
+    def __init__(self, wm: "WM2WorldModel"):
+        super().__init__()
+        self._wm = [wm]
+
+    def forward(self, latent: torch.Tensor) -> torch.Tensor:
+        wm = self._wm[0]
+        lead = latent.shape[:-1]
+        sl = latent.reshape(-1, latent.shape[-1])[:, wm.rssm.deterministic_size:].view(-1, wm.rssm.K, wm.rssm.D)
+        img = wm.rssm.decode(sl)
+        if wm.image_size != TARGET_SIZE:
+            img = F.interpolate(img, size=(wm.image_size, wm.image_size), mode="bilinear", align_corners=False)
+        return img.reshape(*lead, -1)
+
+
+class WM2WorldModel(nn.Module):
+    """The adapter: rssm.WorldModel's interface over WM2Core (GOV-037 5.3)."""
+
+    kind = "wm2"
+
+    def __init__(self, obs_dim: int, action_dim: int, image_size: int = 128, image_channels: int = 3,
+                 proprio_dim: int = 0, num_slots: int = 5, slot_dim: int = 64, deterministic_size: int = 256,
+                 learning_rate: float = 3e-4, open_loop: int = 8, open_loop_starts: int = 3,
+                 action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0, **ignored):
+        super().__init__()
+        if image_channels != 3 or obs_dim != 3 * image_size * image_size:
+            raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
+        if image_size % BENCH_SIZE:
+            raise ValueError(f"WM2 pools frames to {BENCH_SIZE}: image_size {image_size} is not a multiple")
+        self.init_kwargs = dict(obs_dim=obs_dim, action_dim=action_dim, image_size=image_size,
+                                image_channels=image_channels, proprio_dim=proprio_dim, num_slots=num_slots,
+                                slot_dim=slot_dim, deterministic_size=deterministic_size, learning_rate=learning_rate,
+                                open_loop=open_loop, open_loop_starts=open_loop_starts, action_token=action_token,
+                                hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2")
+        self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
+        self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
+        self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
+        self.open_loop, self.open_loop_starts, self.grad_clip = open_loop, open_loop_starts, grad_clip
+        self.causal_align = True                                  # actions[:, t] is taken AFTER frame t (as the RSSM)
+        self.flow_enabled = False
+        self.flow_mode = None
+        self.inverse_dynamics_enabled = False
+        self.experiment = None
+        self.repr_aux = self.latent_target = self.rate = self.anchored_cycle = self.confidence = None
+        self.rssm = WM2Core(action_dim, proprio_dim, num_slots, slot_dim, deterministic_size, action_token, obs_dim)
+        L = self.rssm.latent_dim
+        self.reward_head = nn.Sequential(nn.Linear(L, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
+        self.continue_predictor = nn.Sequential(nn.Linear(L, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
+        self.encoder = _Encoder(self)
+        self.decoder = _Decoder(self)
+        self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
+        self.last_step_stats: Dict[str, float] = {}
+        self.nonfinite_steps = 0
+        self._terminal_step = self._carry_across_death = self._cross_episode = False
+
+    # ------------------------------------------------------------------ mode setters (recorded; WM2 has no special path)
+    def set_terminal_step(self, on: bool) -> None:
+        self._terminal_step = bool(on)
+
+    def set_carry_across_death(self, on: bool) -> None:
+        self._carry_across_death = bool(on)
+
+    def set_cross_episode(self, on: bool) -> None:
+        self._cross_episode = bool(on)
+
+    # ------------------------------------------------------------------ pixels
+    def as_images(self, observations: torch.Tensor) -> torch.Tensor:
+        return observations.reshape(-1, 3, self.image_size, self.image_size)
+
+    def _frames(self, observations: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Flat rows -> (64 x 64 encoder input, 32 x 32 colour target), both [N,3,s,s] in [0, 1]."""
+        x = self.as_images(observations).float()
+        x64 = F.avg_pool2d(x, self.image_size // BENCH_SIZE) if self.image_size != BENCH_SIZE else x
+        return x64, F.avg_pool2d(x64, BENCH_SIZE // TARGET_SIZE)
+
+    def embed(self, observations: torch.Tensor, proprio: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """[slot features (64 x 64 flat) | 32 x 32 target (flat) | proprio]: everything observe_step needs."""
+        x64, tgt = self._frames(observations)
+        parts = [self.rssm.features(x64).flatten(1), tgt.flatten(1)]
+        if self.proprio_dim > 0:
+            parts.append(proprio.to(x64.dtype) if proprio is not None else x64.new_zeros(len(x64), self.proprio_dim))
+        return torch.cat(parts, -1)
+
+    # ------------------------------------------------------------------ heads
+    def _reward_symlog(self, latent: torch.Tensor) -> torch.Tensor:
+        return self.reward_head(latent).squeeze(-1)
+
+    def predict_reward(self, latent: torch.Tensor) -> torch.Tensor:
+        return symexp(self._reward_symlog(latent))
+
+    # ------------------------------------------------------------------ sequences
+    def _aligned(self, actions: torch.Tensor) -> torch.Tensor:
+        """The action that LED INTO frame t: actions[:, t-1] (zero at t = 0) when causal_align, as the RSSM."""
+        if not self.causal_align:
+            return actions
+        return torch.cat([torch.zeros_like(actions[:, :1]), actions[:, :-1]], 1)
+
+    def _unroll(self, observations, actions, proprio=None, is_first=None):
+        B, T, _ = observations.shape
+        x64, tgt = self._frames(observations.reshape(B * T, -1))
+        f = self.rssm.features(x64).view(B, T, 64, 64)
+        tgt = tgt.view(B, T, 3, TARGET_SIZE, TARGET_SIZE)
+        a_in = self._aligned(actions.float())
+        state = self.rssm.initial_state(B, observations.device)
+        hs, posts, preds, masses = [], [], [], []
+        for t in range(T):
+            if is_first is not None and t > 0:
+                reset = is_first[:, t].bool()
+                if reset.any():
+                    fresh = self.rssm.initial_state(B, observations.device)
+                    state = {k: torch.where(reset[:, None], fresh[k], v) for k, v in state.items()}
+                    a_in = a_in.clone()
+                    a_in[reset, t] = 0.0
+            prev = self.rssm.slots_of(state)
+            pred = self.rssm.step(prev, a_in[:, t])
+            post, mass = self.rssm.attend(f[:, t], pred)
+            pr = proprio[:, t] if (proprio is not None and self.proprio_dim > 0) else None
+            h = self.rssm._scene(state["h"], post, a_in[:, t], pr)
+            state = {"h": h, "z": post.reshape(B, -1)}
+            hs.append(h)
+            posts.append(post)
+            preds.append(pred)
+            masses.append(mass)
+        return {"h": torch.stack(hs, 1), "post": torch.stack(posts, 1), "pred": torch.stack(preds, 1),
+                "mass": torch.stack(masses, 1), "tgt": tgt, "a_in": a_in}
+
+    def observe_sequence(self, observations, actions, proprio=None, return_maps=False, elapsed=None, is_first=None):
+        u = self._unroll(observations, actions, proprio, is_first)
+        B, T = observations.shape[:2]
+        states = {"h": u["h"], "z": u["post"].reshape(B, T, -1)}
+        infos = {"prior_z": u["pred"].reshape(B, T, -1), "posterior_z": states["z"], "mass": u["mass"]}
+        return states, infos
+
+    def imagine_trajectory(self, initial_state, policy_fn, horizon: int = 15, knowledge=None):
+        state = initial_state
+        latents, actions, rewards, continues = [], [], [], []
+        for _ in range(horizon):
+            latent = self.rssm.get_latent(state)
+            action = policy_fn(latent)
+            latents.append(latent)
+            actions.append(action)
+            rewards.append(self._reward_symlog(latent).unsqueeze(-1))
+            continues.append(torch.sigmoid(self.continue_predictor(latent)))
+            state = self.rssm.imagine_step(state, action)
+        return {"latents": torch.stack(latents, 1), "actions": torch.stack(actions, 1),
+                "rewards": torch.stack(rewards, 1), "continues": torch.stack(continues, 1)}
+
+    # ------------------------------------------------------------------ losses
+    def compute_loss(self, observations, actions, rewards, continues, importance_weights=None, proprio=None,
+                     elapsed=None, is_first=None, per_sample: bool = False, **_):
+        """The bench `slots` loss (100 x (reconstruction / T + one-step prediction + open loop), colour target) plus the
+        reward (symlog MSE) and continue (BCE) heads. Keys as the RSSM's metrics: `kl` carries the one-step prediction
+        error (WM2's counterpart of the RSSM's prior mismatch); RSSM-only terms are reported as 0."""
+        u = self._unroll(observations, actions, proprio, is_first)
+        B, T = observations.shape[:2]
+        dec = self.rssm.decode
+        tgt, post, pred = u["tgt"], u["post"], u["pred"]
+        rec_bt = ((dec(post.flatten(0, 1)) - tgt.flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T)
+        p1_bt = ((dec(pred[:, 1:].flatten(0, 1)) - tgt[:, 1:].flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T - 1)
+        ol = observations.new_zeros(())
+        Kh = min(self.open_loop, T - 2)
+        if Kh >= 1 and self.open_loop_starts > 0:
+            for t0 in np.random.randint(0, T - Kh - 1, size=self.open_loop_starts):
+                g = post[:, t0]
+                for j in range(1, Kh + 1):
+                    g = self.rssm.step(g, u["a_in"][:, t0 + j])
+                    ol = ol + ((dec(g) - tgt[:, t0 + j]) ** 2).mean()
+            ol = ol / (self.open_loop_starts * Kh)
+        latent = torch.cat([u["h"], post.reshape(B, T, -1)], -1)
+        rew = ((self._reward_symlog(latent) - symlog(rewards.float())) ** 2)
+        cont = F.binary_cross_entropy_with_logits(self.continue_predictor(latent).squeeze(-1), continues.float(),
+                                                  reduction="none")
+        per_seq = rec_bt.mean(1) + p1_bt.mean(1)
+        if importance_weights is not None:
+            w = importance_weights.float().view(B)
+            rec, p1 = (rec_bt.mean(1) * w).mean(), (p1_bt.mean(1) * w).mean()
+            rew_l, cont_l = (rew.mean(1) * w).mean(), (cont.mean(1) * w).mean()
+        else:
+            rec, p1, rew_l, cont_l = rec_bt.mean(), p1_bt.mean(), rew.mean(), cont.mean()
+        total = 100.0 * (rec + p1 + ol) + rew_l + cont_l
+        m = u["mass"]
+        out = {"total": total, "reconstruction": rec, "kl": p1, "horizon": ol, "reward": rew_l, "continue": cont_l,
+               "inverse": total.new_zeros(()), "flow": total.new_zeros(()), "flow_mask": total.new_zeros(()),
+               "slot": total.new_zeros(()), "slots_used": (m.mean((0, 1)) > 0.02).sum().float(),
+               "gate_tau": self.rssm.tau.exp()}
+        if per_sample:
+            out["_per_sample"] = per_seq
+        return out
+
+    def train_step(self, observations, actions, rewards, continues, importance_weights=None,
+                   return_per_sample: bool = False, proprio=None, elapsed=None):
+        self.train()
+        losses = self.compute_loss(observations, actions, rewards, continues, importance_weights=importance_weights,
+                                   proprio=proprio, per_sample=return_per_sample)
+        per_sample = losses.pop("_per_sample", None)
+        self.optimizer.zero_grad(set_to_none=True)
+        losses["total"].backward()
+        gn = torch.nn.utils.clip_grad_norm_(self.parameters(), self.grad_clip)
+        if torch.isfinite(gn):
+            self.optimizer.step()
+        else:
+            self.optimizer.zero_grad(set_to_none=True)
+            self.nonfinite_steps += 1
+        metrics = {k: float(v.detach()) for k, v in losses.items()}
+        self.last_step_stats = {"loss_" + k: v for k, v in metrics.items()}
+        self.last_step_stats["grad_norm"] = float(gn)
+        if return_per_sample:
+            return metrics, per_sample.detach().cpu().numpy()
+        return metrics
+
+    def _optimization_groups(self):
+        return {"learner": list(self.parameters())}
+
+    # ------------------------------------------------------------------ measurement
+    @torch.no_grad()
+    def get_prediction_error(self, state, action, next_observation) -> torch.Tensor:
+        """The primary surprise of one transition (C-5): decoded predicted frame vs the observed one at 32 x 32."""
+        pred = self.rssm.step(self.rssm.slots_of(state), action)
+        _, tgt = self._frames(next_observation)
+        return ((self.rssm.decode(pred) - tgt) ** 2).mean((1, 2, 3))

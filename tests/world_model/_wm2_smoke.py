@@ -1,0 +1,172 @@
+"""Contracts for WM2 (developmental_ai/world_model/wm2.py; GOV-037 5.3 step 1). CPU, synthetic, minutes.
+
+A  adapter shapes at the LIVE frame size (128 x 128 RGB rows): initial_state, embed, observe_step, get_latent
+   (latent_dim = deterministic_size + K x 64), imagine_step, imagine_trajectory, decoder (flat 128 x 128), reward head
+B  the bench `slots` machinery is carried over exactly: a bench SlotModel's state_dict loads into the core (only the
+   added action/scene parameters are missing; nothing unexpected) and features / attend / step / decode then give the
+   bench's outputs bit for bit (action token off)
+C  deep copy (the async trainer's copy) and a state_dict round trip reproduce the outputs exactly
+D  it learns: on a toy clip set (a square moving at a fixed speed) the training loss falls by at least half in 40 steps,
+   and the trained model's one-step surprise on a held-out clip is below the untrained one's
+E  FALSIFIER of the action token: once the dynamics are not the zero start, the prediction depends on the action with
+   the token on, and not at all with it off
+F  the surprise observe_step reports equals get_prediction_error for the same transition (one definition, C-5)
+G  is_first resets a row's state inside a sequence: that row's states equal an unroll started fresh at that frame
+"""
+from __future__ import annotations
+
+import copy
+import os
+import sys
+
+import numpy as np
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools", "devworld"))
+from developmental_ai.world_model.wm2 import WM2WorldModel  # noqa: E402
+
+S, A, P = 128, 6, 4
+OBS = 3 * S * S
+
+
+def clips(n, T, rng, speed=4):
+    """A bright square moving right at `speed` px a frame on a dark field, flat CHW [0, 1] rows."""
+    out = np.zeros((n, T, 3, S, S), np.float32)
+    for i in range(n):
+        x0, y0 = rng.integers(0, 40), rng.integers(20, 90)
+        for t in range(T):
+            x = (x0 + speed * t) % (S - 24)
+            out[i, t, :, y0:y0 + 24, x:x + 24] = 0.9
+    return torch.from_numpy(out.reshape(n, T, -1))
+
+
+def one_hot(n, T, rng):
+    a = torch.zeros(n, T, A)
+    a[torch.arange(n)[:, None], torch.arange(T)[None], torch.from_numpy(rng.integers(0, A, (n, T)))] = 1.0
+    return a
+
+
+def main() -> int:
+    torch.manual_seed(0)
+    rng = np.random.default_rng(0)
+    wm = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S, proprio_dim=P)
+    L = wm.rssm.latent_dim
+    assert L == 256 + 5 * 64, L
+    N = 3
+    obs = clips(N, 1, rng)[:, 0]
+    st = wm.rssm.initial_state(N, "cpu")
+    e = wm.embed(obs, torch.zeros(N, P))
+    assert e.shape == (N, 64 * 64 + 3 * 32 * 32 + P), e.shape
+    st2, info = wm.rssm.observe_step(st, torch.zeros(N, A), e)
+    assert st2["h"].shape == (N, 256) and st2["z"].shape == (N, 320) and info["surprise"].shape == (N,)
+    lat = wm.rssm.get_latent(st2)
+    assert lat.shape == (N, L)
+    im = wm.rssm.imagine_step(st2, torch.zeros(N, A))
+    assert im["h"].shape == (N, 256) and im["z"].shape == (N, 320)
+    tr = wm.imagine_trajectory(st2, lambda la: torch.zeros(la.shape[0], A), horizon=4)
+    assert tr["latents"].shape == (N, 4, L) and tr["rewards"].shape == (N, 4, 1) and tr["continues"].shape == (N, 4, 1)
+    assert wm.decoder(lat).shape == (N, OBS) and wm.predict_reward(lat).shape == (N,)
+    assert wm.encoder.vec_dim == 64 * 64 + 3 * 32 * 32 and wm.encoder(obs).shape == (N, wm.encoder.vec_dim)
+    print(f"[A] shapes at 128 x 128: latent {L}, embed {e.shape[1]}, decoder {OBS}: PASS")
+
+    import wm_bench as W
+    torch.manual_seed(1)
+    bench = W.build("slots")
+    core = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=A, image_size=64, action_token=False).rssm
+    res = core.load_state_dict(bench.state_dict(), strict=False)
+    added = {"act_tok.weight", "act_tok.bias", "scene_in.weight", "scene_in.bias", "scene.weight_ih", "scene.weight_hh",
+             "scene.bias_ih", "scene.bias_hh", "scene_norm.weight", "scene_norm.bias"}
+    assert set(res.missing_keys) == added and not res.unexpected_keys, res
+    x = torch.rand(2, 3, 64, 64)
+    with torch.no_grad():
+        fb, fw = bench.features(x), core.features(x)
+        assert torch.equal(fb, fw)
+        init = bench.init.expand(2, -1, -1)
+        (sb, mb), (sw, mw) = bench.attend(fb, init), core.attend(fw, init)
+        assert torch.equal(sb, sw) and torch.equal(mb, mw)
+        assert torch.equal(bench.step(sb), core.step(sw)) and torch.equal(bench.decode(sb), core.decode(sw))
+    print("[B] bench slots machinery carried over bit for bit (only the added parameters are new): PASS")
+
+    wm.eval()
+    with torch.no_grad():
+        c = copy.deepcopy(wm)
+        a1, _ = wm.rssm.observe_step(st, torch.zeros(N, A), wm.embed(obs, None))
+        a2, _ = c.rssm.observe_step(st, torch.zeros(N, A), c.embed(obs, None))
+        assert all(torch.equal(a1[k], a2[k]) for k in a1)
+        d = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S, proprio_dim=P)
+        d.load_state_dict(wm.state_dict())
+        d.eval()
+        a3, _ = d.rssm.observe_step(st, torch.zeros(N, A), d.embed(obs, None))
+        assert all(torch.equal(a1[k], a3[k]) for k in a1)
+    wm.train()
+    print("[C] deep copy and state_dict round trip reproduce the outputs exactly: PASS")
+
+    torch.manual_seed(2)
+    m = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S, learning_rate=1e-3)
+    fresh = copy.deepcopy(m)
+    B, T = 4, 10
+    data = clips(16, T, rng)
+    acts = one_hot(16, T, rng)
+    losses = []
+    for i in range(40):
+        idx = torch.from_numpy(rng.integers(0, 16, B))
+        losses.append(m.train_step(data[idx], acts[idx], torch.zeros(B, T), torch.ones(B, T))["total"])
+    first, last = np.mean(losses[:5]), np.mean(losses[-5:])
+    assert last <= 0.5 * first, (first, last)
+    held = clips(2, T, np.random.default_rng(99))
+    ha = one_hot(2, T, rng)
+
+    def sur(model):
+        model.eval()
+        with torch.no_grad():
+            s = model.rssm.initial_state(2, "cpu")
+            out = []
+            for t in range(T):
+                s, inf = model.rssm.observe_step(s, ha[:, t - 1] if t else torch.zeros(2, A), model.embed(held[:, t]))
+                out.append(float(inf["surprise"].mean()))
+        model.train()
+        return np.mean(out[2:])
+    assert sur(m) < sur(fresh), (sur(m), sur(fresh))
+    print(f"[D] learns: loss {first:.2f} -> {last:.2f}; held-out surprise {sur(fresh):.4f} -> {sur(m):.4f}: PASS")
+
+    for on in (True, False):
+        torch.manual_seed(3)
+        k = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S, action_token=on).rssm
+        torch.nn.init.normal_(k.dyn_out.weight, std=0.5)
+        sl = torch.randn(2, k.K, k.D)
+        a0, a1 = torch.zeros(2, A), torch.eye(A)[:2]
+        diff = float((k.step(sl, a0) - k.step(sl, a1)).abs().max())
+        assert (diff > 1e-4) if on else (diff == 0.0), (on, diff)
+    print("[E] falsifier: the prediction depends on the action with the token on, not with it off: PASS")
+
+    wm.eval()
+    with torch.no_grad():
+        a = torch.eye(A)[:N]
+        s1, inf = wm.rssm.observe_step(st2, a, wm.embed(obs, None))
+        pe = wm.get_prediction_error(st2, a, obs)
+        assert torch.allclose(inf["surprise"], pe, atol=1e-6), (inf["surprise"], pe)
+    wm.train()
+    print("[F] observe_step's surprise == get_prediction_error (one definition): PASS")
+
+    wm.eval()
+    with torch.no_grad():
+        seq = clips(2, 6, rng)
+        sa = one_hot(2, 6, rng)
+        first_ = torch.zeros(2, 6)
+        first_[0, 3] = 1.0
+        st_all, _ = wm.observe_sequence(seq, sa, is_first=first_)
+        st_new, _ = wm.observe_sequence(seq[:1, 3:], sa[:1, 3:])
+        assert torch.allclose(st_all["h"][0, 3:], st_new["h"][0], atol=1e-5)
+        assert torch.allclose(st_all["z"][0, 3:], st_new["z"][0], atol=1e-5)
+        st_plain, _ = wm.observe_sequence(seq, sa)
+        assert torch.equal(st_all["h"][1], st_plain["h"][1])
+    print("[G] is_first resets that row only, as a fresh unroll: PASS")
+    print("[wm2] ALL PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
