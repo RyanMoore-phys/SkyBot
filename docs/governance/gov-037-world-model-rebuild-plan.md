@@ -1,6 +1,6 @@
 # WM2: rebuilding SkyBot's world model after the infant mind
 
-> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 and P1 running · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 gate amended 2026-12-17 (permanence to P5) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:** [ADR-017](../decisions/adr-017-world-model-rebuild.md) (the decision and the owner's words);
 [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md) (the mission);
@@ -209,9 +209,22 @@ Dates are plans, not limits (no task time limits). They assume `main` runs two S
 | **P2** Build WM2 into SkyBot | the winner as `world_model.kind: wm2`, the DEFAULT; `rssm_v1` the control; scene state (C-6), action token (C-4), per-object surprise (C-5); the policy keeps `hybrid` + `lstm` | tier 1 (minutes): suites, composed config, a dry run with effect counters, one positive control that learns `basic` | 2026-12-19 to 12-31 |
 | **P3** Re-verify everything built on the old model (section 6) and the foundation tour (section 8) | short checks per mechanism; slots on Doom textures; the policy reads slots (C-10) | foundation tour: D0b physics, maze memory, `basic`, retention all pass, each against the reference or the RSSM control | 2027-01-01 to 01-12 |
 | **P4** Claim | 5 seeds + A/A twins of the foundation tour, WM2 vs `rssm_v1` | the claim rule (4 of 5 beyond the floor, positive mean) on physics, no loss elsewhere; then `rssm_v1` leaves the live code | 2027-01-12 to 01-20 |
-| **P5** The playroom (GOV-035 D1): acting on objects | a MuJoCo playroom with a simple reaching effector; action-conditioned prediction (C-4); the learning-progress drive (C-8); event memory (C-7) | WM2 predicts its own actions' effects better than action-blind; the drive shifts practice to learnable objects (vs noise and mastered controls); reference beside | 2027-01-20 to 02-20 |
+| **P5** The playroom (GOV-035 D1): acting on objects | a MuJoCo playroom with a simple reaching effector; action-conditioned prediction (C-4); the learning-progress drive (C-8); event memory (C-7) | WM2 predicts its own actions' effects better than action-blind; **object permanence through acting** (moved here from P1, section 5.1); the drive shifts practice to learnable objects (vs noise and mastered controls); reference beside | 2027-01-20 to 02-20 |
 | **P6** The infant body (GOV-035 D2-D3) | MIMo's body on current MuJoCo; touch and proprioception into slots (C-9); search for hidden objects | permanence via touch; correct search after the A-not-B phase; reference beside | 2027-02-20 to 04 |
 | **P7** The continuing brain | the first WM2 brain to pass P4 becomes SkyBot and is never reset (ADR-017 item 6); every later stage continues it | GOV-035 stages D3+ | from P4 |
+
+### 5.1 Amendment (owner 2026-12-17: "go ahead and move object permanence to P5")
+
+P1 and P1b tried four designs, a longer horizon (K = 16) and a motion target: no design learns object permanence from
+watching alone at this scale (ASS-046 8.3, 8.5, 9.2). Permanence therefore moves out of the watching gate:
+
+- **P1's gate no longer requires permanence.** A design passes the bench on support and gravity (ASS-046 section 4's
+  other physics conditions, unchanged); the permanence gap is still read and recorded at every point, as a measure.
+- **P5 carries permanence**, tested where SkyBot acts on hidden objects in the playroom (covering, uncovering, reaching
+  behind an occluder); P6 extends it to touch (C-9). Its test is registered with P5's protocol, before P5 runs.
+- **No further watching-only permanence variants** run without the owner.
+- What P2 builds is chosen by the amended gate on fresh seeds (ASS-046 9.3): the re-read of seeds already seen is
+  post hoc, so it proposes a design but does not pick it.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs

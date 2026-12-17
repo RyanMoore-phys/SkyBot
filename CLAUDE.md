@@ -62,7 +62,9 @@ surprise, a learning-progress drive) replaces it.
   **Motion target** (ASS-046 9, owner: "go ahead and build the motion target test"): `--target motion`, tree
   `wm2_20261217b_code`, jobs 785-787. **Read: NO design passes** (ASS-046 9.2; P-M1 not met; physics seeds 0 of 3 in
   both; `slotlat` collapses to zero surprise; gravity 1.00 everywhere). No further watching variant runs without the
-  owner; moving permanence to P5 (acting on hidden objects) is the owner's call.
+  owner. **Permanence MOVED TO P5** (owner 2026-12-17; GOV-037 5.1): P1's gate is now support + gravity; permanence is
+  tested by acting in the playroom. Post hoc, `slots` (colour target) meets the amended gate in 8 of 9 seeds (ASS-046
+  9.3); confirmation on fresh seeds 4-6 (prefix `wmbc`, P-C2) is registered, queued only on the owner's go-ahead.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
