@@ -308,6 +308,20 @@ switched on; the reward head is named `reward_predictor`. Contracts J (with the 
 copies) and K added; A-K pass; the local `wm2` tour still trains and ends cleanly. The surprise scale and the viewer are
 read in the lab dry run.
 
+**Lab checks for steps 2-4, registered before any run (2026-12-17).** Tree `wm2p2_20261217_code` = `memdef_20261215e_code`
+(the last tree with a positive control; commit 669b54a) + the 18 code files changed since (git diff 669b54a..b646f3a;
+only the WM2 commits touch `developmental_ai/`). `rw/posctl.sbatch` gains `WM` (unset = the control exactly as before;
+`WM=wm2` adds `world_model.kind: wm2` to the overlay, output tag `wm2_`). `main`, `--mem=6000` (memory-on), two at a time.
+- **E-1, exact equivalence (step 2 gate):** `rssm_v1` (unset), seed 1, 3 segments (768 decisions). Pass: every episode's
+  return, length and steps equal the first episodes of `posctl_memdef_20261215e_code_s1` (GPU runs repeat per seed).
+- **E-2, WM2 dry run (step 3 gate):** `WM=wm2`, seed 1, 3 segments. Pass: exit 0, finite, the four overrides logged,
+  the world model trains (frames > 0) and the WM2 surprise channel is non-zero (`flow_residual` metric). Recorded, not
+  gated: the surprise's size beside the ICM error (the review's scale question) and peak memory.
+- **E-3, the positive control under WM2 (step 4 gate):** `WM=wm2`, seeds 1-3, 32,768 decisions (128 segments), after
+  E-2. The RSSM on the parent tree: last tenth 73.1 to 78.6 in 11 of 11 runs (s1, s5-s14). **Pass: at least 2 of 3 WM2
+  seeds have a last tenth >= 73.1.** Pass -> WM2 becomes the default (ADR-017; owner 2026-12-16), `rssm_v1` the control.
+  Fail -> no default change; the cause is found first.
+
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
