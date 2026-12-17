@@ -15,6 +15,10 @@ G  is_first resets a row's state inside a sequence: that row's states equal an u
 H  world_model.kind: unset reads rssm_v1, an unknown kind is refused; the wm2 overrides switch the RSSM-only keys off
    and report each change, and (FALSIFIER) change NOTHING under rssm_v1
 I  only the first proprio_dim body columns are read: changing a later column (an image field) changes nothing
+J  a reset that writes ZEROS (the lifelong death_reset) restarts from the learned start slots: the slots stay distinct
+   (FALSIFIER: identical zero slots stay identical copies), a zeroed row behaves exactly as initial_state, and `init`
+   receives gradient in training
+K  the RF-0 terminal step, carry-across-death and cross-episode windows are refused when switched on, allowed off
 """
 from __future__ import annotations
 
@@ -44,6 +48,11 @@ def clips(n, T, rng, speed=4):
             x = (x0 + speed * t) % (S - 24)
             out[i, t, :, y0:y0 + 24, x:x + 24] = 0.9
     return torch.from_numpy(out.reshape(n, T, -1))
+
+
+def F_avg(rows):
+    """Flat 128 x 128 rows -> the 64 x 64 encoder input, as the adapter makes it."""
+    return torch.nn.functional.avg_pool2d(rows.reshape(-1, 3, S, S), S // 64)
 
 
 def one_hot(n, T, rng):
@@ -201,6 +210,40 @@ def main() -> int:
         assert not torch.equal(e1, wm.embed(obs, body2))
     wm.train()
     print("[I] only the first proprio_dim body columns are read: PASS")
+
+    wm.eval()
+    with torch.no_grad():
+        frames = clips(2, 3, np.random.default_rng(5))
+        spread = {}
+        for name, z0 in (("zeros", torch.zeros(2, 320)), ("fresh", None)):
+            s_ = {"h": torch.zeros(2, 256), "z": z0} if z0 is not None else wm.rssm.initial_state(2, "cpu")
+            for t in range(3):
+                s_, _ = wm.rssm.observe_step(s_, torch.zeros(2, A), wm.embed(frames[:, t]))
+            spread[name] = (s_, float(s_["z"].view(2, 5, 64).std(1).mean()))
+        assert spread["zeros"][1] > 0.1, spread["zeros"][1]
+        assert torch.equal(spread["zeros"][0]["z"], spread["fresh"][0]["z"])
+        same = torch.zeros(2, 5, 64)
+        f0 = wm.rssm.features(F_avg(frames[:, 0]))
+        sl, _ = wm.rssm.attend(f0, same)
+        sl = wm.rssm.step(sl, torch.zeros(2, A))
+        assert float(sl.std(1).mean()) < 1e-5, float(sl.std(1).mean())
+    wm.train()
+    g = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S)
+    init0 = g.rssm.init.detach().clone()
+    g.train_step(clips(2, 6, rng), one_hot(2, 6, rng), torch.zeros(2, 6), torch.ones(2, 6))
+    assert not torch.equal(init0, g.rssm.init.detach()), "init was not trained"
+    print("[J] a zeroed reset restarts from the learned start slots (identical zero slots would stay copies); "
+          "init is trained: PASS")
+
+    for setter in ("set_terminal_step", "set_carry_across_death", "set_cross_episode"):
+        getattr(wm, setter)(False)
+        try:
+            getattr(wm, setter)(True)
+            raise AssertionError(f"{setter}(True) accepted")
+        except NotImplementedError:
+            pass
+    assert hasattr(wm, "reward_predictor") and not hasattr(wm, "reward_head")
+    print("[K] unsupported RSSM modes refused when on, allowed off; reward head named reward_predictor: PASS")
     print("[wm2] ALL PASS")
     return 0
 

@@ -132,12 +132,21 @@ class WM2Core(nn.Module):
         return self.deterministic_size + self.stoch_dim
 
     def slots_of(self, state: Dict[str, torch.Tensor]) -> torch.Tensor:
-        return state["z"].view(-1, self.K, self.D)
+        """The state's slots, [N, K, D]. A row of EXACT zeros means "a fresh start" and reads as the learned start
+        slots `init` (with their gradient). Every reset path in the brain writes zeros, as the RSSM's start state is
+        zeros (the lifelong body's death_reset, is_first): without this a reset would set every slot to the same
+        zero vector, and slot attention and the transformer, being symmetric in the slots, would keep them identical
+        copies for good (review of 2026-12-17, GOV-037 5.3: spread 1.08 from `init`, 5.6e-8 from zeros)."""
+        z = state["z"].view(-1, self.K, self.D)
+        fresh = z.abs().sum((1, 2)) == 0
+        if bool(fresh.any()):
+            z = torch.where(fresh[:, None, None], self.init.to(z.dtype).unsqueeze(0).expand_as(z), z)
+        return z
 
     def initial_state(self, batch_size: int, device) -> Dict[str, torch.Tensor]:
-        """h = 0 and the slots at their learned start (the bench's first prediction)."""
-        z = self.init.detach().reshape(1, -1).expand(batch_size, -1).to(device).clone()
-        return {"h": torch.zeros(batch_size, self.deterministic_size, device=device), "z": z}
+        """Zeros, as the RSSM's: slots_of reads a zero row as the learned start slots `init`."""
+        return {"h": torch.zeros(batch_size, self.deterministic_size, device=device),
+                "z": torch.zeros(batch_size, self.stoch_dim, device=device)}
 
     def _scene(self, h, sl, action, proprio):
         parts = [sl.mean(1), sl.max(1).values, action.to(sl.dtype)]
@@ -246,24 +255,30 @@ class WM2WorldModel(nn.Module):
         self.repr_aux = self.latent_target = self.rate = self.anchored_cycle = self.confidence = None
         self.rssm = WM2Core(action_dim, proprio_dim, num_slots, slot_dim, deterministic_size, action_token, obs_dim)
         L = self.rssm.latent_dim
-        self.reward_head = nn.Sequential(nn.Linear(L, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
+        self.reward_predictor = nn.Sequential(nn.Linear(L, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
         self.continue_predictor = nn.Sequential(nn.Linear(L, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
         self.encoder = _Encoder(self)
         self.decoder = _Decoder(self)
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
         self.nonfinite_steps = 0
-        self._terminal_step = self._carry_across_death = self._cross_episode = False
 
-    # ------------------------------------------------------------------ mode setters (recorded; WM2 has no special path)
+    # ------------------------------------------------------------------ mode setters
+    # The RSSM's RF-0 terminal step, carry-across-death and cross-episode windows have no WM2 implementation yet. They
+    # are off by default; turning one on under wm2 is REFUSED rather than silently ignored (review of 2026-12-17).
+    def _refuse(self, name: str, on: bool) -> None:
+        if on:
+            raise NotImplementedError(f"world_model.kind wm2 does not implement {name} yet (GOV-037 5.3); "
+                                      f"switch it off or use kind rssm_v1")
+
     def set_terminal_step(self, on: bool) -> None:
-        self._terminal_step = bool(on)
+        self._refuse("the RF-0 terminal step", on)
 
     def set_carry_across_death(self, on: bool) -> None:
-        self._carry_across_death = bool(on)
+        self._refuse("carry_across_death", on)
 
     def set_cross_episode(self, on: bool) -> None:
-        self._cross_episode = bool(on)
+        self._refuse("cross-episode windows (MEM-1b)", on)
 
     # ------------------------------------------------------------------ pixels
     def as_images(self, observations: torch.Tensor) -> torch.Tensor:
@@ -288,7 +303,7 @@ class WM2WorldModel(nn.Module):
 
     # ------------------------------------------------------------------ heads
     def _reward_symlog(self, latent: torch.Tensor) -> torch.Tensor:
-        return self.reward_head(latent).squeeze(-1)
+        return self.reward_predictor(latent).squeeze(-1)
 
     def predict_reward(self, latent: torch.Tensor) -> torch.Tensor:
         return symexp(self._reward_symlog(latent))

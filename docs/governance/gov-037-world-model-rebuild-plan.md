@@ -282,6 +282,32 @@ one surprise definition; `is_first` resets one row. Known difference from the be
 an episode is step(init, no action) rather than init itself, so the acting path and the training path agree. Local
 pre-flight only; the step's gate on `main` runs with step 2.
 
+**Steps 2-3 record (2026-12-17, commit 5340bda):** the `world_model.kind` selector (unset = `rssm_v1`), the overrides
+for RSSM-only machinery (foundation shadow, flow head, dream trust gate, autoscaler: each logged), WM2's surprise as the
+learning-progress channel the flow residual fed (C-8), and the body's vector fields only. Contracts H-I added. Local:
+every suite passes except the known Mac-only `_incident_bundle_smoke`; a local FrozenLake tour under `wm2` trains (512
+frames) and ends cleanly.
+
+**Independent review of steps 1-3 (recorded before the fixes; change-preflight rule 7).** The default path was confirmed
+unchanged. Defects, all under `wm2` only:
+- **HIGH: a death collapses the slots.** The lifelong body's `death_reset` writes ZEROS into h and z, which is the
+  RSSM's start state, but not WM2's, whose start slots are the learned `init`. With every slot zero, slot attention and
+  the transformer are symmetric and the slots stay identical copies for good (measured: slot spread 1.08 from `init`,
+  5.6e-8 from zeros after 3 steps). Every death in a lifelong run would leave that stream with one effective slot.
+- **MEDIUM: `init` was never trained** (detached in `initial_state`, which the training unroll also used; the bench
+  trained it).
+- **MEDIUM: cross-episode and carry-across-death switches were silently ignored** (recorded, not implemented).
+- **MEDIUM: a resume meant to relearn rewards kept WM2's reward head** (its name `reward_head` misses the loop's
+  `reward_predictor` prefix).
+- **LOW, to measure in the dry run:** WM2's surprise (pixel MSE, about 0.02) may be too small beside the ICM error it is
+  added to, leaving the channel inert. **LOW, cosmetic:** the viewer applies `symexp` to WM2's [0, 1] decoder output.
+
+**Fixes (2026-12-17):** a slot row of exact zeros now reads as the learned start slots (`init`, with gradient), so every
+reset path that writes zeros restarts cleanly and `init` is trained; the three unsupported RSSM modes are refused when
+switched on; the reward head is named `reward_predictor`. Contracts J (with the falsifier: identical zero slots stay
+copies) and K added; A-K pass; the local `wm2` tour still trains and ends cleanly. The surprise scale and the viewer are
+read in the lab dry run.
+
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
