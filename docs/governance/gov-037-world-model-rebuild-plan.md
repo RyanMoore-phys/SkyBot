@@ -1,6 +1,6 @@
 # WM2: rebuilding SkyBot's world model after the infant mind
 
-> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 closed 2026-12-17 (`slots`; permanence to P5); P2 next · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 closed 2026-12-17 (`slots`; permanence to P5); P2 in progress; body track after P2 (5.4) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:** [ADR-017](../decisions/adr-017-world-model-rebuild.md) (the decision and the owner's words);
 [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md) (the mission);
@@ -287,6 +287,74 @@ knowledge to understand solidarity it could help?"):** the playroom varies objec
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
 other. Expectations of weight are tested the same way (does it expect a heavy object to move less when struck or
 pushed?), from P6 with felt effort (proprioception, touch). Mass is never labelled; it is learned from what objects do.
+
+### 5.4 Amendment: the body first, kept for life (owner 2026-12-17)
+
+Owner: "Yes please write it into the plan for the new P5 order, if you could possibly bring it up to a higher testing
+phase (earlier in the testing) that would be great. Even if we could potentially use and retain a body for SkyBot
+throughout all of the physics based runs that would be best ... a baby's first ways of interacting through a world is by
+touch ... Think about it in-terms of guiding a child to do physical tasks incrementally the way parents might guide a
+child ... retain a brain for SkyBot and follow through all of these challenges progressively to eventually walk on its
+own, throw things, push and pull objects, jump, etc all with its own body".
+
+**What changes:**
+- **The body comes straight after P2.** Once WM2 is built into SkyBot and passes P2's gate, the next phase is the body
+  track below. It replaces the old P5 (a playroom with a simple reaching effector) and P6 (the body later).
+- **The continuing SkyBot brain is born in its body** and keeps it through every physical stage, never reset (ADR-015,
+  ADR-017 item 6). The old rule "the first WM2 brain to pass P4 becomes SkyBot" becomes: the first WM2 brain to start the
+  body track becomes SkyBot.
+- **The old P3/P4 (the foundation tour and the WM2-versus-RSSM claim on the maze and ViZDoom) still run, in parallel, on
+  separate benchmark brains** of the same design. They are throwaway (GOV-034: games verify the learner and are not the
+  source of its reasoning until D5). The continuing brain never learns Doom first.
+- **Watching (D0) is no longer a separate stage.** The body track's crib and playroom contain the D0 events (balls
+  rolling behind screens, blocks on tables). The D0 and D0b probes are read on the continuing brain at every stage, as
+  measures.
+
+**The body track** (MIMo on current MuJoCo, first person only: its own eyes, touch over the skin, proprioception and
+the vestibular sense; human senses only, ADR-015). Each stage adds degrees of freedom, as infants do. Ages are those
+at which infants typically show the skill; they set the order, not the pace.
+
+| Stage | Infant age | The body and the world | What it should come to do (measured, never paid) |
+|---|---|---|---|
+| B0 the crib | 0-3 months | lying and supported sitting; arms and head only; its own body in view | self-touch, hand-watching; predicts the sight, touch and feel of its own movements (WM2 action-conditioned better than action-blind) |
+| B1 within reach | 3-5 months | toys hung or placed within reach, of different masses | batting, then reaching; expects heavy things to move less when struck (the owner's mass suggestion) |
+| B2 hands | 5-9 months | the fingers unlocked; toys to grasp, two hands, cloths and cups | grasping, picking up, passing hand to hand; uncovering a hidden toy (permanence by acting); pushing into walls (solidity by acting); A-not-B |
+| B3 moving | 6-12 months | the trunk and legs unlocked; floor play | sitting balance, rolling, crawling to a toy; continuity by following a toy that rolls behind a screen |
+| B4 upright | 9-18 months | furniture to pull up on; push and pull toys | pulling to stand, cruising, walking alone; pushing and pulling objects |
+| B5 skilled | 18 months + | balls, steps, simple puzzles (stacking, nesting cups, shape sorters) | throwing, kicking, jumping; puzzles of slowly rising difficulty |
+
+Then games and robots, the same brain (GOV-035 D5 onward).
+
+**How the "caregiver" guides (learned, not declared):**
+- **It arranges the world, it never moves SkyBot.** It places a toy just within reach, then a little further; hides it
+  under a cloth only after SkyBot grasps; opens a harder setting when the current one is mastered. This is the
+  zone of proximal development done through the environment.
+- **SkyBot chooses what to practise** inside that world, by the learning-progress drive (C-8): what it is just getting
+  better at.
+- **Demonstrations are allowed only as something seen through its own eyes** (a hand stacking blocks in view), never as
+  moving its limbs or copying weights (ADR-016).
+- **No pay for a pose or a skill**, and no scripted skills (`_no_scripted_skills_smoke`). Mastery opens the next stage;
+  it is never a reward.
+- **Every gate has an escape** (CLAUDE.md "guard becomes latch"): if SkyBot stalls, the earlier worlds stay open and the
+  caregiver can make the current task easier again.
+
+**The hard parts, recorded now:**
+- **Action interface.** SkyBot's policy chooses among discrete actions; a body needs continuous joint control. A
+  continuous (or factored per-joint) action head for the policy, beside the LSTM, is new work before B0, with the
+  reference learner beside it (GOV-034).
+- **Degrees of freedom.** MIMo has about 90 actuators. Stages unlock them a few at a time (B0 arms and head first), as
+  infants freeze and free degrees of freedom.
+- **Forgetting.** One brain over months of stages rests on the forgetting protections (GOV-036 section 7, MEM-1/MEM-1b).
+  Each stage re-reads the earlier stages' skills as retention.
+- **Speed.** MuJoCo with MIMo runs on the CPU; the learner on `main`'s GPU. B0's dry run measures steps a second before
+  any budget is set.
+- **Built-in reflexes.** Newborns have a few (grasp, rooting). Whether any is built into the body's mechanics (as
+  structure, which ADR-016 allows) or left to learning is the owner's call before B0.
+- **WM2's body input.** Touch and proprioception join WM2 from B0 (C-9 moves up from P6), not only the body's vector
+  fields as in P2.
+
+**Order from here:** P2 (WM2 in SkyBot, ViZDoom `basic` positive control) -> the action interface and B0's world, each
+with its reference -> B0 with the continuing brain; the benchmark P3/P4 in parallel.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
