@@ -54,7 +54,7 @@ surprise, a learning-progress drive) replaces it.
 
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
 
-**Now (2026-12-16):**
+**Now (2026-12-17):**
 - **P0 MET** (GOV-036 7.1): F-1 F = 0 (10 of 10 fresh memory-on brains learn `basic`) and F-2 F2 = 0 (5 of 5 tours learn
   `basic` after the maze, +59 to +77, and pass C1-C3). The reliability item is closed.
 - **P1:** no WM2 design passes the bench (ASS-046 7.1, 8.1); re-read by the gap rule (8.3): no design expects a hidden
@@ -64,8 +64,9 @@ surprise, a learning-progress drive) replaces it.
   both; `slotlat` collapses to zero surprise; gravity 1.00 everywhere). No further watching variant runs without the
   owner. **Permanence MOVED TO P5** (owner 2026-12-17; GOV-037 5.1): P1's gate is now support + gravity; permanence is
   tested by acting in the playroom. Post hoc, `slots` (colour target) meets the amended gate in 8 of 9 seeds (ASS-046
-  9.3); confirmation on fresh seeds 4-6 (prefix `wmbc`, P-C2) QUEUED (owner): seeds 4-5 job 795, seed 6 rerun alone 799
-  (GPU memory, ASS-046 9.4), re-read 800. Three full `slots` runs do NOT fit `main`'s GPU: two at a time.
+  9.3); **confirmation on fresh seeds 4-6, read: P-C2 MET 3 of 3** (ASS-046 9.5; support 0.85/1.00/0.75, gravity 1.00,
+  untrained 0.00 with a real surprise scale): **`slots` (colour target) is the design P2 builds.** P1 is closed; next is
+  P2 (build WM2 into SkyBot). Three full `slots` runs do NOT fit `main`'s GPU: two at a time (ASS-046 9.4).
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
