@@ -64,7 +64,8 @@ surprise, a learning-progress drive) replaces it.
   both; `slotlat` collapses to zero surprise; gravity 1.00 everywhere). No further watching variant runs without the
   owner. **Permanence MOVED TO P5** (owner 2026-12-17; GOV-037 5.1): P1's gate is now support + gravity; permanence is
   tested by acting in the playroom. Post hoc, `slots` (colour target) meets the amended gate in 8 of 9 seeds (ASS-046
-  9.3); confirmation on fresh seeds 4-6 (prefix `wmbc`, P-C2) is registered, queued only on the owner's go-ahead.
+  9.3); confirmation on fresh seeds 4-6 (prefix `wmbc`, P-C2) QUEUED (owner): seeds 4-5 job 795, seed 6 rerun alone 799
+  (GPU memory, ASS-046 9.4), re-read 800. Three full `slots` runs do NOT fit `main`'s GPU: two at a time.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
