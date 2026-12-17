@@ -368,7 +368,7 @@ own, throw things, push and pull objects, jump, etc all with its own body".
   rolling behind screens, blocks on tables). The D0 and D0b probes are read on the continuing brain at every stage, as
   measures.
 
-**The body track** (MIMo on current MuJoCo, first person only: its own eyes, touch over the skin, proprioception and
+**The body track** (SkyBot's body, on current MuJoCo, first person only: its own eyes, touch over the skin, proprioception and
 the vestibular sense; human senses only, ADR-015). Each stage adds degrees of freedom, as infants do. Ages are those
 at which infants typically show the skill; they set the order, not the pace.
 
@@ -400,19 +400,33 @@ Then games and robots, the same brain (GOV-035 D5 onward).
 - **Action interface.** SkyBot's policy chooses among discrete actions; a body needs continuous joint control. A
   continuous (or factored per-joint) action head for the policy, beside the LSTM, is new work before B0, with the
   reference learner beside it (GOV-034).
-- **Degrees of freedom.** MIMo has about 90 actuators. Stages unlock them a few at a time (B0 arms and head first), as
+- **Degrees of freedom.** SkyBot's body has about 90 actuators. Stages unlock them a few at a time (B0 arms and head first), as
   infants freeze and free degrees of freedom.
 - **Forgetting.** One brain over months of stages rests on the forgetting protections (GOV-036 section 7, MEM-1/MEM-1b).
   Each stage re-reads the earlier stages' skills as retention.
-- **Speed.** MuJoCo with MIMo runs on the CPU; the learner on `main`'s GPU. B0's dry run measures steps a second before
+- **Speed.** MuJoCo with SkyBot's body runs on the CPU; the learner on `main`'s GPU. B0's dry run measures steps a second before
   any budget is set.
-- **Built-in reflexes.** Newborns have a few (grasp, rooting). Whether any is built into the body's mechanics (as
-  structure, which ADR-016 allows) or left to learning is the owner's call before B0.
+- **Built-in reflexes: none** (owner decision, section 5.5). Every movement, gripping included, is learned.
 - **WM2's body input.** Touch and proprioception join WM2 from B0 (C-9 moves up from P6), not only the body's vector
   fields as in P2.
 
 **Order from here:** P2 (WM2 in SkyBot, ViZDoom `basic` positive control) -> the action interface and B0's world, each
 with its reference -> B0 with the continuing brain; the benchmark P3/P4 in parallel.
+
+### 5.5 Owner decisions on the body (2026-12-17)
+
+Owner: "Don't call it MIMo's body, call it what it is, SkyBot's body, and before B0, don't include any reflexes like
+gripping. But yes I like your recommended plan, please continue."
+- **Name.** It is SkyBot's body, in every plan, record, tool and log from here on. Its model files start from the
+  published MIMo infant model (MIT licence); the licence requires that credit to stay with the copied files, so the body's
+  source files carry it, and this line records the provenance once. Earlier records that name MIMo (GOV-035 section 3:
+  the download and checks) stay as written: results are never edited.
+- **No built-in reflexes.** SkyBot's body has no grasp, rooting or other reflex wired into its mechanics or its
+  controller. A hand closes only because the policy learned to close it. The body supplies muscles, joints, skin and
+  senses; nothing chooses an action for it.
+- **The plan in 5.4 is adopted as recommended:** P2, then the continuous action interface and B0's world (each with
+  its reference learner), then B0 with the continuing brain; the benchmark P3/P4 on throwaway brains in parallel.
+- **Issues are reported to the owner as they arise** (owner: "Let me know if anymore issues arise").
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs

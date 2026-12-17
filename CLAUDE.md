@@ -75,7 +75,8 @@ surprise, a learning-progress drive) replaces it.
 - **P2 in progress** (GOV-037 5.3): `developmental_ai/world_model/wm2.py` + `world_model.kind` (unset = rssm_v1),
   steps 1-3 committed (5340bda), local suites pass; next the lab checks (rssm_v1 exact repeat, WM2 dry run, `basic`).
   **Body first, kept for life** (owner 2026-12-17; GOV-037 5.4, GOV-035 6): after P2 the continuing brain is born in
-  MIMo's body (stages B0 crib to B5 skilled, a caregiver that arranges the world, never pays a skill); the foundation
+  SkyBot's body (owner: call it that, never "MIMo's body"; no built-in reflexes, gripping included; GOV-037 5.5;
+  stages B0 crib to B5 skilled, a caregiver that arranges the world, never pays a skill); the foundation
   tour and WM2 claim run in parallel on throwaway benchmark brains. Needs a continuous action head first.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
