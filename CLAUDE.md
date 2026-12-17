@@ -61,7 +61,8 @@ surprise, a learning-progress drive) replaces it.
   object to re-emerge at K = 8 (latent the wrong way in 6 of 6). **Longer K = 16** (ASS-046 8.4): dry 770, screen 771
   (prefix `wmbk16`, tree `wm2_20261216e_code`), re-read 773 (`runs/wmbk16_reread82.json`). If nothing passes: the motion
   target (GOV-037 C-3b); moving permanence to P5 is the owner's call.
-- **L5a** MiniGrid reference (jobs 723/724) is on the CPU nodes.
+- **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
+  does not run it; the memory claim stays at short delays.
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
 [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) sections 3.2 to 3.6 and

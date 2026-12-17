@@ -386,6 +386,21 @@ registered branch SkyBot does not run the longer delay; whether to try a longer 
 wait 4, a cue gone 8 frames) is the owner's call. Descriptive: this is the first rung where the standard method itself
 fails, so it marks where SkyBot's memory claim currently ends (4-frame delays), not a SkyBot defect.
 
+**L5a reference read (2026-12-16; jobs 723/724, `minigrid_check.py --prefix mg --steps 4194304`): DOES NOT LEARN, valid.**
+
+| Run | Last tenth success (`lstm` / `none`) | Episodes (`lstm` / `none`) |
+|---|---|---|
+| seed 1 (`skybot`) | 0.500 / 0.499 | 406,251 / 437,688 |
+| seed 2 (`node1`) | 0.108 / 0.000 | 27,685 / 17,354 |
+| seed 3 (`skybot`) | 0.501 / 0.499 | 629,657 / 440,109 |
+
+Complete (every run reached 4,194,304 steps). VALID (every `none` run at or below 0.65). `lstm` reaches 0.90 in 0 of 3,
+so the standard recurrent PPO does not solve MiniGrid Memory S7 at this budget; per the registered branch SkyBot does not
+run it. Descriptive: seeds 1 and 3 in both arms settle at exactly chance (reach an object every episode, pick one at
+random); seed 2 in both arms rarely reaches either object (episodes run to the time limit, 15-25x fewer of them), a
+failure to explore, not of memory, and it is the one seed on `node1` (cause not established). With L5b this makes the
+second memory rung the reference fails: SkyBot's memory claim stays at short delays. A longer budget is the owner's call.
+
 ## 6. Other switches that are still off (review, 2026-12-10)
 
 | Switch | Default | Evidence | Recommendation |
