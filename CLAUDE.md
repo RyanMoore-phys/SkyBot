@@ -58,10 +58,8 @@ surprise, a learning-progress drive) replaces it.
 - **P0 MET** (GOV-036 7.1): F-1 F = 0 (10 of 10 fresh memory-on brains learn `basic`) and F-2 F2 = 0 (5 of 5 tours learn
   `basic` after the maze, +59 to +77, and pass C1-C3). The reliability item is closed.
 - **P1:** no WM2 design passes the bench (ASS-046 7.1, 8.1); re-read by the gap rule (8.3): no design expects a hidden
-  object to re-emerge at K = 8 (latent the wrong way in 6 of 6). **Longer K = 16** (ASS-046 8.4): dry 770, screen 771
-  (prefix `wmbk16`, tree `wm2_20261216e_code`), re-read 784 (`runs/wmbk16_reread82.json`); 8 of 9 done, `slots` s3 lost to GPU OOM at three at a time and rerun alone
-  (783; ASS-046 8.4.1: a dry run measures VRAM at the wave's concurrency). If nothing passes: the motion
-  target (GOV-037 C-3b); moving permanence to P5 is the owner's call.
+  object to re-emerge at K = 8 (latent the wrong way in 6 of 6). **Longer K = 16, read: NO design passes** (ASS-046 8.5; P-K1 not met).
+  Next by the registration: the motion target (GOV-037 C-3b); if that fails, moving permanence to P5 is the owner's call.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
