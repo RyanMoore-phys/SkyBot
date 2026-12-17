@@ -68,7 +68,9 @@ surprise, a learning-progress drive) replaces it.
   untrained 0.00 with a real surprise scale): **`slots` (colour target) is the design P2 builds.** P1 is closed; next is
   P2 (build WM2 into SkyBot). Three full `slots` runs do NOT fit `main`'s GPU: two at a time (ASS-046 9.4).
   **What is measured** (ASS-046 9.6): gravity and support learned; permanence not (P5); solidity and continuity NOT
-  measurable yet (untrained already "passes"; no novelty twins; D0c proposed, owner's call). Per-object surprise (C-5)
+  measurable yet (untrained already "passes"; no novelty twins). **D0c read** (ASS-046 9.7-9.8, jobs 801-802): continuity
+  has no fair twin (hidden-object only) and the solidity twin (a hinged flap) is far more surprising than the violation
+  (share 0.00 in 12 of 12), so solidity stays unmeasured; both go to P5 with permanence. Per-object surprise (C-5)
   does not yet beat untrained: P2 reads surprise from the decoded frame (GOV-037 5.2).
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
