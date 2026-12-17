@@ -237,6 +237,49 @@ watching alone at this scale (ASS-046 8.3, 8.5, 9.2). Permanence therefore moves
   (ASS-046 9.6). Fixing it is P2 work before C-7 and C-8 use it.
 - **Next:** P2 (2026-12-19 to 12-31 as planned; it can start now).
 
+### 5.3 P2 build design (2026-12-17; owner: "Yes please do this, follow your recommended")
+
+Source: a read-only map of the current world model's integration surface (every `WorldModel(` site, every attribute
+other modules read, the policy handoff, every drive, checkpoints, tests). It found about 80 test files and 17,000 loop
+lines touching it, so WM2 enters through an ADAPTER with the same interface, not by rewriting its callers.
+
+**What the bench model lacks, and how P2 fills it:**
+
+| Gap (bench `slots`) | Needed by | P2 answer |
+|---|---|---|
+| No fixed-width latent (slots are K x 64) | policy (`hybrid` reads `get_latent`), dream actor, glue, resume size checks | latent = [h, slots flattened]: a scene GRU state h (C-6) beside the K = 5 slots; width fixed by config |
+| No actions | `observe_step`, `imagine_step`, `imagine_trajectory` | an action token in the dynamics transformer (C-4) |
+| No reward / continue heads | imagination drives, prospection, dreams | MLP heads on the latent, trained as the RSSM's are |
+| 64 x 64 input; live frames are 128 x 128 | encoder | 2 x average-pool to 64 inside the adapter (ADR-005: shrink the input before the model) |
+| No body sense | `embed(obs, proprio)` | the proprio vector enters the scene GRU, not the slots |
+| Surprise needs the frame, not only its features | C-5, C-8 | the decoded predicted frame against the 32 x 32 target, per stream per step (primary); per-slot error logged only (ASS-046 9.6) |
+
+**RSSM-only machinery under `kind: wm2`** (the composed config switches it off there, listed in the dry run's record):
+flow head and its senses (`flow_probe`, `sensors.surprise_grid`, spatial maps), inverse dynamics, FiLM, growth surgery
+(`grow_brain`), the KL trust gate on dream distillation (replaced by the slot prediction error if dreams stay on).
+The flow-residual curiosity input (learning progress, weight 1.0) is replaced by WM2's own surprise (C-8). Each removal
+is a row in section 6's inventory with its check.
+
+**Steps, each with its gate (tier 1 unless stated):**
+1. `developmental_ai/world_model/wm2.py`: the model and the adapter. Gate: unit contracts (shapes of every adapter
+   method, deep-copy and `state_dict` round trip, loss falls on a toy clip set, the bench `slots` loss and surprise
+   reproduced exactly when actions, heads and proprio are zero and frames are 64 x 64).
+2. The selector `world_model.kind: wm2 | rssm_v1` at `WorldModel(` construction and in `growth.build_from_arch`;
+   `stage_lint` taught the new kind. Gate: with `rssm_v1` a short GPU run on `main` repeats the parent tree number for
+   number (exact equivalence).
+3. Composed overrides for `wm2` and the section 6 inventory. Gate: the boot smoke and the composed-defaults contract
+   under `wm2`; a dry run with effect counters (WM2 loss falls, surprise logged, latent width, drives fed).
+4. The positive control under `wm2`: ViZDoom `basic` at 32,768 decisions (the fixed learner's budget), as the RSSM
+   default's +77. Pass: last tenth within the RSSM's three-seed range or above the reference. Then WM2 becomes the
+   default (ADR-017; owner 2026-12-16), with `rssm_v1` kept as the control.
+5. D0 / D0b on the live WM2 brain (the bench rule, 9.5's amended gate) as the first P3 check.
+
+**For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
+knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
+blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
+other. Expectations of weight are tested the same way (does it expect a heavy object to move less when struck or
+pushed?), from P6 with felt effort (proprioception, touch). Mass is never labelled; it is learned from what objects do.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
