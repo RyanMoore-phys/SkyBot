@@ -60,8 +60,9 @@ surprise, a learning-progress drive) replaces it.
 - **P1:** no WM2 design passes the bench (ASS-046 7.1, 8.1); re-read by the gap rule (8.3): no design expects a hidden
   object to re-emerge at K = 8 (latent the wrong way in 6 of 6). **Longer K = 16, read: NO design passes** (ASS-046 8.5; P-K1 not met).
   **Motion target** (ASS-046 9, owner: "go ahead and build the motion target test"): `--target motion`, tree
-  `wm2_20261217b_code`, dry 785 (3 at once, VRAM logged), screen 786 (prefix `wmbm`), re-read 787. If nothing passes,
-  moving permanence to P5 (acting) is the owner's call.
+  `wm2_20261217b_code`, jobs 785-787. **Read: NO design passes** (ASS-046 9.2; P-M1 not met; physics seeds 0 of 3 in
+  both; `slotlat` collapses to zero surprise; gravity 1.00 everywhere). No further watching variant runs without the
+  owner; moving permanence to P5 (acting on hidden objects) is the owner's call.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
