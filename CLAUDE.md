@@ -55,12 +55,12 @@ surprise, a learning-progress drive) replaces it.
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
 
 **Now (2026-12-16):**
-- **P0:** F-1 read: F = 0 (10 of 10 fresh memory-on brains learn `basic`, +73 to +79; GOV-036 7.1). F-2 (tours seeds
-  6-10, `f2_tour_s<seed>`, jobs 739-743) queued behind the bench: does the maze leg make `basic` fail?
-- **P1:** the WM2 bench read: NONE passes (ASS-046 7.1). `slotlat` diverged (a bench defect, fixed); `slots` passes
-  mid-training in every seed, then loses it (memorisation of 500 clips suspected). **P1b** (ASS-046 section 8), 15,000
-  fresh clips (`/workspace/devai/devworld_stream/`, on `main`), tree `wm2_20261216d_code`: dry 753, screen 754 (prefix
-  `wmbs`; F-2's 741-743 wait behind it).
+- **P0 MET** (GOV-036 7.1): F-1 F = 0 (10 of 10 fresh memory-on brains learn `basic`) and F-2 F2 = 0 (5 of 5 tours learn
+  `basic` after the maze, +59 to +77, and pass C1-C3). The reliability item is closed.
+- **P1:** no WM2 design passes the bench (ASS-046 7.1, 8.1); re-read by the gap rule (8.3): no design expects a hidden
+  object to re-emerge at K = 8 (latent the wrong way in 6 of 6). **Longer K = 16** (ASS-046 8.4): dry 770, screen 771
+  (prefix `wmbk16`, tree `wm2_20261216e_code`), re-read 773 (`runs/wmbk16_reread82.json`). If nothing passes: the motion
+  target (GOV-037 C-3b); moving permanence to P5 is the owner's call.
 - **L5a** MiniGrid reference (jobs 723/724) is on the CPU nodes.
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
