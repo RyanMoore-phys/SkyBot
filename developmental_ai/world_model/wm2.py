@@ -276,11 +276,14 @@ class WM2WorldModel(nn.Module):
         return x64, F.avg_pool2d(x64, BENCH_SIZE // TARGET_SIZE)
 
     def embed(self, observations: torch.Tensor, proprio: Optional[torch.Tensor] = None) -> torch.Tensor:
-        """[slot features (64 x 64 flat) | 32 x 32 target (flat) | proprio]: everything observe_step needs."""
+        """[slot features (64 x 64 flat) | 32 x 32 target (flat) | proprio]: everything observe_step needs. Only the
+        first `proprio_dim` columns of the body vector are read: the sensor bus puts its vector fields first, so WM2
+        reads those and not the image fields (fovea, audio), which join with the body in P6 (C-9)."""
         x64, tgt = self._frames(observations)
         parts = [self.rssm.features(x64).flatten(1), tgt.flatten(1)]
         if self.proprio_dim > 0:
-            parts.append(proprio.to(x64.dtype) if proprio is not None else x64.new_zeros(len(x64), self.proprio_dim))
+            parts.append(proprio[:, :self.proprio_dim].to(x64.dtype) if proprio is not None
+                         else x64.new_zeros(len(x64), self.proprio_dim))
         return torch.cat(parts, -1)
 
     # ------------------------------------------------------------------ heads
@@ -316,7 +319,7 @@ class WM2WorldModel(nn.Module):
             prev = self.rssm.slots_of(state)
             pred = self.rssm.step(prev, a_in[:, t])
             post, mass = self.rssm.attend(f[:, t], pred)
-            pr = proprio[:, t] if (proprio is not None and self.proprio_dim > 0) else None
+            pr = proprio[:, t, :self.proprio_dim] if (proprio is not None and self.proprio_dim > 0) else None
             h = self.rssm._scene(state["h"], post, a_in[:, t], pr)
             state = {"h": h, "z": post.reshape(B, -1)}
             hs.append(h)
@@ -420,3 +423,54 @@ class WM2WorldModel(nn.Module):
         pred = self.rssm.step(self.rssm.slots_of(state), action)
         _, tgt = self._frames(next_observation)
         return ((self.rssm.decode(pred) - tgt) ** 2).mean((1, 2, 3))
+
+
+KINDS = ("rssm_v1", "wm2")
+
+
+def world_model_kind(wm_cfg) -> str:
+    """`world_model.kind` (GOV-037 5.3 step 2): rssm_v1 (the RSSM, the control) | wm2. Unset reads rssm_v1 until the
+    step-4 gate makes wm2 the default (ADR-017)."""
+    kind = str((wm_cfg or {}).get("kind", "rssm_v1"))
+    if kind not in KINDS:
+        raise ValueError(f"world_model.kind must be one of {KINDS}, got {kind!r}")
+    return kind
+
+
+def build_from_config(wm_cfg, obs_dim: int, action_dim: int, image_size: int, proprio_dim: int, device):
+    """The loop's WM2 construction: the `world_model.wm2` block overrides the defaults (num_slots, deterministic_size,
+    learning_rate, open_loop, action_token, ...); `world_model.causal_align` is honoured as the RSSM's."""
+    kw = dict((wm_cfg or {}).get("wm2") or {})
+    wm = WM2WorldModel(obs_dim=obs_dim, action_dim=action_dim, image_size=image_size, proprio_dim=proprio_dim, **kw)
+    wm.causal_align = bool((wm_cfg or {}).get("causal_align", True))
+    return wm.to(device)
+
+
+# GOV-037 5.3 step 3: machinery that reads RSSM internals (or resizes them) and has no WM2 meaning yet. Applied by the loop
+# to its config BEFORE any component is built, only when world_model.kind is wm2; each change is logged and is a row of
+# GOV-037 section 6's inventory with its own check.
+WM2_OFF = (
+    (("foundation", "shadow", "enabled"), False, "the foundation shadow reads RSSM internals (gru_norm, prior logits)"),
+    (("world_model", "flow_head"), False, "no flow head in WM2; flow senses and the surprise grid read neutral"),
+    (("dream_training", "trust_gate"), False, "the dream trust gate is a KL in nats over RSSM categoricals"),
+    (("infra", "autoscaler", "enabled"), False, "the size ladder and growth surgery are RSSM-shaped (det/stoch/classes)"),
+)
+
+
+def wm2_config_overrides(config) -> list:
+    """Switch WM2_OFF's keys off in `config` (a plain nested dict) when world_model.kind is wm2; returns one line per
+    key that CHANGED (nothing when the kind is rssm_v1 or the key was already off)."""
+    if world_model_kind((config or {}).get("world_model")) != "wm2":
+        return []
+    lines = []
+    for path, value, why in WM2_OFF:
+        d = config
+        for k in path[:-1]:
+            if not isinstance(d.get(k), dict):
+                d[k] = {}
+            d = d[k]
+        old = d.get(path[-1])
+        if old != value and not (old is None and value is False):
+            d[path[-1]] = value
+            lines.append(f"{'.'.join(path)}: {old!r} -> {value!r} ({why})")
+    return lines

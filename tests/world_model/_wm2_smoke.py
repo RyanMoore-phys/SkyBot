@@ -12,6 +12,9 @@ E  FALSIFIER of the action token: once the dynamics are not the zero start, the 
    the token on, and not at all with it off
 F  the surprise observe_step reports equals get_prediction_error for the same transition (one definition, C-5)
 G  is_first resets a row's state inside a sequence: that row's states equal an unroll started fresh at that frame
+H  world_model.kind: unset reads rssm_v1, an unknown kind is refused; the wm2 overrides switch the RSSM-only keys off
+   and report each change, and (FALSIFIER) change NOTHING under rssm_v1
+I  only the first proprio_dim body columns are read: changing a later column (an image field) changes nothing
 """
 from __future__ import annotations
 
@@ -164,6 +167,40 @@ def main() -> int:
         st_plain, _ = wm.observe_sequence(seq, sa)
         assert torch.equal(st_all["h"][1], st_plain["h"][1])
     print("[G] is_first resets that row only, as a fresh unroll: PASS")
+    from developmental_ai.world_model.wm2 import world_model_kind, wm2_config_overrides, WM2_OFF
+    assert world_model_kind({}) == "rssm_v1" and world_model_kind({"kind": "wm2"}) == "wm2"
+    try:
+        world_model_kind({"kind": "rssm"})
+        raise AssertionError("an unknown kind was accepted")
+    except ValueError:
+        pass
+    on = {"world_model": {"flow_head": True}, "foundation": {"shadow": {"enabled": True}},
+          "dream_training": {"trust_gate": True}, "infra": {"autoscaler": {"enabled": True}}}
+    import json as _j
+    before = _j.dumps(on, sort_keys=True)
+    assert wm2_config_overrides(on) == [] and _j.dumps(on, sort_keys=True) == before
+    on["world_model"]["kind"] = "wm2"
+    lines = wm2_config_overrides(on)
+    assert len(lines) == len(WM2_OFF), lines
+    for path, value, _ in WM2_OFF:
+        d = on
+        for k in path:
+            d = d[k]
+        assert d == value, (path, d)
+    assert wm2_config_overrides(on) == []                      # idempotent
+    print("[H] kind selector; wm2 overrides switch the RSSM-only keys off; nothing changes under rssm_v1: PASS")
+
+    wm.eval()
+    with torch.no_grad():
+        body = torch.randn(N, P + 7)
+        e1 = wm.embed(obs, body)
+        body2 = body.clone()
+        body2[:, P:] += 5.0
+        assert torch.equal(e1, wm.embed(obs, body2))
+        body2[:, 0] += 5.0
+        assert not torch.equal(e1, wm.embed(obs, body2))
+    wm.train()
+    print("[I] only the first proprio_dim body columns are read: PASS")
     print("[wm2] ALL PASS")
     return 0
 

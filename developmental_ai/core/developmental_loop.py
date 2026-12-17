@@ -291,6 +291,10 @@ class DevelopmentalAI:
         if self._segment_profiler.enabled:
             _segment = self._collect_segment
             self._collect_segment = lambda: self._segment_profiler.run(_segment)
+        if isinstance(self.config, dict):                  # GOV-037 5.3 step 3: RSSM-only machinery off under wm2
+            from developmental_ai.world_model.wm2 import wm2_config_overrides
+            for _line in wm2_config_overrides(self.config):
+                logger.info("world_model.kind wm2: %s", _line)
         try:
             from developmental_ai.infra.config_echo import TrackedConfig
             if isinstance(self.config, dict):
@@ -674,7 +678,13 @@ class DevelopmentalAI:
                 "discrimination the flow head needs.",
                 self._wm_proprio_dim,
                 ", ".join(getattr(self._proprio_source, "PROPRIO_KEYS", ())))
-        self.world_model = WorldModel(
+        # GOV-037 5.3 step 2: world_model.kind = rssm_v1 (the RSSM below, unset) | wm2 (the object-slot model)
+        from developmental_ai.world_model.wm2 import world_model_kind, build_from_config as _build_wm2
+        self._wm_kind = world_model_kind(wm_cfg)
+        self.world_model = _build_wm2(wm_cfg, self.obs_dim, self.action_dim, self.image_size,
+                                      (int(self._sensor_bus.vector_width) if self._sensor_bus is not None
+                                       else self._wm_proprio_dim),
+                                      self.device) if self._wm_kind == "wm2" else WorldModel(
             obs_dim=self.obs_dim,
             action_dim=self.action_dim,
             stochastic_size=wm_cfg.get("stochastic_size", 32),
@@ -6601,8 +6611,10 @@ class DevelopmentalAI:
             # reach. Deliberately NOT gated on the symbolizer: this is
             # geometry read off the world model, and it exists in an env that
             # never grounds a single symbol.
-            if getattr(self.world_model, "flow_enabled", False):
-                if not use_dream_actor:
+            if getattr(self.world_model, "flow_enabled", False) or getattr(self.world_model, "kind", "") == "wm2":
+                # GOV-037 5.3: WM2 keeps the one-step memory (its own surprise feeds learning progress, C-8); the flow
+                # senses below stay flow-head only
+                if not use_dream_actor and getattr(self.world_model, "flow_enabled", False):
                     self._flow_now = self._flow_senses(
                         latent[0:1], self._flow_resid_now)
                     self._spatial_step(
@@ -7917,8 +7929,10 @@ class DevelopmentalAI:
             # reach. Deliberately NOT gated on the symbolizer: this is
             # geometry read off the world model, and it exists in an env that
             # never grounds a single symbol.
-            if getattr(self.world_model, "flow_enabled", False):
-                if not use_dream_actor:
+            if getattr(self.world_model, "flow_enabled", False) or getattr(self.world_model, "kind", "") == "wm2":
+                # GOV-037 5.3: WM2 keeps the one-step memory (its own surprise feeds learning progress, C-8); the flow
+                # senses below stay flow-head only
+                if not use_dream_actor and getattr(self.world_model, "flow_enabled", False):
                     self._flow_now = self._flow_senses(
                         latent[0:1], self._flow_resid_now)
                     self._spatial_step(
@@ -14237,6 +14251,30 @@ class DevelopmentalAI:
             out[e_i, :min(d, v.shape[0])] = v[:d]
         return torch.from_numpy(out).to(self.device)
 
+    def _wm2_surprise_batch(self, next_obs_t, action_tensor, n: int):
+        """GOV-037 C-8 under world_model.kind wm2: the learning-progress channel the flow residual fed, now WM2's own
+        surprise for THIS step's transition (the decoded prediction from last step's posterior and the action, against
+        the frame that came), per stream. Streams whose previous frame belongs to another world (a death, a rebuild)
+        read 0, as the flow residual's `valid` mask did: a splice is not news. Standing still in a still world: the
+        prediction is right, the error flat, and learning progress (which pays error going DOWN) pays nothing."""
+        pl = self._flow_prev_latent
+        if pl is None or pl.shape[0] != n:
+            return None
+        det = self.world_model.rssm.deterministic_size
+        try:
+            with self._wm_param_lock, torch.no_grad():
+                err = self.world_model.get_prediction_error(
+                    {"h": pl[:, :det], "z": pl[:, det:]}, action_tensor, next_obs_t)
+            if self._flow_prev_valid is not None:
+                err = err * self._flow_prev_valid.to(err.dtype)
+            self._wm2_surprise_last = float(err.mean())
+            return err.detach().float()
+        except Exception as e:                                   # never let a drive read kill a step
+            if not getattr(self, "_wm2_surprise_warned", False):
+                self._wm2_surprise_warned = True
+                logger.warning("WM2 surprise channel unavailable: %r", e)
+            return None
+
     def _flow_residual_batch(self, obs_t, next_obs_t, action_tensor, n: int,
                              ego=None):
         """(n,) unexplained-motion fraction for THIS step's transition.
@@ -14252,6 +14290,8 @@ class DevelopmentalAI:
         Returns None when there is no flow head or no usable previous latent,
         which the caller passes straight through as "no extra channel".
         """
+        if getattr(self.world_model, "kind", "") == "wm2":
+            return self._wm2_surprise_batch(next_obs_t, action_tensor, n)
         if not getattr(self.world_model, "flow_enabled", False):
             return None
         pl = self._flow_prev_latent
