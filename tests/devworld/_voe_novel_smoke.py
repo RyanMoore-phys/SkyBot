@@ -10,7 +10,10 @@ Needs MuJoCo (pylib_bench, Python 3.10 on `main`) and MUJOCO_GL=egl. D0_CLIPS (o
   C  support novel: the block rests on the table (it stays within 1 cm for the whole clip), like the floating impossible
      block, at a different place (beyond the edge)
   D  gravity novel: it rises in the first frames, then falls below its start (thrown, not floating)
-  E  FALSIFIER: no novel control exists for solidity or continuity (make_clip refuses)
+  E  FALSIFIER: no novel control exists for continuity (make_clip refuses); its violation is hidden-object only
+  F  solidity novel (D0c, ASS-046 9.7): the same onset as the impossible clip and IDENTICAL frames before it; the ball
+     ends beyond the wall as in the impossible clip; the flap visibly swings (frames differ after the onset); and the
+     possible/impossible solidity XML is unchanged by the flap code (no flap body, no contact exclusion)
 """
 import os
 import sys
@@ -59,13 +62,25 @@ def main():
     assert z[1] > z[0] and z[-1] < z[0], z[:5]
     print("[D] gravity novel: thrown up, then falls: PASS")
 
-    for e in ("solidity", "continuity"):
-        try:
-            V.make_clip(e, "novel", 900000)
-            raise AssertionError(f"novel {e} accepted")
-        except ValueError:
-            pass
-    print("[E] falsifier: no novel control for solidity/continuity: PASS")
+    try:
+        V.make_clip("continuity", "novel", 900000)
+        raise AssertionError("novel continuity accepted")
+    except ValueError:
+        pass
+    print("[E] falsifier: no novel control for continuity: PASS")
+
+    for seed in (900000, 900003, 900011):
+        nov, imp = V.make_clip("solidity", "novel", seed), V.make_clip("solidity", "impossible", seed)
+        on = imp["onset"]
+        assert nov["onset"] == on, (nov["onset"], on)
+        assert all(near(nov["frames"][t], imp["frames"][t]) for t in range(on)), seed
+        assert nov["pos"][-1, 0] > 0.6 and imp["pos"][-1, 0] > 0.6, (nov["pos"][-1, 0], imp["pos"][-1, 0])
+        assert sum(not near(nov["frames"][t], imp["frames"][t]) for t in range(on, on + 10)) >= 5, seed
+    import numpy.random as R
+    for imp in (False, True):
+        x, _ = V._xml("solidity", R.default_rng(900000), imp)
+        assert "flap" not in x and "exclude" not in x, x
+    print("[F] solidity novel: same onset, identical before it, ball beyond the wall, flap swings; pair XML unchanged: PASS")
     print("[voe-novel] ALL PASS")
 
 
