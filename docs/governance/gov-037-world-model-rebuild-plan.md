@@ -335,6 +335,11 @@ only the WM2 commits touch `developmental_ai/`). `rw/posctl.sbatch` gains `WM` (
   whenever its LEARNING check fails, which a 3-segment run always does ("run too short"). E-3 (805-807) went
   `DependencyNeverSatisfied`; cancelled while pending (nothing lost) and requeued without the dependency as 808-810.
 
+**E-2b read (job 811, CPU node; probe `rw/e2b_probe.py`: the real loop, FrozenLake, `wm2`, 768 decisions): PASSES.**
+The WM2 surprise reaches learning progress: non-zero in 89 of 100 recorded steps, mean 0.102, 90th percentile 0.116, in
+the range of the 0-1 flow residual it replaces (the review's "inert" worry does not hold at this scale). The probe found
+no ICM error key in `training_metrics`, so the side-by-side scale is still unread: a P3 item before the drive is judged.
+
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
