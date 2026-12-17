@@ -1,6 +1,6 @@
 # WM2: rebuilding SkyBot's world model after the infant mind
 
-> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 gate amended 2026-12-17 (permanence to P5) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 closed 2026-12-17 (`slots`; permanence to P5); P2 next · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:** [ADR-017](../decisions/adr-017-world-model-rebuild.md) (the decision and the owner's words);
 [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md) (the mission);
@@ -225,6 +225,17 @@ watching alone at this scale (ASS-046 8.3, 8.5, 9.2). Permanence therefore moves
 - **No further watching-only permanence variants** run without the owner.
 - What P2 builds is chosen by the amended gate on fresh seeds (ASS-046 9.3): the re-read of seeds already seen is
   post hoc, so it proposes a design but does not pick it.
+
+### 5.2 Status against the timeline (2026-12-17)
+
+- **P0 met** (GOV-036 7.1). **P1 closed** on 2026-12-17, ahead of P1b's planned 12-23: `slots` (colour target) passes
+  the amended gate on fresh seeds 3 of 3 (ASS-046 9.5) and is the design P2 builds.
+- **Learned by watching:** gravity and support. **Not learned:** permanence (moved to P5). **Not yet measurable:**
+  solidity and continuity (no novelty twins; ASS-046 9.6, D0c proposed).
+- **For P2:** surprise is read from the decoded predicted frame; per-object surprise (C-5) is logged but is not yet a gate
+  or an input to the learning-progress drive (C-8), because its slot readout does not yet beat the untrained model
+  (ASS-046 9.6). Fixing it is P2 work before C-7 and C-8 use it.
+- **Next:** P2 (2026-12-19 to 12-31 as planned; it can start now).
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs

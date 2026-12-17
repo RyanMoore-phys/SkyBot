@@ -67,6 +67,9 @@ surprise, a learning-progress drive) replaces it.
   9.3); **confirmation on fresh seeds 4-6, read: P-C2 MET 3 of 3** (ASS-046 9.5; support 0.85/1.00/0.75, gravity 1.00,
   untrained 0.00 with a real surprise scale): **`slots` (colour target) is the design P2 builds.** P1 is closed; next is
   P2 (build WM2 into SkyBot). Three full `slots` runs do NOT fit `main`'s GPU: two at a time (ASS-046 9.4).
+  **What is measured** (ASS-046 9.6): gravity and support learned; permanence not (P5); solidity and continuity NOT
+  measurable yet (untrained already "passes"; no novelty twins; D0c proposed, owner's call). Per-object surprise (C-5)
+  does not yet beat untrained: P2 reads surprise from the decoded frame (GOV-037 5.2).
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
