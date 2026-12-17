@@ -322,6 +322,19 @@ only the WM2 commits touch `developmental_ai/`). `rw/posctl.sbatch` gains `WM` (
   seeds have a last tenth >= 73.1.** Pass -> WM2 becomes the default (ADR-017; owner 2026-12-16), `rssm_v1` the control.
   Fail -> no default change; the cause is found first.
 
+**E-1, E-2 read (2026-12-17; jobs 803, 804; tree `wm2p2_20261217_code`, built and checked: md5 of the shipped loop and
+`wm2.py` match the repo, no `._*` files, exactly the 18 files and the note differ from the parent):**
+- **E-1 PASSES.** Stream by stream, all 45 episodes (29 on stream 0, 16 on stream 1) equal the parent's run
+  (`posctl_memdef_20261215e_code_s1`) in return, length and steps. The file's global order differs at episode 21 only
+  because the two streams append to one log in a different order. `kind` unset is the RSSM exactly as before.
+- **E-2:** finite, no traceback, the four overrides logged (8 lines: two builds), the world model trains (94,208 frames;
+  its held-out error 0.081 -> 0.0032), peak memory 3.47 GB (RSSM 3.95 GB). **Not shown:** the WM2 surprise channel, which
+  this run never writes to its log. Read separately (E-2b) before the drive is used; E-3 does not depend on it (the
+  positive control pays the score only, intrinsic weight 0).
+- **My error, recorded:** I registered "exit 0" for E-2 and queued E-3 `afterok` on it, but `posctl.sbatch` exits 1
+  whenever its LEARNING check fails, which a 3-segment run always does ("run too short"). E-3 (805-807) went
+  `DependencyNeverSatisfied`; cancelled while pending (nothing lost) and requeued without the dependency as 808-810.
+
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
