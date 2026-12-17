@@ -16,7 +16,8 @@
 #   read:   python3 tools/devworld/wm_bench_check.py RUNS_ROOT --prefix wmb
 # P1b (ASS-046 section 8): STREAM=<fresh-clip .npy> trains on the stream (readouts unchanged); MODEL_LIST="a b" limits the
 #   designs (index i -> MODEL_LIST[i % n], seed i / n + 1); dry accepts STEPS/EVALS/PFX overrides; K sets the open-loop
-#   horizon (default 8, as before; ASS-046 8.4 uses 16).
+#   horizon (default 8, as before; ASS-046 8.4 uses 16). TARGET=motion (ASS-046 section 9, slot designs only) makes
+#   the slot designs' pixel target the frame change; unset = colour, the bench as before.
 #   stability dry: sbatch --array=0-2 --export=ALL,MODE=dry,MODEL_LIST=slotlat,STEPS=2500,EVALS=0,PFX=wmbsdry,STREAM=..,CODE=..
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
@@ -45,10 +46,10 @@ flock "$POS.lock" bash -c "[ -s '$POS' ] || MUJOCO_GL=egl PYTHONPATH=$T '$PY' $T
 out=$B/runs/${P}_${model}_s${seed}
 if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi
 mkdir "$out"
-echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS stream=${STREAM:-none} host=$(hostname)" > $out/job.txt
+echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS stream=${STREAM:-none} target=${TARGET:-colour} host=$(hostname)" > $out/job.txt
 rc=0
 /usr/bin/time -v -o $out/time.txt "$PY" $T/wm_bench.py train --model $model --seed $seed --clips "$CLIPS" \
-  --novel "$NOVEL" --pos "$POS" --steps $STEPS --evals $EVALS --K ${K:-8} "${SARG[@]}" --out $out > $out/run.log 2>&1 || rc=$?
+  --novel "$NOVEL" --pos "$POS" --steps $STEPS --evals $EVALS --K ${K:-8} --target ${TARGET:-colour} "${SARG[@]}" --out $out > $out/run.log 2>&1 || rc=$?
 echo "rc=$rc" >> $out/job.txt
 grep -E "Maximum resident|Elapsed" $out/time.txt >> $out/job.txt || true
 exit $rc

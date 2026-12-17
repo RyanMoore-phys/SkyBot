@@ -11,6 +11,10 @@ G  slot_space_err() (ASS-046 7.1 fix): bounded (<= 4) and finite on huge predict
    the first loss (divided by the target variance, floor 1e-4) exceeds 1e6 (falsifier)
 H  --stream (ASS-046 section 8): training windows come from the stream, not the D0 training clips (all-zero stream ->
    all-zero training input; without it the input is the D0 clips); a stream of the wrong clip shape is refused
+I  --target motion (ASS-046 section 9, GOV-037 C-3b): the default `colour` leaves the slot designs' loss and readout
+   unchanged (same seed, same numbers); `motion` makes the target the frame change (a still clip is 0.5 everywhere, a
+   moving square changes only where it moved), changes the slot designs' loss (falsifier: it must differ from `colour`
+   on moving input), is refused for `pixel` and `latent`, and train() records it in bench.json
 """
 from __future__ import annotations
 
@@ -138,8 +142,8 @@ def main() -> int:
         np.save(bad, np.zeros((6, 40, 32, 32, 3), np.uint8))
         seen, real_build = [], W.build
 
-        def spy_build(kind):
-            m = real_build(kind)
+        def spy_build(kind, **kw):
+            m = real_build(kind, **kw)
             run = m.run
 
             def spy_run(self, x, **kw):
@@ -152,7 +156,7 @@ def main() -> int:
         try:
             def go(name, stream):
                 ns = types.SimpleNamespace(model="latent", seed=1, clips=clips, novel=novel, pos=pos, steps=3, evals="0",
-                                           batch=2, window=20, K=8, lr=3e-4, cpu=True, stream=stream,
+                                           batch=2, window=20, K=8, lr=3e-4, cpu=True, stream=stream, target="colour",
                                            out=os.path.join(td, name))
                 return W.train(ns)
             seen.clear()
@@ -169,6 +173,54 @@ def main() -> int:
         finally:
             W.build = real_build
     print("[H] --stream: training reads the stream (all-zero input) and not the D0 clips; wrong shape refused")
+
+    # I: the motion target
+    still = torch.rand(1, 1, 3, 32, 32).expand(2, 6, 3, 32, 32)
+    assert torch.equal(W.pixel_targets(still, "colour"), still)
+    assert torch.allclose(W.pixel_targets(still, "motion"), torch.full_like(still, 0.5)), "a still clip has no change"
+    mv = torch.zeros(1, 3, 3, 32, 32)
+    mv[0, 0, :, 4:8, 4:8] = 1.0
+    mv[0, 1, :, 4:8, 6:10] = 1.0
+    mv[0, 2] = mv[0, 1]
+    tg = W.pixel_targets(mv, "motion")
+    ch = (tg[0, 1] - 0.5).abs().sum(0) > 0
+    assert ch[4:8, 4:6].all() and ch[4:8, 8:10].all() and not ch[4:8, 6:8].any() and ch.sum() == 16, "change where it moved"
+    assert torch.allclose(tg[0, 2], torch.full_like(tg[0, 2], 0.5)) and torch.allclose(tg[0, 0], torch.full_like(tg[0, 0], 0.5))
+    xm = torch.as_tensor(data["train_frames"][:2, :20]).float().div(255).movedim(-1, -3)
+    for kind in ("slots", "slotlat"):
+        torch.manual_seed(3); np.random.seed(3)
+        a_ = W.build(kind)
+        la, _ = a_.run(xm, train=True, K=8, frac=0.5)
+        torch.manual_seed(3); np.random.seed(3)
+        b_ = W.build(kind, target="colour")
+        lb, _ = b_.run(xm, train=True, K=8, frac=0.5)
+        assert float(la) == float(lb), (kind, float(la), float(lb))
+        torch.manual_seed(3); np.random.seed(3)
+        c_ = W.build(kind, target="motion")
+        lc, _ = c_.run(xm, train=True, K=8, frac=0.5)
+        assert torch.isfinite(lc) and float(lc) != float(la), (kind, float(lc), float(la))
+        ra, rc = a_.run(xm, train=False), c_.run(xm, train=False)
+        assert not torch.allclose(ra["primary"], rc["primary"]), "the motion surprise reads the change, not the colour"
+    for kind in ("pixel", "latent"):
+        try:
+            W.build(kind, target="motion")
+            raise AssertionError(f"{kind} accepted --target motion")
+        except ValueError:
+            pass
+    with tempfile.TemporaryDirectory() as td:
+        clips, novel, pos = (os.path.join(td, n) for n in ("c.npz", "n.npz", "p.npz"))
+        np.savez(clips, **{k: data[k] for k in ("train_frames", "train_event", "probe_possible", "probe_impossible",
+                                                 "probe_event", "probe_onset")})
+        np.savez(novel, probe_possible=data["novel_possible"], probe_impossible=data["novel_impossible"],
+                 probe_event=data["novel_event"], probe_onset=data["novel_onset"])
+        np.savez(pos, **{f"{sp}_{k}": data[f"{sp}_{k}"] for sp in ("train", "probe") for k in ("x", "col", "vx")})
+        ns = types.SimpleNamespace(model="slots", seed=1, clips=clips, novel=novel, pos=pos, steps=2, evals="0",
+                                   batch=2, window=20, K=8, lr=3e-4, cpu=True, stream=None, target="motion",
+                                   out=os.path.join(td, "m"))
+        assert W.train(ns) == 0
+        with open(os.path.join(td, "m", "bench.json")) as fh:
+            assert __import__("json").load(fh)["target"] == "motion"
+    print("[I] --target motion: colour default unchanged; motion = frame change; loss differs; refused off slots; recorded")
     print("[_wm_bench_smoke] ALL PASS")
     return 0
 

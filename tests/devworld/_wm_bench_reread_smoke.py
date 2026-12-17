@@ -5,6 +5,7 @@ B  consistent but TINY gaps (rel < 0.10) do not pass, although the old share rul
 C  consistent and large gaps pass; 14 of 20 positive does not
 D  a saved model reloads: the re-read of a just-trained run is valid (A/A all ties; shares match its own final readout),
    and the untrained rebuild of the same seed equals the model train() starts from
+E  a run trained with --target motion is rebuilt with that target (trained and untrained) and re-reads validly
 """
 from __future__ import annotations
 
@@ -64,7 +65,7 @@ def main() -> int:
         np.savez(pos, **{f"{sp}_{k}": data[f"{sp}_{k}"] for sp in ("train", "probe") for k in ("x", "col", "vx")})
         run = os.path.join(td, "wmbt_slots_s1")
         ns = types.SimpleNamespace(model="slots", seed=1, clips=clips, novel=novel, pos=pos, steps=2, evals="0", batch=2,
-                                   window=20, K=8, lr=3e-4, cpu=True, stream=None, out=run)
+                                   window=20, K=8, lr=3e-4, cpu=True, stream=None, target="colour", out=run)
         assert W.train(ns) == 0
         b = np.load(novel)
         nv = {"novel_possible": b["probe_possible"], "novel_impossible": b["probe_impossible"],
@@ -79,6 +80,24 @@ def main() -> int:
         b_ = W.build("slots")
         assert all(torch.equal(x, y) for x, y in zip(a_.state_dict().values(), b_.state_dict().values()))
         print("[D] saved run re-reads validly; the untrained rebuild is repeatable from the seed")
+        # E: a motion-target run is rebuilt with its own target (ASS-046 section 9)
+        run_m = os.path.join(td, "wmbt_slots_m_s1")
+        ns.target, ns.out = "motion", run_m
+        assert W.train(ns) == 0
+        asked, real = [], W.build
+
+        def spy(kind, **kw):
+            asked.append(kw.get("target", "colour"))
+            return real(kind, **kw)
+        W.build = spy
+        try:
+            out_m = R.reread_run(run_m, nv, "cpu")
+            R.reread_run(run, nv, "cpu")
+        finally:
+            W.build = real
+        assert asked == ["motion", "motion", "colour", "colour"], asked
+        assert out_m["valid"], out_m["instrument"]
+        print("[E] a motion-target run is rebuilt (trained and untrained) with its recorded target and re-reads validly")
     print("[_wm_bench_reread_smoke] ALL PASS")
     return 0
 

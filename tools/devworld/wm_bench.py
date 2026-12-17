@@ -39,6 +39,12 @@ runs"); step 0 is the untrained reference of the same seed. At each readout:
 (uint8 [N, 40, 64, 64, 3], read as a memory map) instead of the 500 D0 training clips; every readout is unchanged (the
 same probe, D0b and hidden-probe clips, the hidden probe still fitted on the 500 D0 training clips).
 
+--target motion (ASS-046 section 9, GOV-037 C-3b, `slots` and `slotlat` only; default `colour` is the bench unchanged):
+every PIXEL target of the slot designs (the reconstruction, the 1-step and K-step predictions, and the surprise readout)
+becomes the low-res FRAME CHANGE, 0.5 + 0.5 * (frame t - frame t-1), 0.5 = no change (frame 0: no change), instead of
+the low-res colour frame. The input is unchanged (colour frames). What moves (the ball) is then almost the whole target;
+the still background and screens are not in it (Spelke's common fate).
+
 Writes RUN_DIR/bench.json after every readout and RUN_DIR/model.pt at the end.
 """
 from __future__ import annotations
@@ -62,6 +68,7 @@ WINDOW = 10                # frames read after the onset (as voe_probe.py)
 TRAIN_SEED0, PROBE_SEED0, PER_EVENT_TRAIN, PER_EVENT_PROBE = 100000, 900000, 100, 20
 STREAM_SEED0 = 300000      # P1b's fresh training clips (ASS-046 section 8): disjoint from train (100000+) and probe (900000+)
 MODELS = ("pixel", "latent", "slots", "slotlat")
+TARGETS = ("colour", "motion")
 
 
 # ----------------------------------------------------------------------------------------------------------- positions
@@ -114,7 +121,19 @@ def slot_space_err(pred, target):
     return ((F.layer_norm(pred, pred.shape[-1:]) - F.layer_norm(target, target.shape[-1:])) ** 2).mean()
 
 
-def build(kind: str, K: int = 5):
+def pixel_targets(xl, target: str = "colour"):
+    """The slot designs' pixel target per frame. xl: low-res frames [B, T, 3, 32, 32] in [0, 1].
+    colour: xl itself (the bench before ASS-046 section 9). motion: 0.5 + 0.5 * (xl_t - xl_{t-1}) in [0, 1]; frame 0
+    has no earlier frame and is 'no change' (0.5)."""
+    import torch
+    if target == "colour":
+        return xl
+    if target != "motion":
+        raise ValueError(target)
+    return torch.cat([xl.new_full(xl[:, :1].shape, 0.5), 0.5 + 0.5 * (xl[:, 1:] - xl[:, :-1])], 1)
+
+
+def build(kind: str, K: int = 5, target: str = "colour"):
     import torch
     import torch.nn as nn
     import torch.nn.functional as F
@@ -251,7 +270,7 @@ def build(kind: str, K: int = 5):
 
         def __init__(s, latent_pred: bool):
             super().__init__()
-            s.latent_pred, s.K = latent_pred, K
+            s.latent_pred, s.K, s.target = latent_pred, K, target
             s.enc = enc()
             gy, gx = torch.meshgrid(torch.linspace(-1, 1, 8), torch.linspace(-1, 1, 8), indexing="ij")
             s.register_buffer("grid8", torch.stack([gx, gy], -1).view(64, 2))
@@ -308,7 +327,7 @@ def build(kind: str, K: int = 5):
         def run(s, x, train=True, K=8, starts=3, frac=1.0, **_):
             B, T = x.shape[:2]
             f = s.features(x.flatten(0, 1)).view(B, T, 64, 64)
-            xl = lowres(x.flatten(0, 1)).view(B, T, 3, 32, 32)
+            xl = pixel_targets(lowres(x.flatten(0, 1)).view(B, T, 3, 32, 32), s.target)
             pred = s.init.expand(B, -1, -1)
             post, masses, pix, slot_err = [], [], [], []
             rec, p1 = 0.0, 0.0
@@ -354,6 +373,8 @@ def build(kind: str, K: int = 5):
                 return w_rec * 100 * rec / T + (p1 + ol), info
             return 100 * (rec / T + p1 + ol), info
 
+    if target != "colour" and kind not in ("slots", "slotlat"):
+        raise ValueError(f"--target {target} is defined for the slot designs only")
     if kind == "pixel":
         return Pixel()
     if kind == "latent":
@@ -527,11 +548,11 @@ def train(a) -> int:
     np.random.seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() and not a.cpu else "cpu"
     data = load(a.clips, a.novel, a.pos)
-    model = build(a.model).to(dev)
+    model = build(a.model, target=a.target).to(dev)
     opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=a.lr)
     evals = sorted({int(v) for v in a.evals.split(",")} | {a.steps})
     rec = {"model": a.model, "seed": a.seed, "steps": a.steps, "device": dev, "lr": a.lr, "batch": a.batch,
-           "window": a.window, "K": a.K, "params": int(sum(p.numel() for p in model.parameters())),
+           "window": a.window, "K": a.K, "target": a.target, "params": int(sum(p.numel() for p in model.parameters())),
            "torch": torch.__version__, "readouts": [], "train_log": []}
     frames = data["train_frames"]
     if a.stream:                                                     # P1b: train on fresh clips, read out as before
@@ -606,6 +627,7 @@ def main() -> int:
     t.add_argument("--lr", type=float, default=3e-4)
     t.add_argument("--cpu", action="store_true")
     t.add_argument("--stream", default=None)
+    t.add_argument("--target", choices=TARGETS, default="colour")
     t.add_argument("--out", required=True)
     a = ap.parse_args()
     if a.cmd == "stream":

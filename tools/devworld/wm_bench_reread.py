@@ -78,8 +78,8 @@ def reread_run(run, nv, dev):
         return {"valid": False, "why": "no final model"}
     seed = int(rec["seed"])
     torch.manual_seed(seed)
-    untrained_model = W.build(rec["model"]).to(dev)
-    model = W.build(rec["model"]).to(dev)
+    untrained_model = W.build(rec["model"], target=rec.get("target", "colour")).to(dev)
+    model = W.build(rec["model"], target=rec.get("target", "colour")).to(dev)
     model.load_state_dict(torch.load(os.path.join(run, "model.pt"), map_location=dev))
     tr, un = read_model(model, nv, dev, seed), read_model(untrained_model, nv, dev, seed)
     final = rec["readouts"][-1]["d0b_primary"]
