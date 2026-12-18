@@ -29,6 +29,7 @@ R_MIN, R_MAX = 0.16, 0.36           # target distance from the shoulder (inside 
 ANGLE = (-1.1, 1.1)                 # target bearing from straight ahead (rad)
 REACHED = 0.04                      # hand within 4 cm of the target's centre
 TABLE_Z = 0.05                      # the arm moves in the plane z = TABLE_Z
+DELTA_STEP = 0.05                   # action_mode "delta": the largest change of a joint target a step (5 % of its range)
 
 XML = f"""<mujoco><compiler angle="radian"/><option timestep="{DT}" gravity="0 0 -9.81"/>
 <visual><global offwidth="{SIZE}" offheight="{SIZE}"/></visual>
@@ -78,14 +79,18 @@ class ReachWorld:
 
     action_dim = 2
 
-    def __init__(self, seed: int = 0, render: bool = True, obs: str = "pixels", size: int = SIZE):
+    def __init__(self, seed: int = 0, render: bool = True, obs: str = "pixels", size: int = SIZE,
+                 action_mode: str = "target"):
         """obs "pixels" (the rung: first-person frames) | "state" (a DIAGNOSTIC only, A1b scrutiny 2026-12-18: joint
         cos/sin, joint speeds and the target's x, y as numbers, to tell a vision limit from a control limit; never a
         SkyBot input, ADR-006). size: the frame's side (64 the rung; 128 the resolution diagnostic)."""
         import mujoco
         self._mj = mujoco
-        if obs not in ("pixels", "state"):
-            raise ValueError(obs)
+        if obs not in ("pixels", "state") or action_mode not in ("target", "delta"):
+            raise ValueError((obs, action_mode))
+        # action_mode "target" (the rung): the action IS the joint targets; "delta" (A1b scrutiny diagnostic): the action
+        # CHANGES the targets by up to DELTA_STEP of each joint's range a step, so holding still is action 0
+        self.action_mode = action_mode
         self.obs_mode, self.size = obs, int(size)
         xml = XML if self.size == SIZE else XML.replace(f'offwidth="{SIZE}" offheight="{SIZE}"',
                                                          f'offwidth="{self.size}" offheight="{self.size}"')
@@ -144,7 +149,13 @@ class ReachWorld:
         return self._obs(), self._info()
 
     def step(self, action):
-        self.data.ctrl[:2] = to_ctrl(action)
+        if self.action_mode == "delta":
+            a = np.clip(np.asarray(action, np.float64).reshape(2), -1.0, 1.0)
+            span = np.array([J1[1] - J1[0], J2[1] - J2[0]])
+            lo, hi = np.array([J1[0], J2[0]]), np.array([J1[1], J2[1]])
+            self.data.ctrl[:2] = np.clip(self.data.ctrl[:2] + a * DELTA_STEP * span, lo, hi)
+        else:
+            self.data.ctrl[:2] = to_ctrl(action)
         for _ in range(FRAME_SKIP):
             self._mj.mj_step(self.model, self.data)
         self.t += 1

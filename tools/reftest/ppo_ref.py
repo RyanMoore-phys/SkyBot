@@ -170,10 +170,10 @@ class Reach:
     obs "state" / size 128: the A1b scrutiny diagnostics (2026-12-18), never a rung."""
     continuous = True
 
-    def __init__(self, seed=0, obs="pixels", size=64):
+    def __init__(self, seed=0, obs="pixels", size=64, action_mode="target"):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "devworld"))
         import reach_world
-        self.env = reach_world.ReachWorld(seed=seed, obs=obs, size=size)
+        self.env = reach_world.ReachWorld(seed=seed, obs=obs, size=size, action_mode=action_mode)
         self.n_actions = 2
 
     def reset(self):
@@ -210,6 +210,10 @@ def make_env(name, seed):
         return Reach(seed, obs="state")
     if name == "reach128":                     # A1b scrutiny: 128 x 128 frames
         return Reach(seed, size=128)
+    if name == "reach_delta":                  # A1b scrutiny: each action CHANGES the joint targets
+        return Reach(seed, action_mode="delta")
+    if name == "reach_state_delta":
+        return Reach(seed, obs="state", action_mode="delta")
     if name == "delay_bandit":
         return DelayBandit(seed)
     if name.startswith("maze_seq:"):
@@ -236,15 +240,24 @@ def layer(m, std=np.sqrt(2), bias=0.0):
     return m
 
 
+POLICIES = ("gauss", "tanh", "beta")   # A1b scrutiny (2026-12-18): how a continuous action is drawn
+# gauss: SB3's unbounded Gaussian, sample clipped to [-1, 1] (the default; its mean can drift past the bound and stay)
+# tanh : the same Gaussian, the sample squashed by tanh (SAC style); the Jacobian term cancels in PPO's ratio
+# beta : a Beta distribution per dimension on [0, 1], mapped to [-1, 1] (Chou et al. 2017: bounded by construction)
+
+
 class Agent(nn.Module):
-    def __init__(self, in_ch, size, n_actions, continuous=False, vector=False):
+    def __init__(self, in_ch, size, n_actions, continuous=False, vector=False, policy="gauss"):
         super().__init__()
-        self.continuous, self.vector = continuous, vector
+        if policy not in POLICIES:
+            raise ValueError(policy)
+        self.continuous, self.vector, self.policy, self.n_act = continuous, vector, policy, n_actions
+        n_out = 2 * n_actions if (continuous and policy == "beta") else n_actions
         if continuous:                                   # SB3 Box: a state-independent log-std, starting at std 1
             self.log_std = nn.Parameter(torch.zeros(n_actions))
         if vector:                                       # SB3 MlpPolicy: 64-64 tanh, separate heads (in_ch = width)
             self.body = nn.Sequential(layer(nn.Linear(in_ch, 64)), nn.Tanh(), layer(nn.Linear(64, 64)), nn.Tanh())
-            self.pi = layer(nn.Linear(64, n_actions), std=0.01)
+            self.pi = layer(nn.Linear(64, n_out), std=0.01)
             self.v = layer(nn.Linear(64, 1), std=1.0)
             return
         cnn = nn.Sequential(layer(nn.Conv2d(in_ch, 32, 8, 4)), nn.ReLU(), layer(nn.Conv2d(32, 64, 4, 2)), nn.ReLU(),
@@ -252,7 +265,7 @@ class Agent(nn.Module):
         with torch.no_grad():
             n = cnn(torch.zeros(1, in_ch, size, size)).shape[1]
         self.body = nn.Sequential(cnn, layer(nn.Linear(n, 512)), nn.ReLU())
-        self.pi = layer(nn.Linear(512, n_actions), std=0.01)
+        self.pi = layer(nn.Linear(512, n_out), std=0.01)
         self.v = layer(nn.Linear(512, 1), std=1.0)
 
     def forward(self, x):
@@ -263,7 +276,27 @@ class Agent(nn.Module):
         """Categorical over logits, or (continuous) a diagonal Gaussian whose log_prob / entropy sum over dimensions."""
         if not self.continuous:
             return torch.distributions.Categorical(logits=out)
+        if self.policy == "beta":
+            al = nn.functional.softplus(out[..., :self.n_act]) + 1.0
+            be = nn.functional.softplus(out[..., self.n_act:]) + 1.0
+            return torch.distributions.Independent(torch.distributions.Beta(al, be), 1)
         return torch.distributions.Independent(torch.distributions.Normal(out, self.log_std.exp()), 1)
+
+    def to_env(self, sample):
+        """A drawn sample -> the env's action in [-1, 1]."""
+        if self.policy == "tanh":
+            return np.tanh(sample)
+        if self.policy == "beta":
+            return 2.0 * sample - 1.0
+        return np.clip(sample, -1.0, 1.0)
+
+    def best_guess(self, out):
+        """The network output -> the env action of the policy's best guess (raw mean for gauss/tanh, Beta mean)."""
+        if self.policy == "beta":
+            al = nn.functional.softplus(out[..., :self.n_act]) + 1.0
+            be = nn.functional.softplus(out[..., self.n_act:]) + 1.0
+            return (2.0 * al / (al + be) - 1.0).numpy()
+        return self.to_env(out.numpy())
 
 
 class LSTMAgent(nn.Module):
@@ -360,10 +393,12 @@ def evaluate(agent, env_name, seed, episodes, stack):
             with torch.no_grad():
                 out, _ = agent(torch.as_tensor(np.concatenate(list(fr), 0)[None], dtype=torch.float32))
             if agent.continuous:
-                raw = out[0].numpy()
-                clipped += int((np.abs(raw) > 1.0).sum())          # best-guess components past the limit (overshoot)
-                n_act += raw.size
-                a = np.clip(raw, -1.0, 1.0)
+                a = agent.best_guess(out[0])
+                raw = out[0].numpy()[:agent.n_act]
+                # at the edge: a best-guess component within 4 % of the bound (the gauss overshoot, a saturated tanh or
+                # an extreme Beta all read here)
+                clipped += int((np.abs(a) >= 0.96).sum())
+                n_act += a.size
             else:
                 a = int(out[0].argmax())
             o, r, te, tr = e.step(a)
@@ -379,14 +414,15 @@ def evaluate(agent, env_name, seed, episodes, stack):
             e.env.close()
     res = {"episodes": episodes, "return_mean": float(np.mean(rets))}
     if n_act:
-        res["clipped_share"] = clipped / n_act
+        res["edge_share"] = clipped / n_act     # best-guess action components at the bound (|a| >= 0.96)
     if dists:
         res.update(final_dist_mean=float(np.mean(dists)), reached_share=float(np.mean(hits)))
     return res
 
 
 def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches=4, lr=2.5e-4, clip=0.1, ent=0.01,
-          vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print, memory="none", eval_episodes=0):
+          vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print, memory="none", eval_episodes=0,
+          policy="gauss"):
     if memory != "none":
         return train_seq(env_name, steps, seed, out, memory, envs=envs, n_steps=n_steps, epochs=epochs,
                          minibatches=minibatches, lr=lr, clip=clip, ent=ent, vf=vf, gamma=gamma, lam=lam,
@@ -417,8 +453,8 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         return np.concatenate(list(frames[i]), 0)
 
     obs = np.stack([push(i, e.reset(), True) for i, e in enumerate(E)])
-    agent = (Agent(obs.shape[1], 0, nA, continuous=cont, vector=True) if vec
-             else Agent(obs.shape[1], obs.shape[2], nA, continuous=cont))
+    agent = (Agent(obs.shape[1], 0, nA, continuous=cont, vector=True, policy=policy) if vec
+             else Agent(obs.shape[1], obs.shape[2], nA, continuous=cont, policy=policy))
     opt = torch.optim.Adam(agent.parameters(), lr=lr, eps=1e-5)
     scale = RunningReturnScale(envs, gamma)
     ep_ret = np.zeros(envs)
@@ -438,10 +474,12 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
                 lg, v = agent(torch.as_tensor(obs, dtype=torch.float32))
             dist = agent.dist(lg)
             a = dist.sample()
+            if cont and agent.policy == "beta":
+                a = a.clamp(1e-6, 1 - 1e-6)
             B_o[t], B_a[t], B_lp[t], B_v[t] = obs, a.numpy(), dist.log_prob(a).detach().numpy(), v.numpy()
             nxt, rew, done = [], np.zeros(envs), np.zeros(envs, bool)
             for i, e in enumerate(E):
-                o, r, te, tr = e.step(np.clip(a[i].numpy(), -1.0, 1.0) if cont else int(a[i]))
+                o, r, te, tr = e.step(agent.to_env(a[i].numpy()) if cont else int(a[i]))
                 ep_ret[i] += r
                 if tr and not te:                      # time-out: bootstrap with V(final frame), not zero
                     with torch.no_grad():
@@ -492,7 +530,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
     summary = {"learner": "ppo_ref", "env": env_name, "seed": seed, "steps": int(t_done), "episodes": n_ep,
                "seconds": round(time.time() - t0), "host": os.uname().nodename, "minibatch_steps": n_upd,
                "approx_kl_max": kl_max, "clipfrac_mean": float(np.mean(clipfr)) if clipfr else None,
-               "continuous": cont}
+               "continuous": cont, "policy": policy if cont else None}
     if cont:
         summary["log_std"] = [round(float(x), 4) for x in agent.log_std.detach()]
     if eval_episodes > 0:
@@ -642,8 +680,9 @@ def main() -> int:
     ap.add_argument("--memory", choices=("none", "lstm", "stack"), default="none",
                     help="none: the R0 learner unchanged; lstm / stack: sequence training with the decides mask")
     ap.add_argument("--eval", type=int, default=0, help="A1b: best-guess episodes after training (0 = none)")
+    ap.add_argument("--policy", choices=POLICIES, default="gauss", help="continuous actions: how they are drawn")
     a = ap.parse_args()
-    train(a.env, a.steps, a.seed, a.out, threads=a.threads, memory=a.memory, eval_episodes=a.eval)
+    train(a.env, a.steps, a.seed, a.out, threads=a.threads, memory=a.memory, eval_episodes=a.eval, policy=a.policy)
     return 0
 
 
