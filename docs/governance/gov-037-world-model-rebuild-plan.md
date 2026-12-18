@@ -482,6 +482,16 @@ at 1.4 degrees (contract B now checks radians); (2) 7 of 20 targets needed joint
 now placed only where a joint solution fits, either elbow posture); (3) the first camera showed the arm small with an
 empty band above; it now looks at the middle of the reach. Next: A1, `ppo_ref.py --action continuous`.
 
+**A1 registered (2026-12-18, before any reach run).** `ppo_ref.py` takes continuous actions when the env says so (a
+Gaussian with a state-independent log-std; SB3's Box defaults clip 0.2, entropy 0; the discrete path is unchanged:
+`_ppo_ref_smoke` A-C as before, D new: the continuous colour bandit learns its mean, -0.79 -> -0.29 in 8,192 decisions;
+the spread shrinks slowly, Adam moving log-std by about lr a step). Tree `wm2a1_20261218_code` = `wm2def_20261218_code` +
+`reach_world.py`, its contracts, `ppo_ref.py` and its contracts. CPU nodes (EGL renders there). A dry run of 4,096
+decisions measures the speed and sizes the budget (no run longer than it needs). **Rule:** 3 seeds; a seed LEARNS when
+its last-tenth mean episode return is at most half its first-tenth mean (the hand's average distance halved; a random
+arm stays at its start, measured -0.30 m final). **Pass: 2 of 3 seeds learn.** Fail: A0 is made easier (the reference
+decides the rung's difficulty) before SkyBot runs it.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
