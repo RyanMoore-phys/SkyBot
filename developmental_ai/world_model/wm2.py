@@ -444,8 +444,9 @@ KINDS = ("rssm_v1", "wm2")
 
 
 def world_model_kind(wm_cfg) -> str:
-    """`world_model.kind` (GOV-037 5.3 step 2): rssm_v1 (the RSSM, the control) | wm2. Unset reads rssm_v1 until the
-    step-4 gate makes wm2 the default (ADR-017)."""
+    """`world_model.kind` (GOV-037 5.3 step 2): rssm_v1 (the RSSM, the control) | wm2. The shipped configs set wm2, the
+    default since the step-4 gate (2026-12-18; configs/universal.yaml, which wins in the composed config). A config
+    with NO world_model.kind (old trees, unit harnesses) still reads rssm_v1, so nothing built before reads differently."""
     kind = str((wm_cfg or {}).get("kind", "rssm_v1"))
     if kind not in KINDS:
         raise ValueError(f"world_model.kind must be one of {KINDS}, got {kind!r}")

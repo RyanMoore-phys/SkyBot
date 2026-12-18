@@ -516,6 +516,7 @@ slots:
   weight: 1.0
 
 world_model:
+  kind: wm2               # GOV-037 P2 step 4: the default (configs/universal.yaml repeats it and wins); rssm_v1 = control
   # ---- SCALE-UP 2026-08-14 (user directive) ----------------------------
   # 12.5M -> 54.1M params; the DYNAMICS CORE (rssm) goes 2.3M -> 21.7M and
   # the reward head 0.53M -> 2.6M. Latent 1536 -> 4352.

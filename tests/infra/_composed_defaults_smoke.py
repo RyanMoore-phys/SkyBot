@@ -7,9 +7,9 @@ instead of the predicted +77.82. This suite reads what a run actually gets.
 
   A  for every gym game: policy.arch hybrid (owner 2026-12-10), policy.memory lstm (owner 2026-12-15), minibatch_size
      256 and n_epochs 4 (owner 2026-12-07), min_rows_per_update >= minibatch_size, parallel_envs.step_timeout_grace_s
-     > 0 (owner 2026-12-15)
+     > 0 (owner 2026-12-15), world_model.kind wm2 (GOV-037 P2 step 4, 2026-12-18)
   B  FALSIFIER: the same composition with universal.yaml's memory line set back to `none` yields none (the incident),
-     so A would have caught it
+     so A would have caught it; likewise universal.yaml's `kind: wm2` set back to rssm_v1 yields rssm_v1
 """
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ def main() -> int:
         assert int(p["minibatch_size"]) == 256 and int(p["n_epochs"]) == 4, (g, p["minibatch_size"], p["n_epochs"])
         assert int(p["min_rows_per_update"]) >= int(p["minibatch_size"]), g
         assert float(cfg["parallel_envs"]["step_timeout_grace_s"]) > 0, g
+        assert cfg["world_model"].get("kind") == "wm2", (g, cfg["world_model"].get("kind"))
     print(f"[A] {len(games)} composed gym configs carry every owner default: PASS")
 
     text = UNI.read_text()
@@ -49,6 +50,9 @@ def main() -> int:
         old = Path(tmp) / "universal.yaml"
         old.write_text(text.replace("\n  memory: lstm\n", "\n  memory: none\n"))
         assert compose(games[0], old)["policy"]["memory"] == "none"
+        assert text.count("\n  kind: wm2 ") == 1
+        old.write_text(text.replace("\n  kind: wm2 ", "\n  kind: rssm_v1 "))
+        assert compose(games[0], old)["world_model"]["kind"] == "rssm_v1"
     print("[B] falsifier: universal.yaml saying none overrides the base (the 2026-12-15 incident): PASS")
     print("[composed-defaults] ALL PASS")
     return 0

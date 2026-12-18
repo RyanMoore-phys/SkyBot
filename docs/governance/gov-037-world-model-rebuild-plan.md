@@ -340,6 +340,21 @@ The WM2 surprise reaches learning progress: non-zero in 89 of 100 recorded steps
 the range of the 0-1 flow residual it replaces (the review's "inert" worry does not hold at this scale). The probe found
 no ICM error key in `training_metrics`, so the side-by-side scale is still unread: a P3 item before the drive is judged.
 
+**E-3 read (2026-12-18; jobs 808-810; `WM=wm2`, 32,768 decisions): PASSES 3 of 3.** ViZDoom `basic` last tenth +78.27,
++76.60, +77.22 (first tenth -107.0, -150.1, -150.0), all >= 73.1 and inside the RSSM's 11-run range 73.1-78.6; no
+traceback, no hung step, gaming mode off throughout; peak memory 4.84-4.98 GB (memory-on RSSM: about 5.5 GB). SkyBot
+learns with WM2 inside it as it does with the RSSM. By the registered rule (ADR-017; owner 2026-12-16 and 2026-12-17:
+"I like your recommended plan, please continue"), **WM2 becomes the default**, `rssm_v1` the control (step 4).
+
+**Step 4, the default (2026-12-18):** `world_model.kind: wm2` in `configs/universal.yaml` (which wins in the composed
+config) and `configs/minecraft_skybot.yaml`; `tests/infra/_composed_defaults_smoke.py` A now requires it for every
+game and B falsifies it (universal.yaml set back to `rssm_v1` composes `rssm_v1`). A config with no `kind` (old trees,
+unit harnesses) still reads `rssm_v1`. Local: every suite passes except the known Mac-only `_incident_bundle_smoke`.
+**E-4, registered before the run:** tree `wm2def_20261218_code` (`wm2p2_20261217_code` + these files), the positive
+control with NO `WM` setting, seed 1, 3 segments. Pass: stream by stream, every episode equals E-3 seed 1's
+(`posctl_wm2_wm2p2_20261217_code_s1`) first episodes, so the default IS WM2 in what a run gets (the 2026-12-15
+memory-default incident, ASS-013 section 49, is the reason for this check).
+
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
 blocks, a light flap and a heavy door), and solidity is tested by acting: pushing objects into walls and into each
