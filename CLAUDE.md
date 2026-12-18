@@ -470,7 +470,9 @@ surprise, a learning-progress drive) replaces it.
   `pgrep -fa "incident_smoke|supervise_skybot"`.
 - **Slurm** ([OPS-012](docs/operations/ops-012-slurm-cluster.md)): submit on `skybot` through `main`
   (`ssh -o BatchMode=yes`, `timeout` on the inner hop, `nohup` for anything that must outlive the connection). Shared NFS
-  `/srv/openmc/skybot/`. **Use the CPU nodes** (owner 2026-12-15; OPS-012 section 13): `skybot` and `node1` have Python
+  `/srv/openmc/skybot/`. **Run everything you can on `main`** (owner 2026-12-18: "Run everything you can on main"; it
+  supersedes the CPU-node preference below for anything `main` can take; a wave's seeds stay on one machine). Physics
+  worlds render 20 x faster there (GPU EGL; the CPU nodes render in software). Previously: **use the CPU nodes** (owner 2026-12-15; OPS-012 section 13): `skybot` and `node1` have Python
   3.15 and the shared CPU venv `/srv/openmc/skybot/venv_py315`; put CPU-only reference runs (`ppo_ref.py`, 3-4x slower
   than `main`), suites, dry runs, readers and quick checks there (`--nodelist`/`--exclude=node2` override a script's
   `--exclude`); keep SkyBot learning runs (GPU, 6-9x slower elsewhere) on `main`; never mix CPU and GPU machines inside one
