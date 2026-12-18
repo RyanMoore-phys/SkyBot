@@ -503,6 +503,13 @@ curve sizes the 3-seed budget (no run longer than it needs). The A1 rule above i
   lab script sets `--time=7-00:00:00`; this one now does. The partial run is kept as
   `runs/a1_reach_s1_262144_timelimit_20261218`; the pilot restarts unchanged.
 
+**A1 pilot read (job 816, `skybot`, 262,144 decisions, 5 h 55 min, peak 1.76 GB): the reference LEARNS A0.** Mean return
+by tenth: -14.84, -14.27, -12.01, -10.64, -9.17, -9.23, -8.42, -8.51, -8.37, -7.99 (last / first = 0.54: just short of the
+rule's 0.5 at this budget, still improving slowly at the end; log-std -0.22 / -0.16). The 3-seed wave is therefore sized
+at **524,288 decisions** (twice the pilot, where the curve's last stretch projects clearly under 0.5), seeds 1-3 fresh,
+on `skybot` one at a time (about 12 h each). The rule is unchanged. If the owner allows reference runs on `main` (asked
+2026-12-18), the seeds not yet started move there, all three on one machine.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
