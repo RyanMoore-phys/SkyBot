@@ -620,6 +620,17 @@ recorded (results are never edited); the CAUSE is investigated before any branch
   reached 0 %, 74 % past the bound: the same as 64 x 64 (0.130 m, 72 %). **More pixels do not help while the joints jam.**
   Whether resolution limits the finer aiming that remains is read after A1c, on the fixed draw.
 
+**A1c read (2026-12-18; jobs 846-848, `main`; every contract passed): PASSES, 2 of 3.** Best-guess final distance seed 1
+0.118 m (does not learn by the rule), seed 2 **0.058**, seed 3 **0.081** (bar 0.10); reached 7.5 / 35 / 20 %; at the bound
+56 / 3 / 13 %; stochastic return by tenth -13.75 -> -6.37, -13.81 -> -4.80, -12.57 -> -5.54. **The reference solves A0
+with the squashed draw: the action interface is learnable from first-person pixels.** Noted: seed 1 still drifted to
+the bound (56 %): squashing weakens the jamming but does not remove it in every run; SkyBot's head is watched for it.
+- **Resolution, the owner's question, registered now as a measure:** the same three seeds with `--policy tanh` at
+  128 x 128 (`reach128`), compared seed for seed with A1c's 64 x 64. Recorded: best-guess distance, reached, edge, time.
+  No rule decides the rung; the result informs whether SkyBot's body worlds render above 64 x 64.
+- **Next (A2):** SkyBot's own continuous head with the squashed (tanh) draw, body-only actions (owner 2026-12-18, (a)),
+  WM2 reading the action vector; its reference is A1c.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
