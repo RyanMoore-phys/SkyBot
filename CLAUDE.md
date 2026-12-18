@@ -82,6 +82,14 @@ surprise, a learning-progress drive) replaces it.
   SkyBot's body (owner: call it that, never "MIMo's body"; no built-in reflexes, gripping included; GOV-037 5.5;
   stages B0 crib to B5 skilled, a caregiver that arranges the world, never pays a skill); the foundation
   tour and WM2 claim run in parallel on throwaway benchmark brains. Needs a continuous action head first.
+- **Body action interface (GOV-037 5.6):** A0 reach world built; reference A1/A1b FAILED as registered (clipped-Gaussian
+  mean jams joints at the bound: elbow 100 %; not vision: the no-vision arm jams too; 128 x 128 no better);
+  **A1c PASSES 2 of 3 with a tanh-squashed draw** (0.058 / 0.081 m). Owner 2026-12-18: the body is the ONLY way the
+  continuing SkyBot acts (games later via its hands); `node1` has EGL/GL now; run everything you can on `main`. Next: A2
+  (SkyBot's continuous head with the squashed draw, plan in 5.6).
+  **48-HOUR QUEUE running (jobs 849-898; `runs/queue48_ids.txt`; GOV-037 5.6 "48-hour queue"):** Q1 reference reach
+  seeds/budgets/delta/128; Q2 WM2 `basic` seeds 4-23; Q3 WM2 tours seeds 6-15; Q4 WM2 bench slots seeds 7-12 + re-read.
+  Read each block by the record named there and append the results to GOV-037 5.6.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 

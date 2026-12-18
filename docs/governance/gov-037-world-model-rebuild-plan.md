@@ -647,6 +647,22 @@ state-independent log-std) and its "deterministic" action is the raw mean: the d
    3 seeds at A1c's budget. Rule (registered before the seeds run): SkyBot's best-guess final distance <= 0.10 m in 2 of 3
    seeds, beside A1c (0.058 / 0.081 m in the seeds that learned).
 
+**48-hour queue (2026-12-18; owner: "schedule over 48 hours worth of tests onto the homelab based on the implementation
+plan").** All on `main`, FIFO in this order, script `rw/queue48.sh`, ids in `runs/queue48_ids.txt` (jobs 852-898), behind
+the 128 x 128 tanh measure (849-851). Each block is read by the rule or record named here:
+- **Q1, reference reach (5.6), 18 runs, tree `wm2a1h_20261218_code`:** tanh 64 x 64 seeds 4-6 at 524,288 (A1c's rule:
+  more seeds of the same); tanh 64 x 64 seeds 1-3 at 1,048,576 and 2,097,152 (the budget curve for A2's budget);
+  `reach_delta` gauss seeds 1-3 (acting by changes, on pixels); `reach128` tanh seeds 1-3 at 1,048,576 (resolution at a
+  longer budget). Read: best-guess distance, reached, edge share (`summary.json` `eval`).
+- **Q2, SkyBot learns `basic` with WM2, seeds 4-23 (20 runs), tree `wm2def_20261218_code`, 32,768 decisions:** WM2's
+  never-learns rate, the F-1 count of GOV-036 7.1 on WM2 (RSSM: 0 of 10 failed). Read: `posctl.json` per seed (pass,
+  last tenth); compare with the RSSM's 73.1-78.6.
+- **Q3, tours under WM2 (maze -> `basic` -> maze, 32,768 a leg), seeds 6-15 (10 tours), `fx_tour_mem.sbatch`,
+  `OUTNAME=fxwm2_tour32k_s<seed>`:** F-2 on WM2 (RSSM: 5 of 5 passed C1-C3). Read with `fx_check.py` as F-2 was.
+- **Q4, WM2 bench `slots` seeds 7-12 (prefix `wmbd`), then `wm_reread` (job 898):** support and gravity on six more
+  fresh seeds (9.5's amended gate), the robustness of P1's choice.
+Readers are the existing tools; nothing in the queue changes a default.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
