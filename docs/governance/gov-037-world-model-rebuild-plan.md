@@ -474,6 +474,14 @@ minibatch 256, 4 epochs). The reference `tools/reftest/ppo_ref.py` is discrete-o
 Then B0's world: SkyBot's body in the crib (arms and head, no reflexes, 5.5), its own eye cameras, touch and
 proprioception into WM2 (C-9), no diagnostic reward (the drives only), the caregiver arranging the world (5.4).
 
+**A0 record (2026-12-18):** `tools/devworld/reach_world.py` built; `tests/devworld/_reach_world_smoke.py` A-F pass locally
+(MuJoCo 4.1, CPU): first-person 64 x 64 frames; the joints reach commanded targets; frames follow movement; all 40
+placed targets reachable by the joint solution within 7 steps; FALSIFIER random 0/40 and still 0/40. Defects found and
+fixed during the build, before any learner touched it: (1) MJCF angles default to DEGREES, so the first arm was pinned
+at 1.4 degrees (contract B now checks radians); (2) 7 of 20 targets needed joint angles outside the ranges (targets are
+now placed only where a joint solution fits, either elbow posture); (3) the first camera showed the arm small with an
+empty band above; it now looks at the middle of the reach. Next: A1, `ppo_ref.py --action continuous`.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
