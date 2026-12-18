@@ -12,6 +12,11 @@ PPO reference to the plan").
      about -0.79: the untrained Gaussian, clipped) and above -0.4; the summary says continuous. The mean is learned
      fast; the spread shrinks slowly (Adam moves log-std by about lr a step: -0.03 after 8 updates, -0.11 after 32,
      measured 2026-12-18), so the bar is on the learned mean, not on a low-noise return.
+  E  Best-guess evaluation (A1b): on `cont_bandit_edge` (targets +-0.9), after 8,192 decisions acting on the Gaussian's
+     MEAN (clipped) scores above -0.10 over 200 fresh episodes, and above its own stochastic last-256 mean (the
+     exploration noise removed); with learning rate 0 it scores below -0.5 (a zero mean: -0.81). Falsifier: the lr-0
+     run. Targets +-0.9 because on +-0.5 the learned mean OVERSHOOTS the clip (measured 2026-12-18: best guess -0.250,
+     exactly the clipped +-1 action's score and a zero mean's), so +-0.5 cannot tell learned from unlearned.
 
 Run:
     PYTHONPATH=. ./venv/bin/python tests/audits/_ppo_ref_smoke.py
@@ -84,6 +89,12 @@ def main():
     mc, mc0 = last_mean(outc), last_mean(outc0)
     check("D", sc["continuous"] and mc - mc0 >= 0.4 and mc > -0.4,
           f"continuous learns: last 256 episodes {mc:+.3f} (lr 0: {mc0:+.3f}); log-std {sc['log_std']}")
+    oute, oute0 = tempfile.mkdtemp(), tempfile.mkdtemp()
+    se = P.train("cont_bandit_edge", 8192, 1, oute, threads=2, log=lambda *_: None, eval_episodes=200)
+    se0 = P.train("cont_bandit_edge", 8192, 1, oute0, lr=0.0, threads=2, log=lambda *_: None, eval_episodes=200)
+    ev, ev0, me = se["eval"]["return_mean"], se0["eval"]["return_mean"], last_mean(oute)
+    check("E", ev > -0.10 and ev > me and ev0 < -0.5,
+          f"best guess {ev:+.3f} vs stochastic {me:+.3f}; lr 0 best guess {ev0:+.3f}")
     print(f"[ppo-ref] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

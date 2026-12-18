@@ -145,10 +145,11 @@ class ContBandit:
     -0.5 on blue (a second action dimension is ignored). Learned when the mean return rises well above a random policy's."""
     continuous = True
 
-    def __init__(self, seed=0, size=40):
+    def __init__(self, seed=0, size=40, target=0.5):
         self.rng = np.random.default_rng(seed)
         self.size = size
         self.n_actions = 2
+        self.t = float(target)
 
     def _frame(self):
         img = np.zeros((self.size, self.size, 3), np.uint8)
@@ -160,7 +161,7 @@ class ContBandit:
         return self._frame()
 
     def step(self, a):
-        target = 0.5 if self.c == 0 else -0.5
+        target = self.t if self.c == 0 else -self.t
         return self._frame(), -float((float(a[0]) - target) ** 2), True, False
 
 
@@ -178,7 +179,8 @@ class Reach:
         return self.env.reset()[0]
 
     def step(self, a):
-        o, r, te, tr, _ = self.env.step(a)
+        o, r, te, tr, info = self.env.step(a)
+        self.last_info = info                   # evaluator truth (final distance, reached) for --eval; never an input
         return o, float(r), bool(te), bool(tr)
 
 
@@ -199,6 +201,8 @@ def make_env(name, seed):
         return Bandit(seed)
     if name == "cont_bandit":
         return ContBandit(seed)
+    if name == "cont_bandit_edge":              # targets +-0.9: a mean that overshoots the [-1, 1] clip still scores
+        return ContBandit(seed, target=0.9)
     if name == "reach":
         return Reach(seed)
     if name == "delay_bandit":
@@ -327,8 +331,42 @@ class RunningReturnScale:
 
 
 # ---- training -------------------------------------------------------------------------------------------------------------
+def evaluate(agent, env_name, seed, episodes, stack):
+    """GOV-037 5.6 A1b: the trained policy acting on its BEST GUESS (the Gaussian's mean, clipped; the argmax for discrete
+    actions) for `episodes` fresh episodes (env seeds 10**6 + seed * 1000 + i, never trained on). Returns the mean
+    episode return and, where the env reports them (the reach world), the mean final distance and the share reached."""
+    rets, dists, hits = [], [], []
+    for i in range(episodes):
+        e = make_env(env_name, 10 ** 6 + seed * 1000 + i)
+        fr = deque(maxlen=stack)
+        o = np.ascontiguousarray(e.reset()).transpose(2, 0, 1)
+        for _ in range(stack - 1):
+            fr.append(np.zeros_like(o))
+        fr.append(o)
+        total, done = 0.0, False
+        while not done:
+            with torch.no_grad():
+                out, _ = agent(torch.as_tensor(np.concatenate(list(fr), 0)[None], dtype=torch.float32))
+            a = np.clip(out[0].numpy(), -1.0, 1.0) if agent.continuous else int(out[0].argmax())
+            o, r, te, tr = e.step(a)
+            total += r
+            done = te or tr
+            fr.append(np.ascontiguousarray(o).transpose(2, 0, 1))
+        rets.append(total)
+        info = getattr(e, "last_info", None) or {}
+        if "dist" in info:
+            dists.append(float(info["dist"]))
+            hits.append(bool(info.get("reached")))
+        if hasattr(e, "env") and hasattr(e.env, "close"):
+            e.env.close()
+    res = {"episodes": episodes, "return_mean": float(np.mean(rets))}
+    if dists:
+        res.update(final_dist_mean=float(np.mean(dists)), reached_share=float(np.mean(hits)))
+    return res
+
+
 def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches=4, lr=2.5e-4, clip=0.1, ent=0.01,
-          vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print, memory="none"):
+          vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print, memory="none", eval_episodes=0):
     if memory != "none":
         return train_seq(env_name, steps, seed, out, memory, envs=envs, n_steps=n_steps, epochs=epochs,
                          minibatches=minibatches, lr=lr, clip=clip, ent=ent, vf=vf, gamma=gamma, lam=lam,
@@ -431,6 +469,8 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
                "continuous": cont}
     if cont:
         summary["log_std"] = [round(float(x), 4) for x in agent.log_std.detach()]
+    if eval_episodes > 0:
+        summary["eval"] = evaluate(agent, env_name, seed, eval_episodes, stack)
     with open(os.path.join(out, "summary.json"), "w") as g:
         json.dump(summary, g, indent=1)
     log(json.dumps(summary))
@@ -574,8 +614,9 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--memory", choices=("none", "lstm", "stack"), default="none",
                     help="none: the R0 learner unchanged; lstm / stack: sequence training with the decides mask")
+    ap.add_argument("--eval", type=int, default=0, help="A1b: best-guess episodes after training (0 = none)")
     a = ap.parse_args()
-    train(a.env, a.steps, a.seed, a.out, threads=a.threads, memory=a.memory)
+    train(a.env, a.steps, a.seed, a.out, threads=a.threads, memory=a.memory, eval_episodes=a.eval)
     return 0
 
 

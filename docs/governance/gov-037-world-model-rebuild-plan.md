@@ -551,6 +551,23 @@ library. Run everything you can on main."**
   exact positions are unchanged, and a failure prints the measured numbers. Seed 3 runs on `wm2a1d_20261218_code` (learner
   and world files md5-identical to seeds 1-2's tree).
 
+**A1 read (2026-12-18; seeds 1-3, jobs 820, 821, 826, `main`): FAILS as registered, 0 of 3.** Last/first 0.51, 0.52,
+0.52 (seed 3: -14.17 -> -7.38; log-std -0.48 / -0.34). Every seed halves its average distance, consistently; the bar
+(<= 0.50) is missed by all three. By the registered branch the measure is changed before any rerun, and the change is
+recorded here before it runs:
+- **Why the measure, not the task:** an episode's return sums the distance over all 50 steps, including the 5-10 steps
+  any arm needs to cross from its start to the target (a perfect arm scores about -2), and it is read under the
+  exploration noise of the stochastic policy. The question A1 asks is whether the TRAINED policy puts the hand on the
+  target.
+- **A1b, registered now:** the same three runs (524,288 decisions, `main`), plus `ppo_ref.py --eval 40`: 40 fresh
+  episodes (env seeds never trained on) acting on the policy's best guess (the Gaussian's mean, clipped). **A seed
+  LEARNS when its mean final hand-to-target distance is <= 0.10 m** (random arm 0.30, still arm 0.25); the share reached
+  (<= 4 cm) is recorded. **Pass: 2 of 3.**
+- **Found while building the evaluation (contract E):** the learned Gaussian mean can OVERSHOOT the [-1, 1] clip (on the
+  +-0.5 colour toy the best guess scored -0.250: every action clipped to +-1). In the reach world actions are joint
+  targets clipped to their ranges, so an overshooting policy would press joints against their limits; A1b's best-guess
+  read will show whether it does.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
