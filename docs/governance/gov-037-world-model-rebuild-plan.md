@@ -616,6 +616,9 @@ recorded (results are never edited); the CAUSE is investigated before any branch
   a seed learns when its best-guess mean final distance is <= 0.10 m; pass 2 of 3.** Recorded beside it: reached share,
   edge share. If A1c passes, SkyBot's own continuous head (A2) is built with the same squashed draw, not the clipped
   Gaussian. The 128 x 128 diagnostic (job 833) is read when it ends, as a measure of what resolution adds.
+- **Job 833 (`reach128`, gauss, seed 11, 524,288; 1 h 54 min, 3.7 x the 64 x 64 run; peak 2.7 GB):** best-guess 0.134 m,
+  reached 0 %, 74 % past the bound: the same as 64 x 64 (0.130 m, 72 %). **More pixels do not help while the joints jam.**
+  Whether resolution limits the finer aiming that remains is read after A1c, on the fixed draw.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
