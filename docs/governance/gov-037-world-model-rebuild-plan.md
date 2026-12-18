@@ -544,6 +544,12 @@ library. Run everything you can on main."**
   flatten near -7 (about 14 cm on average, against REACHED 4 cm), plausibly the exploration noise of the stochastic policy
   the returns are measured under (log-std -0.55 / -0.31 at the end). The rule stands as registered; seed 3 decides the
   wave, and a FAIL takes the registered branch (A0 made easier, or measured differently, decided before any rerun).
+- **Seed 3 blocked twice by contract F, cause found (2026-12-18):** job 823 failed F at the 0.5 % bar too. Measured on
+  `main`'s GPU renderer (NVIDIA RTX 5050 EGL, the same inside Slurm): positions always identical, frames never more than
+  1 level apart, in 0-0.13 % of values in a lone process and up to 0.65 % inside the suite (5 runs, job 825; the suite
+  now closes its first world before F). F's share bar is now 2 % (3 x the largest measured); its level bound (1) and
+  exact positions are unchanged, and a failure prints the measured numbers. Seed 3 runs on `wm2a1d_20261218_code` (learner
+  and world files md5-identical to seeds 1-2's tree).
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs

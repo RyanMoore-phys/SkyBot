@@ -8,9 +8,11 @@ C  pixels follow movement: a moving arm changes the frames, a still arm with a s
 D  every placed target is reachable: holding the joint solution (contracts only, never a learner's skill) reaches it
    within REACHED in at most 10 steps, for 40 seeds
 E  FALSIFIER: a random policy and a still arm reach it in at most 1 of 40 episodes (the task is not solved by chance)
-F  the same seed gives the same episode: positions EXACTLY; frames to the renderer's measured precision (at most 1
-   level, in at most 0.5 % of values: on `main`'s EGL renderer the same seed differs by 1 level in up to 0.13 % of
-   values, measured 2026-12-18 after job 822 failed a 0.1 % bar that D0's quieter scenes had kept)
+F  the same seed gives the same episode: positions EXACTLY; frames to the renderer's measured precision: at most 1
+   level, in at most 2 % of values. Measured 2026-12-18 on `main`'s GPU (NVIDIA EGL), inside and outside Slurm: never
+   more than 1 level, in 0 to 0.13 % of values in a lone process and up to 0.65 % inside this suite (5 runs, job 825);
+   0.1 % (job 822) and 0.5 % (job 823) bars failed on that noise. 2 % is 3 x the largest measured share; the LEVEL
+   bound is what would catch real nondeterminism.
 """
 import os
 import sys
@@ -110,7 +112,7 @@ def main():
     assert np.array_equal(pa, pb), "same seed, different positions"
     diffs = [np.abs(a.astype(int) - b.astype(int)) for a, b in zip(fa, fb)]
     lv, sh = max(int(d.max()) for d in diffs), max(float((d > 0).mean()) for d in diffs)
-    assert lv <= 1 and sh <= 0.005, f"same seed: frames differ by up to {lv} levels in {sh:.4%} of values"
+    assert lv <= 1 and sh <= 0.02, f"same seed: frames differ by up to {lv} levels in {sh:.4%} of values"
     print("[F] the same seed repeats the episode: PASS")
     print("[reach-world] ALL PASS")
 
