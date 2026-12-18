@@ -78,13 +78,21 @@ class ReachWorld:
 
     action_dim = 2
 
-    def __init__(self, seed: int = 0, render: bool = True):
+    def __init__(self, seed: int = 0, render: bool = True, obs: str = "pixels", size: int = SIZE):
+        """obs "pixels" (the rung: first-person frames) | "state" (a DIAGNOSTIC only, A1b scrutiny 2026-12-18: joint
+        cos/sin, joint speeds and the target's x, y as numbers, to tell a vision limit from a control limit; never a
+        SkyBot input, ADR-006). size: the frame's side (64 the rung; 128 the resolution diagnostic)."""
         import mujoco
         self._mj = mujoco
-        self.model = mujoco.MjModel.from_xml_string(XML)
+        if obs not in ("pixels", "state"):
+            raise ValueError(obs)
+        self.obs_mode, self.size = obs, int(size)
+        xml = XML if self.size == SIZE else XML.replace(f'offwidth="{SIZE}" offheight="{SIZE}"',
+                                                         f'offwidth="{self.size}" offheight="{self.size}"')
+        self.model = mujoco.MjModel.from_xml_string(xml)
         self.data = mujoco.MjData(self.model)
         self.rng = np.random.default_rng(seed)
-        self.renderer = mujoco.Renderer(self.model, SIZE, SIZE) if render else None
+        self.renderer = mujoco.Renderer(self.model, self.size, self.size) if (render and obs == "pixels") else None
         self.hand_id = self.model.site("hand").id
         self.t = 0
 
@@ -104,8 +112,11 @@ class ReachWorld:
         return float(np.linalg.norm(self.hand() - self.target()))
 
     def _obs(self) -> np.ndarray:
+        if self.obs_mode == "state":
+            q, qd = self.data.qpos[:2], self.data.qvel[:2]
+            return np.concatenate([np.cos(q), np.sin(q), qd * 0.1, self.target() * 3.0]).astype(np.float32)
         if self.renderer is None:
-            return np.zeros((SIZE, SIZE, 3), np.uint8)
+            return np.zeros((self.size, self.size, 3), np.uint8)
         self.renderer.update_scene(self.data, camera="eye")
         return self.renderer.render().copy()
 

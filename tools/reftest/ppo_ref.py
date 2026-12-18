@@ -166,13 +166,14 @@ class ContBandit:
 
 
 class Reach:
-    """A0 (GOV-037 5.6): the first-person two-joint reach world, continuous joint targets in [-1, 1]^2."""
+    """A0 (GOV-037 5.6): the first-person two-joint reach world, continuous joint targets in [-1, 1]^2.
+    obs "state" / size 128: the A1b scrutiny diagnostics (2026-12-18), never a rung."""
     continuous = True
 
-    def __init__(self, seed=0):
+    def __init__(self, seed=0, obs="pixels", size=64):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "devworld"))
         import reach_world
-        self.env = reach_world.ReachWorld(seed=seed)
+        self.env = reach_world.ReachWorld(seed=seed, obs=obs, size=size)
         self.n_actions = 2
 
     def reset(self):
@@ -205,6 +206,10 @@ def make_env(name, seed):
         return ContBandit(seed, target=0.9)
     if name == "reach":
         return Reach(seed)
+    if name == "reach_state":                  # A1b scrutiny: numbers, not pixels (vision vs control)
+        return Reach(seed, obs="state")
+    if name == "reach128":                     # A1b scrutiny: 128 x 128 frames
+        return Reach(seed, size=128)
     if name == "delay_bandit":
         return DelayBandit(seed)
     if name.startswith("maze_seq:"):
@@ -232,11 +237,16 @@ def layer(m, std=np.sqrt(2), bias=0.0):
 
 
 class Agent(nn.Module):
-    def __init__(self, in_ch, size, n_actions, continuous=False):
+    def __init__(self, in_ch, size, n_actions, continuous=False, vector=False):
         super().__init__()
-        self.continuous = continuous
+        self.continuous, self.vector = continuous, vector
         if continuous:                                   # SB3 Box: a state-independent log-std, starting at std 1
             self.log_std = nn.Parameter(torch.zeros(n_actions))
+        if vector:                                       # SB3 MlpPolicy: 64-64 tanh, separate heads (in_ch = width)
+            self.body = nn.Sequential(layer(nn.Linear(in_ch, 64)), nn.Tanh(), layer(nn.Linear(64, 64)), nn.Tanh())
+            self.pi = layer(nn.Linear(64, n_actions), std=0.01)
+            self.v = layer(nn.Linear(64, 1), std=1.0)
+            return
         cnn = nn.Sequential(layer(nn.Conv2d(in_ch, 32, 8, 4)), nn.ReLU(), layer(nn.Conv2d(32, 64, 4, 2)), nn.ReLU(),
                             layer(nn.Conv2d(64, 64, 3, 1)), nn.ReLU(), nn.Flatten())
         with torch.no_grad():
@@ -246,7 +256,7 @@ class Agent(nn.Module):
         self.v = layer(nn.Linear(512, 1), std=1.0)
 
     def forward(self, x):
-        h = self.body(x / 255.0)
+        h = self.body(x if self.vector else x / 255.0)
         return self.pi(h), self.v(h).squeeze(-1)
 
     def dist(self, out):
@@ -338,9 +348,11 @@ def evaluate(agent, env_name, seed, episodes, stack):
     rets, dists, hits, clipped, n_act = [], [], [], 0, 0
     for i in range(episodes):
         e = make_env(env_name, 10 ** 6 + seed * 1000 + i)
-        fr = deque(maxlen=stack)
-        o = np.ascontiguousarray(e.reset()).transpose(2, 0, 1)
-        for _ in range(stack - 1):
+        vec = agent.vector
+        fr = deque(maxlen=1 if vec else stack)
+        o0 = np.asarray(e.reset())
+        o = o0.astype(np.float32) if vec else np.ascontiguousarray(o0).transpose(2, 0, 1)
+        for _ in range(0 if vec else stack - 1):
             fr.append(np.zeros_like(o))
         fr.append(o)
         total, done = 0.0, False
@@ -357,7 +369,7 @@ def evaluate(agent, env_name, seed, episodes, stack):
             o, r, te, tr = e.step(a)
             total += r
             done = te or tr
-            fr.append(np.ascontiguousarray(o).transpose(2, 0, 1))
+            fr.append(np.asarray(o, np.float32) if vec else np.ascontiguousarray(o).transpose(2, 0, 1))
         rets.append(total)
         info = getattr(e, "last_info", None) or {}
         if "dist" in info:
@@ -390,7 +402,12 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         clip, ent = 0.2, 0.0
     frames = [deque(maxlen=stack) for _ in range(envs)]
 
+    first = np.asarray(E[0].reset())
+    vec = first.ndim == 1                               # vector observations (the A1b state diagnostic): no stack
+
     def push(i, o, reset=False):
+        if vec:
+            return np.asarray(o, np.float32)
         o = np.ascontiguousarray(o).transpose(2, 0, 1)
         if reset:
             frames[i].clear()
@@ -400,7 +417,8 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         return np.concatenate(list(frames[i]), 0)
 
     obs = np.stack([push(i, e.reset(), True) for i, e in enumerate(E)])
-    agent = Agent(obs.shape[1], obs.shape[2], nA, continuous=cont)
+    agent = (Agent(obs.shape[1], 0, nA, continuous=cont, vector=True) if vec
+             else Agent(obs.shape[1], obs.shape[2], nA, continuous=cont))
     opt = torch.optim.Adam(agent.parameters(), lr=lr, eps=1e-5)
     scale = RunningReturnScale(envs, gamma)
     ep_ret = np.zeros(envs)
@@ -411,7 +429,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
     kl_max, clipfr, n_upd = 0.0, [], 0
     mb = envs * n_steps // minibatches
     while t_done < steps:
-        B_o = np.zeros((n_steps, envs) + obs.shape[1:], np.uint8)
+        B_o = np.zeros((n_steps, envs) + obs.shape[1:], np.float32 if vec else np.uint8)
         B_a, B_lp, B_v, B_r, B_d = (np.zeros((n_steps, envs), np.float32) for _ in range(5))
         if cont:
             B_a = np.zeros((n_steps, envs, nA), np.float32)
