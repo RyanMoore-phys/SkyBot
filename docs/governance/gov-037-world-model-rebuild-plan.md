@@ -631,6 +631,22 @@ the bound (56 %): squashing weakens the jamming but does not remove it in every 
 - **Next (A2):** SkyBot's own continuous head with the squashed (tanh) draw, body-only actions (owner 2026-12-18, (a)),
   WM2 reading the action vector; its reference is A1c.
 
+**A2 build plan (2026-12-18, before building).** Read: `ActorNetwork(continuous=True)` draws an unbounded Gaussian (a
+state-independent log-std) and its "deterministic" action is the raw mean: the draw A1b showed jams at the bound.
+1. **The squashed draw in SkyBot's head:** `policy.continuous_draw: tanh` (the sample u is stored for PPO's ratio, the
+   body receives tanh(u); the best guess is tanh(mean)); `gauss` kept as a switch for comparison only. Contracts: the
+   ratio is exactly 1 at lr 0 (no acting/training mismatch), the body never receives an action outside [-1, 1], the
+   learned mean on the edge toy (A1 contract E's task) does not jam, and the discrete path is byte-identical.
+2. **A body interface for the loop:** an adapter that offers the reach world to SkyBot as a body with continuous joint
+   targets (`is_discrete` false, `action_dim` = joints), first-person 64 x 64 frames, the diagnostic reward only for this
+   test (ADR-011). WM2's action token already reads any action vector. Every loop path that assumes a slot index
+   (option slots, masks, the action-surprise and controller code) is inventoried and switched off or made
+   body-compatible, logged as the wm2 overrides were.
+3. **A2 itself:** the working default (WM2, hybrid, LSTM) on A0 with the squashed head. A dry run first whose check
+   reads the effect counters (continuous actions issued and inside [-1, 1], WM2 trained on them, log-std moving), then
+   3 seeds at A1c's budget. Rule (registered before the seeds run): SkyBot's best-guess final distance <= 0.10 m in 2 of 3
+   seeds, beside A1c (0.058 / 0.081 m in the seeds that learned).
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
