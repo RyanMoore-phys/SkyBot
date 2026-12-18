@@ -595,6 +595,27 @@ recorded (results are never edited); the CAUSE is investigated before any branch
   found on the toy). A known weakness of PPO with an unbounded Gaussian and clipped actions; SkyBot's own continuous
   head is built the same way, so the fix matters for A2 too.
 - Running: job 831 (twice the budget), 832 (`reach_state`: numbers, not pixels: vision or control?), 833 (`reach128`).
+- **Job 831 (twice the budget, 1,048,576):** best-guess 0.106 m, reached 10 %, 62 % of components still past the bound.
+  More practice helps a little; the jamming stays.
+- **Job 832 (`reach_state`: joint angles and target as numbers, no vision):** 0.081 m, reached 7.5 %, 63 % past the bound.
+  **Without any vision the learner still jams its joints: the limit is how actions are drawn, not what it sees.**
+- **Fix comparison (jobs 834-845; `reach_state`, 2 seeds each, 524,288, 40 best-guess episodes; diagnostics, no rule):**
+  | Action draw | Mode | Final distance (m) | Reached | At the bound |
+  |---|---|---|---|---|
+  | gauss (the recipe) | target | 0.089 / 0.074 | 25 / 22 % | 64 / 65 % |
+  | **tanh (squashed)** | **target** | **0.063 / 0.049** | **32 / 42 %** | **18 / 17 %** |
+  | beta | target | 0.069 / 0.061 | 25 / 22 % | 0 / 0 % |
+  | gauss | delta | 0.059 / 0.056 | 32 / 42 % | 14 / 12 % |
+  | tanh | delta | 0.060 / 0.080 | 32 / 22 % | 9 / 7 % |
+  | beta | delta | 0.201 / 0.187 | 8 / 0 % | 0 / 0 % |
+  Squashing the sample with tanh removes most of the jamming and aims best while keeping the world unchanged (actions
+  are still joint targets); acting by changes ("delta") helps about as much; Beta stays in bounds but aims less well
+  and fails with deltas.
+- **A1c, registered now (before any run):** the rung as built (A0: pixels, 64 x 64, joint targets) with ONE change from
+  A1b: `--policy tanh`. Seeds 1-3, 524,288 decisions, `--eval 40`, `main`, tree `wm2a1h_20261218_code`. **Rule as A1b:
+  a seed learns when its best-guess mean final distance is <= 0.10 m; pass 2 of 3.** Recorded beside it: reached share,
+  edge share. If A1c passes, SkyBot's own continuous head (A2) is built with the same squashed draw, not the clipped
+  Gaussian. The 128 x 128 diagnostic (job 833) is read when it ends, as a measure of what resolution adds.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
