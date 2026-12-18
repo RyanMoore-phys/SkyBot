@@ -92,6 +92,8 @@ def main():
     assert max(reached.values()) <= 1, reached
     print(f"[E] falsifier: random {reached['random']}/40, still {reached['still']}/40 reached: PASS")
 
+    env.close()          # one GL context at a time: F failed intermittently on `main` with an earlier env still open (822, 823)
+
     def episode(seed):
         e = R.ReachWorld(seed=0)
         o, _ = e.reset(seed=seed)
@@ -105,9 +107,10 @@ def main():
         return frames, np.array(pos)
     fa, pa = episode(7)
     fb, pb = episode(7)
-    assert np.array_equal(pa, pb)
-    assert all(near(a, b, share=0.005) for a, b in zip(fa, fb))
-    env.close()
+    assert np.array_equal(pa, pb), "same seed, different positions"
+    diffs = [np.abs(a.astype(int) - b.astype(int)) for a, b in zip(fa, fb)]
+    lv, sh = max(int(d.max()) for d in diffs), max(float((d > 0).mean()) for d in diffs)
+    assert lv <= 1 and sh <= 0.005, f"same seed: frames differ by up to {lv} levels in {sh:.4%} of values"
     print("[F] the same seed repeats the episode: PASS")
     print("[reach-world] ALL PASS")
 
