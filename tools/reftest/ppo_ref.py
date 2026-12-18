@@ -16,6 +16,12 @@ Envs: "maze" (cue_tmaze_env forced_visible, junction only, via sb3_maze.Junction
 (vizdoom_scenario_env.VizdoomScenarioEnv, 64 x 64), "gym:<id>" (tools/reftest/bench_envs.py: MiniGrid, Crafter; needs
 pylib_bench on PYTHONPATH), "bandit" (a tiny colour -> action task for the contracts).
 
+CONTINUOUS ACTIONS (GOV-037 5.6 A1, 2026-12-18): an env with `continuous = True` (its `n_actions` = the action vector's
+size) gets a Gaussian policy with a state-independent log-std (SB3's PPO for Box spaces): the sampled action is clipped to
+[-1, 1] for the env, the unclipped sample keeps its log-probability, SB3's continuous defaults clip 0.2 and entropy 0.0
+replace the Atari recipe's 0.1 and 0.01, everything else as above. Envs: "reach" (tools/devworld/reach_world.py, A0; needs
+MuJoCo) and "cont_bandit" (the contracts' tiny continuous task). Discrete envs are unchanged.
+
 Writes <out>/episodes.csv (timesteps, return) and <out>/summary.json.
 Run: PYTHONPATH=<dir of this file> python ppo_ref.py --env maze --steps 32768 --seed 1 --out <dir>
 
@@ -134,6 +140,48 @@ class MazeSeq:
         return self._obs(img), float(r), bool(te), bool(tr)
 
 
+class ContBandit:
+    """Continuous: one decision per episode; the frame is red or blue; reward -(a[0] - target)^2 with target +0.5 on red,
+    -0.5 on blue (a second action dimension is ignored). Learned when the mean return rises well above a random policy's."""
+    continuous = True
+
+    def __init__(self, seed=0, size=40):
+        self.rng = np.random.default_rng(seed)
+        self.size = size
+        self.n_actions = 2
+
+    def _frame(self):
+        img = np.zeros((self.size, self.size, 3), np.uint8)
+        img[..., 0 if self.c == 0 else 2] = 200
+        return img
+
+    def reset(self):
+        self.c = int(self.rng.integers(2))
+        return self._frame()
+
+    def step(self, a):
+        target = 0.5 if self.c == 0 else -0.5
+        return self._frame(), -float((float(a[0]) - target) ** 2), True, False
+
+
+class Reach:
+    """A0 (GOV-037 5.6): the first-person two-joint reach world, continuous joint targets in [-1, 1]^2."""
+    continuous = True
+
+    def __init__(self, seed=0):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "devworld"))
+        import reach_world
+        self.env = reach_world.ReachWorld(seed=seed)
+        self.n_actions = 2
+
+    def reset(self):
+        return self.env.reset()[0]
+
+    def step(self, a):
+        o, r, te, tr, _ = self.env.step(a)
+        return o, float(r), bool(te), bool(tr)
+
+
 class GymWrap:
     def __init__(self, env, n_actions):
         self.env, self.n_actions = env, n_actions
@@ -149,6 +197,10 @@ class GymWrap:
 def make_env(name, seed):
     if name == "bandit":
         return Bandit(seed)
+    if name == "cont_bandit":
+        return ContBandit(seed)
+    if name == "reach":
+        return Reach(seed)
     if name == "delay_bandit":
         return DelayBandit(seed)
     if name.startswith("maze_seq:"):
@@ -176,8 +228,11 @@ def layer(m, std=np.sqrt(2), bias=0.0):
 
 
 class Agent(nn.Module):
-    def __init__(self, in_ch, size, n_actions):
+    def __init__(self, in_ch, size, n_actions, continuous=False):
         super().__init__()
+        self.continuous = continuous
+        if continuous:                                   # SB3 Box: a state-independent log-std, starting at std 1
+            self.log_std = nn.Parameter(torch.zeros(n_actions))
         cnn = nn.Sequential(layer(nn.Conv2d(in_ch, 32, 8, 4)), nn.ReLU(), layer(nn.Conv2d(32, 64, 4, 2)), nn.ReLU(),
                             layer(nn.Conv2d(64, 64, 3, 1)), nn.ReLU(), nn.Flatten())
         with torch.no_grad():
@@ -189,6 +244,12 @@ class Agent(nn.Module):
     def forward(self, x):
         h = self.body(x / 255.0)
         return self.pi(h), self.v(h).squeeze(-1)
+
+    def dist(self, out):
+        """Categorical over logits, or (continuous) a diagonal Gaussian whose log_prob / entropy sum over dimensions."""
+        if not self.continuous:
+            return torch.distributions.Categorical(logits=out)
+        return torch.distributions.Independent(torch.distributions.Normal(out, self.log_std.exp()), 1)
 
 
 class LSTMAgent(nn.Module):
@@ -278,6 +339,9 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
     os.makedirs(out, exist_ok=True)
     E = [make_env(env_name, seed * 1000 + i) for i in range(envs)]
     nA = E[0].n_actions
+    cont = bool(getattr(E[0], "continuous", False))
+    if cont:                                            # SB3's continuous defaults (see the docstring)
+        clip, ent = 0.2, 0.0
     frames = [deque(maxlen=stack) for _ in range(envs)]
 
     def push(i, o, reset=False):
@@ -290,7 +354,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         return np.concatenate(list(frames[i]), 0)
 
     obs = np.stack([push(i, e.reset(), True) for i, e in enumerate(E)])
-    agent = Agent(obs.shape[1], obs.shape[2], nA)
+    agent = Agent(obs.shape[1], obs.shape[2], nA, continuous=cont)
     opt = torch.optim.Adam(agent.parameters(), lr=lr, eps=1e-5)
     scale = RunningReturnScale(envs, gamma)
     ep_ret = np.zeros(envs)
@@ -303,15 +367,17 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
     while t_done < steps:
         B_o = np.zeros((n_steps, envs) + obs.shape[1:], np.uint8)
         B_a, B_lp, B_v, B_r, B_d = (np.zeros((n_steps, envs), np.float32) for _ in range(5))
+        if cont:
+            B_a = np.zeros((n_steps, envs, nA), np.float32)
         for t in range(n_steps):
             with torch.no_grad():
                 lg, v = agent(torch.as_tensor(obs, dtype=torch.float32))
-            dist = torch.distributions.Categorical(logits=lg)
+            dist = agent.dist(lg)
             a = dist.sample()
-            B_o[t], B_a[t], B_lp[t], B_v[t] = obs, a.numpy(), dist.log_prob(a).numpy(), v.numpy()
+            B_o[t], B_a[t], B_lp[t], B_v[t] = obs, a.numpy(), dist.log_prob(a).detach().numpy(), v.numpy()
             nxt, rew, done = [], np.zeros(envs), np.zeros(envs, bool)
             for i, e in enumerate(E):
-                o, r, te, tr = e.step(int(a[i]))
+                o, r, te, tr = e.step(np.clip(a[i].numpy(), -1.0, 1.0) if cont else int(a[i]))
                 ep_ret[i] += r
                 if tr and not te:                      # time-out: bootstrap with V(final frame), not zero
                     with torch.no_grad():
@@ -333,7 +399,8 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         adv = gae(B_r, B_v, B_d, lv.numpy(), gamma, lam)
         ret = adv + B_v
         o_t = torch.as_tensor(B_o.reshape((-1,) + obs.shape[1:]), dtype=torch.float32)
-        a_t, lp_t = torch.as_tensor(B_a.reshape(-1)).long(), torch.as_tensor(B_lp.reshape(-1))
+        a_t = (torch.as_tensor(B_a.reshape(-1, nA)) if cont else torch.as_tensor(B_a.reshape(-1)).long())
+        lp_t = torch.as_tensor(B_lp.reshape(-1))
         adv_t, ret_t = torch.as_tensor(adv.reshape(-1)), torch.as_tensor(ret.reshape(-1))
         n = o_t.shape[0]
         for _ in range(epochs):
@@ -341,7 +408,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
             for s in range(0, n, mb):
                 ix = perm[s:s + mb]
                 lg, v = agent(o_t[ix])
-                dist = torch.distributions.Categorical(logits=lg)
+                dist = agent.dist(lg)
                 lr_ = dist.log_prob(a_t[ix]) - lp_t[ix]
                 ratio = lr_.exp()
                 with torch.no_grad():
@@ -360,7 +427,10 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
     f.close()
     summary = {"learner": "ppo_ref", "env": env_name, "seed": seed, "steps": int(t_done), "episodes": n_ep,
                "seconds": round(time.time() - t0), "host": os.uname().nodename, "minibatch_steps": n_upd,
-               "approx_kl_max": kl_max, "clipfrac_mean": float(np.mean(clipfr)) if clipfr else None}
+               "approx_kl_max": kl_max, "clipfrac_mean": float(np.mean(clipfr)) if clipfr else None,
+               "continuous": cont}
+    if cont:
+        summary["log_std"] = [round(float(x), 4) for x in agent.log_std.detach()]
     with open(os.path.join(out, "summary.json"), "w") as g:
         json.dump(summary, g, indent=1)
     log(json.dumps(summary))
