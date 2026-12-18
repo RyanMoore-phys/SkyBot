@@ -578,6 +578,24 @@ clipped at the [-1, 1] limit (the overshoot found in contract E). Candidate caus
 (joints pressed to their limits); too few decisions (the curves still fall slowly); the target too small at 64 x 64 for
 precise aiming; position targets needing finer action precision than the policy's noise allows.
 
+**A1b scrutiny (owner 2026-12-18: "Can we look into these failed results before marking it as failed and moving on? lets
+look into this with greater scrutiny"; also "could we possibly increase the 64x64 view?").** The verdicts above stand as
+recorded (results are never edited); the CAUSE is investigated before any branch is chosen. Diagnostics, none a test:
+- **The target's size:** at 64 x 64 the ball covers 7-18 pixels (about 3-4 across); at 128 x 128, 28-83. The arm's
+  13 cm error is many pixels, so resolution alone does not obviously explain it.
+- **Job 830 (seed 11, 524,288, saved agent): the elbow is pinned at its limit.** Best-guess final distance 0.130 m,
+  reached 0 %; **72 % of best-guess action components lie outside [-1, 1]** (shoulder 44 %, elbow 100 %; the elbow's
+  raw mean about +-2.9 at the episode's end). With the elbow always fully bent the hand moves on a fixed circle about
+  0.15 m from the shoulder, so the final error follows the target's distance (correlation 0.96) and not its bearing
+  (0.05): 5 cm for a target at 0.18 m, 20 cm at 0.33 m. The joint solution needs moderate actions (mean |a| 0.40
+  shoulder, 0.71 elbow; |a| > 0.9 for only 5 % / 12 % of targets). The hand settles (no wobble) and passes closer
+  mid-episode (best 6.2 cm on average) than where it ends.
+- **Mechanism (established for this run):** the clipped-Gaussian policy's mean drifted past the action bound; every
+  sample beyond the bound acts the same, so the policy gradient barely pulls the mean back (the overshoot contract E
+  found on the toy). A known weakness of PPO with an unbounded Gaussian and clipped actions; SkyBot's own continuous
+  head is built the same way, so the fix matters for A2 too.
+- Running: job 831 (twice the budget), 832 (`reach_state`: numbers, not pixels: vision or control?), 833 (`reach128`).
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
