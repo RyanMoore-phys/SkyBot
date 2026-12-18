@@ -510,6 +510,17 @@ at **524,288 decisions** (twice the pilot, where the curve's last stretch projec
 on `skybot` one at a time (about 12 h each). The rule is unchanged. If the owner allows reference runs on `main` (asked
 2026-12-18), the seeds not yet started move there, all three on one machine.
 
+**Open decision for the owner before A2 (raised 2026-12-18): how the one brain acts in a body AND in games.** The
+universal brain acts through a fixed set of discrete controller slots that every game maps onto
+(`GymPixelsAdapter`: "slot 0 plus one entry per native action"); a body needs continuous joint targets.
+- **(a) The body is the only way to act.** All action becomes joint movement; games are played later as a person plays
+  them, with SkyBot's own hands on a virtual controller. Most human; a large change; games become very hard until the
+  hands are skilled.
+- **(b) One brain, two action heads (recommended now).** The same policy gains a continuous head beside the slot head;
+  each world's interface declares which it offers (a body world: joints; a game: slots). No branch on game identity, one
+  learning process, one brain that keeps what it learns in both. Games move to (a) when the hands can play them (D5).
+A2 waits for this decision; A1 runs meanwhile.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
