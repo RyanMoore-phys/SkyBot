@@ -54,7 +54,7 @@ surprise, a learning-progress drive) replaces it.
 
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
 
-**Now (2026-12-17):**
+**Now (2026-12-18):**
 - **P0 MET** (GOV-036 7.1): F-1 F = 0 (10 of 10 fresh memory-on brains learn `basic`) and F-2 F2 = 0 (5 of 5 tours learn
   `basic` after the maze, +59 to +77, and pass C1-C3). The reliability item is closed.
 - **P1:** no WM2 design passes the bench (ASS-046 7.1, 8.1); re-read by the gap rule (8.3): no design expects a hidden
@@ -72,8 +72,12 @@ surprise, a learning-progress drive) replaces it.
   has no fair twin (hidden-object only) and the solidity twin (a hinged flap) is far more surprising than the violation
   (share 0.00 in 12 of 12), so solidity stays unmeasured; both go to P5 with permanence. Per-object surprise (C-5)
   does not yet beat untrained: P2 reads surprise from the decoded frame (GOV-037 5.2).
-- **P2 in progress** (GOV-037 5.3): `developmental_ai/world_model/wm2.py` + `world_model.kind` (unset = rssm_v1),
-  steps 1-3 committed (5340bda), local suites pass; next the lab checks (rssm_v1 exact repeat, WM2 dry run, `basic`).
+- **P2 COMPLETE; WM2 IS THE DEFAULT** (2026-12-18; GOV-037 5.3): `developmental_ai/world_model/wm2.py`,
+  `world_model.kind: wm2` in `configs/universal.yaml` (wins) and the base; `rssm_v1` = the control (a config with no `kind`
+  still reads rssm_v1). E-1 rssm_v1 exact repeat; E-2/E-2b WM2 trains, its surprise feeds learning progress (mean 0.10);
+  E-3 `basic` +78.3/+76.6/+77.2 (RSSM 73.1-78.6); E-4 the default is WM2 in what a run gets. Tree `wm2def_20261218_code`
+  is the working default. Under wm2 the foundation shadow, flow head, dream trust gate and autoscaler are switched off
+  (logged); RF-0 terminal step, carry-across-death and cross-episode windows are refused. `rw/posctl.sbatch` has `WM=wm2`.
   **Body first, kept for life** (owner 2026-12-17; GOV-037 5.4, GOV-035 6): after P2 the continuing brain is born in
   SkyBot's body (owner: call it that, never "MIMo's body"; no built-in reflexes, gripping included; GOV-037 5.5;
   stages B0 crib to B5 skilled, a caregiver that arranges the world, never pays a skill); the foundation

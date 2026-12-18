@@ -1,6 +1,6 @@
 # WM2: rebuilding SkyBot's world model after the infant mind
 
-> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 closed 2026-12-17 (`slots`; permanence to P5); P2 in progress; body track after P2 (5.4) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-037](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-16); P0 met; P1 closed 2026-12-17 (`slots`; permanence to P5); P2 complete 2026-12-18 (WM2 the default); body track next (5.4, 5.5) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:** [ADR-017](../decisions/adr-017-world-model-rebuild.md) (the decision and the owner's words);
 [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md) (the mission);
@@ -354,6 +354,12 @@ unit harnesses) still reads `rssm_v1`. Local: every suite passes except the know
 control with NO `WM` setting, seed 1, 3 segments. Pass: stream by stream, every episode equals E-3 seed 1's
 (`posctl_wm2_wm2p2_20261217_code_s1`) first episodes, so the default IS WM2 in what a run gets (the 2026-12-15
 memory-default incident, ASS-013 section 49, is the reason for this check).
+
+**E-4 read (2026-12-18; job 812): PASSES. P2 IS COMPLETE.** With no `WM` setting, tree `wm2def_20261218_code` repeats
+E-3 seed 1 episode for episode (stream 0: 29 of 29, stream 1: 18 of 18), the wm2 overrides are logged, no traceback.
+The default IS WM2 in what a run gets. From this tree on, every run uses WM2 unless it sets `world_model.kind: rssm_v1`.
+Next (5.4, 5.5): the continuous action interface and B0's world, each with its reference learner; the benchmark P3/P4 on
+throwaway brains in parallel.
 
 **For P5 and P6 (owner 2026-12-17: "Perhaps if SkyBot could understand the idea of mass and weight then used that
 knowledge to understand solidarity it could help?"):** the playroom varies object mass (light and heavy balls and
