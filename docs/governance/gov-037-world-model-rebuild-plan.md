@@ -498,6 +498,10 @@ render there (`skybot` has it). Issue reported to the owner; `rw/a1_reach.sbatch
 mean return -15.0 (first tenth -14.6, last -13.9: no learning yet, as expected that early). `skybot` has 4 cores and
 7 GB: one reference job at a time. **Pilot, registered now:** seed 1 at 262,144 decisions (about 6 h) on `skybot`; its
 curve sizes the 3-seed budget (no run longer than it needs). The A1 rule above is read on the 3-seed wave, not the pilot.
+- **My error, recorded:** `rw/a1_reach.sbatch` had no `--time`, so the pilot (job 815) got the partition's default
+  limit and was cancelled after about an hour, at 38,800 decisions (return -15.0 -> -14.1: no learning yet). Every other
+  lab script sets `--time=7-00:00:00`; this one now does. The partial run is kept as
+  `runs/a1_reach_s1_262144_timelimit_20261218`; the pilot restarts unchanged.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
