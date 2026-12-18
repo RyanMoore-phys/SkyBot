@@ -93,7 +93,8 @@ def main():
     se = P.train("cont_bandit_edge", 8192, 1, oute, threads=2, log=lambda *_: None, eval_episodes=200)
     se0 = P.train("cont_bandit_edge", 8192, 1, oute0, lr=0.0, threads=2, log=lambda *_: None, eval_episodes=200)
     ev, ev0, me = se["eval"]["return_mean"], se0["eval"]["return_mean"], last_mean(oute)
-    check("E", ev > -0.10 and ev > me and ev0 < -0.5,
+    check("E", ev > -0.10 and ev > me and ev0 < -0.5 and 0.0 <= se["eval"]["clipped_share"] <= 1.0
+          and os.path.exists(os.path.join(oute, "agent.pt")),
           f"best guess {ev:+.3f} vs stochastic {me:+.3f}; lr 0 best guess {ev0:+.3f}")
     print(f"[ppo-ref] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0

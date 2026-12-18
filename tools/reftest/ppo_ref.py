@@ -335,7 +335,7 @@ def evaluate(agent, env_name, seed, episodes, stack):
     """GOV-037 5.6 A1b: the trained policy acting on its BEST GUESS (the Gaussian's mean, clipped; the argmax for discrete
     actions) for `episodes` fresh episodes (env seeds 10**6 + seed * 1000 + i, never trained on). Returns the mean
     episode return and, where the env reports them (the reach world), the mean final distance and the share reached."""
-    rets, dists, hits = [], [], []
+    rets, dists, hits, clipped, n_act = [], [], [], 0, 0
     for i in range(episodes):
         e = make_env(env_name, 10 ** 6 + seed * 1000 + i)
         fr = deque(maxlen=stack)
@@ -347,7 +347,13 @@ def evaluate(agent, env_name, seed, episodes, stack):
         while not done:
             with torch.no_grad():
                 out, _ = agent(torch.as_tensor(np.concatenate(list(fr), 0)[None], dtype=torch.float32))
-            a = np.clip(out[0].numpy(), -1.0, 1.0) if agent.continuous else int(out[0].argmax())
+            if agent.continuous:
+                raw = out[0].numpy()
+                clipped += int((np.abs(raw) > 1.0).sum())          # best-guess components past the limit (overshoot)
+                n_act += raw.size
+                a = np.clip(raw, -1.0, 1.0)
+            else:
+                a = int(out[0].argmax())
             o, r, te, tr = e.step(a)
             total += r
             done = te or tr
@@ -360,6 +366,8 @@ def evaluate(agent, env_name, seed, episodes, stack):
         if hasattr(e, "env") and hasattr(e.env, "close"):
             e.env.close()
     res = {"episodes": episodes, "return_mean": float(np.mean(rets))}
+    if n_act:
+        res["clipped_share"] = clipped / n_act
     if dists:
         res.update(final_dist_mean=float(np.mean(dists)), reached_share=float(np.mean(hits)))
     return res
@@ -471,6 +479,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         summary["log_std"] = [round(float(x), 4) for x in agent.log_std.detach()]
     if eval_episodes > 0:
         summary["eval"] = evaluate(agent, env_name, seed, eval_episodes, stack)
+        torch.save(agent.state_dict(), os.path.join(out, "agent.pt"))     # for diagnosis (A1b); not read by any rule
     with open(os.path.join(out, "summary.json"), "w") as g:
         json.dump(summary, g, indent=1)
     log(json.dumps(summary))

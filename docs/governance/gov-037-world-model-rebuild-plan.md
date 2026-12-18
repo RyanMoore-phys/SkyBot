@@ -568,6 +568,16 @@ recorded here before it runs:
   targets clipped to their ranges, so an overshooting policy would press joints against their limits; A1b's best-guess
   read will show whether it does.
 
+**A1b read (2026-12-18; jobs 827-829, `main`, tree `wm2a1e_20261218_code`; every contract passed): FAILS, 0 of 3.**
+Best-guess final distance 0.135 / 0.130 / 0.131 m (bar <= 0.10; random arm 0.30, still arm 0.25); reached 2.5 % / 7.5 % /
+7.5 %; best-guess return -6.80 / -6.68 / -6.70 against the stochastic last tenth -7.34 / -7.41 / -7.68. The arm closes
+most of the distance but is not precise, and acting on its best guess helps little. The reference therefore does NOT
+yet solve A0 as built. Before the registered branch (an easier A0) is chosen, one DIAGNOSTIC run (not a test; no rule)
+looks for the cause: `ppo_ref.py` saves the trained agent and the evaluation records how often a best-guess action is
+clipped at the [-1, 1] limit (the overshoot found in contract E). Candidate causes, none established: clip overshoot
+(joints pressed to their limits); too few decisions (the curves still fall slowly); the target too small at 64 x 64 for
+precise aiming; position targets needing finer action precision than the policy's noise allows.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
