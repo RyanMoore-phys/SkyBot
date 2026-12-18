@@ -535,6 +535,15 @@ library. Run everything you can on main."**
   on `main`'s renderer the same seed differs by 1 level in up to 0.13 % of values (positions identical, 4 trials), over
   the contract's 0.1 % bar. The bar now comes from this measured precision (0.5 %, positions still exact); seed 3 is
   requeued on the same tree (its learner and world files are unchanged).
+- Seed 3 runs on `wm2a1b_20261218_code` (= `wm2a1` + only the fixed contract file; `ppo_ref.py` and `reach_world.py`
+  md5-identical), job 823.
+- **Seeds 1-2 read (jobs 820, 821; `main`, 31 min each, 20 x faster than `skybot`, which renders in software):** mean return
+  by tenth, seed 1 -13.81 -> -6.99 (last/first 0.51), seed 2 -14.37 -> -7.46 (0.52). **By the registered rule neither
+  "learns" (<= 0.50), although both halve their distance.** Recorded now, before seed 3: (1) on `main` the first tenth
+  (52,000 decisions) already contains much of the learning, so the ratio rule penalises fast learning; (2) both curves
+  flatten near -7 (about 14 cm on average, against REACHED 4 cm), plausibly the exploration noise of the stochastic policy
+  the returns are measured under (log-std -0.55 / -0.31 at the end). The rule stands as registered; seed 3 decides the
+  wave, and a FAIL takes the registered branch (A0 made easier, or measured differently, decided before any rerun).
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
