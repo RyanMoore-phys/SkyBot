@@ -449,6 +449,31 @@ gripping. But yes I like your recommended plan, please continue."
   its reference learner), then B0 with the continuing brain; the benchmark P3/P4 on throwaway brains in parallel.
 - **Issues are reported to the owner as they arise** (owner: "Let me know if anymore issues arise").
 
+### 5.6 The action interface, before B0 (design, 2026-12-18)
+
+What exists (read 2026-12-18): SkyBot's actor-critic already has a Gaussian (continuous) head (`ActorNetwork
+continuous=True`), the loop already branches on `env.is_discrete`, the replay already stores actions as float vectors,
+and WM2's action token is a linear map of any action vector. None of it has run on the working learner (hybrid + LSTM,
+minibatch 256, 4 epochs). The reference `tools/reftest/ppo_ref.py` is discrete-only.
+
+**Rungs, each with its reference beside it (GOV-034) and its gate:**
+- **A0, the reach world.** A first-person MuJoCo world (`tools/devworld/reach_world.py`, beside D0's scenes): a two-joint
+  arm seen from its own shoulder camera, 64 x 64, joint targets as continuous actions in [-1, 1], a target ball placed
+  within reach. A diagnostic reward (minus the hand-to-target distance) is used only to TEST the learner (ADR-011),
+  never in the continuing brain. Gate: contracts (the arm obeys its actions, frames change with movement, the target is
+  reachable, a random policy does not reach it).
+- **A1, the reference.** `ppo_ref.py --action continuous` (SB3's PPO recipe for Box actions: a state-independent log-std,
+  clipped actions, the same rollout and normalisation as R0). Gate: it learns A0 (last-tenth distance well below a
+  random policy's) in 2 of 3 seeds. If even the reference cannot, A0 is made easier first (the reference decides the
+  rung's difficulty, not SkyBot).
+- **A2, SkyBot on A0.** The working default (WM2, hybrid, LSTM) with `continuous` actions through a game adapter for
+  Box spaces; WM2 reads the action vector. Gate: a dry run whose check asks for the effect counters (continuous actions
+  issued, log-std moving, WM2 trained), then 3 seeds against A1's result: SkyBot learns A0 where the reference does.
+- **A3, factored joints.** As B0 unlocks more joints, the same head over more dimensions; the reference first again.
+
+Then B0's world: SkyBot's body in the crib (arms and head, no reflexes, 5.5), its own eye cameras, touch and
+proprioception into WM2 (C-9), no diagnostic reward (the drives only), the caregiver arranging the world (5.4).
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
