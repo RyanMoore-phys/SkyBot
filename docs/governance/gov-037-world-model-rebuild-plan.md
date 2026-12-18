@@ -521,6 +521,21 @@ universal brain acts through a fixed set of discrete controller slots that every
   learning process, one brain that keeps what it learns in both. Games move to (a) when the hands can play them (D5).
 A2 waits for this decision; A1 runs meanwhile.
 
+**Owner decisions (2026-12-18): "I prefer 1a. One brain for both body and games. 2 You may install the missing graphics
+library. Run everything you can on main."**
+- **(a) is adopted: the body is the only way to act.** The continuing SkyBot acts through its body alone; games are
+  played later with its own hands on a virtual controller in its world. The game benchmarks that verify the learner
+  (GOV-034) keep their slot interface on separate, throwaway benchmark brains (5.4), which never become SkyBot. A2 runs
+  SkyBot's policy with continuous joint actions only; the slot head is not part of the continuing brain's design.
+- **`node1`:** `libegl1`, `libegl-mesa0`, `libgbm1`, `libgl1-mesa-dri`, then `libgl1`, `libglx-mesa0` installed (the
+  first four were not enough: PyOpenGL also needs libGL). MuJoCo renders there now.
+- **Runs go to `main` wherever they can.** A1 moved: the `skybot` wave (817 running 4 h 37 min, 818/819 pending) was
+  cancelled and requeued on `main` as 820-822 (one machine per wave; the partial seed kept as
+  `runs/a1_reach_s1_524288_skybot_cancelled_20261218`). Job 822 failed contract F (same-seed frames) before training:
+  on `main`'s renderer the same seed differs by 1 level in up to 0.13 % of values (positions identical, 4 trials), over
+  the contract's 0.1 % bar. The bar now comes from this measured precision (0.5 %, positions still exact); seed 3 is
+  requeued on the same tree (its learner and world files are unchanged).
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records

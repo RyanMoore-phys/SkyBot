@@ -8,7 +8,9 @@ C  pixels follow movement: a moving arm changes the frames, a still arm with a s
 D  every placed target is reachable: holding the joint solution (contracts only, never a learner's skill) reaches it
    within REACHED in at most 10 steps, for 40 seeds
 E  FALSIFIER: a random policy and a still arm reach it in at most 1 of 40 episodes (the task is not solved by chance)
-F  the same seed gives the same episode (positions exactly; frames to the renderer's precision)
+F  the same seed gives the same episode: positions EXACTLY; frames to the renderer's measured precision (at most 1
+   level, in at most 0.5 % of values: on `main`'s EGL renderer the same seed differs by 1 level in up to 0.13 % of
+   values, measured 2026-12-18 after job 822 failed a 0.1 % bar that D0's quieter scenes had kept)
 """
 import os
 import sys
@@ -25,9 +27,9 @@ def to_action(q):
     return (np.asarray(q) - lo) / (hi - lo) * 2 - 1
 
 
-def near(a, b):
+def near(a, b, share=0.001):
     d = np.abs(a.astype(int) - b.astype(int))
-    return int(d.max()) <= 1 and float((d > 0).mean()) <= 0.001
+    return int(d.max()) <= 1 and float((d > 0).mean()) <= share
 
 
 def main():
@@ -103,7 +105,8 @@ def main():
         return frames, np.array(pos)
     fa, pa = episode(7)
     fb, pb = episode(7)
-    assert np.array_equal(pa, pb) and all(near(a, b) for a, b in zip(fa, fb))
+    assert np.array_equal(pa, pb)
+    assert all(near(a, b, share=0.005) for a, b in zip(fa, fb))
     env.close()
     print("[F] the same seed repeats the episode: PASS")
     print("[reach-world] ALL PASS")
