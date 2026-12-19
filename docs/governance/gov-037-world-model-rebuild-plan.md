@@ -631,6 +631,14 @@ the bound (56 %): squashing weakens the jamming but does not remove it in every 
 - **Next (A2):** SkyBot's own continuous head with the squashed (tanh) draw, body-only actions (owner 2026-12-18, (a)),
   WM2 reading the action vector; its reference is A1c.
 
+**Resolution read (jobs 849-851, `reach128`, tanh, seeds 1-3, 524,288; about 2 h 18 min each, 3.8 x the 64 x 64 runs):**
+best-guess 0.072 / 0.137 / 0.115 m (64 x 64: 0.118 / 0.058 / 0.081), reached 22.5 / 5 / 10 %, at the bound 17 / 51 / 51 %
+(64 x 64: 56 / 3 / 13 %). **128 x 128 does not help (1 of 3 within 0.10 m against 2 of 3 at 64 x 64) and costs 3.8 x the
+time.** What decides a seed is still whether its joints drift to the bound (1 of 3 runs at 64 x 64, 2 of 3 at 128 x 128):
+the tanh squash weakens the jamming but does not prevent it reliably. For A2's head this favours a draw that keeps
+actions off the bound in EVERY run (the "delta" action mode: 12-14 % at the bound; Beta: 0 %, but aims less well); Q1's
+`reach_delta` pixel runs read it. Body worlds stay at 64 x 64 for now.
+
 **A2 build plan (2026-12-18, before building).** Read: `ActorNetwork(continuous=True)` draws an unbounded Gaussian (a
 state-independent log-std) and its "deterministic" action is the raw mean: the draw A1b showed jams at the bound.
 1. **The squashed draw in SkyBot's head:** `policy.continuous_draw: tanh` (the sample u is stored for PPO's ratio, the
