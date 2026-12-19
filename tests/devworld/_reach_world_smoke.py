@@ -62,7 +62,7 @@ def main():
     for _ in range(30):                                   # let it settle: position control takes about 1 s
         f1, *_ = env.step(to_action([0.0, 0.0]))
     f2, *_ = env.step(to_action([0.0, 0.0]))
-    assert near(f1, f2), "a still arm changed the frame"
+    assert near(f1, f2, share=0.02), "a still arm changed the frame"      # the renderer's measured precision (see F)
     for _ in range(5):
         f3, *_ = env.step(to_action([1.2, -1.0]))
     assert not near(f2, f3), "a moving arm did not change the frame"

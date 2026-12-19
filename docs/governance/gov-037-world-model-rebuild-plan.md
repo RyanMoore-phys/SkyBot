@@ -671,6 +671,21 @@ the 128 x 128 tanh measure (849-851). Each block is read by the rule or record n
   fresh seeds (9.5's amended gate), the robustness of P1's choice.
 Readers are the existing tools; nothing in the queue changes a default.
 
+**48-hour queue, first reads (2026-12-19; partial, appended as blocks finish):**
+- **Q1 budget curve (tanh, 64 x 64, best-guess final distance):** at 1,048,576: 0.094 / 0.133 / 0.096 m; **at 2,097,152:
+  0.060 / 0.033 / 0.032 m, reached 45 / 72 / 78 %, at the bound 18 / 10 / 3 %: 3 of 3 within 0.10 m.** Practice is what
+  makes the reference precise; A2's budget is therefore 2,097,152 decisions. Seeds 4-5 at 524,288: 0.092 / 0.117 m (with
+  A1c, 3 of 5 seeds within 0.10 m at that budget). `reach128` tanh at 1,048,576: 0.125 / 0.029 / 0.104 m (no consistent
+  gain over 64 x 64). `reach_delta` (gauss, pixels): 0.228 / 0.199 / 0.138 m, at the bound 100 / 27 / 76 %: acting by
+  changes does NOT carry over from numbers to pixels; dropped.
+- **Q1 job 854 (tanh seed 6) failed before training:** contract C ("a still arm changes no frame") still had the 0.1 %
+  share bar that F had to drop (renderer noise, 1 level). C now uses F's measured bar (2 %); seed 6 requeued after the
+  queue.
+- **Q2 (SkyBot learns `basic` with WM2) seeds 4-5:** seed 4 does NOT learn (last tenth -99.6), seed 5 does (+76.0). With
+  E-3, WM2 has failed 1 of 5 so far; the RSSM after the reliability fix failed 0 of 10 (GOV-036 7.1 F-1). Not a reading
+  yet: the remaining 18 seeds measure the rate. If WM2's never-learns rate is clearly above the RSSM's, it is a P0 matter.
+- **Q4:** `wmbd` seeds 7-8 finished; seeds 9-12 and the re-read wait behind the SkyBot runs (memory).
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
