@@ -686,6 +686,10 @@ Readers are the existing tools; nothing in the queue changes a default.
   yet: the remaining 18 seeds measure the rate. If WM2's never-learns rate is clearly above the RSSM's, it is a P0 matter.
 - **Q4:** `wmbd` seeds 7-8 finished; seeds 9-12 and the re-read wait behind the SkyBot runs (memory).
 
+**Next program (owner 2026-12-20):** planning, early infancy on SkyBot's own worlds, hierarchy, novelty versus violation and
+hidden-object memory are planned and gated in [GOV-038](gov-038-learning-efficiency-plan.md); its P-A (plan-to-reach) and
+P-B (early infancy at scale) run before the body track's A2.
+
 **Q2 read (2026-12-20; seeds 4-23 all finished): WM2 learns `basic` in 17 of 20** (last tenth +62.8 to +78.9 in those);
 seeds 4, 10, 17 do not (-99.6, -112.2, -142.0). With E-3, WM2 fails 3 of 23 (13 %); the RSSM after the reliability fix
 failed 0 of 11 (F-1 + seed 1). Not a significant difference: at a 13 % rate, 0 of 11 happens by chance about 22 % of the

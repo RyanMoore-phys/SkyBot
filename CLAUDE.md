@@ -90,6 +90,11 @@ surprise, a learning-progress drive) replaces it.
   **48-HOUR QUEUE running (jobs 849-898; `runs/queue48_ids.txt`; GOV-037 5.6 "48-hour queue"):** Q1 reference reach
   seeds/budgets/delta/128; Q2 WM2 `basic` seeds 4-23; Q3 WM2 tours seeds 6-15; Q4 WM2 bench slots seeds 7-12 + re-read.
   Read each block by the record named there and append the results to GOV-037 5.6.
+- **GOV-038 adopted (owner 2026-12-20; [GOV-038](docs/governance/gov-038-learning-efficiency-plan.md)):** self-pretraining on
+  SkyBot's own worlds (early infancy; ADR-016 unchanged), planning (MPC) with curiosity goals, a world-model hierarchy,
+  novelty vs violation, hidden-object memory; human approval NOT now. P-A plan-to-reach (`tools/devworld/reach_plan.py`)
+  and P-B early infancy at scale registered and queued first. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
+  plateau, not WM2).
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 

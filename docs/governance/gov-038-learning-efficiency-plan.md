@@ -1,0 +1,62 @@
+# Learning without a mountain of experience: planning, early infancy, hierarchy, novelty and hidden objects
+
+> **Document control:** [GOV-038](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-20); P-A and P-B registered and queued · **Custodian:** Repository maintainer · Revision history: Git.
+
+Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2, the body track) and [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md).
+
+## 1. Why
+
+The owner, 2026-12-20: "We need to figure out how to solve the issues of SkyBot's learning without feeding it a sheer
+amount of experience ... 2 million decisions for 2 joints is absurd". The evidence:
+- the reference PPO reaches the A0 target within 0.10 m only at about 2,097,152 decisions (GOV-037 5.6); trial and error
+  costs millions of decisions for two joints; SkyBot's body has about 90 actuators;
+- full SkyBot acts at about 4 decisions a second on `main`; at that rate one simulated infant-year takes more than a year;
+- watching alone, at our scale, learned gravity and support but not permanence or solidity (ASS-046); pixel-error surprise
+  tracks visual change, not violation (D0b, D0c);
+- 13 % of WM2 runs settle on a mediocre `basic` behaviour (GOV-037 5.6, Q2): exploration by trial and error stalls.
+
+## 2. The owner's decisions (2026-12-20)
+
+"Pretrain SkyBot on its own world, give it a long 'early infancy' before it acts. We need 5, 4 with the goal driven by
+curiosity, avoid 3 for right now, 2, and 1."
+- **Early infancy on its own world (self-pretraining).** SkyBot watches a large amount of its OWN worlds' first-person video
+  before it acts. These are SkyBot's own experiences: ADR-016 (no outside-model weights) is unchanged.
+- **(4) Planning, with goals from curiosity.** Actions chosen by imagining candidate sequences inside WM2 (model-predictive
+  control); the goal comes from curiosity (learning progress), not from a teacher.
+- **(5) A hierarchy of world models** (fast motion, slow events and goals).
+- **(2) Novelty versus violation** solved in the measure and the model.
+- **(1) Hidden-object memory.**
+- **(3) Human approval: not now.**
+
+## 3. The work, in order, each with its gate
+
+| Step | What | Gate |
+|---|---|---|
+| **P-A** plan-to-reach | `tools/devworld/reach_plan.py`: motor babbling -> WM2 learns its actions -> CEM planning to a goal picture on A0 | registered in 3.1, queued first |
+| **P-B** early infancy at scale | render a large stream of SkyBot's own first-person physics video (`wm_bench.py stream`); train `slots`, `latent`, `slotlat` far longer on it | registered in 3.2 |
+| **P-C** novelty versus violation | the bench's surprise read in WM2's object space and relative to a habituated baseline, beside the pixel reading | built after P-B's read; contracts first |
+| **P-D** hidden-object memory | occlusion training (frames withheld at random, the slots carried through the gap and scored when the object returns), then by acting in B2 | a screen against WM2 without it on the permanence gap rule |
+| **P-E** curiosity-chosen goals for the planner | the planner's goal is a predicted state of high learning progress (C-8), not a teacher's picture | on A0 after P-A passes: reaching emerges without a goal image |
+| **P-F** hierarchy | a slow world model over WM2's states (events, a few steps per slow step) proposing subgoals the fast planner reaches | after P-E; on a two-stage A0 task |
+
+The policy's exploration plateau (13 % in `basic`) is read beside P-A: planning may make it matter less.
+
+### 3.1 P-A, registered before any run (2026-12-20)
+
+`reach_plan.py` (contracts `tests/devworld/_reach_plan_smoke.py` A-C), tree `wm2pa_20261220_code`, `main`. Babbling budgets
+10,000, 50,000 and 200,000 decisions x seeds 1-3; WM2 20,000 gradient steps on the babbling; CEM 256 candidates, horizon 8,
+3 refinements, replanned every step; 40 fresh targets. The goal is a first-person picture of the hand on the target (the
+experiment tests planning; curiosity-chosen goals are P-E).
+- **Rule:** a seed REACHES when its mean final hand-to-target distance is <= 0.10 m (A1's bar; random arm 0.30, still 0.25).
+- **P-A passes when, at 200,000 babbling decisions or fewer, 2 of 3 seeds reach** (the reference: 2,097,152 decisions).
+- Recorded beside it: the smallest budget at which 2 of 3 reach, reached share, wall time.
+- If it fails: is the model or the planner short? Read the model's prediction error on held-out babbling before any change.
+
+### 3.2 P-B, registered before any run (2026-12-20)
+
+A stream of 60,000 fresh possible clips (8 x P1b's 15,000 clips; `wm_bench.py stream`, seeds disjoint from training and
+probes) rendered once on `main`'s disk; `slots`, `latent`, `slotlat` seeds 1-2 at 45,000 steps (3 x P1b), colour target,
+K = 8, read by ASS-046 8.2's re-read (support, gravity, the permanence gap rule).
+- **P-B passes ("scale helps") when a design that failed at P1b's scale passes 9.5's amended gate (support and gravity)
+  in 2 of 2 seeds, or when any design meets the permanence gap rule (>= 15 of 20 gaps > 0 and rel >= 0.10) in 2 of 2.**
+- Recorded: every design's shares and gaps beside its P1b values.

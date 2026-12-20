@@ -81,4 +81,5 @@ for four reasons.
 
 - [ADR-017](adr-017-world-model-rebuild.md): A new world model for SkyBot: objects, abstract prediction, learned from its own experience
 - [GOV-037](../governance/gov-037-world-model-rebuild-plan.md): WM2: rebuilding SkyBot's world model after the infant mind
+- [GOV-038](../governance/gov-038-learning-efficiency-plan.md): Learning without a mountain of experience: planning, early infancy, hierarchy, novelty and hidden objects
 <!-- backlinks:end -->
