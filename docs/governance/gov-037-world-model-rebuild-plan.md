@@ -686,6 +686,18 @@ Readers are the existing tools; nothing in the queue changes a default.
   yet: the remaining 18 seeds measure the rate. If WM2's never-learns rate is clearly above the RSSM's, it is a P0 matter.
 - **Q4:** `wmbd` seeds 7-8 finished; seeds 9-12 and the re-read wait behind the SkyBot runs (memory).
 
+**Q2 read (2026-12-20; seeds 4-23 all finished): WM2 learns `basic` in 17 of 20** (last tenth +62.8 to +78.9 in those);
+seeds 4, 10, 17 do not (-99.6, -112.2, -142.0). With E-3, WM2 fails 3 of 23 (13 %); the RSSM after the reliability fix
+failed 0 of 11 (F-1 + seed 1). Not a significant difference: at a 13 % rate, 0 of 11 happens by chance about 22 % of the
+time, and in this control the world model only reaches the policy as a detached input (intrinsic pay is 0). **How the
+failures fail (returns by tenth):** they never make the jump the learners make. Learning seeds jump within 1-2 tenths
+(seed 6: -154.7, +42.0, +74.6, ...; seed 23 jumps late, at the 6th tenth, and ends +62.8). Failing seeds drift slowly
+(seed 4: -150 -> -63 -> -95; seed 10: -153 -> -110; seed 17: -169 -> -139), kill the monster in about half their late
+episodes (share with return > 0: 0.53 / 0.49 / 0.44) and time out in the rest (`life_end` 75 / 69 / 76 of the last
+tenth). This is GOV-036 7.1's "settles on a mediocre behaviour without finding the reward": a partial policy (it hits
+when the monster happens to be in its line) that does not explore its way to aiming. **The cause is policy-side
+exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finished.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
