@@ -83,3 +83,12 @@ gap and the frame after it are still scored, so predicting what comes back needs
 `pdocc`, beside P1b's `wmbs` `slots` seeds 1-3 (identical except the gaps; permanence gap rule met 0 of 3, ASS-046 8.3).
 - **P-D passes when the permanence gap rule (>= 15 of 20 gaps > 0, rel >= 0.10) is met in 2 of 3 seeds AND 9.5's amended
   gate (support, gravity) still holds in 2 of 3.** Read by ASS-046 8.2's re-read (`runs/pdocc_reread82.json`).
+
+### 4.1 Queue update (2026-12-20)
+
+P-D queued: 924 (`slots`, `--occlude 0.5`, seeds 1-3, tree `wm2pd_20261220_code`; `rw/wm_bench.sbatch` gained `OCCLUDE`,
+unset = as before, backup `wm_bench.sbatch.pre_occlude_20261220`), 925 its re-read. The eight Q3 tours (916-923, all
+PENDING, checked) were cancelled and resubmitted behind it as 926-933 (seeds 8-15, unchanged). Order on `main` now: the
+running tours (s6, s7), the WM2 bench seeds 9-12 and their re-read, the reach seed 6 rerun, **P-A (902-910), P-B (911-915),
+P-D (924-925)**, then the tours. Next to build while they run: P-C (novelty versus violation in object space and against a
+habituated baseline), then P-E (curiosity goals) and P-F (hierarchy) after P-A's read.

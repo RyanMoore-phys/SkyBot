@@ -93,7 +93,8 @@ surprise, a learning-progress drive) replaces it.
 - **GOV-038 adopted (owner 2026-12-20; [GOV-038](docs/governance/gov-038-learning-efficiency-plan.md)):** self-pretraining on
   SkyBot's own worlds (early infancy; ADR-016 unchanged), planning (MPC) with curiosity goals, a world-model hierarchy,
   novelty vs violation, hidden-object memory; human approval NOT now. P-A plan-to-reach (`tools/devworld/reach_plan.py`)
-  and P-B early infancy at scale registered and queued first. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
+  and P-B early infancy at scale registered and queued first; P-D hidden-object memory (occlusion training: WM2
+  `occlusion_p`, bench `--occlude`, default off) queued (924-925). Ids: `runs/queue_gov038_ids.txt`. Next to build: P-C. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
   plateau, not WM2).
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
