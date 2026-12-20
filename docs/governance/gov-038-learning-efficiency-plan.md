@@ -92,3 +92,143 @@ PENDING, checked) were cancelled and resubmitted behind it as 926-933 (seeds 8-1
 running tours (s6, s7), the WM2 bench seeds 9-12 and their re-read, the reach seed 6 rerun, **P-A (902-910), P-B (911-915),
 P-D (924-925)**, then the tours. Next to build while they run: P-C (novelty versus violation in object space and against a
 habituated baseline), then P-E (curiosity goals) and P-F (hierarchy) after P-A's read.
+
+### 3.4 P-C, built and registered before any model is read (2026-12-20; owner: "go ahead and build P-C")
+
+**The question.** Is a never-watched possible event (the novel twin) surprising only because it is new, while an
+impossible one is surprising because it breaks what the model knows? Pixel surprise cannot say: it follows how much
+changes (ASS-046 9.8: the flap twin was about 10 times as surprising as the ball through the wall, in every trained model).
+
+**Why not "habituate, then test".** Letting the model get used to the twin and then comparing it with the impossible clip
+favours the impossible clip for ANY learner, physics or not (the twin is now familiar, the impossible clip is not). That
+design was considered and dropped before it was built.
+
+**The measure: habituation RATE, as in infant studies.** Infants' interest in a new but lawful event falls off fast with
+repetition; at an impossible event it falls off slowly. Here, by the model's own learning (no outside signal):
+- a copy of a saved model takes S = 200 steps of its own training loss (batch 8, 20-frame windows, its training learning
+  rate and K) on 20 clips of ONE family: the twin family or the impossible family, seeds 700000-700019 (never the probe
+  clips; disjoint from D0's training, the P1b/P-B stream and the probes);
+- `drop` = 1 - (window surprise after) / (window surprise before) on the held-out probe clip of that family (the 20
+  D0b / D0c probe pairs per event, the bench's window of 10 frames from the onset);
+- per pair, **D = drop(twin, after habituating to twins) - drop(impossible, after habituating to impossibles)**. D > 0:
+  the lawful event's surprise wore off faster (novelty); D <= 0: no difference;
+- read for the trained model and the untrained model of the same seed (no physics: the reference), and an A/A (the twin
+  family habituated twice with other minibatches: the measure's own noise).
+
+Tool `tools/devworld/wm_bench_habituate.py` (`render`, `read`, `merge`); contracts
+`tests/devworld/_wm_bench_habituate_smoke.py` A-H, with falsifiers (all pass on the Mac).
+
+**Channels.** `primary` (the decoded frame, the bench's instrument) carries the verdict. `object` (each slot's prediction
+error against the slot it later inferred, weighted by the slot's share of the image) is reported with the same rule but
+is descriptive, because the object readout is not yet a working instrument (ASS-046 9.6).
+
+**Per event and run (primary):**
+- the read is **valid** if habituation did something: the trained model's mean drop >= 0.20 on both families. An invalid
+  read is "not measured", never "no violation";
+- it **favours violation** if the share of pairs with D > 0 is >= 0.70 AND that share is >= 0.20 above both the untrained
+  model's and the A/A's.
+
+**Registered set:** `wmbc` `slots` seeds 4-6 (9.5's confirmation models; gravity and support learned there). Events:
+support, gravity (learned and fair twins: the measure must find them), solidity (the flap twin, unreadable so far, 9.8)
+and permanence (pixel-identical in the window, 8.1; expected to read nothing).
+- **P-C passes ("the measure separates novelty from violation") when the reads are valid for every event in >= 2 of 3
+  seeds AND support and gravity each favour violation in >= 2 of 3.**
+- Then, read under it: solidity (and permanence) favours violation in >= 2 of 3 = a solidity expectation is measurable
+  by watching after all. If P-C fails, this measure is not used and solidity stays with P5 (9.8).
+- **Recorded before the read:** this is a new instrument with an untested premise: that, for a network, a lawful new
+  event is absorbed faster than an impossible one. If the twins' and impossible clips' drops are both near 1 or both near
+  0, D is noise and the read is uninformative. The untrained control covers differences in clip structure; it does not
+  cover a twin that is simply easier to learn for reasons other than physics (the flap's motion is larger and regular).
+
+**Where it runs.** The habituation clips are rendered once on `node1` (EGL; `main`'s memory is full with two tours), with
+a check against `main`'s saved probe clips: more than 0.1 % of values off by more than 2 levels stops the chain. The
+reads run on the CPU nodes, one task per run and event, two threads each, and are merged.
+
+### 3.4.1 Independent review before any read (2026-12-20): findings, and the rule amended before any model is read
+
+A cold review of the tool (results auditor, change-preflight rule 7) found, before any saved model was read:
+1. **A verdict bug:** the "0.20 above" margins compared floating-point shares, so a margin of exactly 0.20 failed
+   (0.70 against 0.50 was refused). The same pattern exists in `wm_bench_d0c.py` and `wm_bench_reread.py`; their past
+   reads had untrained shares of 0.00, so no past verdict changed.
+2. **The main confound:** `drop` = 1 - after/before grows with the starting surprise when habituation pulls surprise
+   toward a floor the model cannot go below. Solidity's violation starts at about 10 % of the flap's surprise, so solidity
+   could "favour violation" by this artefact alone; support and gravity would be biased the other way. Neither the
+   untrained control nor the A/A covers it (on a toy, two lawful families differing only in size gave D > 0 in 6 of 6).
+3. Support's impossible clip starts from a pose watched hundreds of times; its twin from one never watched. A model that
+   memorised training trajectories could show D > 0 without general physics (recorded as a limit of interpretation).
+4. Reads did not repeat: the model draws its open-loop starts from numpy's global generator, which `habituate` did not
+   seed.
+5. The "measure works" verdict required EVERY event to be valid, so an unmeasurable permanence would have failed it.
+6. Validity required the IMPOSSIBLE family to drop too, which is exactly what a violation should resist; and it used
+   means of ratios, which one tiny baseline can swing.
+7. One time point (200 steps) is not a rate.
+8. Smaller: the object channel can drop by gate drift alone (descriptive only, unchanged); P-D models were habituated
+   without their occlusion setting; `merge` did not check that parts agree; the renderer check covered the twin only.
+
+**The rule as amended (replaces 3.4's measure and rule; set, tasks and places unchanged):**
+- **Floor-corrected removal.** Per probe clip: `removed(S)` = (before - after(S)) / (before - f), where f is the model's
+  own median window surprise, before habituation, on WATCHED-KIND possible clips of the same event (D0's 20 held-out
+  possible probe clips of that event). It is the share of the surprise above the familiar level that habituation took
+  away, so a clip that starts higher does not drop "more" by construction. A clip less than 10 % above f is
+  unreadable (no excess to remove); `removed` is clipped to [-1, 2].
+- **A rate, not a point.** `rate` = the mean of `removed` at S = 25, 50, 100 and 200 steps of one habituation run.
+  Per pair, D = rate(twin | twins) - rate(impossible | impossibles).
+- **A/A on both sides.** Each family is habituated twice (minibatch seeds s and s + 1000); the per-pair A/A
+  D' = [rate_tw(s) - rate_tw(s')] - [rate_im(s) - rate_im(s')] gives D's own noise. Floor = 2 x sqrt(2) x SD(D') /
+  sqrt(pairs).
+- **Valid** (per event, run): habituation took on BOTH families' own habituation clips (median in-sample drop at 200
+  steps >= 0.20), and >= 15 of 20 pairs are readable.
+- **Favours violation:** of the readable pairs, D > 0 in >= 70 % (counts, not floats); that count is >= 4 pairs above the
+  untrained model's; and mean D - mean D(untrained) >= the A/A floor.
+- **P-C passes when support AND gravity each are valid and favour violation in >= 2 of the 3 registered seeds.** Each
+  other event is judged on its own validity: solidity (or permanence) "reads as violation" only if valid and favourable in
+  >= 2 of 3; an invalid event is "not measurable" and does not touch P-C's verdict.
+- Recorded per event, descriptive: the correlation between D and log(twin's / impossible's starting excess) over pairs
+  (a strong correlation would mean the starting size still drives D), the plain and habituated shares, and the object
+  channel.
+- Every read repeats exactly (numpy's generator seeded inside habituation); P-D models habituate with their own
+  occlusion setting.
+
+### 3.4.2 Second review before any read (2026-12-20): the floor is each family's own; amended again before any read
+
+The reviewer re-read the rewritten tool (no crash on real shapes) and found:
+1. **Code and text disagreed:** 3.4.1 says ">= 4 pairs above the untrained model's"; the code compared SHARES of readable
+   pairs, which differ when the two models have different readable counts; the code also counted an untrained model with
+   no readable pair as the null 0.5, which 3.4.1 does not say.
+2. **The familiar level f came from other clips** (D0's possible clips). `removed` is unbiased only if each family's
+   reachable floor equals f; the flap's large motion likely has a higher floor (the old artefact again, toward
+   "violation"), support's static clips a lower one. Contract I built both curves to decay to exactly f, so it could
+   not catch this.
+3. **The readability gate dropped the success case:** a model that knows the physics finds the lawful twin unsurprising,
+   so the twin sits near f, the pair is unreadable, and the better the model, the more likely "not measurable".
+4. **The untrained control would mostly vanish** (its surprise is about level across clips, so few readable pairs).
+
+**Amended (replaces 3.4.1's `removed`, readability and untrained rules; everything else stands):**
+- **Each family's own floor:** f_family = the median window surprise (from each clip's onset) on that family's OWN
+  habituation clips after the 200 steps (minibatch seed s): where this family's surprise goes once it is learned.
+  `removed` = (before - after) / (before - f_family), clipped to [-1, 2]. A probe clip that starts less than 10 % above
+  its family's floor has nothing left to learn: `removed` = 1 (already absorbed), counted and reported. No pair is
+  dropped, for the trained or the untrained model.
+- What D then reads: how much of each held-out clip's excess over what its family CAN reach was removed. A violation
+  that the model can memorise on its practice clips but that does not carry to a new clip of the same kind gives D > 0;
+  that is the intended signal, stated here before any read.
+- **Favours violation:** D > 0 in >= 14 of the 20 pairs; that count >= 4 above the untrained model's (counts, both
+  models over all 20 pairs); and mean D - mean D(untrained) >= the A/A floor (2 sqrt(2) SD(D') / sqrt(20)).
+- **Valid:** median in-sample drop >= 0.20 on both families' habituation clips (the readable-pairs condition goes).
+- D0's familiar level f is still computed and reported, descriptive only.
+- Contract I is rebuilt with family floors that differ from each other and from f (FALSIFIER: one shared floor gives
+  D != 0), and a clip already at its floor reads `removed` = 1.
+- Repeatability is shown on CPU, where these reads run; a GPU read would need its own repeat check first.
+
+### 4.2 P-C queue record (2026-12-20)
+
+Tree `wm2pc_20261220b_code` (= `wm2pd_20261220_code` + the P-C tool and contracts as amended in 3.4.2; checked by md5
+and `diff -rq`; `wm2pc_20261220_code` holds the 3.4.1 version and is superseded, never used). On the CPU nodes, because
+`main`'s memory is full with two tours (about 1.4 GB free) and its queue holds P-A/P-B/P-D for about a day:
+934 the contracts on `node1` (G renders there) -> 935 the habituation clips rendered on `node1`
+(`/srv/openmc/skybot/devworld/pc_hab_20261220.npz`, with the renderer check against `main`'s saved D0b/D0c pairs, both
+variants) -> 936 the reads, `wmbc` `slots` seeds 4-6 x 4 events, one task each (`runs/pc/`) -> 937 the merge
+(`runs/pc_wmbc_merged.json`). Job scripts `rw/pc_render.sbatch`, `rw/pc_read.sbatch`, `rw/pc_merge.sbatch`,
+`rw/pc_submit.sh`. Note for the P-B and P-D re-reads (915, 925; trees built before 3.4.1): `wm_bench_reread.py`
+compares its "0.20 over untrained" margin in floating point (3.4.1 finding 1), so any share difference that lands on
+exactly 0.20 is re-checked by hand when they are read.
