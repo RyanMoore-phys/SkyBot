@@ -60,3 +60,15 @@ K = 8, read by ASS-046 8.2's re-read (support, gravity, the permanence gap rule)
 - **P-B passes ("scale helps") when a design that failed at P1b's scale passes 9.5's amended gate (support and gravity)
   in 2 of 2 seeds, or when any design meets the permanence gap rule (>= 15 of 20 gaps > 0 and rel >= 0.10) in 2 of 2.**
 - Recorded: every design's shares and gaps beside its P1b values.
+
+## 4. Queue (2026-12-20)
+
+Ids in `runs/queue_gov038_ids.txt`. To put GOV-038 first (owner: "queue the tests for these changes as soon as
+possible"), the eight GOV-037 Q3 tours not yet started (889-896, all PENDING, checked) were cancelled and resubmitted behind
+it (916-923: seeds 8-15, unchanged). Running jobs were not touched.
+- **P-A:** 902-910 (`rw/plan_reach.sbatch`; budgets 10,000 / 50,000 / 200,000 x seeds 1-3; contracts first;
+  `runs/pa_reach_b<budget>_s<seed>/summary.json`).
+- **P-B:** 911 renders the 60,000-clip stream to `main`'s large drive (`/mnt/temp_drive/devworld_stream/`); 912-914 train
+  `slots`, `latent`, `slotlat` seeds 1-2 at 45,000 steps (prefix `pb45k`) after it; 915 re-reads them (`runs/pb45k_reread82.json`).
+  Note: the stream generator's seeds start where P1b's did, so its first 15,000 clips are P1b's stream; all are disjoint
+  from D0's training and probe clips.
