@@ -72,3 +72,14 @@ it (916-923: seeds 8-15, unchanged). Running jobs were not touched.
   `slots`, `latent`, `slotlat` seeds 1-2 at 45,000 steps (prefix `pb45k`) after it; 915 re-reads them (`runs/pb45k_reread82.json`).
   Note: the stream generator's seeds start where P1b's did, so its first 15,000 clips are P1b's stream; all are disjoint
   from D0's training and probe clips.
+
+### 3.3 P-D, built and registered before any run (2026-12-20)
+
+**Built:** `WM2WorldModel(occlusion_p, occlusion_len)` (default 0: training exactly as before; `tests/world_model/_wm2_smoke.py`
+L, with its falsifier) and the bench's `wm_bench.py train --occlude P` (default 0: unchanged; bench suites pass). In
+training, a sequence with probability P has a 4-frame gap it does not see: its slots keep their prediction there, and the
+gap and the frame after it are still scored, so predicting what comes back needs the objects carried through the gap.
+**Screen:** `slots`, colour target, the P1b stream (15,000 clips), 15,000 steps, K = 8, `--occlude 0.5`, seeds 1-3, prefix
+`pdocc`, beside P1b's `wmbs` `slots` seeds 1-3 (identical except the gaps; permanence gap rule met 0 of 3, ASS-046 8.3).
+- **P-D passes when the permanence gap rule (>= 15 of 20 gaps > 0, rel >= 0.10) is met in 2 of 3 seeds AND 9.5's amended
+  gate (support, gravity) still holds in 2 of 3.** Read by ASS-046 8.2's re-read (`runs/pdocc_reread82.json`).

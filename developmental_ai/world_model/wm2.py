@@ -232,7 +232,8 @@ class WM2WorldModel(nn.Module):
     def __init__(self, obs_dim: int, action_dim: int, image_size: int = 128, image_channels: int = 3,
                  proprio_dim: int = 0, num_slots: int = 5, slot_dim: int = 64, deterministic_size: int = 256,
                  learning_rate: float = 3e-4, open_loop: int = 8, open_loop_starts: int = 3,
-                 action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0, **ignored):
+                 action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
+                 occlusion_p: float = 0.0, occlusion_len: int = 4, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -242,11 +243,17 @@ class WM2WorldModel(nn.Module):
                                 image_channels=image_channels, proprio_dim=proprio_dim, num_slots=num_slots,
                                 slot_dim=slot_dim, deterministic_size=deterministic_size, learning_rate=learning_rate,
                                 open_loop=open_loop, open_loop_starts=open_loop_starts, action_token=action_token,
-                                hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2")
+                                hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
+                                occlusion_p=occlusion_p, occlusion_len=occlusion_len)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
         self.open_loop, self.open_loop_starts, self.grad_clip = open_loop, open_loop_starts, grad_clip
+        # GOV-038 P-D, hidden-object memory (default OFF: 0.0 = training exactly as before). In training, each sequence
+        # with probability occlusion_p has a gap of occlusion_len frames it does NOT see: there its slots keep their
+        # prediction (no attention to the frame), and every frame of the gap and the one after it is still scored. To
+        # predict what comes back, the slots must carry the objects through the gap.
+        self.occlusion_p, self.occlusion_len = float(occlusion_p), int(occlusion_len)
         self.causal_align = True                                  # actions[:, t] is taken AFTER frame t (as the RSSM)
         self.flow_enabled = False
         self.flow_mode = None
@@ -315,7 +322,19 @@ class WM2WorldModel(nn.Module):
             return actions
         return torch.cat([torch.zeros_like(actions[:, :1]), actions[:, :-1]], 1)
 
-    def _unroll(self, observations, actions, proprio=None, is_first=None):
+    def _occlusion_mask(self, B: int, T: int, device):
+        """(B, T) bool: True where a training sequence's frame is withheld (P-D). All False when off or too short."""
+        m = torch.zeros(B, T, dtype=torch.bool, device=device)
+        L = self.occlusion_len
+        if self.occlusion_p <= 0.0 or T < L + 3:
+            return m
+        hit = torch.rand(B, device=device) < self.occlusion_p
+        starts = torch.randint(1, T - L - 1, (B,), device=device)
+        for b in torch.nonzero(hit).flatten().tolist():
+            m[b, int(starts[b]):int(starts[b]) + L] = True
+        return m
+
+    def _unroll(self, observations, actions, proprio=None, is_first=None, occlude=None):
         B, T, _ = observations.shape
         x64, tgt = self._frames(observations.reshape(B * T, -1))
         f = self.rssm.features(x64).view(B, T, 64, 64)
@@ -334,6 +353,10 @@ class WM2WorldModel(nn.Module):
             prev = self.rssm.slots_of(state)
             pred = self.rssm.step(prev, a_in[:, t])
             post, mass = self.rssm.attend(f[:, t], pred)
+            if occlude is not None and bool(occlude[:, t].any()):          # P-D: unseen frame -> keep the prediction
+                hid = occlude[:, t][:, None, None]
+                post = torch.where(hid, pred, post)
+                mass = torch.where(hid[:, :, 0], torch.zeros_like(mass), mass)
             pr = proprio[:, t, :self.proprio_dim] if (proprio is not None and self.proprio_dim > 0) else None
             h = self.rssm._scene(state["h"], post, a_in[:, t], pr)
             state = {"h": h, "z": post.reshape(B, -1)}
@@ -371,8 +394,9 @@ class WM2WorldModel(nn.Module):
         """The bench `slots` loss (100 x (reconstruction / T + one-step prediction + open loop), colour target) plus the
         reward (symlog MSE) and continue (BCE) heads. Keys as the RSSM's metrics: `kl` carries the one-step prediction
         error (WM2's counterpart of the RSSM's prior mismatch); RSSM-only terms are reported as 0."""
-        u = self._unroll(observations, actions, proprio, is_first)
         B, T = observations.shape[:2]
+        occ = self._occlusion_mask(B, T, observations.device) if self.training else None
+        u = self._unroll(observations, actions, proprio, is_first, occlude=occ)
         dec = self.rssm.decode
         tgt, post, pred = u["tgt"], u["post"], u["pred"]
         rec_bt = ((dec(post.flatten(0, 1)) - tgt.flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T)

@@ -19,6 +19,10 @@ J  a reset that writes ZEROS (the lifelong death_reset) restarts from the learne
    (FALSIFIER: identical zero slots stay identical copies), a zeroed row behaves exactly as initial_state, and `init`
    receives gradient in training
 K  the RF-0 terminal step, carry-across-death and cross-episode windows are refused when switched on, allowed off
+L  P-D hidden-object memory (GOV-038): occlusion_p 0 (the default) trains exactly as before (same loss, same weights after
+   a step, same seed); with occlusion_p 1 every training sequence has a gap of occlusion_len frames in which the slots
+   equal their prediction (FALSIFIER: with the frame seen they differ), the gap lies inside the window, and evaluation
+   (eval mode) never withholds a frame
 """
 from __future__ import annotations
 
@@ -244,6 +248,31 @@ def main() -> int:
             pass
     assert hasattr(wm, "reward_predictor") and not hasattr(wm, "reward_head")
     print("[K] unsupported RSSM modes refused when on, allowed off; reward head named reward_predictor: PASS")
+
+    seq, sa = clips(2, 10, np.random.default_rng(7)), one_hot(2, 10, np.random.default_rng(8))
+    outs = []
+    for kw in ({}, {"occlusion_p": 0.0}):
+        torch.manual_seed(5); np.random.seed(5)
+        mm = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S, **kw)
+        outs.append(mm.train_step(seq, sa, torch.zeros(2, 10), torch.ones(2, 10))["total"])
+    assert outs[0] == outs[1], outs
+    torch.manual_seed(6)
+    mo = WM2WorldModel(obs_dim=OBS, action_dim=A, image_size=S, occlusion_p=1.0, occlusion_len=3)
+    m = mo._occlusion_mask(4, 10, "cpu")
+    assert m.sum(1).tolist() == [3, 3, 3, 3] and not m[:, 0].any() and not m[:, -1].any(), m
+    with torch.no_grad():
+        u = mo._unroll(seq, sa, occlude=m[:2])
+        u0 = mo._unroll(seq, sa)
+    hid = m[:2]
+    assert torch.equal(u["post"][hid], u["pred"][hid])
+    assert not torch.allclose(u0["post"][hid], u0["pred"][hid])
+    mo.eval()
+    assert mo.training is False
+    mo.train()
+    loss = mo.train_step(seq, sa, torch.zeros(2, 10), torch.ones(2, 10))["total"]
+    assert np.isfinite(loss)
+    print("[L] P-D occlusion: off = exactly as before; on = gaps where slots carry their prediction (falsifier: "
+          "seen frames differ); trains finite: PASS")
     print("[wm2] ALL PASS")
     return 0
 

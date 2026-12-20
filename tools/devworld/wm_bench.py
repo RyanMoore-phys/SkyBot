@@ -329,10 +329,21 @@ def build(kind: str, K: int = 5, target: str = "colour"):
             f = s.features(x.flatten(0, 1)).view(B, T, 64, 64)
             xl = pixel_targets(lowres(x.flatten(0, 1)).view(B, T, 3, 32, 32), s.target)
             pred = s.init.expand(B, -1, -1)
+            # GOV-038 P-D (default 0: unchanged): in training, a sequence with probability occlude_p has a 4-frame gap it
+            # does not see; there the slots keep their prediction, and the gap and the frame after it are still scored
+            occ = torch.zeros(B, T, dtype=torch.bool, device=x.device)
+            p_occ = float(getattr(s, "occlude_p", 0.0))
+            if train and p_occ > 0.0 and T >= 7:
+                for b in range(B):
+                    if np.random.rand() < p_occ:
+                        t0 = np.random.randint(1, T - 5)
+                        occ[b, t0:t0 + 4] = True
             post, masses, pix, slot_err = [], [], [], []
             rec, p1 = 0.0, 0.0
             for t in range(T):
                 sl, mass = s.attend(f[:, t], pred)
+                if bool(occ[:, t].any()):
+                    sl = torch.where(occ[:, t][:, None, None], pred, sl)
                 post.append(sl)
                 masses.append(mass)
                 if t > 0:
@@ -549,10 +560,11 @@ def train(a) -> int:
     dev = "cuda" if torch.cuda.is_available() and not a.cpu else "cpu"
     data = load(a.clips, a.novel, a.pos)
     model = build(a.model, target=a.target).to(dev)
+    model.occlude_p = float(getattr(a, "occlude", 0.0) or 0.0)           # GOV-038 P-D (slot designs read it)
     opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=a.lr)
     evals = sorted({int(v) for v in a.evals.split(",")} | {a.steps})
     rec = {"model": a.model, "seed": a.seed, "steps": a.steps, "device": dev, "lr": a.lr, "batch": a.batch,
-           "window": a.window, "K": a.K, "target": a.target, "params": int(sum(p.numel() for p in model.parameters())),
+           "window": a.window, "K": a.K, "target": a.target, "occlude": float(getattr(a, "occlude", 0.0) or 0.0), "params": int(sum(p.numel() for p in model.parameters())),
            "torch": torch.__version__, "readouts": [], "train_log": []}
     frames = data["train_frames"]
     if a.stream:                                                     # P1b: train on fresh clips, read out as before
@@ -628,6 +640,7 @@ def main() -> int:
     t.add_argument("--cpu", action="store_true")
     t.add_argument("--stream", default=None)
     t.add_argument("--target", choices=TARGETS, default="colour")
+    t.add_argument("--occlude", type=float, default=0.0, help="GOV-038 P-D: share of training sequences with an unseen gap")
     t.add_argument("--out", required=True)
     a = ap.parse_args()
     if a.cmd == "stream":

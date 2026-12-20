@@ -46,10 +46,10 @@ flock "$POS.lock" bash -c "[ -s '$POS' ] || MUJOCO_GL=egl PYTHONPATH=$T '$PY' $T
 out=$B/runs/${P}_${model}_s${seed}
 if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi
 mkdir "$out"
-echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS stream=${STREAM:-none} target=${TARGET:-colour} host=$(hostname)" > $out/job.txt
+echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS stream=${STREAM:-none} target=${TARGET:-colour} occlude=${OCCLUDE:-0} host=$(hostname)" > $out/job.txt
 rc=0
 /usr/bin/time -v -o $out/time.txt "$PY" $T/wm_bench.py train --model $model --seed $seed --clips "$CLIPS" \
-  --novel "$NOVEL" --pos "$POS" --steps $STEPS --evals $EVALS --K ${K:-8} --target ${TARGET:-colour} "${SARG[@]}" --out $out > $out/run.log 2>&1 || rc=$?
+  --novel "$NOVEL" --pos "$POS" --steps $STEPS --evals $EVALS --K ${K:-8} --target ${TARGET:-colour} --occlude ${OCCLUDE:-0} "${SARG[@]}" --out $out > $out/run.log 2>&1 || rc=$?
 echo "rc=$rc" >> $out/job.txt
 grep -E "Maximum resident|Elapsed" $out/time.txt >> $out/job.txt || true
 exit $rc
