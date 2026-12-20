@@ -232,3 +232,20 @@ variants) -> 936 the reads, `wmbc` `slots` seeds 4-6 x 4 events, one task each (
 `rw/pc_submit.sh`. Note for the P-B and P-D re-reads (915, 925; trees built before 3.4.1): `wm_bench_reread.py`
 compares its "0.20 over untrained" margin in floating point (3.4.1 finding 1), so any share difference that lands on
 exactly 0.20 is re-checked by hand when they are read.
+
+### 4.3 P-C run record: the `node1` render failed its own check (2026-12-20)
+
+934 (the contracts on `node1`) passed A-I. 935 rendered the 160 habituation clips on `node1` in 14.7 min (peak 550 MB),
+then FAILED its registered renderer check, as designed: re-rendering pair 900000 of every event and variant on
+`node1` (Mesa software EGL) gives frames 21-27 % of whose values differ by more than 2 levels from `main`'s saved
+D0b/D0c clips (up to 118 levels; bar 0.1 %). `node1`'s renderer does not reproduce `main`'s, so clips rendered there
+would not look like the probe clips; no read ran (936 never satisfied its dependency). Lesson: physics worlds are
+rendered on `main` only (its GPU EGL); a CPU node's software renderer is not interchangeable even when the scene is
+identical. The rejected set is kept as `pc_hab_20261220_node1_rejected.npz`. Requeued (936/937 checked PENDING,
+cancelled): 938 renders on `main` (`rw/pc_render_main.sbatch`, 1,500 MB, two threads, while the two tours run; `main`
+had about 6.7 GB available) to `pc_hab_20261220m.npz` with the same check; 939 the 12 reads (CPU nodes, unchanged);
+940 the merge.
+938 did not start at 1,500 MB (Slurm leaves about 950 MB on `main` beside two 6,000 MB tours); its request was lowered
+to 940 MB while pending (the `node1` render peaked at 550 MB). On `main` it rendered the set in 1.9 min (peak 480 MB) and
+PASSED the renderer check exactly (0 values off in every event and variant). The 12 reads (939) started on `node1` and
+`skybot`, four at a time.
