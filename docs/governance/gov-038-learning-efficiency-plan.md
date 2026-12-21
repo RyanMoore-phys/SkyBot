@@ -274,3 +274,27 @@ asks 3,000). Nothing missing. By 3.4.2 (decoded-frame channel, `wmbc` `slots` se
   for this model. A measure alone does not solve it; the difference has to come from what the model knows, i.e. from
   the model side (P-D's occlusion training, and acting in the body, P5) rather than from how surprise is read. Nothing
   further is built for P-C without the owner.
+
+### 3.3.1 P-D read (2026-12-21; jobs 924, 925; `runs/pdocc_reread82.json`): P-D NOT met
+
+`slots`, `--occlude 0.5`, seeds 1-3, by ASS-046 8.2's re-read (all three valid):
+
+| Seed | Permanence: gaps > 0 of 20, rel (bar: >= 15 and >= 0.10) | Support | Gravity | Untrained |
+|---|---|---|---|---|
+| 1 | 20, +0.042 | 0.75 | 1.00 | 0.00 / 0.00 |
+| 2 | **15, +0.138 (passes)** | 1.00 | 1.00 | 0.00 / 0.00 |
+| 3 | 0, -0.079 | 0.90 | 1.00 | 0.00 / 0.00 |
+
+- The amended gate holds 3 of 3 (occlusion training did not cost support or gravity). The permanence gap rule is met in
+  1 of 3 (2 needed): **P-D is not met.**
+- Beside P1b's `wmbs` `slots` seeds 1-3 (identical except the gaps; permanence 0 of 3, ASS-046 8.3), two of three seeds
+  moved the right way (seed 1 consistent in 20 of 20 pairs but small; seed 2 passes), one did not. A lean, not a claim.
+  The window surprise is about 1e-4 of the frame scale (ASS-046 8.5): the slots carry little through the gap.
+- Next, per GOV-037 5.1 and this plan: hidden-object memory is tested by acting in the body (B2); no further watching
+  variant runs without the owner.
+
+### 3.1.1 P-A first reads (2026-12-21; partial, appended as runs finish)
+
+At 10,000 babbling decisions: seed 1 0.215 m, seed 2 0.240 m (reached 0 %; the bar is 0.10 m; a random arm ends 0.30,
+a still arm 0.25). Training 2.0 h and evaluation 14 min a run on `main`. Seed 3 at 10,000 and seed 1 at 50,000 are
+running; the larger budgets follow. No reading until 200,000 is in.

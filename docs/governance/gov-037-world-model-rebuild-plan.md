@@ -702,6 +702,20 @@ tenth). This is GOV-036 7.1's "settles on a mediocre behaviour without finding t
 when the monster happens to be in its line) that does not explore its way to aiming. **The cause is policy-side
 exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finished.
 
+**Q1, Q3 and Q4 reads (2026-12-21):**
+- **Q1 tanh seed 6 rerun (901):** 0.082 m, reached 25 %, at the bound 23 %. Tanh 64 x 64 at 524,288 over six seeds:
+  0.118 / 0.058 / 0.081 / 0.092 / 0.117 / 0.082 m: 4 of 6 within 0.10 m. A2's budget stays 2,097,152 (3 of 3 there).
+- **Q3 tour seed 6 (`fxwm2_tour32k_s6`, `fx_check.py` at 32,768):** C1 FAILS (the maze rises to 0.31 in the 2nd tenth,
+  then 0.00 for the rest: never learned on the first visit); C2 passes (`basic` after the maze: -147.9 -> +14.3 -> +59.6
+  ... last tenth +76.6); C3 passes (maze relearned on the second visit, last tenth 0.957, first tenth 0.144); C4 passes
+  (posctl 76.7). **Correction:** the line above said tours 6-7 finished; seed 7 did NOT (its folder has no exit
+  status; job 888 is back in the queue, restarted once, and its job script moves the partial folder aside).
+- **Q4 (`wmbd` seeds 7-12, re-read 898, `runs/wmbd_reread82.json`):** five readable seeds (7, 8, 10, 11, 12) all meet
+  9.5's amended gate: support 1.00 / 0.95 / 0.95 / 1.00 / 0.90, gravity 1.00 in all five, untrained 0.00. With 9.5,
+  `slots` now meets support + gravity in 8 of 8 readable fresh seeds (4-8, 10-12): P1's choice holds. Permanence 0 of
+  5 (as expected, P5). **Seed 9 is unreadable:** its run did not finish (no exit status recorded, no final model); it is
+  requeued when the owner says.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
