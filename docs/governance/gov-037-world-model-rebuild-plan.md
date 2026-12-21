@@ -715,6 +715,14 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
   `slots` now meets support + gravity in 8 of 8 readable fresh seeds (4-8, 10-12): P1's choice holds. Permanence 0 of
   5 (as expected, P5). **Seed 9 is unreadable:** its run did not finish (no exit status recorded, no final model); it is
   requeued when the owner says.
+- **Seed 9 requeued** (2026-12-21; owner: "yes the restart was on purpose, requeue seed 9"). `main` was restarted on
+  purpose by the owner at about 23:48 on 2026-12-20. That restart cut seed 9 short (at step 2,000) and requeued tour s7
+  (888). It is not an outage.
+  - The partial folder is kept as `runs/wmbd_slots_s9_interrupted_restart_20261220`.
+  - The re-read without seed 9 is kept as `runs/wmbd_reread82_without_s9_20261220.json`.
+  - Bench job 960 runs with unchanged settings (`rw/requeue_wmbd_s9.sh`), then re-read 961 (`runs/wmbd_reread82.json`).
+  - It runs on `main` right after the P-A diagnosis (GOV-038 3.1.2). `rw/pa_diag_reorder2.sh` holds the pending
+    tours and P-B tasks until 960 starts, and releases them after 6 h regardless.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
