@@ -288,36 +288,69 @@ def save_arch(wm, checkpoint_dir: str) -> str:
     return p
 
 
+def _kind_of_record(arch_p: str) -> Optional[str]:
+    """The kind an arch record names (no `kind` = rssm_v1); None when the record is missing or unreadable."""
+    try:
+        with open(arch_p) as f:
+            return json.load(f).get("kind") or "rssm_v1"
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _kind_of_weights(wm_path: str) -> Optional[str]:
+    """The kind the weights themselves show: the RSSM has a top-level `encoder`; WM2 keeps its slot core under `rssm.`
+    with `rssm.grid8` / `rssm.act_tok` / `rssm.init`. None when unreadable or neither."""
+    try:
+        keys = list(torch.load(wm_path, map_location="cpu", weights_only=True).keys())
+    except Exception:
+        return None
+    if any(k.startswith("encoder.") for k in keys):
+        return "rssm_v1"
+    if any(k.startswith(("rssm.grid8", "rssm.act_tok", "rssm.init")) for k in keys):
+        return "wm2"
+    return None
+
+
 def keep_other_kind(checkpoint_dir: str, kind: str) -> Optional[str]:
     """Move a world model of ANOTHER kind out of the write path before this model saves over it.
 
     Changing `world_model.kind` (rssm_v1 <-> wm2) in a folder that already holds a brain refuses the old world model
     cleanly on resume, but the next save used to write the new model over the same world_model.pt, so switching the
     kind back could never restore it (CodeRabbit on PR #4; ASS-013 section 51). The stored kind is read from the arch
-    record (no `kind` = rssm_v1; no record but a world_model.pt = an RSSM written before records existed). When it differs,
-    world_model.pt and its record are renamed `world_model.<kind>.kept[.N].pt` / `world_model_arch.<kind>.kept[.N].json`;
-    nothing is deleted. Returns the kept path, or None when nothing was moved."""
+    record; when the record is missing or unreadable, from the weights themselves (a file neither names is "unknown" and
+    is kept too). When it differs, world_model.pt and its record move to `world_model.<kind>.kept[.N].pt` /
+    `world_model_arch.<kind>.kept[.N].json` on a suffix where NEITHER exists. A record left without weights (a move
+    interrupted between its two renames) is kept as `world_model_arch.<kind>.kept.orphan[.N].json`. Nothing is deleted
+    or overwritten; a failed rename raises OSError, and the caller then skips its own write (retried at the next save).
+    Returns the kept path, or None when nothing was moved."""
     wm = os.path.join(checkpoint_dir, "world_model.pt")
-    if not os.path.exists(wm):
-        return None
     arch_p = os.path.join(checkpoint_dir, ARCH_FILE)
-    old_kind = "rssm_v1"
-    if os.path.exists(arch_p):
-        try:
-            with open(arch_p) as f:
-                old_kind = json.load(f).get("kind") or "rssm_v1"
-        except (OSError, ValueError):
-            return None                                # unreadable record: leave everything as it is
-    if old_kind == kind:
+
+    def free(stem_pt, stem_json):
+        n, suffix = 0, ""
+        while (os.path.exists(os.path.join(checkpoint_dir, f"{stem_pt}{suffix}.pt"))
+               or os.path.exists(os.path.join(checkpoint_dir, f"{stem_json}{suffix}.json"))):
+            n += 1
+            suffix = f".{n}"
+        return suffix
+
+    if not os.path.exists(wm):
+        if os.path.exists(arch_p):
+            rk = _kind_of_record(arch_p) or "unknown"
+            if rk != kind:
+                stem = f"world_model_arch.{rk}.kept.orphan"
+                dest = os.path.join(checkpoint_dir, stem + free(stem, stem) + ".json")
+                os.replace(arch_p, dest)
+                return dest
         return None
-    n, suffix = 0, ""
-    while os.path.exists(os.path.join(checkpoint_dir, f"world_model.{old_kind}.kept{suffix}.pt")):
-        n += 1
-        suffix = f".{n}"
-    kept = os.path.join(checkpoint_dir, f"world_model.{old_kind}.kept{suffix}.pt")
+    old = (_kind_of_record(arch_p) if os.path.exists(arch_p) else None) or _kind_of_weights(wm) or "unknown"
+    if old == kind:
+        return None
+    suffix = free(f"world_model.{old}.kept", f"world_model_arch.{old}.kept")
+    kept = os.path.join(checkpoint_dir, f"world_model.{old}.kept{suffix}.pt")
     os.replace(wm, kept)
     if os.path.exists(arch_p):
-        os.replace(arch_p, os.path.join(checkpoint_dir, f"world_model_arch.{old_kind}.kept{suffix}.json"))
+        os.replace(arch_p, os.path.join(checkpoint_dir, f"world_model_arch.{old}.kept{suffix}.json"))
     return kept
 
 

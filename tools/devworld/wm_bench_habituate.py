@@ -376,6 +376,8 @@ def merge(paths, registered, events) -> dict:
                 raise SystemExit(f"{os.path.basename(p)}: {k} {part.get(k)!r} differs from {res[k]!r}")
             res[k] = part.get(k)
         res.setdefault("hab_meta", part.get("hab_meta"))
+        if not part.get("hab_sha256"):     # a part from before the digest cannot prove which set it read (CodeRabbit, PR #4)
+            raise SystemExit(f"{os.path.basename(p)}: no hab_sha256 (read before 2026-12-21): re-read it to merge")
         res.setdefault("devices", sorted({part.get("device")}))
         if part.get("device") not in res["devices"]:
             res["devices"] = sorted(set(res["devices"]) | {part.get("device")})

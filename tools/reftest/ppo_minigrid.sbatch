@@ -27,7 +27,7 @@ esac
 STEPS=${STEPS:?STEPS must be set}
 ENV=gym:Bench-MiniGrid-MemoryS7-v0
 out=$B/runs/${PFX:-mg}_${MEM}_s${seed}
-if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 # main: Python 3.15 (venv_py315); the CPU nodes (skybot, node1; owner 2026-12-15: "Can't we place less important jobs on
 # them") use the shared CPU venv venv_py315 (Python 3.15, torch 2.15 CPU; OPS-012 section 13). A seed's lstm and none runs share one node (pairs never

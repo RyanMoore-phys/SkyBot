@@ -11266,26 +11266,31 @@ class DevelopmentalAI:
         )
 
         # Save world model. A world model of ANOTHER kind in this folder (rssm_v1 <-> wm2) is moved aside first, never
-        # overwritten, so switching world_model.kind back can still restore it (ASS-013 section 51).
+        # overwritten, so switching world_model.kind back can still restore it (ASS-013 section 51). If it cannot be moved
+        # (a filesystem error), this save skips the world model and the next save retries. The arch record is written
+        # BEFORE the weights, so a world_model.pt without a record is only ever a legacy RSSM (CodeRabbit, PR #4 2nd review).
+        _wm_write = True
         try:
             from developmental_ai.world_model.growth import keep_other_kind
             _kept = keep_other_kind(checkpoint_dir, getattr(self.world_model, "kind", "") or "rssm_v1")
             if _kept:
                 logger.warning("world model of another kind kept as %s (not overwritten by this %s model)", _kept,
                                getattr(self.world_model, "kind", "") or "rssm_v1")
-        except OSError as _ke:                                 # pragma: no cover
-            logger.warning("could not move another kind's world model aside: %r", _ke)
-        torch.save(
-            self.world_model.state_dict(),
-            os.path.join(checkpoint_dir, "world_model.pt"),
-        )
-        # ...and the architecture that reads it (stage D: tools/grow_brain.py
-        # rebuilds this model at a new size from the checkpoint alone)
-        try:
-            from developmental_ai.world_model.growth import save_arch
-            save_arch(self.world_model, checkpoint_dir)
-        except Exception as _ae:                       # pragma: no cover
-            logger.warning("world_model_arch.json not written: %r", _ae)
+        except OSError as _ke:
+            _wm_write = False
+            logger.error("world model NOT saved this time: another kind's world model could not be moved aside (%r); "
+                         "the next save retries", _ke)
+        if _wm_write:
+            # ...the architecture that reads it (stage D: tools/grow_brain.py rebuilds this model from the checkpoint)
+            try:
+                from developmental_ai.world_model.growth import save_arch
+                save_arch(self.world_model, checkpoint_dir)
+            except Exception as _ae:                       # pragma: no cover
+                logger.warning("world_model_arch.json not written: %r", _ae)
+            torch.save(
+                self.world_model.state_dict(),
+                os.path.join(checkpoint_dir, "world_model.pt"),
+            )
 
         # Save curiosity module
         torch.save(

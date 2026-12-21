@@ -25,9 +25,10 @@ L  P-D hidden-object memory (GOV-038): occlusion_p 0 (the default) trains exactl
    (eval mode) never withholds a frame
 M  ASS-013 section 51 (CodeRabbit on PR #4): (1) growth.build_from_arch rebuilds a WM2 from its own arch record (strict
    state_dict load) and refuses resizing it; an RSSM-kind record still builds the RSSM; (2) keep_other_kind moves a world
-   model of ANOTHER kind (and its record) aside, never deletes, numbers a second keep, and (FALSIFIER) moves nothing when
-   the kind matches or the folder is empty; (3) both fleet resets clear the WM2 frame cache and the world-model save
-   calls keep_other_kind (source check: a loop is too heavy to build here)
+   model of ANOTHER kind (and its record) aside, never deletes, picks a suffix where NEITHER name exists, reads the kind
+   from the weights when the record is missing or unreadable, keeps a record left without weights, and (FALSIFIER) moves
+   nothing when the kind matches or the folder is empty; (3) both fleet resets clear the WM2 frame cache; the save calls
+   keep_other_kind, then writes the record, then the weights (source check: a loop is too heavy to build here)
 """
 from __future__ import annotations
 
@@ -302,25 +303,38 @@ def main() -> int:
     except ValueError:
         pass
     e = tempfile.mkdtemp()
+    J = lambda *a: os.path.join(e, *a)
     assert growth.keep_other_kind(e, "wm2") is None                       # empty folder: nothing to keep
-    torch.save({"x": torch.ones(1)}, os.path.join(e, "world_model.pt"))
-    with open(os.path.join(e, growth.ARCH_FILE), "w") as fh:
+    torch.save({"encoder.w": torch.ones(1)}, J("world_model.pt"))
+    with open(J(growth.ARCH_FILE), "w") as fh:
         _json.dump({"deterministic_size": 8}, fh)                            # an RSSM record: no kind
-    assert growth.keep_other_kind(e, "rssm_v1") is None and os.path.exists(os.path.join(e, "world_model.pt"))
+    assert growth.keep_other_kind(e, "rssm_v1") is None and os.path.exists(J("world_model.pt"))
+    with open(J("world_model_arch.rssm_v1.kept.json"), "w") as fh:          # a stray record on the first suffix
+        fh.write("stray")
     k1 = growth.keep_other_kind(e, "wm2")
-    assert k1 and k1.endswith("world_model.rssm_v1.kept.pt") and not os.path.exists(os.path.join(e, "world_model.pt"))
-    assert os.path.exists(os.path.join(e, "world_model_arch.rssm_v1.kept.json"))
-    assert torch.load(k1)["x"].item() == 1.0
-    torch.save({"x": torch.zeros(1)}, os.path.join(e, "world_model.pt"))     # no record: an old RSSM write
+    assert k1 and k1.endswith("world_model.rssm_v1.kept.1.pt"), k1          # both names checked: skips the stray
+    assert open(J("world_model_arch.rssm_v1.kept.json")).read() == "stray"
+    assert os.path.exists(J("world_model_arch.rssm_v1.kept.1.json")) and not os.path.exists(J("world_model.pt"))
+    torch.save({"encoder.w": torch.zeros(1)}, J("world_model.pt"))          # no record: read the weights (RSSM)
     k2 = growth.keep_other_kind(e, "wm2")
-    assert k2 and k2.endswith("world_model.rssm_v1.kept.1.pt") and torch.load(k1)["x"].item() == 1.0
+    assert k2 and k2.endswith("world_model.rssm_v1.kept.2.pt") and torch.load(k1)["encoder.w"].item() == 1.0
+    torch.save(small.state_dict(), J("world_model.pt"))                      # WM2 weights, UNREADABLE record
+    with open(J(growth.ARCH_FILE), "w") as fh:
+        fh.write("{not json")
+    assert growth.keep_other_kind(e, "wm2") is None                          # same kind by its weights: no move
+    k3 = growth.keep_other_kind(e, "rssm_v1")
+    assert k3 and k3.endswith("world_model.wm2.kept.pt"), k3                 # another kind by its weights: kept
+    with open(J(growth.ARCH_FILE), "w") as fh:                               # a record left without weights
+        _json.dump({"kind": "wm2"}, fh)
+    k4 = growth.keep_other_kind(e, "rssm_v1")
+    assert k4 and k4.endswith("world_model_arch.wm2.kept.orphan.json") and not os.path.exists(J(growth.ARCH_FILE))
     from developmental_ai.core import developmental_loop as DL
     for fn in (DL.DevelopmentalAI._run_episode_parallel, DL.DevelopmentalAI._start_stream):
         src = inspect.getsource(fn)
         i = src.index("self._parallel_reset(envs)")
         assert "self._flow_prev_latent, self._flow_prev_valid = None, None" in src[i:i + 600], fn.__name__
     save_src = inspect.getsource(DL.DevelopmentalAI._save_checkpoint_locked)
-    assert save_src.index("keep_other_kind(") < save_src.index('"world_model.pt"')
+    assert save_src.index("keep_other_kind(") < save_src.index("save_arch(self.world_model") < save_src.index('"world_model.pt"')
     print("[M] WM2 rebuilt from its arch record (resize refused); another kind's world model kept, never overwritten "
           "(falsifier: same kind / empty moves nothing); fleet resets clear the frame cache: PASS")
     print("[wm2] ALL PASS")

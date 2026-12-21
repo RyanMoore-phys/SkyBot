@@ -167,7 +167,7 @@ def main() -> int:
         def part(name, ev, verdict, steps=200, tag=""):
             p = os.path.join(td, f"pc_{name}_{ev}{tag}.json")
             json.dump({"steps": steps, "checks": [25, 50, 100, 200], "batch": 8, "window": 20, "hab": "h.npz",
-                       "device": "cpu", "runs": {name: {"valid": True, "seed": 4,
+                       "hab_sha256": "0" * 64, "device": "cpu", "runs": {name: {"valid": True, "seed": 4,
                                                         "events": {ev: {"verdict": verdict}}}}}, open(p, "w"))
             return p
         ps = [part(n, ev, good) for n in ("a", "b") for ev in ("support", "gravity")] + [part("a", "solidity", bad)]

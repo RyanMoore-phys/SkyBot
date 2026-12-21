@@ -18,7 +18,7 @@ HERE=${READER:?READER must name the reader directory}/tools/reftest
 i=$SLURM_ARRAY_TASK_ID; seed=$(( i % 3 + 1 ))
 if (( i < 3 )); then ENV=maze; KIND=maze; STEPS=32768; else ENV=doom:basic; KIND=basic; STEPS=100000; fi
 out=$B/runs/ppo_ref_${KIND}_s${seed}
-if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/ppo_ref_XXXX)

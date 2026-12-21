@@ -40,9 +40,17 @@ def read(model, cl, dev, seed):
         out[key] = window_means(W.infer(model, frames, dev)["primary"], cl["onset"])
     gap, aa = out["imp"] - out["nov"], out["self"] - out["nov"]
     scale = float(np.mean(out["nov"]))
-    return {"pairs": int(len(gap)), "share": round(float(np.mean(gap > 0)), 3), "mean_gap": round(float(np.mean(gap)), 6),
+    return {"pairs": int(len(gap)), "n_pos": int((gap > 0).sum()), "share": round(float(np.mean(gap > 0)), 3), "mean_gap": round(float(np.mean(gap)), 6),
             "scale": round(scale, 6), "rel": round(float(np.mean(gap) / scale), 4) if scale > 0 else 0.0,
             "aa_positive": int((aa > 0).sum())}
+
+
+def passes_rule(tr: dict, un: dict) -> bool:
+    """P-D0c on COUNTS (the share is rounded for the record; CodeRabbit, PR #4 2nd review): n_pos / n >= 0.70 and
+    (n_pos - n_pos untrained) / n >= 0.20, by integer cross-multiplication."""
+    n = tr["pairs"]
+    return bool(100 * tr["n_pos"] >= round(100 * SHARE_BAR) * n
+                and 100 * (tr["n_pos"] - un["n_pos"]) >= round(100 * OVER_UNTRAINED) * n)
 
 
 def score_run(run, cl, dev):
@@ -62,7 +70,7 @@ def score_run(run, cl, dev):
     out = {"valid": valid, "model": rec["model"], "seed": seed, "target": tgt, "trained": tr, "untrained": un,
            "plain_d0_solidity": plain}
     if valid:
-        out["passes"] = bool(tr["share"] >= SHARE_BAR - EPS and tr["share"] - un["share"] >= OVER_UNTRAINED - EPS)
+        out["passes"] = passes_rule(tr, un)
     return out
 
 

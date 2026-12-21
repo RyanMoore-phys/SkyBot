@@ -44,7 +44,7 @@ test -s $T/wm_bench.py || { echo "wm_bench: $CODE has no wm_bench.py"; exit 2; }
 # the evaluator's true positions, computed once (physics only, no rendering; never a learner input)
 flock "$POS.lock" bash -c "[ -s '$POS' ] || MUJOCO_GL=egl PYTHONPATH=$T '$PY' $T/wm_bench.py positions --out '$POS'"
 out=$B/runs/${P}_${model}_s${seed}
-if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then mv "$out" "${out}_requeued_$(date +%Y%m%d%H%M)_r${SLURM_RESTART_COUNT}"; fi
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi
 mkdir "$out"
 echo "code=$CODE model=$model seed=$seed steps=$STEPS evals=$EVALS stream=${STREAM:-none} target=${TARGET:-colour} occlude=${OCCLUDE:-0} host=$(hostname)" > $out/job.txt
 rc=0

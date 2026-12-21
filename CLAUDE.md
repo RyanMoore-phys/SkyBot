@@ -99,7 +99,7 @@ surprise, a learning-progress drive) replaces it.
 - **CodeRabbit + fix batch (2026-12-21; ASS-013 51, 51.1):** CodeRabbit reviews PR #4 only when asked (`@coderabbitai
   review`; the repo has under 10 stars; one included review an hour). Its findings changed no recorded verdict (73 seed
   records re-read exactly). Main real defect: `ppo_ref.py` added the time-out bootstrap BEFORE reward scaling (since
-  2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code`; X-1
+  2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code` (second review: `fixc_20261221_code`, 51.2; WM2 dream distillation runs with no model-quality check: owner's call); X-1
   (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.

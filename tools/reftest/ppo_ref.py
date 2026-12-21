@@ -432,6 +432,8 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
           vf=0.5, gamma=0.99, lam=0.95, max_grad=0.5, stack=4, threads=4, log=print, memory="none", eval_episodes=0,
           policy="gauss"):
     if memory != "none":
+        if eval_episodes:   # train_seq has no best-guess evaluation: refuse rather than drop it silently (CodeRabbit, PR #4)
+            raise ValueError(f"--eval is not available with --memory {memory}")
         return train_seq(env_name, steps, seed, out, memory, envs=envs, n_steps=n_steps, epochs=epochs,
                          minibatches=minibatches, lr=lr, clip=clip, ent=ent, vf=vf, gamma=gamma, lam=lam,
                          max_grad=max_grad, stack=stack, threads=threads, log=log)

@@ -13,6 +13,12 @@ registered margin, where float arithmetic used to fail it, and each has a falsif
      the registered n = 20, 4 over (exactly 0.20) still does, 3 over does not.
   G  wm_bench_habituate.merge refuses two parts whose habituation sets share a name but not their content (sha256).
   H  reach_plan_diag.model_check refuses a single episode (no shuffle is possible).
+  I  (2nd review) wm_bench_d0c.passes_rule decides on counts: 63 vs 47 of 80 pairs (exactly 0.20 over; rounded shares
+     0.787 - 0.588 = 0.199) passes; 63 vs 48 does not.
+  J  (2nd review) merge refuses a part without a hab_sha256 (a read from before the digest).
+  K  (2nd review) ppo_ref.train refuses --eval with a memory (sequence) learner instead of dropping it.
+  L  (2nd review) the requeue archive name is unique per job: two requeues of one output name in the same second
+     leave two archives side by side, neither nested in the other.
 
 Run:
     PYTHONPATH=. ./venv/bin/python tests/devworld/_reader_margins_smoke.py
@@ -137,6 +143,42 @@ def main() -> int:
     except ValueError as e:
         h = "at least 2 episodes" in str(e)
     check("H", h, "a single episode is refused before the shuffle")
+    import wm_bench_d0c as D0C
+    pr = lambda t, u: D0C.passes_rule({"pairs": 80, "n_pos": t}, {"pairs": 80, "n_pos": u})
+    check("I", pr(63, 47) and not pr(63, 48) and not pr(55, 30),
+          f"63 vs 47 -> {pr(63, 47)}; 63 vs 48 -> {pr(63, 48)}; 55 (below 0.70) -> {pr(55, 30)}")
+
+    legacy = json.loads(Path(parts[0]).read_text())
+    legacy.pop("hab_sha256")
+    Path(parts[0]).write_text(json.dumps(legacy))
+    try:
+        HAB.merge([parts[0]], ["r0"], ["support"])
+        j = False
+    except SystemExit as e:
+        j = "no hab_sha256" in str(e)
+    check("J", j, "a part without a digest is refused")
+
+    import ppo_ref as PR
+    try:
+        PR.train("delay_bandit", 256, 1, tempfile.mkdtemp(), memory="lstm", eval_episodes=5, log=lambda *_: None)
+        k = False
+    except ValueError as e:
+        k = "--eval" in str(e)
+    check("K", k, "eval with a memory learner is refused")
+
+    import subprocess
+    line = next(x for x in (ROOT / "tools" / "reftest" / "ppo_ref.sbatch").read_text().splitlines() if "_requeued_" in x)
+    cmd = line.split("#")[0]
+    w = tmp / "rq"
+    w.mkdir()
+    for job in ("101", "102"):
+        (w / "run_s1").mkdir()
+        (w / "run_s1" / "f.txt").write_text(job)
+        subprocess.run(["bash", "-c", f'out={w}/run_s1; {cmd}'], check=True,
+                       env={"SLURM_RESTART_COUNT": "1", "SLURM_JOB_ID": job, "PATH": "/usr/bin:/bin"})
+    kept = sorted(x.name for x in w.iterdir())
+    check("L", len(kept) == 2 and all("_requeued_" in x for x in kept) and all((w / x / "f.txt").exists() for x in kept),
+          f"archives: {kept}")
     print(f"[reader-margins] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 
