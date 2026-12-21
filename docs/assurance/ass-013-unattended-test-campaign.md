@@ -1682,7 +1682,7 @@ every launcher refuses an existing output name with `mkdir`, and Slurm requeues 
 name need two submissions with one name).
 
 **X-1 moves to the newer tree.** Tree `fixc_20261221_code` = the commit with these fixes; X-1's job on `fixb` (962, still
-pending) is cancelled and resubmitted on `fixc` with the same rule. X-2 stays on `fixb`: its path (`ppo_ref.train`,
+pending) is cancelled and resubmitted on `fixc` with the same rule (job 969, 21:29 UTC; X-2 jobs 963-968 held until it starts, `rw/pa_diag_reorder4.sh`). X-2 stays on `fixb`: its path (`ppo_ref.train`,
 `--memory none`) is identical in both. The hold that keeps the nine tours behind 959 and 960 now also waits for the new
 X-1 and holds X-2 until X-1 has started.
 
