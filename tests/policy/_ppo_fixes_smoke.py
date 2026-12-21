@@ -286,6 +286,23 @@ def test_distill():
     check(out.get("dream_distill_skipped") is True
           and all(torch.equal(before[k], s.policy.actor.state_dict()[k]) for k in before),
           "D. eff_w 0.0016 < min 0.05: no Adam step, actor bit-identical")
+    # Owner 2026-12-21, distillation off under WM2 (ASS-013 51.3): the stub is the WM2 path (trust gate off, no
+    # posterior_logits). measure_only at FULL weight and with Adam momentum from an earlier step: bit-identical, loss
+    # still reported, the effect counter stays put. FALSIFIER: the same call with it off moves the actor.
+    s = distill_stub(masked=True, min_w=0.05, eff=1.0)
+    first = DevelopmentalAI._distill_dream_to_real(s, 4, 3)
+    steps1 = s._distill_steps
+    before = copy.deepcopy(s.policy.actor.state_dict())
+    s.dream_distill_measure_only = True
+    out = DevelopmentalAI._distill_dream_to_real(s, 4, 3)
+    still = all(torch.equal(before[k], s.policy.actor.state_dict()[k]) for k in before)
+    s.dream_distill_measure_only = False
+    DevelopmentalAI._distill_dream_to_real(s, 4, 3)
+    moves = any(not torch.equal(before[k], s.policy.actor.state_dict()[k]) for k in before)
+    check(still and out.get("dream_distill_skipped") is True and out["dream_distill_loss"] > 0
+          and "dream_distill_skipped" not in first and steps1 == 1 and s._distill_steps == 2 and moves,
+          "D. measure_only at full weight: actor bit-identical, loss %.3f reported, steps %d -> %d (off: it moves)"
+          % (out["dream_distill_loss"], steps1, s._distill_steps))
     moved = {}
     for masked in (False, True):
         s = distill_stub(masked=masked, min_w=0.0, eff=1.0)

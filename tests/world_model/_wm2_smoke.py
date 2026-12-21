@@ -210,7 +210,10 @@ def main() -> int:
     bare = {"world_model": {"kind": "wm2"}}                    # ASS-013 51: keys left out of the config
     lines = wm2_config_overrides(bare)
     assert bare.get("dream_training", {}).get("trust_gate") is False, bare    # the loop's default is True: written off
-    assert len(lines) == 1 and lines[0].startswith("dream_training.trust_gate: None -> False"), lines
+    assert len(lines) == 2 and lines[0].startswith("dream_training.trust_gate: None -> False"), lines
+    assert bare["dream_training"]["distill_measure_only"] is True, bare        # owner 2026-12-21: no distillation step
+    ctl = {"world_model": {"kind": "rssm_v1"}, "dream_training": {"distill_measure_only": False}}
+    assert wm2_config_overrides(ctl) == [] and ctl["dream_training"]["distill_measure_only"] is False    # FALSIFIER
     assert "flow_head" not in bare["world_model"] and "foundation" not in bare or not bare["foundation"].get("shadow")
     assert wm2_config_overrides(bare) == []
     print("[H] kind selector; wm2 overrides switch the RSSM-only keys off (an absent trust gate too); nothing changes "

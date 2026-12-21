@@ -11957,6 +11957,7 @@ class DevelopmentalAI:
         (eff_w * distill).backward()
         torch.nn.utils.clip_grad_norm_(self.policy.actor.parameters(), 10.0)
         self._distill_opt.step()
+        self._distill_steps = int(getattr(self, "_distill_steps", 0)) + 1      # the switch's effect counter (ASS-013 51.3)
         return {"dream_distill_loss": float(distill.item()),
                 "dream_distill_gate_frac": gate_frac,
                 "dream_distill_trust_frac": float(trust_frac),

@@ -600,7 +600,10 @@ def _dream_stats(ai):
     g = [float(x) for x in (tm.get("dream_distill_gate_frac") or [])]
     return {"batches": int(getattr(ai, "_dream_batches", 0) or 0),
             "failure": (dict(ai._fail_stats) if getattr(ai, "_fail_dreams", None) is not None else None),
-            "gate": (sum(g) / len(g) if g else None), "distills": len(g)}
+            "gate": (sum(g) / len(g) if g else None), "distills": len(g),
+            # updates of the REAL policy by distillation, over the whole run (the lists above keep the last 100 only)
+            "distill_steps": int(getattr(ai, "_distill_steps", 0) or 0),
+            "measure_only": bool(getattr(ai, "dream_distill_measure_only", False))}
 
 
 def _heldout_sum(ai):

@@ -42,6 +42,9 @@ def main() -> int:
         assert int(p["min_rows_per_update"]) >= int(p["minibatch_size"]), g
         assert float(cfg["parallel_envs"]["step_timeout_grace_s"]) > 0, g
         assert cfg["world_model"].get("kind") == "wm2", (g, cfg["world_model"].get("kind"))
+        from developmental_ai.world_model.wm2 import wm2_config_overrides
+        wm2_config_overrides(cfg)                      # what the loop applies before any component is built
+        assert cfg["dream_training"]["distill_measure_only"] is True, g     # owner 2026-12-21 (ASS-013 51.3)
     print(f"[A] {len(games)} composed gym configs carry every owner default: PASS")
 
     text = UNI.read_text()

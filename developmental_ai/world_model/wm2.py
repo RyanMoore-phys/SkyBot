@@ -493,6 +493,11 @@ WM2_OFF = (
     (("foundation", "shadow", "enabled"), False, "the foundation shadow reads RSSM internals (gru_norm, prior logits)"),
     (("world_model", "flow_head"), False, "no flow head in WM2; flow senses and the surprise grid read neutral"),
     (("dream_training", "trust_gate"), False, "the dream trust gate is a KL in nats over RSSM categoricals"),
+    # Owner 2026-12-21 ("yes turn dream distillation off under WM2"; ASS-013 51.3). With the KL gate off, nothing checked the
+    # model before dreams moved the real policy: under the RSSM the gate held the weight below distill_min_weight (no step),
+    # under WM2 the step was taken. measure_only computes and reports the loss and takes NO step. What re-opens it: the
+    # slot-prediction-error trust gate (GOV-037 5.3), built and tested; then this row goes.
+    (("dream_training", "distill_measure_only"), True, "no model-quality check for WM2 dreams yet: measured, never applied"),
     (("infra", "autoscaler", "enabled"), False, "the size ladder and growth surgery are RSSM-shaped (det/stoch/classes)"),
 )
 # Keys whose LOOP default (when the config leaves them out) is ON, so an absent key must be written off too. Until
@@ -502,7 +507,7 @@ WM2_ABSENT_IS_ON = {("dream_training", "trust_gate")}
 
 
 def wm2_config_overrides(config) -> list:
-    """Switch WM2_OFF's keys off in `config` (a plain nested dict) when world_model.kind is wm2; returns one line per
+    """Set WM2_OFF's keys to their listed values in `config` (a plain nested dict) when world_model.kind is wm2; returns one line per
     key that CHANGED (nothing when the kind is rssm_v1 or the key was already off; an absent key counts as off unless
     the loop's own default for it is on, WM2_ABSENT_IS_ON)."""
     if world_model_kind((config or {}).get("world_model")) != "wm2":

@@ -723,6 +723,14 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
   - Bench job 960 runs with unchanged settings (`rw/requeue_wmbd_s9.sh`), then re-read 961 (`runs/wmbd_reread82.json`).
   - It runs on `main` right after the P-A diagnosis (GOV-038 3.1.2). `rw/pa_diag_reorder2.sh` holds the pending
     tours and P-B tasks until 960 starts, and releases them after 6 h regardless.
+- **Dream distillation OFF under WM2** (owner 2026-12-21; ASS-013 51.3). The plan above replaced the RSSM's trust gate with
+  "the slot prediction error if dreams stay on"; dreams stayed on and the replacement was never built. Until it is,
+  `dream_training.distill_measure_only: True` under `kind: wm2` measures the copying and never applies it.
+  - **Corrects Q2's reasoning:** "the world model only reaches the policy as a detached input" is incomplete. Dream
+    distillation was a second route, active in 18 of the 23 full WM2 `basic` runs, so "not WM2" is not established for
+    the 3 failures (nor is the opposite: the gate does not separate them from the passes).
+  - **Q3 moves to the real default** as X-4 (`fixd_20261221_code`, seeds 6-15, `fxwm2d_tour32k_s<seed>`), after X-1 (exact
+    repeat) and X-3 (positive control). The nine pending Q3 tours are cancelled; seed 6's old run stays as a pair.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
