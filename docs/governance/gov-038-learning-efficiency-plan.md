@@ -249,3 +249,28 @@ had about 6.7 GB available) to `pc_hab_20261220m.npz` with the same check; 939 t
 to 940 MB while pending (the `node1` render peaked at 550 MB). On `main` it rendered the set in 1.9 min (peak 480 MB) and
 PASSED the renderer check exactly (0 values off in every event and variant). The 12 reads (939) started on `node1` and
 `skybot`, four at a time.
+
+### 3.4.3 P-C read (2026-12-21; jobs 939 reads, 940 merge; `runs/pc_wmbc_merged.json`): P-C NOT met; the measure reads how learnable a motion is, not whether it is lawful
+
+All 12 reads ended rc 0 (3.1-3.4 h each on `node1` / `skybot`; peak 2.42-2.51 GB against a 2,500 MB request: any rerun
+asks 3,000). Nothing missing. By 3.4.2 (decoded-frame channel, `wmbc` `slots` seeds 4-6):
+
+| Event | Valid | Favours violation | What the numbers show |
+|---|---|---|---|
+| Support | 3 of 3 | **0 of 3** | trained D > 0 in 17 / 11 / 15 of 20 pairs, but the UNTRAINED model's twin also wears off faster in 20 of 20 pairs in every seed (mean D +0.011 to +0.019): the resting-ball twin is simply easier to learn, so the "4 above untrained" bar cannot be met |
+| Gravity | **1 of 3** | 0 of 3 | backwards: the trained model absorbs the IMPOSSIBLE clip faster (mean D -0.52 / -0.24 / -0.19; D > 0 in 4 / 6 / 3 pairs); the thrown-ball twin barely habituates even on its own practice clips (in-sample drop 0.26 / 0.12 / 0.11), so 2 seeds are invalid |
+| Solidity | 3 of 3 | 1 of 3 (seed 6: 20 of 20, mean D +0.21) | seeds 4 and 5: D > 0 in 6 and 8 of 20 (mean D -0.07, -0.01) |
+| Permanence | 3 of 3 | 1 of 3 (seed 4) | the window surprise is about 1e-4 (both clips are blank there); D follows the starting-size ratio almost exactly (r = 0.98 / 0.95 / 1.00), so the floor correction did not remove the baseline at this scale; seed 5's 20 of 20 is matched by its untrained model's 20 of 20 |
+
+- **P-C is not met** (support 0 of 3, gravity 0 of 3). By the registration, this measure is not used: solidity stays with
+  P5 (ASS-046 9.8) and no event is declared "read as violation".
+- **Why (descriptive):** how fast a model absorbs an event by practice depends on how hard its motion is to predict, not
+  on whether it is lawful. A ball hanging in the air (gravity's impossible clip) is static and easy; a ball thrown
+  upward (its lawful twin) is a fast arc and hard, so the impossible one habituates faster. Support's resting twin is
+  easier than its falling impossible clip even for an untrained network. The untrained control caught the support case
+  as registered; the gravity case is the premise itself failing (recorded as a risk in 3.4 before the read).
+- The object channel (descriptive) was valid in at most 2 of 3 per event and favoured violation in at most 1.
+- **What this says for novelty versus violation:** neither raw surprise (D0b, D0c) nor habituation rate separates them
+  for this model. A measure alone does not solve it; the difference has to come from what the model knows, i.e. from
+  the model side (P-D's occlusion training, and acting in the body, P5) rather than from how surprise is read. Nothing
+  further is built for P-C without the owner.
