@@ -298,3 +298,65 @@ asks 3,000). Nothing missing. By 3.4.2 (decoded-frame channel, `wmbc` `slots` se
 At 10,000 babbling decisions: seed 1 0.215 m, seed 2 0.240 m (reached 0 %; the bar is 0.10 m; a random arm ends 0.30,
 a still arm 0.25). Training 2.0 h and evaluation 14 min a run on `main`. Seed 3 at 10,000 and seed 1 at 50,000 are
 running; the larger budgets follow. No reading until 200,000 is in.
+
+### 3.1.2 P-A read (2026-12-21; jobs 902-910; `runs/pa_reach_b<budget>_s<seed>/summary.json`): P-A NOT met
+
+Mean final hand-to-target distance over 40 fresh targets (bar 0.10 m; a random arm 0.30, a still arm 0.25):
+
+| Babbling | Seed 1 | Seed 2 | Seed 3 | Reached (any seed) |
+|---|---|---|---|---|
+| 10,000 | 0.215 | 0.240 | 0.183 | 0 % |
+| 50,000 | 0.218 | 0.174 | 0.196 | 2.5 % (seed 3) |
+| 200,000 | 0.233 | 0.186 | 0.189 | 0 % |
+
+- **0 of 3 seeds reach at 200,000: P-A is NOT met.** No budget reaches, and the smallest budget at which 2 of 3 reach
+  does not exist. The planner does better than a still arm (0.17-0.24 against 0.25), so it moves the hand towards
+  the target, but nowhere near the bar.
+- **More babbling did not help** (seed means 0.213 / 0.196 / 0.203). One reason, recorded and not tested: the run
+  fixes WM2 at 20,000 gradient steps whatever the budget. At 10,000 decisions the model sees each frame about 500
+  times; at 200,000 about 25 times. The budget changed the variety of the data, not the amount of training.
+- **The model's last loss falls into two groups, by run, not by seed or budget.**
+  - Low, 0.27-0.34: 10,000 s1 and s3, 50,000 s2, 200,000 s2. These runs' loss drops suddenly late in training (906:
+    0.74, then 0.51, then 0.34 over the last 6,000 steps).
+  - High, 0.65-0.73: the other five runs.
+  - The low-loss runs plan slightly better: mean 0.190 m, against 0.215 m for the high-loss runs. Neither group comes
+    near 0.10 m. No conclusion.
+- Wall time: 1.7-2.1 h training and 9-15 min evaluation per run on `main`.
+
+**Registered branch, followed: "is the model or the planner short? Read the model's prediction error on held-out
+babbling before any change."** Tool `tools/devworld/reach_plan_diag.py`, contracts
+`tests/devworld/_reach_plan_diag_smoke.py` A-D (all pass on the Mac). It is read-only on P-A's saved models and runs on
+tree `wm2pad_20261221_code`: `wm2pa_20261220_code` plus these two files, so the models load with the `wm2.py` they were
+trained with. Three checks, registered before any of them runs:
+- **model:** on fresh babbling (seed 900000, 32 episodes), observe 8 / 24 / 40 frames, then imagine 8 steps with the
+  true actions, with another episode's actions (shuffled, a derangement) and as the copy-last frame. The measure is
+  error on the 32 x 32 frame at step 8, over the MOVING pixels (where the true frame changed: the arm).
+  - **The model uses its actions** when true/shuffled <= 0.80. An untrained WM2 reads 1.00 (contract C).
+  - Also read: true against copy-last.
+- **cost:** for P-A's 40 evaluation targets, 200 random arm poses each. Read the cost (MSE of the 32 x 32 frame to the
+  goal picture) against the true distance (Spearman rho), and the distance of the cheapest pose. Falsifier: the same
+  against another target's goal picture.
+- **oracle:** P-A's CEM unchanged (256 candidates, horizon 8, 3 refinements, the same cost), with the TRUE simulator in
+  place of WM2. 10 of P-A's evaluation targets, the full 50 steps. **The oracle reaches** at mean final distance
+  <= 0.10 m (P-A's bar).
+- **Reading:**
+  - **The oracle does not reach:** the cost or the planner is short, whatever the model. Fix that first; a better
+    model cannot pass P-A with this planner.
+  - **The oracle reaches and most runs (5 of 9 or more) have true/shuffled > 0.80:** the model has not learned what its
+    actions do. The model is short.
+  - **The oracle reaches and the model uses its actions:** the model knows its actions but not precisely enough over
+    8 steps. The model's accuracy is short (horizon, sharpness); next is the owner's call.
+
+Found while building the check, before any run: contract B first asked the cost's rank correlation with distance to fall
+when the goal picture is another target's. It did not (Mac, 4 targets: 0.23 real against 0.40 shuffled; 16 targets: 0.38
+against 0.34). The cost is local: it has its minimum at the goal (cost 0 at the goal pose), but it is nearly flat far from
+it, so far poses all score about the same. The cheapest of 200 random poses does separate the two (0.071 m with the real
+goal, 81 % within 0.10 m, against 0.221 m and 6 % with another target's goal). The contract now reads the cheapest pose;
+rho stays a reported number. A flat cost far from the goal is a candidate cause on its own: the oracle answers whether
+CEM can follow it.
+
+Run record: job 959 (`rw/pa_diag.sbatch`, `main`, 2 CPUs, 2,000 MB; output `runs/pa_diag/`). `main`'s 12 CPUs were all
+held by P-B (912-913), and nine tours and P-B's rest were ahead of it in the queue, so the diagnosis would have waited
+about 10 h. `rw/pa_diag_reorder.sh` holds those pending jobs until 959 starts, then releases them, and releases them
+after 6 h regardless (log `rw/pa_diag_reorder.log`). It delays them by about the diagnosis's length (an hour estimated).
+A Mac preview of the oracle check is development evidence only.
