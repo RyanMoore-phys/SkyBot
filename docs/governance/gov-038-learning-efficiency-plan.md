@@ -360,3 +360,9 @@ held by P-B (912-913), and nine tours and P-B's rest were ahead of it in the que
 about 10 h. `rw/pa_diag_reorder.sh` holds those pending jobs until 959 starts, then releases them, and releases them
 after 6 h regardless (log `rw/pa_diag_reorder.log`). It delays them by about the diagnosis's length (an hour estimated).
 A Mac preview of the oracle check is development evidence only.
+
+Mac preview of the oracle check (2026-12-21; development evidence only, ASS-007 14.1; the reading is job 959 on `main`):
+with the TRUE simulator in place of WM2 and P-A's planner unchanged (10 targets, 256 candidates, 50 steps), the hand
+ends 0.181 m from the target on average (median 0.179; start 0.259; 1 of 10 within 0.10 m, none within 0.04 m; 31 min).
+That is about where P-A's learned models ended (0.17-0.24 m). If `main` agrees, the planner and its picture cost are short
+whatever the model, and a better world model alone cannot pass P-A.
