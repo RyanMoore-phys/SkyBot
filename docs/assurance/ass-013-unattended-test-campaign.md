@@ -1555,6 +1555,64 @@ was true for job 337 (2026-11-30) and is not true now: the cgroup kills at the r
 
 The dry run was redone directly on `main` at `nice -n 19` (a works check; evidence still comes from Slurm runs).
 
+## 51. First CodeRabbit review (PR #4), each finding checked against the code; one defect of mine found (2026-12-21)
+
+**Context.** Owner 2026-12-21: "open a PR into main? I just set up code rabbit ... test if it works or not, and review
+any suggestions it says". PR #4 (`Adjustments` into `main`, 185 commits, 67 files). CodeRabbit posted within a minute
+but skipped the review on its own: the repository has fewer than 10 stars. A `@coderabbitai review` comment started it;
+the review came about 16 minutes later: 21 line comments and 2 architecture notes (profile "chill", no repository config;
+the plan allows one included review per hour). Each was checked against the code before being accepted. Nothing was
+changed in a code tree yet: the fixes are proposed below.
+
+**Does any finding change a recorded result? No.** The float-margin findings (d0b, bench check, D0c, re-read) were
+re-applied with exact fractions to every stored verdict on the lab NFS (73 seed records: every `*_reread82.json`,
+`wmb_check.json`, `wmbs_check.json`, `d0c_slots.json`, D0b seeds 1-3): 0 flips. The D0c read missed no seed folder
+(seeds 1-6 only).
+
+**Valid, worth fixing (proposed):**
+- `tools/reftest/ppo_ref.py` (the reference learner): the time-out bootstrap `gamma * V` is added to the RAW reward and
+  the sum is then divided by the return SD. SB3 adds it after normalising, since V is already in normalised units. The
+  bootstrap is shrunk by the reward scale and enters the scale's statistics. Present since the first version (2026-12-06);
+  it matters most in the reach world, where every episode ends by time-out. R0 (maze, `basic`) and A1/A1b/A1c/Q1 were
+  measured with it. Fixing it changes the reference: a new tree and re-runs are the owner's call.
+- `ppo_ref.py` resets stream 0 twice since 2026-12-18 (`first = E[0].reset()`), so stream 0's first episode is skipped;
+  discrete runs after that date are not byte-identical to earlier ones (no bias).
+- Under `world_model.kind: wm2`, a config with no `dream_training.trust_gate` keeps the loop's default `True`, because
+  `wm2_config_overrides` skips absent keys whose target is False; the first dream-distillation segment would then read
+  `posterior_logits`, which WM2 does not return. Shipped configs set it explicitly, so no run was affected.
+- Switching an existing checkpoint folder from RSSM to WM2 refuses the RSSM world model cleanly but the next save
+  writes WM2 over the same `world_model.pt`, so going back to `rssm_v1` there cannot restore it. Lab runs always use
+  fresh folders; any long-lived brain folder must be copied before a trainer on the new default starts in it.
+- `growth.build_from_arch` always builds the RSSM, so `snapshot_battery`, `transfer_probe` and `grow_brain` cannot
+  rebuild a WM2 checkpoint.
+- WM2's one-step frame cache is not cleared at the episode-parallel fleet reset: a scout still running when the primary
+  ends compares the new world's first frame with the old world's (one transition of false surprise). Pre-existing for
+  the flow head; WM2 makes it the default path.
+- Readers: float comparisons at registered margins (`0.85 - 0.65 < 0.20` in floats) in `d0b_check.py`,
+  `wm_bench_check.py`, `wm_bench_d0c.py`, `wm_bench_reread.py`; `minigrid_check.py` decides on rates rounded to 4
+  places; `wm_bench_habituate.py` uses `round(0.20 * n)` (exact only at the registered n = 20); `wm_bench_d0c.py`
+  globs `s[0-9]` (misses seeds >= 10); `wm_bench_reread.py` globs `s[0-9]*`, which also matches retained folders such as
+  `_s3_oom_20261217` (an abort if that folder has no `bench.json`). Fix: count-based comparisons and an exact `_s\d+$`
+  match.
+- `reach_plan.py` never seeds NumPy's global generator, which WM2's loss uses for its open-loop starts: P-A runs are
+  not exactly repeatable per seed (no bias). WM2 and the bench sample starts from `[0, T-K-1)`, one short of the last
+  valid start (K = T-1 crashes); changing WM2's default sampling would alter E-1-style equivalence, so it waits.
+- Small: `d0_watch.sbatch` splits a `TAG` with spaces; the `ppo_minigrid.sbatch` scoring comment lacks `--steps`;
+  `reach_plan_diag.py model --episodes 1` cannot shuffle actions; nine older job scripts still fall back to the old
+  3.14 venv on CPU nodes (OPS-012 13 says they select `venv_py315`).
+
+**Not accepted as stated:** "WM2 ignores `world_model.learning_rate: 0.0001`": the 0.0001 is the `curiosity` block's;
+`world_model.learning_rate` is 0.0003, WM2's own default (only the design point stands: WM2 reads its rate from
+`world_model.wm2`). Low value, not planned: tying a requeued job's folder move to the job that made the folder (a race
+our `mkdir` refusal already narrows) and content hashes for P-C parts (the P-C read used one rendered habituation set).
+
+**A defect of mine found while checking finding 15.** `rw/requeue_wmbd_s9.sh` COPIED `wmbd_reread82.json` aside
+instead of moving it; `wm_bench_reread.py` refuses to overwrite its output, so re-read 961 would have exited without
+reading. The original was byte-identical to the kept copy (`cmp`) and was removed at 19:51 UTC while 961 was still
+pending (logged in `runs/queue48_ids.txt`). The retained `wmbd_slots_s9_interrupted_restart_20261220` matches the
+re-read's glob; it has `bench.json` and no `model.pt`, so it reads as one invalid extra entry and does not change the
+verdict rule (which counts valid seeds).
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
