@@ -77,6 +77,8 @@ def model_check(wm, dev, F, A, P, contexts=CONTEXTS, horizon=HORIZON, seed=0) ->
     frame t, so imagining frame c - 1 + k uses A[:, c - 2 + k]."""
     import torch
     E = F.shape[0]
+    if E < 2:                       # one episode cannot be shuffled: true == shuffled, ratio 1 (ASS-013 section 51)
+        raise ValueError(f"the action-shuffle check needs at least 2 episodes, got {E}")
     perm = derangement(E, np.random.default_rng(seed))
     T32 = pool32(F)                                              # [E, T+1, 3, 32, 32]
     out = {}

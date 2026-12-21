@@ -495,11 +495,16 @@ WM2_OFF = (
     (("dream_training", "trust_gate"), False, "the dream trust gate is a KL in nats over RSSM categoricals"),
     (("infra", "autoscaler", "enabled"), False, "the size ladder and growth surgery are RSSM-shaped (det/stoch/classes)"),
 )
+# Keys whose LOOP default (when the config leaves them out) is ON, so an absent key must be written off too. Until
+# 2026-12-21 every absent key was skipped as "already off"; `dream_training.trust_gate` defaults to True in the loop, so a
+# WM2 config without it would read `posterior_logits` WM2 never returns (CodeRabbit on PR #4; ASS-013 section 51).
+WM2_ABSENT_IS_ON = {("dream_training", "trust_gate")}
 
 
 def wm2_config_overrides(config) -> list:
     """Switch WM2_OFF's keys off in `config` (a plain nested dict) when world_model.kind is wm2; returns one line per
-    key that CHANGED (nothing when the kind is rssm_v1 or the key was already off)."""
+    key that CHANGED (nothing when the kind is rssm_v1 or the key was already off; an absent key counts as off unless
+    the loop's own default for it is on, WM2_ABSENT_IS_ON)."""
     if world_model_kind((config or {}).get("world_model")) != "wm2":
         return []
     lines = []
@@ -510,7 +515,7 @@ def wm2_config_overrides(config) -> list:
                 d[k] = {}
             d = d[k]
         old = d.get(path[-1])
-        if old != value and not (old is None and value is False):
+        if old != value and not (old is None and value is False and path not in WM2_ABSENT_IS_ON):
             d[path[-1]] = value
             lines.append(f"{'.'.join(path)}: {old!r} -> {value!r} ({why})")
     return lines

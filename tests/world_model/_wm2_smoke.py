@@ -23,6 +23,11 @@ L  P-D hidden-object memory (GOV-038): occlusion_p 0 (the default) trains exactl
    a step, same seed); with occlusion_p 1 every training sequence has a gap of occlusion_len frames in which the slots
    equal their prediction (FALSIFIER: with the frame seen they differ), the gap lies inside the window, and evaluation
    (eval mode) never withholds a frame
+M  ASS-013 section 51 (CodeRabbit on PR #4): (1) growth.build_from_arch rebuilds a WM2 from its own arch record (strict
+   state_dict load) and refuses resizing it; an RSSM-kind record still builds the RSSM; (2) keep_other_kind moves a world
+   model of ANOTHER kind (and its record) aside, never deletes, numbers a second keep, and (FALSIFIER) moves nothing when
+   the kind matches or the folder is empty; (3) both fleet resets clear the WM2 frame cache and the world-model save
+   calls keep_other_kind (source check: a loop is too heavy to build here)
 """
 from __future__ import annotations
 
@@ -201,7 +206,14 @@ def main() -> int:
             d = d[k]
         assert d == value, (path, d)
     assert wm2_config_overrides(on) == []                      # idempotent
-    print("[H] kind selector; wm2 overrides switch the RSSM-only keys off; nothing changes under rssm_v1: PASS")
+    bare = {"world_model": {"kind": "wm2"}}                    # ASS-013 51: keys left out of the config
+    lines = wm2_config_overrides(bare)
+    assert bare.get("dream_training", {}).get("trust_gate") is False, bare    # the loop's default is True: written off
+    assert len(lines) == 1 and lines[0].startswith("dream_training.trust_gate: None -> False"), lines
+    assert "flow_head" not in bare["world_model"] and "foundation" not in bare or not bare["foundation"].get("shadow")
+    assert wm2_config_overrides(bare) == []
+    print("[H] kind selector; wm2 overrides switch the RSSM-only keys off (an absent trust gate too); nothing changes "
+          "under rssm_v1: PASS")
 
     wm.eval()
     with torch.no_grad():
@@ -273,6 +285,44 @@ def main() -> int:
     assert np.isfinite(loss)
     print("[L] P-D occlusion: off = exactly as before; on = gaps where slots carry their prediction (falsifier: "
           "seen frames differ); trains finite: PASS")
+    import inspect
+    import json as _json
+    import tempfile
+    from developmental_ai.world_model import growth
+    from developmental_ai.world_model.wm2 import WM2WorldModel as _WM2
+    small = _WM2(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, proprio_dim=6)
+    d = tempfile.mkdtemp()
+    growth.save_arch(small, d)
+    rebuilt = growth.build_from_arch(growth.load_arch(d))
+    assert isinstance(rebuilt, _WM2)
+    rebuilt.load_state_dict(small.state_dict(), strict=True)
+    try:
+        growth.build_from_arch(growth.load_arch(d), growth.Dims(det=64, stoch=8, classes=8))
+        raise AssertionError("a WM2 resize was accepted")
+    except ValueError:
+        pass
+    e = tempfile.mkdtemp()
+    assert growth.keep_other_kind(e, "wm2") is None                       # empty folder: nothing to keep
+    torch.save({"x": torch.ones(1)}, os.path.join(e, "world_model.pt"))
+    with open(os.path.join(e, growth.ARCH_FILE), "w") as fh:
+        _json.dump({"deterministic_size": 8}, fh)                            # an RSSM record: no kind
+    assert growth.keep_other_kind(e, "rssm_v1") is None and os.path.exists(os.path.join(e, "world_model.pt"))
+    k1 = growth.keep_other_kind(e, "wm2")
+    assert k1 and k1.endswith("world_model.rssm_v1.kept.pt") and not os.path.exists(os.path.join(e, "world_model.pt"))
+    assert os.path.exists(os.path.join(e, "world_model_arch.rssm_v1.kept.json"))
+    assert torch.load(k1)["x"].item() == 1.0
+    torch.save({"x": torch.zeros(1)}, os.path.join(e, "world_model.pt"))     # no record: an old RSSM write
+    k2 = growth.keep_other_kind(e, "wm2")
+    assert k2 and k2.endswith("world_model.rssm_v1.kept.1.pt") and torch.load(k1)["x"].item() == 1.0
+    from developmental_ai.core import developmental_loop as DL
+    for fn in (DL.DevelopmentalAI._run_episode_parallel, DL.DevelopmentalAI._start_stream):
+        src = inspect.getsource(fn)
+        i = src.index("self._parallel_reset(envs)")
+        assert "self._flow_prev_latent, self._flow_prev_valid = None, None" in src[i:i + 600], fn.__name__
+    save_src = inspect.getsource(DL.DevelopmentalAI._save_checkpoint_locked)
+    assert save_src.index("keep_other_kind(") < save_src.index('"world_model.pt"')
+    print("[M] WM2 rebuilt from its arch record (resize refused); another kind's world model kept, never overwritten "
+          "(falsifier: same kind / empty moves nothing); fleet resets clear the frame cache: PASS")
     print("[wm2] ALL PASS")
     return 0
 

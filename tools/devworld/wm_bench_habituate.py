@@ -273,8 +273,10 @@ def event_verdict(tr: dict, un: dict) -> dict:
     valid = tr["insample_drop_twin"] >= MIN_DROP and tr["insample_drop_imp"] >= MIN_DROP
     fav = False
     if valid and n > 1 and un.get("readable") == n and tr["aa_floor"] is not None:
-        need_over = round(OVER_UNTRAINED * n)
-        fav = (100 * tr["n_pos"] >= SHARE_PCT * n and tr["n_pos"] - un["n_pos"] >= need_over
+        # integer cross-multiplication: (n_pos - n_pos_untrained) / n >= 0.20 exactly (round(0.20 * n) rounded DOWN at
+        # n = 7; CodeRabbit on PR #4, ASS-013 section 51). Identical at the registered n = 20 (4 of 20).
+        fav = (100 * tr["n_pos"] >= SHARE_PCT * n
+               and 100 * (tr["n_pos"] - un["n_pos"]) >= round(100 * OVER_UNTRAINED) * n
                and tr["mean_D"] - un["mean_D"] >= tr["aa_floor"])
     return {"valid": bool(valid), "violation": bool(fav)}
 
@@ -351,6 +353,17 @@ def summarise(runs: dict, events, registered) -> dict:
             "reads_as_violation": {ev: bool(ok(ev)) for ev in events}}
 
 
+def file_sha256(path) -> str:
+    """The habituation set's identity by content: two sets both named HAB.npz (different --n, different folders) must
+    not merge into one result (CodeRabbit on PR #4, ASS-013 section 51)."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def merge(paths, registered, events) -> dict:
     """Combine per-task reads into one result with the P-C summary. Parts must agree on steps, hab set and batch; one
     (run, event) twice is refused; a run is valid if any part read it validly."""
@@ -358,7 +371,7 @@ def merge(paths, registered, events) -> dict:
     for p in sorted(paths):
         with open(p) as fh:
             part = json.load(fh)
-        for k in ("steps", "batch", "window", "hab", "checks"):
+        for k in ("steps", "batch", "window", "hab", "hab_sha256", "checks"):   # same set by CONTENT, not only name
             if k in res and res[k] != part.get(k):
                 raise SystemExit(f"{os.path.basename(p)}: {k} {part.get(k)!r} differs from {res[k]!r}")
             res[k] = part.get(k)
@@ -448,7 +461,8 @@ def main() -> int:
     names = a.runs.split(",")
     checks = tuple(c for c in CHECKS if c < a.steps) + (a.steps,)
     res = {"rule": "GOV-038 3.4.2 (P-C)", "steps": a.steps, "checks": list(checks), "batch": BATCH, "window": WIN,
-           "events": events, "hab": os.path.basename(a.hab), "hab_meta": json.loads(str(z["meta"])),
+           "events": events, "hab": os.path.basename(a.hab), "hab_sha256": file_sha256(a.hab),
+           "hab_meta": json.loads(str(z["meta"])),
            "device": dev, "runs": {}}
     for n in names:
         res["runs"][n] = read_run(os.path.join(a.runs_root, n), pairs, hab, familiar, dev, a.steps, events)

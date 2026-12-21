@@ -17,6 +17,11 @@ PPO reference to the plan").
      exploration noise removed); with learning rate 0 it scores below -0.5 (a zero mean: -0.81). Falsifier: the lr-0
      run. Targets +-0.9 because on +-0.5 the learned mean OVERSHOOTS the clip (measured 2026-12-18: best guess -0.250,
      exactly the clipped +-1 action's score and a zero mean's), so +-0.5 cannot tell learned from unlearned.
+  F  The time-out bootstrap is added AFTER reward scaling (SB3's order; CodeRabbit on PR #4, ASS-013 section 51): with
+     rewards of size 100, the stored reward equals the scaled reward plus gamma * V exactly, and the scaler's statistics
+     equal a twin's that never saw the bootstrap. Falsifier: the old order (scale(r + boot)) misses on both.
+  G  Each stream is reset exactly once before its first step (stream 0 was reset twice from 2026-12-18, skipping its
+     first seeded episode). Falsifier: the count is read from a wrapper on every env, so a second reset shows as 2.
 
 Run:
     PYTHONPATH=. ./venv/bin/python tests/audits/_ppo_ref_smoke.py
@@ -96,6 +101,42 @@ def main():
     check("E", ev > -0.10 and ev > me and ev0 < -0.5 and 0.0 <= se["eval"]["edge_share"] <= 1.0
           and os.path.exists(os.path.join(oute, "agent.pt")),
           f"best guess {ev:+.3f} vs stochastic {me:+.3f}; lr 0 best guess {ev0:+.3f}")
+    rng = np.random.default_rng(0)
+    sa, sb, sc_old = P.RunningReturnScale(4, 0.99), P.RunningReturnScale(4, 0.99), P.RunningReturnScale(4, 0.99)
+    boot, ok_val, ok_stat, old_hit = np.array([0.5, 0.0, -0.3, 0.0]), True, True, True
+    for t in range(50):
+        rw, dn = rng.normal(0, 100, 4), np.array([t % 7 == 6] * 4)
+        got = P.scaled_reward(sa, rw, dn, boot)
+        ref = sb(rw, dn) + boot
+        ok_val &= bool(np.array_equal(got, ref))
+        ok_stat &= sa.var == sb.var and sa.mean == sb.mean
+        old_hit &= not np.allclose(sc_old(rw + boot, dn), ref)
+    check("F", ok_val and ok_stat and old_hit,
+          f"stored = scaled + bootstrap {ok_val}; statistics untouched {ok_stat}; old order differs {old_hit}")
+    counts, real_make = {}, P.make_env
+
+    def counting_make(name, seed):
+        env = real_make(name, seed)
+        counts[seed] = {"reset": 0, "stepped": False}
+        real_reset, real_step = env.reset, env.step
+
+        def reset(*aa, **kk):
+            if not counts[seed]["stepped"]:
+                counts[seed]["reset"] += 1
+            return real_reset(*aa, **kk)
+
+        def step(*aa, **kk):
+            counts[seed]["stepped"] = True
+            return real_step(*aa, **kk)
+        env.reset, env.step = reset, step
+        return env
+    P.make_env = counting_make
+    try:
+        P.train("bandit", 1024, 1, tempfile.mkdtemp(), threads=2, log=lambda *_: None)
+    finally:
+        P.make_env = real_make
+    check("G", bool(counts) and all(c["reset"] == 1 for c in counts.values()),
+          f"resets before the first step per stream: {[c['reset'] for c in counts.values()]}")
     print(f"[ppo-ref] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

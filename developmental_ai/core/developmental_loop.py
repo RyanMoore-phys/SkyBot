@@ -5934,6 +5934,9 @@ class DevelopmentalAI:
         # unaffected (thread overhead is microseconds).
         self._curiosity_boundary()
         obs_list = self._parallel_reset(envs)
+        # every stream was just reset: no cached frame belongs to these worlds (a scout's last frame from the old world
+        # would read as one transition of false surprise; CodeRabbit on PR #4, ASS-013 section 51)
+        self._flow_prev_latent, self._flow_prev_valid = None, None
         self.symbolic_decoder.update_discretizer(obs_list[0])
 
         # Goal broadcaster (July 2026): the parallel path predates the goal
@@ -7232,6 +7235,9 @@ class DevelopmentalAI:
         # unaffected (thread overhead is microseconds).
         self._curiosity_boundary()
         obs_list = self._parallel_reset(envs)
+        # every stream was just reset: no cached frame belongs to these worlds (a scout's last frame from the old world
+        # would read as one transition of false surprise; CodeRabbit on PR #4, ASS-013 section 51)
+        self._flow_prev_latent, self._flow_prev_valid = None, None
         self.symbolic_decoder.update_discretizer(obs_list[0])
 
         # Goal broadcaster (July 2026): the parallel path predates the goal
@@ -11259,7 +11265,16 @@ class DevelopmentalAI:
             os.path.join(checkpoint_dir, "knowledge_graph.json")
         )
 
-        # Save world model
+        # Save world model. A world model of ANOTHER kind in this folder (rssm_v1 <-> wm2) is moved aside first, never
+        # overwritten, so switching world_model.kind back can still restore it (ASS-013 section 51).
+        try:
+            from developmental_ai.world_model.growth import keep_other_kind
+            _kept = keep_other_kind(checkpoint_dir, getattr(self.world_model, "kind", "") or "rssm_v1")
+            if _kept:
+                logger.warning("world model of another kind kept as %s (not overwritten by this %s model)", _kept,
+                               getattr(self.world_model, "kind", "") or "rssm_v1")
+        except OSError as _ke:                                 # pragma: no cover
+            logger.warning("could not move another kind's world model aside: %r", _ke)
         torch.save(
             self.world_model.state_dict(),
             os.path.join(checkpoint_dir, "world_model.pt"),

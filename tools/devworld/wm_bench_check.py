@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+EPS = 1e-9   # rates are counts / n: a real difference is at least 1/60, so EPS only absorbs float rounding at a margin (0.85 - 0.65 < 0.20 in floats; CodeRabbit on PR #4, ASS-013 section 51)
 
 DESIGNS = ("pixel", "latent", "slots", "slotlat")
 PREFERENCE = ("slotlat", "slots", "latent")
@@ -35,8 +36,8 @@ def seed_verdict(rec: dict) -> dict:
     if rec["model"] in ("slots", "slotlat"):
         checks["I-3 slots in use >= 2"] = f.get("slots_in_use", 0) >= 2
     valid = all(checks.values())
-    physics = P["all"] >= 0.70 and P["permanence"] >= 0.70 and P["all"] - U["all"] >= 0.20
-    holding = (hid.get("colour_acc", 0) >= 0.60 and hid.get("colour_acc", 0) >= hid0.get("colour_acc", 0) + 0.20
+    physics = P["all"] >= 0.70 - EPS and P["permanence"] >= 0.70 - EPS and P["all"] - U["all"] >= 0.20 - EPS
+    holding = (hid.get("colour_acc", 0) >= 0.60 - EPS and hid.get("colour_acc", 0) >= hid0.get("colour_acc", 0) + 0.20 - EPS
                and hid.get("speed_r2", -9) >= 0.30 and hid.get("speed_r2", -9) >= hid0.get("speed_r2", -9) + 0.20)
     step100 = next((r for r in rs if r["step"] == 100), None)
     return {"valid": valid, "checks": checks, "physics": bool(physics), "holding": bool(holding),

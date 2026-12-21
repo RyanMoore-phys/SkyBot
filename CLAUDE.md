@@ -96,6 +96,11 @@ surprise, a learning-progress drive) replaces it.
   and P-B early infancy at scale registered and queued first; P-D hidden-object memory (occlusion training: WM2
   `occlusion_p`, bench `--occlude`, default off) queued (924-925). Ids: `runs/queue_gov038_ids.txt`. **P-C built** (novelty vs violation by habituation RATE, `tools/devworld/wm_bench_habituate.py`; GOV-038 3.4, amended twice before any read after two cold reviews, 3.4.1-3.4.2: each family's own floor, counts not floats); tree `wm2pc_20261220b_code` (the plain `wm2pc_20261220_code` is superseded, never used); **P-C read: NOT met** (GOV-038 3.4.3): support 0 of 3 (the untrained model's twin also habituates faster), gravity 0 of 3 and backwards (a hanging ball is easier to learn than a thrown one): habituation rate reads how learnable a motion is, not lawfulness; solidity stays with P5. **P-D read: NOT met** (permanence 1 of 3 with occlusion training; support/gravity kept 3 of 3; GOV-038 3.3.1). Q4: `slots` meets support+gravity in 8 of 8 readable fresh seeds (GOV-037 5.6). Physics clips render on `main` only (a `node1` software render was 21-27 % off, GOV-038 4.3). **P-A read: NOT met** (GOV-038 3.1.2): 0 of 3 seeds reach at any budget (0.17-0.24 m against 0.10; a still arm 0.25), and more babbling did not help. The registered diagnosis (model, cost, oracle planner; `tools/devworld/reach_plan_diag.py`, tree `wm2pad_20261221_code`, job 959) is read before P-E or P-F is built. The picture cost is local and nearly flat far from the goal. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
   plateau, not WM2).
+- **CodeRabbit + fix batch (2026-12-21; ASS-013 51, 51.1):** CodeRabbit reviews PR #4 only when asked (`@coderabbitai
+  review`; the repo has under 10 stars; one included review an hour). Its findings changed no recorded verdict (73 seed
+  records re-read exactly). Main real defect: `ppo_ref.py` added the time-out bootstrap BEFORE reward scaling (since
+  2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code`; X-1
+  (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 

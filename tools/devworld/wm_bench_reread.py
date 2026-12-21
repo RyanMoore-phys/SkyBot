@@ -16,6 +16,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -25,6 +26,8 @@ import wm_bench as W  # noqa: E402
 
 PERM_MIN_POSITIVE, PERM_PAIRS, PERM_REL = 15, 20, 0.10
 SHARE_BAR, OVER_UNTRAINED = 0.70, 0.20
+RUN_NAME = re.compile(r"[a-z0-9]+_s\d+")   # <design>_s<seed>, nothing after (ASS-013 section 51)
+EPS = 1e-9   # rates are counts / n: a real difference is at least 1/60, so EPS only absorbs float rounding at a margin (0.85 - 0.65 < 0.20 in floats; CodeRabbit on PR #4, ASS-013 section 51)
 
 
 def window_means(s, onset):
@@ -62,10 +65,10 @@ def seed_verdict(trained, untrained):
     sg = lambda r: (r["shares"]["support"] + r["shares"]["gravity"]) / 2
     checks = {
         "permanence passes (>= 15 of 20 gaps > 0 and rel >= 0.10)": trained["perm"]["passes"],
-        "support >= 0.70": trained["shares"]["support"] >= SHARE_BAR,
-        "gravity >= 0.70": trained["shares"]["gravity"] >= SHARE_BAR,
+        "support >= 0.70": trained["shares"]["support"] >= SHARE_BAR - EPS,
+        "gravity >= 0.70": trained["shares"]["gravity"] >= SHARE_BAR - EPS,
         "untrained does not pass permanence": not untrained["perm"]["passes"],
-        "support/gravity over untrained by >= 0.20": sg(trained) - sg(untrained) >= OVER_UNTRAINED,
+        "support/gravity over untrained by >= 0.20": sg(trained) - sg(untrained) >= OVER_UNTRAINED - EPS,
     }
     return {"physics": all(checks.values()), "checks": checks}
 
@@ -125,7 +128,7 @@ def main() -> int:
     seeds = {}
     for run in sorted(glob.glob(os.path.join(a.runs_root, f"{a.prefix}_*_s[0-9]*"))):
         base = os.path.basename(run)[len(a.prefix) + 1:]
-        if "_requeued_" in base:
+        if not RUN_NAME.fullmatch(base):               # kept folders (_requeued_, _oom_, _interrupted_...): not runs
             continue
         name, s = base.rsplit("_s", 1)
         r = reread_run(run, nv, dev)

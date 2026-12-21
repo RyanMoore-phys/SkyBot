@@ -19,6 +19,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -28,6 +29,7 @@ import wm_bench as W  # noqa: E402
 from wm_bench_reread import window_means  # noqa: E402
 
 SHARE_BAR, OVER_UNTRAINED = 0.70, 0.20
+EPS = 1e-9   # rates are counts / n: a real difference is at least 1/60, so EPS only absorbs float rounding at a margin (0.85 - 0.65 < 0.20 in floats; CodeRabbit on PR #4, ASS-013 section 51)
 
 
 def read(model, cl, dev, seed):
@@ -60,7 +62,7 @@ def score_run(run, cl, dev):
     out = {"valid": valid, "model": rec["model"], "seed": seed, "target": tgt, "trained": tr, "untrained": un,
            "plain_d0_solidity": plain}
     if valid:
-        out["passes"] = bool(tr["share"] >= SHARE_BAR and tr["share"] - un["share"] >= OVER_UNTRAINED)
+        out["passes"] = bool(tr["share"] >= SHARE_BAR - EPS and tr["share"] - un["share"] >= OVER_UNTRAINED - EPS)
     return out
 
 
@@ -82,7 +84,8 @@ def main() -> int:
     cl = {"possible": z["probe_possible"], "impossible": z["probe_impossible"], "onset": z["probe_onset"]}
     res = {"rule": "ASS-046 9.7 P-D0c", "clips": os.path.basename(a.clips), "waves": {}}
     for pfx in a.prefixes.split(","):
-        for run in sorted(glob.glob(os.path.join(a.runs_root, f"{pfx}_{a.model}_s[0-9]"))):
+        for run in sorted(r for r in glob.glob(os.path.join(a.runs_root, f"{pfx}_{a.model}_s*"))
+                          if re.fullmatch(r"\d+", os.path.basename(r).rsplit("_s", 1)[1])):   # seeds >= 10 too; no kept folders
             r = score_run(run, cl, dev)
             res["waves"].setdefault(pfx, {})[os.path.basename(run).rsplit("_s", 1)[1]] = r
             print(json.dumps({"run": os.path.basename(run), "valid": r.get("valid"), "passes": r.get("passes"),

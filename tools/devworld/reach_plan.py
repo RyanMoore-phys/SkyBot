@@ -75,6 +75,7 @@ def train_wm(F, A, P, steps: int, dev, seed: int, batch: int = 16, log=print):
     import torch
     from developmental_ai.world_model.wm2 import WM2WorldModel
     torch.manual_seed(seed)
+    np.random.seed(seed)            # WM2's loss draws its open-loop starts from NumPy's global generator (ASS-013 51)
     wm = WM2WorldModel(obs_dim=3 * R.SIZE * R.SIZE, action_dim=2, image_size=R.SIZE, proprio_dim=P_DIM).to(dev)
     rng = np.random.default_rng(seed)
     E = F.shape[0]

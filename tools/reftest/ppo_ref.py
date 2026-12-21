@@ -373,6 +373,14 @@ class RunningReturnScale:
         return out
 
 
+def scaled_reward(scale, rew, done, boot):
+    """The stored reward: the raw reward divided by the return SD (clipped), THEN the time-out bootstrap gamma * V(final
+    frame). The critic learns scaled returns, so V is already in scaled units and is added as it is, as SB3 adds its
+    terminal value after VecNormalize; the bootstrap never enters the return statistics. Until 2026-12-21 it was added to
+    the raw reward before scaling, which shrank it by the reward scale (CodeRabbit on PR #4; ASS-013 section 51)."""
+    return scale(rew, done) + boot
+
+
 # ---- training -------------------------------------------------------------------------------------------------------------
 def evaluate(agent, env_name, seed, episodes, stack):
     """GOV-037 5.6 A1b: the trained policy acting on its BEST GUESS (the Gaussian's mean, clipped; the argmax for discrete
@@ -452,7 +460,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
         frames[i].append(o)
         return np.concatenate(list(frames[i]), 0)
 
-    obs = np.stack([push(i, e.reset(), True) for i, e in enumerate(E)])
+    obs = np.stack([push(i, first if i == 0 else e.reset(), True) for i, e in enumerate(E)])   # stream 0 reset once
     agent = (Agent(obs.shape[1], 0, nA, continuous=cont, vector=True, policy=policy) if vec
              else Agent(obs.shape[1], obs.shape[2], nA, continuous=cont, policy=policy))
     opt = torch.optim.Adam(agent.parameters(), lr=lr, eps=1e-5)
@@ -477,14 +485,14 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
             if cont and agent.policy == "beta":
                 a = a.clamp(1e-6, 1 - 1e-6)
             B_o[t], B_a[t], B_lp[t], B_v[t] = obs, a.numpy(), dist.log_prob(a).detach().numpy(), v.numpy()
-            nxt, rew, done = [], np.zeros(envs), np.zeros(envs, bool)
+            nxt, rew, done, boot = [], np.zeros(envs), np.zeros(envs, bool), np.zeros(envs)
             for i, e in enumerate(E):
                 o, r, te, tr = e.step(agent.to_env(a[i].numpy()) if cont else int(a[i]))
                 ep_ret[i] += r
                 if tr and not te:                      # time-out: bootstrap with V(final frame), not zero
                     with torch.no_grad():
                         _, vb = agent(torch.as_tensor(push(i, o)[None], dtype=torch.float32))
-                    r = r + gamma * float(vb)
+                    boot[i] = gamma * float(vb)            # V is in SCALED units: added after scaling (SB3), ASS-013 51
                 if te or tr:
                     w.writerow((t_done + (t + 1) * envs, ep_ret[i]))
                     n_ep += 1
@@ -493,7 +501,7 @@ def train(env_name, steps, seed, out, envs=8, n_steps=128, epochs=4, minibatches
                 else:
                     nxt.append(push(i, o))
                 rew[i], done[i] = r, te or tr
-            B_r[t], B_d[t] = scale(rew, done), done
+            B_r[t], B_d[t] = scaled_reward(scale, rew, done, boot), done
             obs = np.stack(nxt)
         t_done += n_steps * envs
         with torch.no_grad():
@@ -602,7 +610,7 @@ def train_seq(env_name, steps, seed, out, memory, envs=8, n_steps=128, epochs=4,
             a = dist.sample()
             B_o[t], B_a[t], B_lp[t], B_v[t] = obs, a.numpy(), dist.log_prob(a).numpy(), v.numpy()
             B_s[t], B_m[t] = start, dec
-            nxt, rew, done = [], np.zeros(envs), np.zeros(envs, bool)
+            nxt, rew, done, boot = [], np.zeros(envs), np.zeros(envs, bool), np.zeros(envs)
             for i, e in enumerate(E):
                 o, r, te, tr = e.step(int(a[i]))
                 ep_ret[i] += r
@@ -610,7 +618,7 @@ def train_seq(env_name, steps, seed, out, memory, envs=8, n_steps=128, epochs=4,
                     with torch.no_grad():
                         st_i = (state[0][:, i:i + 1], state[1][:, i:i + 1]) if lstm else None
                         _, vb, _ = act(torch.as_tensor(push(i, o)[None], dtype=torch.float32), st_i, torch.zeros(1))
-                    r = r + gamma * float(vb)
+                    boot[i] = gamma * float(vb)            # V is in SCALED units: added after scaling (SB3), ASS-013 51
                 if te or tr:
                     w.writerow((t_done + (t + 1) * envs, ep_ret[i]))
                     n_ep += 1
@@ -620,7 +628,7 @@ def train_seq(env_name, steps, seed, out, memory, envs=8, n_steps=128, epochs=4,
                     nxt.append(push(i, o))
                 rew[i], done[i] = r, te or tr
                 dec[i] = decides(e)
-            B_r[t], B_d[t] = scale(rew, done), done
+            B_r[t], B_d[t] = scaled_reward(scale, rew, done, boot), done
             start = done.astype(np.float32)
             obs = np.stack(nxt)
         t_done += n_steps * envs

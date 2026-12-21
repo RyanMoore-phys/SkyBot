@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 PAIRS, BAR, LIFT, NOVELTY_MAX = 60, 0.70, 0.20, 0.60
+EPS = 1e-9   # rates are counts / n: a real difference is at least 1/60, so EPS only absorbs float rounding at a margin (0.85 - 0.65 < 0.20 in floats; CodeRabbit on PR #4, ASS-013 section 51)
 FILES = {"P": ("voe_probe_d0b.json", "d0b_clips", False), "U": ("voe_probe_untrained_d0b.json", "d0b_clips", True),
          "A": ("voe_probe_d0baa.json", "d0baa_clips", False)}
 
@@ -46,8 +47,8 @@ def seed_read(d: Path) -> dict:
     s = {k: read_probe(d / f, tag, u) for k, (f, tag, u) in FILES.items()}
     P, U, A = (s[k]["all"]["voe_rate"] for k in "PUA")
     events = sorted(e for e in s["P"] if e != "all")
-    return {"P": P, "U": U, "A": A, "physics": bool(P >= BAR and P - U >= LIFT and P - A >= LIFT),
-            "novelty_only": bool(P <= NOVELTY_MAX),
+    return {"P": P, "U": U, "A": A, "physics": bool(P >= BAR - EPS and P - U >= LIFT - EPS and P - A >= LIFT - EPS),
+            "novelty_only": bool(P <= NOVELTY_MAX + EPS),
             "events": {e: {k: s[k][e]["voe_rate"] for k in "PUA"} | {"gap": s["P"][e]["mean_gap"],
                                                                     "aa_gap": s["A"][e]["mean_gap"]} for e in events}}
 

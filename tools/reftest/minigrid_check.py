@@ -38,13 +38,15 @@ def read_run(d: Path, memory: str, steps: int) -> dict:
         raise ValueError(f"too few episodes: {d} {len(rows)}")
     n = len(rows)
     cuts = [round(i * n / 10) for i in range(11)]
-    tenths, ends = [], []
+    rates, ends = [], []
     for a, b in zip(cuts, cuts[1:]):
         part = rows[a:b]
-        tenths.append(round(sum(r > 0 for _, r in part) / len(part), 4))
+        rates.append(sum(r > 0 for _, r in part) / len(part))
         ends.append(part[-1][0])
-    first = next((i for i, v in enumerate(tenths) if v >= LEARN_BAR), None)
-    return {"episodes": n, "tenths": tenths, "last": tenths[-1], "first_learned_tenth": first,
+    # decisions on the unrounded rates; rounding is for display only (18,000 of 20,001 rounds to 0.9 but is below it;
+    # CodeRabbit on PR #4, ASS-013 section 51)
+    first = next((i for i, v in enumerate(rates) if v >= LEARN_BAR), None)
+    return {"episodes": n, "tenths": [round(v, 4) for v in rates], "last": rates[-1], "first_learned_tenth": first,
             "learned_by_step": ends[first] if first is not None else None}
 
 

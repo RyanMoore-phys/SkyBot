@@ -288,13 +288,53 @@ def save_arch(wm, checkpoint_dir: str) -> str:
     return p
 
 
+def keep_other_kind(checkpoint_dir: str, kind: str) -> Optional[str]:
+    """Move a world model of ANOTHER kind out of the write path before this model saves over it.
+
+    Changing `world_model.kind` (rssm_v1 <-> wm2) in a folder that already holds a brain refuses the old world model
+    cleanly on resume, but the next save used to write the new model over the same world_model.pt, so switching the
+    kind back could never restore it (CodeRabbit on PR #4; ASS-013 section 51). The stored kind is read from the arch
+    record (no `kind` = rssm_v1; no record but a world_model.pt = an RSSM written before records existed). When it differs,
+    world_model.pt and its record are renamed `world_model.<kind>.kept[.N].pt` / `world_model_arch.<kind>.kept[.N].json`;
+    nothing is deleted. Returns the kept path, or None when nothing was moved."""
+    wm = os.path.join(checkpoint_dir, "world_model.pt")
+    if not os.path.exists(wm):
+        return None
+    arch_p = os.path.join(checkpoint_dir, ARCH_FILE)
+    old_kind = "rssm_v1"
+    if os.path.exists(arch_p):
+        try:
+            with open(arch_p) as f:
+                old_kind = json.load(f).get("kind") or "rssm_v1"
+        except (OSError, ValueError):
+            return None                                # unreadable record: leave everything as it is
+    if old_kind == kind:
+        return None
+    n, suffix = 0, ""
+    while os.path.exists(os.path.join(checkpoint_dir, f"world_model.{old_kind}.kept{suffix}.pt")):
+        n += 1
+        suffix = f".{n}"
+    kept = os.path.join(checkpoint_dir, f"world_model.{old_kind}.kept{suffix}.pt")
+    os.replace(wm, kept)
+    if os.path.exists(arch_p):
+        os.replace(arch_p, os.path.join(checkpoint_dir, f"world_model_arch.{old_kind}.kept{suffix}.json"))
+    return kept
+
+
 def load_arch(checkpoint_dir: str) -> Dict:
     with open(os.path.join(checkpoint_dir, ARCH_FILE)) as f:
         return json.load(f)
 
 
 def build_from_arch(arch: Dict, dims: Optional[Dims] = None):
-    """The same architecture, optionally at new RSSM dims."""
+    """The same architecture, optionally at new RSSM dims. A WM2 record (`kind: wm2`, GOV-037 5.3) rebuilds a WM2 and
+    refuses resizing: growth knows the RSSM's h/z layout only (CodeRabbit on PR #4, ASS-013 section 51). Records with no
+    `kind` are RSSM records, as before."""
+    if arch.get("kind") == "wm2":
+        if dims is not None:
+            raise ValueError("growing a WM2 world model is not supported (growth is RSSM-shaped)")
+        from developmental_ai.world_model.wm2 import WM2WorldModel
+        return WM2WorldModel(**{k: v for k, v in arch.items() if k != "kind"})
     from developmental_ai.world_model.rssm import WorldModel
     kw = dict(arch)
     if dims is not None and kw.get("core", "rssm") != "rssm":

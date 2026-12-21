@@ -23,7 +23,7 @@ set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE}
 seed=${SEED:-1}; SEGS=${SEGS:-32}
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 unset PORT_DEVICE
 W=$(mktemp -d /tmp/fx_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code

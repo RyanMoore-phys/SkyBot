@@ -14,7 +14,7 @@
 #   index 3-5: --memory none, seeds 1-3   -> runs/<PFX>_none_s<seed>   (memory-less: success near chance, 0.5)
 # PFX (default mg) and STEPS (required; set by the registration after the dry run) name and size the runs.
 #   sbatch --array=0-5 --export=ALL,READER=<tree>,STEPS=<n> tools/reftest/ppo_minigrid.sbatch
-#   score: python3 tools/reftest/minigrid_check.py RUNS_ROOT --prefix <PFX>
+#   score: python3 tools/reftest/minigrid_check.py RUNS_ROOT --prefix <PFX> --steps <STEPS>
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 HERE=${READER:?READER must name the reader directory}/tools/reftest

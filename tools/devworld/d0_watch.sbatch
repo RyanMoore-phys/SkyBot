@@ -29,7 +29,7 @@ case ${MODE:?MODE must be dry, keep or probe} in
   *) echo "MODE must be dry, keep or probe"; exit 2 ;;
 esac
 test -s "$CLIPS" || { echo "d0: no clip set at $CLIPS"; exit 2; }
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 unset PORT_DEVICE
 W=$(mktemp -d /tmp/d0_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
@@ -70,10 +70,11 @@ rc=0
 if [ $MODE = probe ]; then
   # D0b (ASS-045): TAG names the outputs (voe_probe[_untrained]_<TAG>.json; unset = D0's names) and UNTRAINED=0 skips the
   #   untrained probe (the A/A set needs only the trained brain). Both unset = D0 exactly.
+  tagarg=(); [ -n "${TAG:-}" ] && tagarg=(--tag "$TAG")   # one argument even with spaces (ASS-013 section 51)
   for u in "" --untrained; do
     [ "$u" = --untrained ] && [ "${UNTRAINED:-1}" = 0 ] && continue
     DEVWORLD_MODE=probe PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=1 PORT_STREAMS=2 \
-    PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY $W/voe_probe.py "$out" $u ${TAG:+--tag $TAG} || rc=$?
+    PORT_THREADS=4 PORT_LOG_LEVEL=WARNING $PY $W/voe_probe.py "$out" $u ${tagarg[@]+"${tagarg[@]}"} || rc=$?
   done
 else
   echo "$OVL" > $out/overlay.json
