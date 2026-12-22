@@ -273,6 +273,42 @@ def policy_full_contract(src: str) -> None:
     assert c2.policy._ent_boost_left == 5 and c2.reward_mixer.intrinsic_weight == 0.7, \
         "fallback: boost on, mixer NOT restored (it belongs to the old reward)"
 
+    # ---- 7. ASS-047 B-6 (owner 2026-12-22: "fix the reset problem"), both switches default off (c2 above IS the off case)
+    from developmental_ai.core.developmental_loop import BrainLossRefused
+
+    def on(c, **kw):
+        c["loop"].update(kw)
+        return c
+    k2 = stub(on(cfg(ep=0.05), keep_policy_on_reward_change=True), seed=5)
+    DevelopmentalAI._resume_components(k2, ck, ["world_model", "policy_full"])
+    assert k2._policy_resume_mode == "kept" and eq(k2.policy.actor.state_dict(), w.policy.actor.state_dict()) \
+        and eq(k2.policy.critic.state_dict(), w.policy.critic.state_dict()), "a changed reward erased the action head or critic"
+    assert k2.policy.optimizer.state_dict()["state"] and k2.policy._ent_boost_left == 5 \
+        and k2.reward_mixer.intrinsic_weight == 0.7, "kept: Adam back, exploration boosted, mixer fresh"
+    k3 = stub(on(cfg(), keep_policy_on_reward_change=True), seed=6)
+    DevelopmentalAI._resume_components(k3, ck, ["world_model", "policy_full"])
+    assert k3._policy_resume_mode == "full" and k3.policy._ent_boost_left == 0, "an unchanged reward resumes as before"
+
+    def refuses(st, d=ck, names=("world_model", "policy_full")):
+        try:
+            DevelopmentalAI._resume_components(st, d, list(names))
+        except BrainLossRefused as e:
+            return str(e)
+        return None
+    files = {f: open(os.path.join(ck, f), "rb").read() for f in os.listdir(ck)}
+    assert "action head" in (refuses(stub(on(cfg(ep=0.05), refuse_brain_loss=True), seed=7)) or ""), "a lost head must stop the run"
+    assert "policy_full" in (refuses(stub(on(cfg(), refuse_brain_loss=True), obs_dim=14, seed=8)) or ""), "a reshaped policy must stop it"
+    wide = stub(on(cfg(), refuse_brain_loss=True), seed=9)
+    wide.world_model = torch.nn.Linear(4, 3)                      # one more joint: the stored world model does not fit
+    assert "world_model" in (refuses(wide) or ""), "a world model that does not fit must stop the run"
+    assert files == {f: open(os.path.join(ck, f), "rb").read() for f in os.listdir(ck)}, "a refusal must not touch the brain"
+    both = dict(refuse_brain_loss=True, keep_policy_on_reward_change=True)
+    assert refuses(stub(on(cfg(ep=0.05), **both), seed=10)) is None and refuses(stub(on(cfg(), **both), seed=11)) is None
+    assert refuses(stub(on(cfg(), **both), seed=12), tempfile.mkdtemp()) is None, "a birth (no stored brain) is not a loss"
+    print("  7. keep_policy_on_reward_change: head, critic and Adam survive a changed reward, exploration boosted; "
+          "refuse_brain_loss: a lost head, a reshaped policy or world model stops the run with the brain untouched, a "
+          "birth does not")
+
     # same reward, other shapes -> both paths refuse; nothing copied
     d = stub(cfg(), obs_dim=14, seed=3)
     before = {k: v.clone() for k, v in d.policy.actor.state_dict().items()}

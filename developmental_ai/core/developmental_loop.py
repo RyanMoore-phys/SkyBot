@@ -138,6 +138,27 @@ _RESUME_ENCODER_KEYED = ("perception", "familiarity",
                          "dream_actor_full")
 
 
+class BrainLossRefused(RuntimeError):
+    """`loop.refuse_brain_loss`: a stored brain did not come back whole, so the run stops before it can overwrite it."""
+
+
+def _refuse_brain_loss(loop, checkpoint_dir, ok, skipped) -> None:
+    """`loop.refuse_brain_loss` (ASS-047 B-6; default off; for the continuing SkyBot, which is never reset): when a stored
+    world model or policy did not come back whole, STOP before anything trains or saves. Without it a mismatch (one
+    more joint, a changed size, a torn file) is a warning, and the next checkpoint overwrites the old brain with a
+    fresh one. What re-opens it: restore the configuration the brain was saved with, or switch this off on purpose."""
+    if not bool((loop.config.get("loop", {}) or {}).get("refuse_brain_loss", False)):
+        return
+    lost = [n for f, n in (("world_model.pt", "world_model"), ("policy.pt", "policy_full"))
+            if os.path.exists(os.path.join(checkpoint_dir, f)) and n not in ok]
+    if "policy_full" not in lost and getattr(loop, "_policy_resume_mode", None) == "features":
+        lost.append("policy_full (feature layers only: its action head and critic are fresh)")
+    if lost:
+        raise BrainLossRefused(f"refusing to continue: the brain in {checkpoint_dir} would lose {lost} (skipped: {skipped}). "
+                               f"Nothing was written. Restore the matching configuration, or set loop.refuse_brain_loss "
+                               f"false to accept the loss.")
+
+
 class _ResumePreflightRefusal(RuntimeError):
     """A restore refused BEFORE any tensor was copied.
 
@@ -1469,6 +1490,12 @@ class DevelopmentalAI:
                     100.0 * float(cur_cfg["lp_abs_frac"]))
         else:
             self.curiosity = IntrinsicCuriosityModule(**_cur_kwargs).to(self.device)
+        # The learnable-surprise drive on WM2's own error (GOV-037 C-8; ASS-047 B-1). Default off = None = unchanged.
+        from developmental_ai.curiosity.wm_progress import from_config as _wmp_from_config
+        self._wmp = _wmp_from_config(cur_cfg, self._wm_kind)
+        if self._wmp is not None:
+            logger.info("WM PROGRESS DRIVE ON: pay = WM2 now against its own copy %d-%d updates older (dead zone %.3f); the "
+                        "bucketed learning-progress gate pays nothing", self._wmp.lag, 2 * self._wmp.lag, self._wmp.dead_zone)
 
         # ---- BATCHED CURIOSITY TRAINING (2026-08-23) ---------------------
         # MEASURED: `curiosity.train_step` is 1519 aten ops per call and runs
@@ -3084,6 +3111,8 @@ class DevelopmentalAI:
         for _k in ("e3b", "control_progress"):          # RW terms (ASS-038): hashed only while on, so today's fingerprint is unchanged
             if not ((_cur_fp.get(_k) or {}).get("enabled", False)):
                 _cur_fp.pop(_k, None)
+        if not ((_cur_fp.get("wm_progress") or {}).get("enabled", False)):      # ASS-047 B-1: hashed only while on
+            _cur_fp.pop("wm_progress", None)
         payload = {
             "schema": 1,
             "curiosity": _cur_fp,
@@ -3432,6 +3461,7 @@ class DevelopmentalAI:
             # every tensor fits. Anything else falls back to the
             # features-only path, boost included, and says why.
             _why = None
+            _kept = False
             _fp_now, _ = self._reward_fingerprint()
             _meta = None
             try:
@@ -3441,7 +3471,12 @@ class DevelopmentalAI:
                 _why = "no readable policy_meta.json (checkpoint predates it)"
             if _meta is not None:
                 _fp_old = str(_meta.get("reward_fingerprint") or "")
-                if _fp_old != _fp_now:
+                # ASS-047 B-6 (owner 2026-12-22: "fix the reset problem"; default off): a retuned reward or another game does
+                # not erase what the policy can do. Head and critic stay; exploration is still boosted, which is the way
+                # out of an optimum the new reward no longer pays (the reason the head used to be thrown away).
+                _kept = bool(_fp_old and _fp_old != _fp_now
+                             and (self.config.get("loop", {}) or {}).get("keep_policy_on_reward_change", False))
+                if _fp_old != _fp_now and not _kept:
                     _why = (f"reward fingerprint changed ({_fp_old[:12] or 'none'}"
                             f" -> {_fp_now[:12]}): the stored optimum is for a "
                             f"different reward")
@@ -3476,6 +3511,15 @@ class DevelopmentalAI:
                 except ValueError as e:
                     _why = f"shapes do not fit ({e})"
                 else:
+                    if _kept:
+                        _pf = (self.config.get("loop", {}) or {}).get("policy_features_boost", {}) or {}
+                        fac, upd = float(_pf.get("factor", 3.0)), int(_pf.get("updates", 20))
+                        self.policy.start_entropy_boost(fac, upd)
+                        self._policy_resume_mode = "kept"
+                        logger.info("resume: policy KEPT WHOLE across a changed reward (%s -> %s) %s; exploration boost "
+                                    "entropy x%.1f decaying over %d PPO updates; mixer schedule fresh", _fp_old[:12],
+                                    _fp_now[:12], plan, fac, upd)
+                        return
                     _mx = (_meta or {}).get("mixer")
                     if isinstance(_mx, dict):
                         self.reward_mixer.load_state_dict(_mx)
@@ -3636,6 +3680,7 @@ class DevelopmentalAI:
                     "model, prefer restarting with that component removed "
                     "from loop.resume_components.",
                     _n, type(_e).__name__, _e)
+        _refuse_brain_loss(self, checkpoint_dir, _ok, _skip)
         self._resumed_ok = list(_ok)      # GOV-032 FL-3a: what this trainer restored, readable by the harness
         logger.info("RESUMED %s from %s%s", _ok or "nothing", checkpoint_dir,
                     f" | skipped: {', '.join(_skip)}" if _skip else "")
@@ -6408,6 +6453,7 @@ class DevelopmentalAI:
                 obs_t, _ex_tensor, next_obs_t, extra_error=_fr,
                 ended=dones, invalid=[bool(restarted[i]) or bool(
                     (step_infos[i] or {}).get("env_restarted")) for i in range(n)])
+            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t)
             # ICM BASE SCALE (infra #13): the raw-error term is damped by
             # config so it seasons rather than dominates. Since 2026-10-05
             # paired progress is MEASUREMENT ONLY and pays nothing, so this
@@ -7734,6 +7780,7 @@ class DevelopmentalAI:
                 obs_t, _ex_tensor, next_obs_t, extra_error=_fr,
                 ended=dones, invalid=[bool(restarted[i]) or bool(
                     (step_infos[i] or {}).get("env_restarted")) for i in range(n)])
+            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t)
             # ICM BASE SCALE (infra #13): the raw-error term is damped by
             # config so it seasons rather than dominates. Since 2026-10-05
             # paired progress is MEASUREMENT ONLY and pays nothing, so this
@@ -12447,6 +12494,23 @@ class DevelopmentalAI:
             if bad[i] or (ended is not None and ended[i]):
                 self._curiosity_boundary([i])
         return result
+
+    def _wm_progress_reward(self, base, err_now, action_t, next_obs_t):
+        """`curiosity.wm_progress` (default off: returns `base` itself): the base drive becomes WM2's progress against its own
+        older copy. `err_now` is WM2's surprise at this transition, None when no previous frame is known (a fleet reset)."""
+        wmp = getattr(self, "_wmp", None)
+        if wmp is None:
+            return base
+        if err_now is None:
+            wmp.reset()
+            return torch.zeros_like(base)
+        valid = torch.as_tensor(np.asarray(self._curiosity_valid_rows, dtype=bool), device=next_obs_t.device)
+        if self._flow_prev_valid is not None:
+            valid = valid & self._flow_prev_valid.bool()
+        with self._wm_param_lock:
+            learner = self._wm_train if self._wm_train is not None else self.world_model     # the copy whose optimizer steps
+            wmp.sync(self.world_model.rssm, learner.updates)
+            return wmp.pay(self.world_model, err_now, action_t, next_obs_t, valid).to(base.dtype)
 
     def _curiosity_train(self, obs_t, action_t, next_obs_t) -> Dict[str, float]:
         """One curiosity gradient step, optionally BATCHED across env steps.

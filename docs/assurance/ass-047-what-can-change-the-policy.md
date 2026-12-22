@@ -1,0 +1,243 @@
+# What can change SkyBot's policy or rewards: the list before the permanent brain is born
+
+> **Document control:** [ASS-047](../README.md#assurance-and-evidence) · Assurance / audit · **State:** Read 2026-12-21, corrected by a cold audit 2026-12-22; B-1 and B-6 being built, default off · **Custodian:** Repository maintainer · Revision history: Git.
+
+**Authority:** the owner, 2026-12-21: "yes start on the list ... Follow your recommended". Serves the birth of the
+continuing brain in SkyBot's body ([GOV-037](../governance/gov-037-world-model-rebuild-plan.md) 5.4 to 5.6).
+
+**Scope:** the composed default config under `world_model.kind: wm2` (a gym game) and the live stepping body
+`_collect_segment`. **This document changes nothing.** Each verdict in section 5 is a proposal for the owner.
+
+## 1. Summary
+
+1. **SkyBot's own drive does not yet point at anything.** Episodic novelty is about three quarters of what it pays, and it pays
+   random play as much as good play (AU-01, [ASS-037](ass-037-default-path-audit-and-reference-test.md) 2.1).
+2. **The approved drive, learning progress, is almost silent:** 1,343 payments in 1,410,624 scored visits (0.10 %).
+3. **The imagination bonus pays for being undecided,** and the existing fix for it cannot work under WM2 (section 3.2).
+4. **Saved skill copies can act instead of the policy.** In one WM2 tour they made 30 % of all decisions and 70 % of the
+   last leg's, so "relearns the maze" may partly be a copy replaying (section 3.3).
+5. **Changing any reward setting or the number of actions discards the policy's action head and critic.** This conflicts
+   with "one brain, never reset" (section 3.4).
+6. **No WM2 learning run has used SkyBot's own drive.** Every one was paid the game score with the drive's weight at 0;
+   only the 768-decision probe E-2b ran the default. The body has no game score, so there the drive is all there is.
+
+## 2. The list
+
+"Share" is the share of POSITIVE pay (before farm damp takes its part) in the three D0 watching runs (`d0_watch_s1` to `s3`, RSSM, default reward, 32,768
+decisions each): the only surviving complete runs paid by the drive alone. **Watching is not acting:** the shares will
+differ in the body. "Cannot fire" means its input (a menu, a mined block, a camera pitch) does not exist in the body.
+
+### 2.1 What pays (reaches the reward)
+
+| Term (setting) | Default | Share | Evidence |
+|---|---|---|---|
+| Game score (`extrinsic_reward_weight`) | 0.3 | 0 (no score) | Works: every learning result rests on it, at weight 1.0 |
+| Episodic novelty (`curiosity.episodic_weight`) | 0.07 | 72-78 % | Pays random play at its ceiling (AU-01) |
+| Learning progress on forward error + WM2 surprise (`curiosity.mode`) | on | under 1 % | Section 3.1 |
+| Imagination bonus (`imagination_curiosity`) | on | 22-28 %, with view novelty | Section 3.2 |
+| View novelty (`novelty_weight`) | 0.08 | in the row above on stream 0 | A second novelty count; about 20 % of the drive in one `basic` run |
+| Empowerment (`infra.empowerment_weight`) | 0.05 | 0.3 % | Never shown to help |
+| Persistence, gaze level, GUI costs, effort, approach, anticipation, possession | on | 0 | Cannot fire; several read engine state, which section 2 of CLAUDE.md forbids for rewards |
+| Symbol novelty and centring, reach, the vision magnet | on / off | 0 | The symbolizer and the vision model are off |
+| WM2's imagined reward (inside the imagination bonus, weight 0.1, decaying) | on | not separated | WM2's own reward guess reaches the pay |
+| Goal completion ("Consolidate competence", reward 6 to 24 in the log) | on | 0 | A log number: it is not in the reward |
+
+### 2.2 What scales pay
+
+| Mechanism | What it does | Evidence |
+|---|---|---|
+| Farm damp (`infra.farm_key: view`) | cuts the drive when the same view is revisited | removed 12-17 % of positive pay; its mean factor fell to 0.41 in a stretch of the WM2 tour. An infant repeating an action revisits views, so this may punish practice |
+| Boring-view and habituation damps | cut pay for sky-like views and mastered blocks | read 1.0 in the watching runs |
+| Mixer (`adaptive_gating`, `return_ratio_cap`) | shifts weight from drive to score | holds at 0.7 until the FIRST score ever seen, then can fall to 0 (`min_intrinsic` 0) |
+| Base scale (`icm_base_scale`) | halves learning progress | 0.5 |
+| Episodic memory reset | novelty is counted afresh in each life | dying renews the pay |
+| Stuck boost | doubles view novelty for 2,048 steps, extendable to 16,384 | reverses itself; touches only view novelty |
+
+### 2.3 What changes the policy's weights
+
+| Path | State under WM2 |
+|---|---|
+| PPO | on: the one path with evidence |
+| Dream actor copied into the policy | measured, never applied since 2026-12-21 (ASS-013 51.3) |
+| Dream actor's own training | on, but nothing uses it: compute only |
+| Skill practice, awake | on; 0 updates in all 21 WM2 `basic` logs |
+| Skill practice, in dreams | shut: its trust value starts at 0 and only the RSSM trust gate moves it. **A future WM2 trust gate that writes `_wm_trust_ema` would open it silently** |
+| Features-only resume | replaces the action head and critic with fresh ones (section 3.4) |
+| Any restart | drops the curiosity model and its histories, the dream actor and WM2's reward head, unless `loop.portable_brain` is on |
+| Consolidation, curriculum, competence, adaptive optimiser, meta-adaptation, relations, planning, peers, attention memory, risk, affect | off |
+
+### 2.4 What chooses actions or feeds the policy
+
+| Path | State |
+|---|---|
+| Saved skills (`skills_as_options`, 24 slots, up to 16 steps each) | on in games; switched off by the code when actions are continuous |
+| Goal vector (`symbolic.enabled`) | on, stream 0 only: the second stream is given none, so one policy sees two kinds of input |
+| WM2 latent (detached), LSTM, own CNN | on; `hybrid` and the LSTM each passed their tests |
+
+## 3. Findings
+
+### 3.1 Learning progress is almost silent
+
+- Over every surviving non-dry run (76), 0.10 % of scored visits paid. The WM2 tour paid 276 of 20,320 (1.4 %).
+- "Paid" counts gate passes, also where the drive's weight was 0. The memory-maze runs hold 71 % of the visits and pay
+  almost nothing; without them the rate is 0.29 %.
+- The gate's worst noise case pays 1.3 % (4 visits) to 2.5 %, fast learning 0 %, slow learning up to 9.1 %
+  ([GOV-024](../governance/gov-024-lifelong-learning-gaps-plan.md) 7.10 to 7.12). One group reached 3.2 %, no other passed
+  2.7 %. **So there is no evidence that it pays more than noise would;** whether its payments fall where learning happens
+  was never tested.
+- Gate L3 (`reward_fixes.lp_gate_l3`) sees fast learning offline, but paid 0 of 13,796 in the one surviving run with it.
+- Payment is also multiplied by how much the action explains the change, so pure watching pays about 0 by design.
+- E-2b showed WM2's surprise REACHES this drive. It did not show that the drive then pays for learning.
+
+### 3.2 The imagination bonus under WM2
+
+The bonus starts from the spread of 8 imagined futures from one state. What is paid is how far that spread lies above the
+same policy's usual spread at remembered states (clipped, weight 0.3), plus 0.1 x a decaying imagined reward. So it pays for
+being MORE undecided than usual. WM2 is deterministic, so only the policy's own random
+actions can make them differ. Checked on a small WM2 after 60 training steps:
+
+| Policy | Raw spread | Spread with the actions shared (the RF-0 fix) |
+|---|---|---|
+| uniform | 0.000650 | 0 |
+| 70 % on one action | 0.000490 | 0 |
+| 97 % on one action | 0.000137 | 0 |
+| certain | 0 | 0 |
+
+- It rewards indecision (AU-02), now by construction.
+- `reward_fixes.imagination_outcome` reads exactly 0 under WM2, so it must not be used there.
+- Its "boredom" factor reads a vision-model number that is always 0, so the bonus is always fully on.
+
+### 3.3 Skill copies act for the policy
+
+- `fxwm2_tour32k_s7` (cancelled in its third leg): 56,840 of 190,464 decisions came from two saved skills, frozen since
+  they were saved: 14 % in leg 1, 9 % in leg 2 and 70 % in leg 3 (the maze again), 83-90 % through its first half.
+- **Effect on earlier reads:** C3, "the maze is relearned", counts trials whoever chose the actions. The registered
+  verdicts stand as registered, but C3 is not evidence that the POLICY kept or relearned the maze until the share is known.
+- **The memory claim is not affected:** in all 16 surviving L2/L4 runs the policy made every decision.
+- One older tour-like run (`rw_rf0_aa_basic`) shows 7.8 %. These are two samples. The ten X-4 tours are to keep their ledger, which measures it per leg without a new run.
+
+### 3.4 The reset rule
+
+- A stored policy resumes whole only if its reward fingerprint is unchanged. The fingerprint covers every curiosity
+  weight, gamma and lambda, the mixer, `realtime_credit`, the games list and the number of actions. A missing record or a
+  shape that does not fit has the same effect. Otherwise the action head and critic start fresh and exploration is
+  raised 3 x, fading over 20 updates. Tour logs show it at every change of game.
+- **One more joint is worse:** WM2's layers are sized by the number of actions, so the stored world model does not fit, and
+  the policy is then not loaded at all. The run goes on with a fresh brain and a warning, and its next checkpoint
+  overwrites the old one (from the code; the contract in 5.2 shows it).
+- **For the permanent brain:** tuning one reward weight would erase what its hands have learned, and one more joint would
+  erase everything. `loop.portable_brain` (default off) removes only the games list from the fingerprint.
+
+### 3.5 For A2 (continuous arm control)
+
+`_scout_mixed_reward` and `_infra_step` call `int(action)`, which raises for a two-joint action. The first would stop
+the run. The second is inside a catch-all that returns 0, so the farm detector would stop silently.
+Two more: the learning-progress gate builds its "did nothing" action by setting entry 0 to 1, which for an arm is joint 0 at
+full drive, not rest; and the imagination policy samples one-hot (button) actions.
+
+## 4. What this does not show
+
+- It does not show that any term is harmful: it shows which have no evidence.
+- Shares come from RSSM runs. No WM2 run has been paid by the drive.
+- Most older runs deleted their ledgers, so section 3.1 covers the surviving runs, not all runs.
+
+## 5. Proposed birth set (each the owner's call)
+
+| # | Proposal | Why | Check before it is used |
+|---|---|---|---|
+| B-1 | Replace learning progress with C-8 built on WM2's own error, tested offline first | the approved drive does not work today | pays known learning, stays at 0 on noise and on mastered views |
+| B-2 | Imagination bonus off under WM2 | pays indecision; its fix reads 0 | short equivalence run, score-paid: behaviour unchanged |
+| B-3 | View novelty and empowerment off | a duplicate, and a term with no evidence | same run |
+| B-4 | Set to 0 every term that cannot fire in the body | nothing should wake up later in a brain that is never reset | contract: only listed terms can pay |
+| B-5 | Stop training the dream actor under WM2 until a trust gate exists | compute with no use | same run; steps per second |
+| B-6 | Policy survives a changed reward or a new joint: keep the action head, add new outputs beside it | "never reset" | contract: old outputs identical after growth |
+| B-7 | Farm damp off in the body | may punish practice | with and without, on the reach world, after A2 |
+| B-8 | Decide on skill copies after X-4 | they may be hiding the policy's own retention | skill share per leg |
+
+**Order recommended:** B-6 and B-1 first (the brain cannot be born safely without them), then B-2 to B-5 together as one
+"off" set. Episodic novelty stays until B-1 passes, or the body would have no drive at all.
+
+### 5.1 B-1, the drive rebuilt (owner 2026-12-22: "go ahead and fix the reset problem and the curiosity reward")
+
+`curiosity.wm_progress` (default off; WM2 only), `developmental_ai/curiosity/wm_progress.py`. **The pay is how much better
+WM2 predicts this moment than an older copy of itself did.** Noise fools both copies equally, a mastered view is known to
+both, so only what was recently learned pays. No return visits and no significance test are needed. It replaces the
+bucketed gate's pay, is never multiplied by agency, and never pays the error itself. The idea is published (gamma-progress,
+Kim et al. 2020). It is signed: cut at zero, chance alone would become a wage (contract C shows it).
+
+**Offline check, registered 2026-12-22 before its result was read** (`tools/devworld/wm_progress_check.py`: a small WM2 on
+a bouncing ball, pure noise and a still picture; fresh clips each reading; seeds 0-2; 1,500 updates, lag 100, read every 50;
+shrunk from 3,000 and 300 before any reading existed, because an update took 5 s on the CPU). It passes if, in each of
+the 3 seeds:
+- **pays learning:** the ball's mean pay over the readings where its error is still falling (the first half) is at least
+  +0.05, and at least 5 x the size of the noise's mean pay over the same readings;
+- **silent on noise:** the noise's mean pay over the second half lies within +-0.02;
+- **silent when mastered:** the still picture's mean pay over the second half lies within +-0.05.
+
+A miss is recorded and the design changed before any lab run. Passing shows the signal is right, not that it teaches.
+**Then** a behaviour screen on the reach world, after A2: with the drive, without it, and with a shuffled drive.
+
+**Read (2026-12-22; seed 0, `runs/wmprog_dev/b_s0.json`, development tree): NOT met.** The check needs 3 of 3 seeds, so
+seeds 1 and 2 were stopped (seed 1 at 850 of 1,500 updates; `main`'s CPU was at its heat limit).
+- Pays for learning: **yes** (ball +0.150 over the first half, noise +0.002).
+- Silent on noise: **yes** (0.000 over the second half).
+- Silent on what is mastered: **no** (still picture +0.234 over the second half; bar 0.05). Seed 1 showed the same: +0.49 at
+  update 850.
+
+Likely cause, not tested: the pay is RELATIVE. The still picture's error keeps falling by tiny amounts (0.0024 to 0.0018), and
+a tiny gain on a tiny error is a large percentage. Left so, SkyBot could be paid for staring at a still scene, the failure
+this project has met most often. The drive stays off. Next: a pay that also weighs how large the gain is, registered with
+the same bars before it runs, on fresh seeds.
+
+**Correction (2026-12-22): the test shared the fault.** It assumed the still picture is mastered at once. The full curve says
+otherwise: its error fell steadily from 0.081 to 0.002 and was still falling in the second half, so part of that pay was for
+real learning. The pay is short too: once the picture WAS mastered (error at most 5 % of its first reading, from update 950;
+12 readings) it still paid 0.19.
+
+**The fix, `unit: typical` (the new default of a drive that is itself off):** the gain is divided by WM2's typical error over
+everything it has met, not by the error at hand. Recomputed from seed 0's saved numbers (development only, so not evidence):
+ball +0.145 first half, noise +0.005 and 0.000, still +0.034 over the second half and +0.019 once mastered.
+
+**Registered before it runs:** the same check (1,500 updates, lag 100) on fresh seeds 10-12, `unit: typical`, `main`'s GPU, one
+seed at a time. **The bars are 5.1's, unchanged**, in 3 of 3 seeds. Also reported, not a bar: the pay once mastered. Known limit
+of this check: the ball's error stops at about 0.0076 within 300 updates, so it tests learning the ball's look, hardly its flight.
+
+**Read (2026-12-22; seeds 10-12, `runs/wmprog_dev/c_s*.json`, development tree): NOT met, 2 of 3.**
+
+| Seed | Ball, 1st half (>= 0.05) | Noise, 1st half | Noise, 2nd half (within 0.02) | Still, 2nd half (within 0.05) | Still once mastered (reported) |
+|---|---|---|---|---|---|
+| 10 | +0.146 | +0.006 | 0.000 | +0.044 | +0.017 |
+| 11 | +0.146 | -0.001 | 0.000 | +0.035 | +0.022 |
+| 12 | +0.145 | -0.022 | 0.000 | **+0.054** | +0.021 |
+
+The bar stands and seed 12 misses it. The known fault of the TEST is the likely reason: the still picture is not mastered until
+update 950-1,000, so the second half of 1,500 updates still holds real learning. Cutting the check from 3,000 updates to
+1,500 to save CPU time (above) caused that.
+
+**Registered before it runs: the original length.** 3,000 updates, everything else and every bar unchanged (lag 100, `unit:
+typical`), fresh seeds 20-22, 3 of 3 needed. This is the last change to the test: if it fails, the drive is what is short.
+
+### 5.2 B-6, nothing learned is thrown away (same instruction)
+
+- `loop.keep_policy_on_reward_change` (default off): a changed reward or game keeps the action head, critic and Adam;
+  exploration is still raised for 20 updates, so a now-wrong habit can be left.
+- `loop.refuse_brain_loss` (default off, for the continuing SkyBot): if a stored world model or policy would not come back
+  whole, the run stops before anything trains or saves. This guard is meant to stay shut until a person acts.
+- **Joints are not added later.** SkyBot's body is born with its full set of outputs and body senses, and a stage unlocks
+  joints that already exist (the games' controller is already a fixed 48 slots). A2 is built this way, so no stage changes
+  the brain's shape.
+
+**Screen, registered before any run:** the X-4 tour with `keep_policy_on_reward_change` on, seeds 6-8, against X-4's own
+seeds 6-8. The risk is that a policy settled on the maze cannot leave it for `basic`, which is why the head used to be
+thrown away. It passes if `basic` after the maze is learned in at least as many seeds as in X-4, less one.
+
+## 6. Reproduce
+
+- Ledgers: `rw/ledger_sum.py`, `rw/ledger_pool.py`, `rw/s7_sources.py` on the cluster (read only).
+- Section 3.2: a WM2 with 4 actions at 64 x 64, 60 training steps, `ImaginationCuriosity._measure_uncertainty`, 12 reads each.
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ASS-013](ass-013-unattended-test-campaign.md): Unattended test campaign
+<!-- backlinks:end -->

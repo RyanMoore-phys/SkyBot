@@ -366,3 +366,151 @@ with the TRUE simulator in place of WM2 and P-A's planner unchanged (10 targets,
 ends 0.181 m from the target on average (median 0.179; start 0.259; 1 of 10 within 0.10 m, none within 0.04 m; 31 min).
 That is about where P-A's learned models ended (0.17-0.24 m). If `main` agrees, the planner and its picture cost are short
 whatever the model, and a better world model alone cannot pass P-A.
+
+### 3.1.3 The diagnosis read (2026-12-22; job 959; `runs/pa_diag/`): the cost or the planner is short, not the model
+
+- **Oracle: does not reach.** With perfect physics in WM2's place the hand ends 0.160 m from the target (median 0.169;
+  start 0.259; bar 0.10; 2 of 10 within 0.10 m, none within 0.04 m). By the registered rule: **fix the cost or the
+  planner first; a better model cannot pass P-A with this planner.**
+- **Model: it uses its actions, 9 of 9 runs.** Error at step 8 over the moving pixels, true against shuffled actions:
+  0.18-0.27 (bar 0.80); against copying the last frame 0.10-0.17. WM2 learned what its arm does.
+- **Cost: says almost nothing about distance far away.** Rank correlation with the true distance 0.31 with the right goal
+  picture and 0.31 with another target's. Close by it works: the cheapest of 200 poses lies 0.088 m from the target (80 %
+  within 0.10 m; 0.243 m and 15 % with another target's picture).
+
+**Next check, registered before it runs: is it the cost or the search?** The oracle again, same 10 targets and same search,
+scored by the TRUE hand-to-target distance (`oracle --score distance`). A diagnostic only: it reads the simulator, so
+nothing in SkyBot may use it.
+- **It reaches (mean <= 0.10 m):** the search is good enough and the picture cost is what is short. Next is a cost in
+  the world model's own terms.
+- **It does not reach:** the search itself (8 steps ahead, 256 candidates) is short too, and is fixed first.
+
+**Read (2026-12-22; `runs/pa_diag/distance_parts/`, development tree `dev_wmprog_20261222`): it does not reach.** 0.117 m on
+average (3 of 10 within 0.10 m, none within 0.04 m). The ten targets ran in five parts, each target with its own search
+noise. So the search is short too, even with perfect physics AND the true distance as its score.
+
+### 3.1.4 Why: the plan jitters and the arm swings (2026-12-22)
+
+Development checks on the Mac, perfect physics, true distance as the score:
+- **The hand never settles.** It passes within 0.08-0.10 m, then swings back out; joints still move at up to 13.7 rad/s
+  after 30 steps. The planner's copy of the world predicts the real step exactly (gap 0), so this is not a copy defect.
+- **Cause: the plan's shape.** An action is a joint TARGET on a springy arm. The planner draws a new random target for every
+  imagined step, so every candidate is a jerky movement, and a steady "go there and stay" is almost never drawn.
+- **One held action per plan reaches:** same score, 96 candidates, 10 targets: **0.012 m, 9 of 10 within 0.04 m**, against
+  0.162 m and 0 of 10 for a new action every step.
+
+P-A's babbling already HOLDS each random target for a few steps, so held plans are also closer to what WM2 was trained on.
+Switch: `reach_plan.cem_plan(plan="held")`, `reach_plan_diag.py replan --plan held`; the default stays `free` and is
+number-for-number the committed planner.
+
+**P-A2, registered before it runs: SkyBot's own world model with held plans.** P-A's saved 200,000-decision models (seeds
+1-3; nothing is retrained), P-A's evaluation (40 episodes, 256 candidates, 8 steps, PICTURE score), on 40 fresh targets
+(target seeds 101-103), `held` and `free` on the same targets.
+- **Pass:** `held` ends at 0.10 m or less on average in 2 of 3 seeds (P-A's own bar), and below `free` in 3 of 3.
+- **Pass:** the planner was the main fault. P-A is re-read with held plans and P-E may be built on it.
+- **Fail with `held` below `free` in 3 of 3:** the picture score is the next limit; build a distance in the world model's
+  own terms (section 3.1.3's cost finding).
+- **Fail otherwise:** the held plan does not carry over from perfect physics to WM2; diagnose before building.
+
+**P-A2 held back, not run (2026-12-22).** A development check on `main` answered it more cheaply: perfect physics with
+SkyBot's own PICTURE score, same ten targets, best 8 of 64 candidates, 30 steps (`runs/pa_diag/picture_parts/`).
+
+| Perfect physics, 10 targets | Final distance | Within 0.10 m | Within 0.04 m |
+|---|---|---|---|
+| picture score, free plan | 0.182 m | 1 | 0 |
+| picture score, held plan | 0.137 m | 4 | 1 |
+| true distance, free plan (256 candidates, 50 steps) | 0.117 m | 3 | 0 |
+| true distance, held plan (Mac; best 12 of 96, 50 steps) | 0.012 m | 10 | 9 |
+
+**Both faults are real, and each alone keeps the hand short:** the plan jitters and the picture score misleads. The search
+sizes differ between rows, so the sizes of the gaps are indicative only. P-A2 would spend GPU hours on a score that misses
+the bar even with perfect physics, so it waits for a better score. A first Mac version of the picture check kept 32 of 48
+candidates (almost no selection); its numbers are not used.
+
+**Next (proposed): a distance in the world model's own terms.** First offline on P-A's saved models: how well does the
+distance between WM2's internal states rank 200 poses against the true hand-to-target distance? The picture's rank
+correlation is 0.31. To be registered with its bar before it runs; then P-A2 with the better score and held plans.
+
+### 3.1.5 A distance in WM2's own terms: the offline check, registered before it runs (2026-12-22)
+
+`reach_plan_diag.py latent` on P-A's three saved 200,000-decision models: the same 40 targets and 200 poses as the picture's
+check. WM2 looks at each still picture for 3 steps from a fresh start; the score is the distance between its slots and the
+goal picture's slots under the best pairing (slots have no fixed order). Nothing is trained.
+- **Pass, in 3 of 3 models:** median rank correlation with the true distance >= 0.60, and at least 0.20 above the same score
+  with ANOTHER target's goal picture (the falsifier the picture score fails, 0.31 against 0.31).
+- **Pass:** wire it into the planner and run P-A2 with held plans.
+- **Fail:** WM2's slots describe looks, not reachability. Next is a distance LEARNED from SkyBot's own babbling (how many steps
+  apart two of its own moments are), on frozen slots: its own experience, no outside weights.
+
+**Read (2026-12-22; the Mac, one process a model): NOT met, 0 of 3.** Offline and descriptive of the saved models only.
+
+| Score | Rank correlation, right goal | Another goal | Gap | Beyond 0.15 m | Cheapest of 200 poses |
+|---|---|---|---|---|---|
+| picture | 0.31 | 0.31 | 0.00 | 0.26 | 0.108 m |
+| slots, seed 1 | 0.57 | 0.34 | 0.23 | 0.58 | 0.167 m |
+| slots, seed 2 | 0.51 | 0.39 | 0.13 | 0.49 | 0.101 m |
+| slots, seed 3 | 0.53 | 0.36 | 0.17 | 0.53 | 0.144 m |
+
+The slots do know something the picture score does not (a gap of 0.13-0.23 against 0.00), mostly far from the goal; close to it
+they are no better. By the registered rule the next step is the learned distance.
+
+**The yardstick was wrong, mine (found right after the read, 2026-12-22).** Perfect knowledge of the arm's posture (the distance
+between joint angles) has a rank correlation of only **0.26**, because two elbow postures reach the same place and far poses
+rank at random; yet its cheapest pose lies 0.038 m from the target. So neither the 0.60 bar here nor 3.1.3's "0.31, so the
+picture says almost nothing" is a fair reading of a score. What counts is whether the planner reaches with it. 3.1.4's planner
+results stand: they measure reaching.
+
+**What a good enough score is** (development, the Mac: perfect physics, best 12 of 96, 10 targets, 50 steps):
+
+| Score | Plan | Final distance | Within 0.10 m | Within 0.04 m |
+|---|---|---|---|---|
+| posture, exact | held | 0.002 m | 10 | 10 |
+| posture, exact | free | 0.146 m | 2 | 0 |
+| posture, goal off by 0.2 rad (SD, each joint) | held | 0.029 m | 10 | 8 |
+| posture, goal off by 0.4 rad | held | 0.055 m | 9 | 3 |
+
+So posture is a sufficient score, a rough one will do, and the held plan is needed whatever the score.
+
+### 3.1.6 Seeing its own posture: the learned score (design, 2026-12-22; owner: "go ahead with both")
+
+SkyBot feels its joints (its body sense) and sees its arm. A small network learns, from its own babbling, which feeling goes
+with which sight: WM2's frozen slots in, body sense out. A goal picture then becomes a goal FEELING, and the planner scores an
+imagined moment by how far its read-out feeling is from the goal's. Nothing is given: no joint solution, no distance, no
+outside weights. It replaces 3.1.5's "steps apart" idea because the table above shows directly that it is enough.
+
+**Development trial (2026-12-22, the Mac; model seed 1, 5,000 babbling decisions, 4 targets; not evidence).** First try: 0.189 m.
+The posture read from tracked slots was right (0.02 / 0.04 rad, shoulder / elbow) but the elbow read from ONE still goal
+picture was 0.65 rad off: the slots need motion to settle. A second reader, on WM2's visual features of the single picture,
+reads it to 0.03 / 0.11 rad. Second try: **0.035 m, 4 of 4 within 0.10 m, 3 of 4 within 0.04 m.** Mismatched pairs read 0.9 rad off.
+
+**P-A2, registered before it runs (replaces 3.1.4's P-A2, which never ran).** `tools/devworld/body_match.py`, tree
+`wm2pa2_20261222_code`, `rw/pa2.sbatch`, `main`. P-A's three saved 200,000-decision models, frozen; readers learned from 20,000
+fresh babbling decisions (seeds 910001-3); held plans, 256 candidates, 8 steps ahead; 40 fresh targets a model (target seeds
+101-103; the trial used 50). Arms on the same targets: see-and-feel score; picture score; see-and-feel learned from mismatched
+pairs (the falsifier).
+- **Pass:** see-and-feel ends at 0.10 m or less on average in 2 of 3 models (P-A's own bar), and below BOTH other arms in 3 of 3.
+- **Pass:** SkyBot reaches by imagining, from 220,000 decisions of its own babbling (the reference PPO needed about 2,097,152 to
+  come within 0.10 m). P-A is met in this form; P-E (its own goals) can be built on it.
+- **Fail:** read the readers' errors first (tracked, look, imagined 8 steps ahead), then the plan.
+- Reported, not bars: share within 0.04 m; the reader errors. The goal picture is still rendered by the evaluator, as in P-A.
+
+### 3.1.7 P-A2 read (2026-12-22; job 992; `runs/pa2_s{1,2,3}/`): PASSES, 3 of 3
+
+| Model | Start | See-and-feel, held | within 0.10 m | within 0.04 m | Picture score, held | Mismatched pairs |
+|---|---|---|---|---|---|---|
+| 1 | 0.292 m | **0.029 m** | 39 of 40 | 33 | 0.093 m | 0.330 m |
+| 2 | 0.277 m | **0.036 m** | 39 of 40 | 26 | 0.089 m | 0.397 m |
+| 3 | 0.225 m | **0.020 m** | 40 of 40 | 36 | 0.079 m | 0.389 m |
+
+- **SkyBot reaches by imagining,** with WM2 frozen as P-A left it, from 220,000 decisions of its own babbling. P-A (free plans,
+  picture score) ended at 0.17-0.24 m on the same kind of targets. A1c's reference PPO needed about 2,097,152 decisions
+  (0.058 / 0.081 / 0.118 m); different targets and method, so a comparison of cost, not a matched test.
+- **The held plan was the larger fault.** The picture score WITH held plans also ends under 0.10 m in 3 of 3. So 3.1.4's inference
+  from perfect physics (0.137 m: "a score that misses the bar even with perfect physics") was wrong: that check searched 64
+  candidates for 30 steps, the test 256 for 50. Holding P-A2 back on it was a mistake. The learned score then cuts the
+  remaining distance by a factor of 2.5 to 4.
+- Readers (median error, shoulder / elbow): tracked 0.01 / 0.02 rad, one picture 0.02-0.03 / 0.08-0.13, imagined 8 steps ahead
+  0.02-0.04 / 0.05-0.08.
+- **Limits.** Two joints, one flat world, a goal picture made by the evaluator, plans of ONE held action (enough for reaching; a
+  movement in stages will need a few held parts). Not a change to the default brain.
+- **Next, proposed:** P-E (goals SkyBot picks itself, by curiosity), and A2 (the continuous action head) for the same body.

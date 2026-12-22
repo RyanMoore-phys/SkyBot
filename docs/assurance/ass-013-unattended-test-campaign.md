@@ -330,6 +330,7 @@ runs are replayed, so their partial logs (copied to `results/` only at the end o
 | 2026-12-10 | **Python 3.15 pin, Mac pre-flight** (owner: "I want you to pin skybot and the lab to 3.15 python"): unit and contract tiers of `tests/run_all.py`, once under the new 3.15 venv (from `requirements-py315.lock.txt` minus the Linux CUDA packages) and once under the old 3.10 venv, same checkout with `tests/__init__.py` | about 25 min each | Per-suite outcomes IDENTICAL: unit all pass under both; contract fails only `_incident_bundle_smoke` under both (the known Mac-only red, no `flock`). The Mac's `venv` is now 3.15; the 3.10 one is kept as `venv310` (gitignored). A pre-flight, not evidence; `main`'s tiers are rerun on the next tree. |
 | 2026-12-10 | **GOV-036 L1 pre-flight on `main`** (owner: "Follow through with the L0-L4 plan"): `tests/policy/_policy_memory_smoke.py` and the unit tier under `venv_py315`, from a copy of tree `mem_20261210_code` (`/workspace/experiments/mem_preflight`), nice 19, GPU visible | about 20 min | Unit tier ALL SUITES PASS. The L1 suite FAILED at R-4 on its first run: the TEST compared a CUDA tensor with numpy (`h_end.numpy()`; the Mac, CPU only, never exercises it); the learner itself ran on CUDA. Defect in the test (written by the L1 build), fixed (`.cpu().numpy()`, the only such call in the suite); rerun on `main`: ALL PASS, live re-run KL 2.1e-9 (`hybrid`) and 3.7e-9 (`rssm`) on CUDA, R-4 and R-5 in all three bodies pass. The tree's copy of the suite keeps the old line (trees are immutable; waves do not run it). |
 | 2026-12-10 | **Default `policy.arch: hybrid`, Mac checks** (owner: "okay make hybrid the default together with the LSTM", then "Hybrid now, LSTM later"; GOV-036 6.2): `configs/minecraft_skybot.yaml` `arch: rssm` -> `hybrid`. `tests/loop/_skybot_boot_smoke.py` (CI core gate), then CI's core list, the unit and the contract tiers, Python 3.15, CPU | minutes each | The boot suite FAILED twice on assumptions in the TEST written for `rssm`: it fed a hybrid skill its slot's perception width (conv + latent, 512) where the loop hands a hybrid skill the live latent (256, `_feats_for_act`), and it called a hybrid skill's encoder without the latent (`RuntimeError: arch='hybrid' needs the world model's latent`). Fixed to feed what production feeds; then all 7 steps pass. Unit tier passes. My first run of the core list was void (zsh passed all 31 paths as one argument); rerun suite by suite: 30 of 31, then `_throughput_wave_smoke` A2i fixed (it required the encoder-feature carry ON for every arch but `rssm`; `hybrid` also reads the live latent and the loop forces the carry off for both) -> 31 of 31. Contract tier: `_incident_bundle_smoke` (the known Mac-only red) and `_foundation_ab_verify_smoke`, whose checks all pass but whose own 60 s runtime bound did not (60.6-64.4 s; the Mac's load average was 73-104 from a long-running virtual machine using about 4.4 cores, not a test); CI's clean runner decides that bound. |
+| 2026-12-22 | **`main` got a new CPU, on purpose** (owner: "Ive got a new cpu in the main computer"; Ryzen 5 5500 -> Ryzen 9 3950X, 16 cores / 32 threads; boot 03:19 UTC). Not a fault. Slurm marked `main` DOWN (`Node unexpectedly rebooted`) | 1.5 h of queue time, plus the lost work of three P-B runs (10 h 44 min, 8 h 54 min, 8 h 54 min; requeued from zero) | Checked: 33,327 rounds of self-checking work on all 32 threads, one digest, no hardware errors logged. **It runs at its 95 C limit, also under the normal jobs alone (load about 4 to 9), so it slows itself down: a cooling matter, the owner's.** Slurm's `slurm.conf` still says 12 CPUs (system change, the owner's call). `main` returned to service (`scontrol update nodename=main state=resume`); 912 held behind 959, 960, 970, 971 (`rw/hold6.sh`). GPU runs still repeat exactly on it: X-1 (970), 47 of 47 episodes identical |
 
 ## 10. Results read on 2026-10-30
 
@@ -1731,6 +1732,19 @@ built and tested; then the row goes.
   X-3 pass. Seed 6 is also a pair with `fxwm2_tour32k_s6` (copying on): descriptive, one pair.
 - The three failed `basic` seeds are NOT re-run as a test: WM2 passes 20 of 23, so three fresh draws would all pass about
   two times in three with no effect at all.
+
+**X-4 resubmitted, unchanged except that it keeps its ledger (2026-12-21; [ASS-047](ass-047-what-can-change-the-policy.md)
+3.3).** Jobs 972-981 were cancelled while pending and replaced by 982-991: same tree, seeds 6-15, budget and dependency
+on X-3 (971). `fx_tour.sbatch` now hard-links `learning.jsonl` into the run folder, because the tour deletes its brain
+folder at the end and with it the record of who chose each action. **Added reading, registered before any of these runs:**
+per leg, the share of decisions made by saved skills. C1-C3 are read as before. If skills made more than 10 % of the
+third leg's decisions, that seed's C3 is reported as "relearned with skill copies acting", not as the policy's retention.
+
+**X-1 read (2026-12-22; job 970): PASSES.** 47 of 47 episodes identical to `posctl_wm2def_20261218_code_s1` on both streams;
+`measure_only` true, `distill_steps` 0. It ran on `main`'s new CPU.
+
+**X-3 read (2026-12-22; job 971): PASSES.** `basic` last tenth +77.9 over 32,767 decisions (first tenth -145.7; E-3's seed 2: +76.6);
+`distill_steps` 0, `measure_only` true. **`fixd_20261221_code` is the working default tree**, and the tours X-4 (982-991) may be read.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

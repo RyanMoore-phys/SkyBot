@@ -269,6 +269,7 @@ class WM2WorldModel(nn.Module):
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
         self.nonfinite_steps = 0
+        self.updates = 0                                          # optimizer steps taken (curiosity.wm_progress reads it)
 
     # ------------------------------------------------------------------ mode setters
     # The RSSM's RF-0 terminal step, carry-across-death and cross-episode windows have no WM2 implementation yet. They
@@ -442,6 +443,7 @@ class WM2WorldModel(nn.Module):
         gn = torch.nn.utils.clip_grad_norm_(self.parameters(), self.grad_clip)
         if torch.isfinite(gn):
             self.optimizer.step()
+            self.updates += 1
         else:
             self.optimizer.zero_grad(set_to_none=True)
             self.nonfinite_steps += 1

@@ -70,6 +70,23 @@ def main():
     orc = D.oracle_check(episodes=2, candidates=24, steps=12)
     assert orc["final_dist_mean"] < orc["start_dist_mean"], orc
     print(f"[D] oracle: {orc['start_dist_mean']:.3f} m -> {orc['final_dist_mean']:.3f} m in 12 steps")
+
+    # E (GOV-038 3.1.4): same perfect physics, same score (true distance), same search size; only the plan's shape differs
+    kw = dict(episodes=4, candidates=64, elite=8, first=0, score="distance")
+    held, free = D.oracle_check(plan="held", **kw), D.oracle_check(plan="free", **kw)
+    assert held["final_dist_mean"] <= 0.05 < free["final_dist_mean"], (held, free)      # falsifier: "free" fails the bar
+    try:
+        RP.plan_steps("both", 8)
+        raise AssertionError("an unknown plan must be refused")
+    except ValueError:
+        pass
+    print(f"[E] one held action {held['final_dist_mean']:.3f} m; a new action every step {free['final_dist_mean']:.3f} m")
+    # F (GOV-038 3.1.5)
+    z = torch.randn(3, 5, 64)
+    assert D.slot_distance(z[:, torch.randperm(5)], z[0])[0] < 1e-12 < 0.1 < D.slot_distance(z[1:], z[0]).min()
+    fr = F[0, :3]
+    assert torch.equal(D.slot_states(wm, fr, "cpu"), D.slot_states(wm, fr, "cpu", chunk=3))
+    print("[F] slot distance ignores the slots' order")
     print("[reach_plan_diag_smoke] ALL PASS")
 
 

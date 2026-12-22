@@ -642,6 +642,8 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
     effect_counters = []
     try:
         effect_counters += list(ai._rw_segment_lines()) if hasattr(ai, "_rw_segment_lines") else []
+        if getattr(ai, "_wmp", None) is not None:
+            effect_counters += ai._wmp.lines()               # ASS-047 B-1
         if any((ai.__dict__.get("_rf0_flags") or {}).values()):
             from developmental_ai.core.reward_fixes import segment_lines as _rf0_lines
             effect_counters += list(_rf0_lines(ai))
@@ -683,6 +685,7 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             "fast_off": getattr(ai, "_fast", None) is None,
             # RES-015 IMP-49: the segment-group advantage's effect counters (None when the actor reads the critic)
             "ta_grpo": (dict(getattr(ai.policy, "ta_stats", None) or {}) or None),
+            "policy_resume": getattr(ai, "_policy_resume_mode", None),   # ASS-047 B-6: full | kept | features | None (fresh)
             "resumed": getattr(ai, "_resumed_ok", None),   # GOV-032 FL-3a: the hot-stove leg runs the slow policy alone
             # GOV-030 AF-13: the event store's counters, saved here so the next leg loads exactly this store
             "events": (_events_save(ai) if getattr(ai, "_aff_store", None) is not None else None)}

@@ -723,6 +723,11 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
   - Bench job 960 runs with unchanged settings (`rw/requeue_wmbd_s9.sh`), then re-read 961 (`runs/wmbd_reread82.json`).
   - It runs on `main` right after the P-A diagnosis (GOV-038 3.1.2). `rw/pa_diag_reorder2.sh` holds the pending
     tours and P-B tasks until 960 starts, and releases them after 6 h regardless.
+  - **960 never trained (found 2026-12-22; my defect).** It exited in 0.1 s: `wm_bench.sbatch` had gained `--occlude 0` for P-D,
+    which tree `wm2def_20261218_code` does not know. The job still ended normally, and 961 then failed on the missing file
+    (and on my archived results file, whose name matched its search). The script now passes the option only when it is not 0;
+    the archives are renamed (`archive_wmbd_reread82_without_s9_20261220.json`; two `wmbd_slots_s9_requeued_*` folders).
+    Requeued unchanged: bench 996, re-read 997.
 - **Dream distillation OFF under WM2** (owner 2026-12-21; ASS-013 51.3). The plan above replaced the RSSM's trust gate with
   "the slot prediction error if dreams stay on"; dreams stayed on and the replacement was never built. Until it is,
   `dream_training.distill_measure_only: True` under `kind: wm2` measures the copying and never applies it.
@@ -731,6 +736,11 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
     the 3 failures (nor is the opposite: the gate does not separate them from the passes).
   - **Q3 moves to the real default** as X-4 (`fixd_20261221_code`, seeds 6-15, `fxwm2d_tour32k_s<seed>`), after X-1 (exact
     repeat) and X-3 (positive control). The nine pending Q3 tours are cancelled; seed 6's old run stays as a pair.
+
+**What can change the policy, listed before the birth (2026-12-21; owner: "yes start on the list"):**
+[ASS-047](../assurance/ass-047-what-can-change-the-policy.md). Nothing was changed. The drive has no evidence that it
+points at anything, C-8 (learning progress on WM2) is almost silent as wired today, and a changed reward or a new joint
+would erase the action head. Its section 5 proposes the birth set (B-1 to B-8), each the owner's call.
 
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
