@@ -582,6 +582,9 @@ same newborn: 2,000 random decisions and 1,500 WM2 updates, then 10 rounds of 1,
   yet. (b) without (c): the drive steers, without benefit at this budget. A pass is a screen, not a claim (3 seeds).
 - Reported, not bars: surprise (expected on the noisy side), reaching by picture, pay per round.
 
+**Queued 2026-12-22:** P-E is job 998, P-G is 999 behind it (tree from commit 2674af5). They go before the X-4 tours, which were held
+until 998 starts and then released, unchanged (`rw/pe_submit.sh`, `rw/pe_guard.sh`).
+
 ### 3.6 P-G, keeping WM2 plannable (owner 2026-12-22: "Can we add the Keeping JEPA World Models Plannable for SkyBot")
 
 Strohm et al. 2026 (arXiv 2610.03137): a world model can predict well while ignoring what the body does, when little of the picture
