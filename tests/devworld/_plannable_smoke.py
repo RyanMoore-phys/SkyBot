@@ -56,7 +56,7 @@ def life():
         s = json.load(open(os.path.join(o, "summary.json")))["arms"]
     assert set(s) == set(L.ARMS) and s["off"]["inverse"] == 0.0 < s["on"]["inverse"]
     for r in s.values():
-        assert np.isfinite([r["sensitivity"], r["reach"]["final"], r["lamps"]["lawful"], *r["posture_error_rad"]]).all()
+        assert np.isfinite([r["sensitivity"], r["reach"]["felt"]["final"], r["reach"]["picture"]["final"], r["lamps"]["lawful"], *r["posture_error_rad"]]).all()
     print("[D] a tiny training run reports every number")
 
 

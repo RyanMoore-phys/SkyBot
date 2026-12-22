@@ -36,6 +36,16 @@ def main():
     assert err["true"] < 0.15 < 0.4 < err["shuffled"], err
     print(f"[C] true pairs {err['true']:.3f} rad; FALSIFIER shuffled pairs {err['shuffled']:.3f} rad")
 
+    faint = 0.36 + 0.01 * torch.randn(1, 64, 64) + 3e-5 * ((Y @ torch.randn(4, 4096)).view(-1, 64, 64) + torch.randn(2000, 64, 64))
+    got = {}
+    for name, x, net in (("full", faint, B.make_look(faint[:1500])), ("half", faint.half().float(), B.make_look())):
+        torch.manual_seed(1)
+        n = B.fit(net, x[:1500], Y[:1500], "cpu", 300)
+        with torch.no_grad():
+            got[name] = float(np.median(B.angle_error(n(x[1500:]).numpy(), Y[1500:].numpy())))
+    assert got["full"] < 0.15 < 0.3 < got["half"], got
+    print(f"[C2] a faint picture on a large constant is read: {got['full']:.3f} rad; FALSIFIER the old reader {got['half']:.3f} rad")
+
     from developmental_ai.world_model.wm2 import WM2WorldModel
     wm = WM2WorldModel(obs_dim=3 * R.SIZE * R.SIZE, action_dim=2, image_size=R.SIZE, proprio_dim=RP.P_DIM).eval()
     r = B.evaluate(wm, (B.make_head(), B.make_look()), "cpu", 1, 7, "picture", candidates=8, elite=2, iters=1, horizon=2)

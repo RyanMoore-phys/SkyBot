@@ -129,7 +129,7 @@ def whole_life():
     assert s["lawful_side"] == -1 and set(s["arms"]) == set(G.ARMS)
     for arm in G.ARMS:
         r = s["arms"][arm]
-        assert np.isfinite([r["reach"]["final"], r["lamps"]["lawful"], r["lamps"]["noisy"]]).all() and len(r["rounds"]) == 3
+        assert np.isfinite([r["reach"]["felt"]["final"], r["reach"]["picture"]["final"], r["lamps"]["lawful"], r["lamps"]["noisy"]]).all() and len(r["rounds"]) == 3
         assert abs(sum(r["goals"].values()) - 1) < 1e-3 and r["decisions"] == (3 + 6) * R.T and "swaps=2" in r["drive"][0], r["drive"]
     print("[G] a whole tiny life runs and reports every number")
 

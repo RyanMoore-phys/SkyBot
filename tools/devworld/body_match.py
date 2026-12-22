@@ -50,17 +50,29 @@ def make_head(slot_dim: int = 64):
     return Head()
 
 
-def make_look():
-    """One picture's visual features [N, 64 places, 64] -> feeling."""
+def make_look(X=None):
+    """One picture's visual features [N, 64 places, 64] -> feeling. `X` (training features): each feature is first rescaled
+    by its own mean and spread. WM2's features sit on a large constant (spread 0.001 on 0.36), which hid the picture from
+    a reader that only normalised across them (2026-12-22, GOV-038 3.5.2)."""
     from torch import nn
-    return nn.Sequential(nn.LayerNorm(64), nn.Linear(64, 16), nn.SiLU(), nn.Flatten(), nn.Linear(1024, 256), nn.SiLU(),
+
+    class Rescale(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.register_buffer("mid", X.float().mean(0))
+            self.register_buffer("spread", X.float().std(0).clamp(min=1e-6))
+
+        def forward(self, x):
+            return (x - self.mid) / self.spread
+
+    return nn.Sequential(nn.LayerNorm(64) if X is None else Rescale(), nn.Linear(64, 16), nn.SiLU(), nn.Flatten(), nn.Linear(1024, 256), nn.SiLU(),
                          nn.Linear(256, FEEL))
 
 
 def looks(wm, frames, dev, chunk: int = 256):
     import torch
     with torch.no_grad():
-        return torch.cat([wm.rssm.features(wm._frames(RP.to_rows(frames[i:i + chunk]).to(dev))[0]).half().cpu()
+        return torch.cat([wm.rssm.features(wm._frames(RP.to_rows(frames[i:i + chunk]).to(dev))[0]).float().cpu()      # never half precision: it rounds the picture away
                           for i in range(0, len(frames), chunk)])
 
 
@@ -110,7 +122,7 @@ def learn(wm, dev, seed: int, decisions: int = 20_000, steps: int = 3000, shuffl
     L, YL = looks(wm, F.reshape(-1, *F.shape[2:]), dev), y.flatten(0, 1)
     if shuffle:
         Y, YL = Y[torch.randperm(len(Y))], YL[torch.randperm(len(YL))]
-    head, look = fit(make_head(wm.rssm.D), X, Y, dev, steps), fit(make_look(), L, YL, dev, steps)
+    head, look = fit(make_head(wm.rssm.D), X, Y, dev, steps), fit(make_look(L), L, YL, dev, steps)
     F, A, P = RP.babble(2_000, TEST_SEED0 + seed)
     tr = slots_of_babble(wm, F, A, dev)
     y = P[..., :FEEL]

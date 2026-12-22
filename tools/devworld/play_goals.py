@@ -186,7 +186,8 @@ def read_body(wm, mem, seed, dev, steps: int, look: bool = False):
     if not look:
         return head, None
     F = mem["F"]
-    return head, B.fit(B.make_look(), B.looks(wm, F.reshape(-1, *F.shape[2:]), dev), y.flatten(0, 1), dev, steps)
+    L = B.looks(wm, F.reshape(-1, *F.shape[2:]), dev)
+    return head, B.fit(B.make_look(L), L, y.flatten(0, 1), dev, steps)
 
 
 # ---------------------------------------------------------------------------------------------- measuring (evaluator only)
@@ -231,25 +232,35 @@ def knows_lamps(wm, test, mask, dev, ahead: int = 4) -> dict:
 
 
 def reach_test(wm, head, look, dev, side: int, episodes: int, target_seed: int, at_once: int = 10, candidates: int = 128) -> dict:
-    """The evaluator hands over goal PICTURES (P-A2's test) to see what practice on its own goals has taught."""
+    """What practice on its own goals has taught, on fresh targets, the goal given two ways: as the FEELING of the arm with its hand
+    on the target (can it get there?) and as a PICTURE of it (P-A2's test: can it also read a posture off one still picture?)."""
     import torch
-    start, final = [], []
-    for i0 in range(0, episodes, at_once):
-        envs = [W.PlayWorld(seed=0, lawful_side=side) for _ in range(min(at_once, episodes - i0))]
-        seeds = [10 ** 6 + target_seed * 1000 + i0 + i for i in range(len(envs))]
-        pics = []
-        for e, s in zip(envs, seeds):
-            e.reset(seed=s)
-            pics.append(RP.goal_frame(e))
-            start.append(e.distance())
-        with torch.no_grad():
-            g = look(B.looks(wm, np.stack(pics), dev).to(dev).float()).cpu().numpy()
-        live(wm, head, envs, seeds, g[:, None], np.random.default_rng([target_seed, i0]), dev, candidates=candidates)
-        final += [e.distance() for e in envs]
-        [e.close() for e in envs]
-    d = np.array(final)
-    return {"start": float(np.mean(start)), "final": float(d.mean()), "within_010": float((d <= .1).mean()),
-            "reached": float((d <= R.REACHED).mean())}
+    out, start = {}, []
+    for how in ("felt", "picture"):
+        final, misread = [], []
+        for i0 in range(0, episodes, at_once):
+            envs = [W.PlayWorld(seed=0, lawful_side=side) for _ in range(min(at_once, episodes - i0))]
+            seeds, pics, q = [10 ** 6 + target_seed * 1000 + i0 + i for i in range(len(envs))], [], []
+            for e, s in zip(envs, seeds):
+                e.reset(seed=s)
+                pics.append(RP.goal_frame(e))
+                q.append(R.ik(e.target()))
+                if how == "felt":
+                    start.append(e.distance())
+            true = np.concatenate([np.cos(q), np.sin(q)], 1).astype(np.float32)
+            if how == "picture":
+                with torch.no_grad():
+                    g = look(B.looks(wm, np.stack(pics), dev).to(dev).float()).cpu().numpy()
+                misread.append(B.angle_error(g, true))
+            live(wm, head, envs, seeds, (true if how == "felt" else g)[:, None], np.random.default_rng([target_seed, i0]), dev,
+                 candidates=candidates)
+            final += [e.distance() for e in envs]
+            [e.close() for e in envs]
+        d = np.array(final)
+        out[how] = {"final": float(d.mean()), "within_010": float((d <= .1).mean()), "reached": float((d <= R.REACHED).mean())}
+        if misread:
+            out[how]["misread_rad"] = np.round(np.median(np.concatenate(misread), 0), 3).tolist()
+    return {"start": float(np.mean(start)), **out}
 
 
 def shares(zones) -> dict:

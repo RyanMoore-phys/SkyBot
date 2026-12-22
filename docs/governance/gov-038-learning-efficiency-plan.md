@@ -555,6 +555,33 @@ Smaller: round 0 (no older copy yet, so pay 0) no longer dilutes the first choic
 a round; an episode's last moment is now trained on; P-G's losses are compared without the lesson's own term. The arm hides part of a
 lit lamp in about 14 % of postures, so a lamp score of 0.03 or less is not foresight.
 
+### 3.5.2 The practice seed (91; development, not evidence; `runs/pe_dev/pilot_a/`), and a defect it uncovered
+
+One newborn (2,000 decisions), then 10,000 decisions of its own goals; run on the code before 3.5.1's fixes, so it only sizes the test.
+- **The lamp is learnable in this budget.** Share of the lamp's colour foreseen 4 steps ahead, newborn to end: lawful -0.08 to 0.75
+  (curiosity) and 0.65 (random); noisy about 0 throughout. Curiosity stayed at the lawful lamp in rounds 2-6 (0.58-0.68 of its goals)
+  and left it in rounds 7-8 (0.35), once most of it was learned.
+- **It gets better at its own goals:** median miss 0.8-1.0 rad in round 0, 0.10-0.17 in round 9.
+- **The goal picture was misread (a defect of mine in `body_match.looks`).** The picture test got WORSE with practice (0.157 to
+  0.196 / 0.214 m). A young WM2's visual features differ by only about 0.001 between pictures, on a base of 0.36, and they were stored in half
+  precision, whose steps there are 0.0002; the reader also never rescaled them. Elbow misread by 1.7 rad. Full precision and
+  each feature rescaled: 0.055 rad, and the same trained WM2 ends at **0.065 m instead of 0.217 m** from a picture. Told the goal as a
+  FEELING it ends at 0.049 m. Contract C2 of `_body_match_smoke.py` (its falsifier is the old reader).
+- **P-A2 stands** (its models had long training and strong features; it passed with the old reader). 3.5's small-budget table above was
+  read with the old reader, so it may understate reaching.
+- Reaching is now tested both ways, by feeling and by picture, with the misreading reported beside it.
+
+### 3.5.3 P-E registered before any counted run (2026-12-22)
+
+`rw/pe_goals.sbatch` MODE=goals, tree `wm2pe_20261222_code`, `main`, seeds 1-3, all four arms of a seed in one process from the
+same newborn: 2,000 random decisions and 1,500 WM2 updates, then 10 rounds of 1,000 decisions and 400 updates.
+- **(a) It acts:** curiosity ends at 0.10 m or less on average, goals given by feeling, on 40 fresh targets, in 2 of 3 seeds.
+- **(b) It steers:** the lawful share of curiosity's goals (rounds 2-9) is above random's AND above flipped's in 3 of 3.
+- **(c) It pays off:** the lawful lamp is foreseen better after curiosity than after random AND after flipped, in 3 of 3.
+- **P-E passes on (a), (b) and (c).** (a) alone: SkyBot learns to reach from goals of its own, but how it picks them does not matter
+  yet. (b) without (c): the drive steers, without benefit at this budget. A pass is a screen, not a claim (3 seeds).
+- Reported, not bars: surprise (expected on the noisy side), reaching by picture, pay per round.
+
 ### 3.6 P-G, keeping WM2 plannable (owner 2026-12-22: "Can we add the Keeping JEPA World Models Plannable for SkyBot")
 
 Strohm et al. 2026 (arXiv 2610.03137): a world model can predict well while ignoring what the body does, when little of the picture
@@ -571,3 +598,14 @@ shuffled). Most of the gain comes from the part that teaches the eye.
 - **One change from the paper, needed for WM2.** The paper encodes each picture alone. WM2's tracked slots were already told
   the action, so they could answer without looking (contract N shows it). The lesson for the eye therefore uses slots read from the two
   pictures alone; the lesson for the imagination holds the present fixed and teaches the dynamics only.
+
+### 3.6.1 P-G registered before any counted run (2026-12-22)
+
+`rw/pe_goals.sbatch` MODE=plannable, same tree, `main`, behind P-E, seeds 1-3: 2,000 babbling decisions in the play world, 4,000 updates,
+three arms from the same weights on the same data: `off`, `on` (weight 1.0, the paper's), `shuffled` (the paper's control).
+- **Passes if** `on` ends nearer the target than BOTH other arms in 3 of 3 seeds, goals given as pictures, by at least 10 % on
+  average, and the lawful lamp's score is on average no more than 0.05 below `off`.
+- **Expected: no pass,** since WM2 already answers to its actions. One place it could help: a YOUNG WM2's eye is faint (the
+  features' spread over pictures is 0.3 % of their size in the practice seed), and the lesson trains exactly that; `eye_signal` reports it.
+- **If it does not pass** it stays off, and is asked again when the body is a small part of a large view.
+- Not bars: `sensitivity` (trained by the lesson itself, 3.5.1), `seen_sensitivity`, `eye_signal`, posture error.

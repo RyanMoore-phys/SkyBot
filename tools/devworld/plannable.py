@@ -66,10 +66,16 @@ def moving_share(F) -> float:
     return float((d > 13).mean())
 
 
+def eye_signal(wm, F, dev) -> float:
+    """How strongly WM2's visual features answer to WHICH picture it is: their spread over pictures, over their size."""
+    f = B.looks(wm, F.reshape(-1, *F.shape[2:])[::7], dev)
+    return float(f.std(0).mean() / f.abs().mean())
+
+
 def probe(wm, F, A, dev) -> dict:
     sl = B.slots_of_babble(wm, F, A, dev)[:, 5::5].flatten(0, 1)
     return {"sensitivity": action_sensitivity(wm, sl), "seen_sensitivity": seen_sensitivity(wm, sl[::max(1, len(sl) // 60)]),
-            "moving_share": moving_share(F)}
+            "eye_signal": eye_signal(wm, F, dev), "moving_share": moving_share(F)}
 
 
 def main() -> int:
