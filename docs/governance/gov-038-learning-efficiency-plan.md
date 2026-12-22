@@ -514,3 +514,60 @@ pairs (the falsifier).
 - **Limits.** Two joints, one flat world, a goal picture made by the evaluator, plans of ONE held action (enough for reaching; a
   movement in stages will need a few held parts). Not a change to the default brain.
 - **Next, proposed:** P-E (goals SkyBot picks itself, by curiosity), and A2 (the continuous action head) for the same body.
+### 3.5 P-E, SkyBot chooses its own goals (owner 2026-12-22: "Start with SkyBot choosing its own goals")
+
+**First, a check on P-A's small models (development, 2026-12-22, not evidence; `runs/pe_dev/`):** see-and-feel with held plans, readers
+from 5,000 more babbling decisions, 20 targets.
+
+| Babbling | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| 10,000 | 0.143 m | 0.028 m | 0.046 m |
+| 50,000 | 0.029 m | 0.013 m | 0.013 m |
+
+So about 15,000 to 55,000 decisions are enough to reach, not 220,000: 3.1.2's "more babbling did not help" was the planner. It
+also means the plain reach world cannot test choosing: random movement already teaches nearly all of it.
+
+**The play world** (`tools/devworld/play_world.py`): the reach world plus two lamps. The hand on one side lights the LAWFUL lamp, its
+colour a fixed function of where the hand is. The hand on the other side lights the NOISY lamp, its colour drawn at random from the
+same colours. Between them both are dark. Sides swap between seeds. Nothing pays and no lamp teaches a skill.
+
+**The loop** (`tools/devworld/play_goals.py`): SkyBot is born (2,000 random decisions), then, round after round, picks a posture it has
+FELT before, plans there inside WM2 (3.1.6's held plan and see-and-feel score, two goals an episode) and learns from what it lived. No
+goal picture, target, distance or reward is given. Three ways to pick (a fourth was added in 3.5.1), all from the same newborn:
+- **curiosity:** where WM2 has lately got better (`curiosity.wm_progress`, ASS-047 5.1);
+- **random:** any posture it has felt (the control);
+- **surprise:** where WM2 is most wrong (the noisy-TV trap, a control, never a drive).
+
+**Found while building (contract B):** choosing the places with the best AVERAGE pay still follows luck: with strong flicker only 25 % of
+the best places were truly learnable. A place now counts only when its average exceeds twice its own standard error: 90 % of
+curiosity's goals then fall where WM2 improves. One goal in five stays random, so no place is closed off for good.
+
+### 3.5.1 Independent review before any counted run (2026-12-22): findings and fixes
+
+No leak, misalignment or random-number bug was found. Two findings would have made a wrong claim possible:
+- **The doubt rule alone favoured the lawful lamp.** It avoids flicker, and it counted 25 moments of one held goal as 25 separate
+  proofs. On made-up pay with NO learning in it, "curiosity" put 0.58-0.67 of its goals on the lawful side (random 0.42).
+  Fixed twice: the error is now counted over tries (goals pursued), at least 3 of them; and a fourth arm, **flipped** (the same
+  rule with the sign of the pay turned round), must be beaten too. Contract B2: with nothing learned, curiosity 0.44, flipped 0.46.
+- **P-G's sensitivity is trained by its own lesson** (0.87 on random slots from that term alone). P-G is judged on reaching, posture and
+  lamps; the check is also read in the imagined pictures, which the lesson does not train.
+Smaller: round 0 (no older copy yet, so pay 0) no longer dilutes the first choices; a skipped optimizer step cannot silence the drive for
+a round; an episode's last moment is now trained on; P-G's losses are compared without the lesson's own term. The arm hides part of a
+lit lamp in about 14 % of postures, so a lamp score of 0.03 or less is not foresight.
+
+### 3.6 P-G, keeping WM2 plannable (owner 2026-12-22: "Can we add the Keeping JEPA World Models Plannable for SkyBot")
+
+Strohm et al. 2026 (arXiv 2610.03137): a world model can predict well while ignoring what the body does, when little of the picture
+moves; planning then fails (3 of 1,200 trials). Reading the action back from two moments cures it (0.35 of trials; 0.002 with the actions
+shuffled). Most of the gain comes from the part that teaches the eye.
+
+- **The cheap check, read first** (`tools/devworld/plannable.py probe`; how far apart the futures of 32 different actions lie; the
+  paper found nothing plannable below 0.05). P-A's 200,000-decision models: **0.46 / 0.46 / 0.47** (0.44 / 0.46 / 0.42 in the imagined pictures). About 5.7 % of our picture
+  moves a step (the paper's failing world: 0.37 %; its counting may differ). **WM2 does not have this disease** in the reach world,
+  probably because it must also redraw the picture. So little or no gain is expected here; the lesson matters later, when the
+  body is a small part of a large view.
+- **Built, default off:** `world_model.wm2.inverse_weight` (0.0 = the model, its start and its training exactly as before; contract N of
+  `tests/world_model/_wm2_smoke.py`).
+- **One change from the paper, needed for WM2.** The paper encodes each picture alone. WM2's tracked slots were already told
+  the action, so they could answer without looking (contract N shows it). The lesson for the eye therefore uses slots read from the two
+  pictures alone; the lesson for the imagination holds the present fixed and teaches the dynamics only.

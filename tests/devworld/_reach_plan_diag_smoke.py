@@ -38,7 +38,14 @@ def main():
     # B
     real = D.cost_check(episodes=16, poses=200)
     fals = D.cost_check(episodes=16, poses=200, goal_shuffle=True)
-    assert real["goal_pose_cost_max"] < 1e-8, real["goal_pose_cost_max"]
+    # one grey level on a few pixels is the renderer's own precision (3.6e-8 on main's EGL, 2026-12-22); a wrong goal is far above
+    e, pics = R.ReachWorld(seed=0), []
+    for k in range(2):
+        e.reset(seed=50 + k)
+        pics.append(D.pool32(RP.goal_frame(e)))
+    e.close()
+    wrong = float(((pics[0] - pics[1]) ** 2).mean())
+    assert real["goal_pose_cost_max"] < 1e-6 < 1e-4 < wrong, (real["goal_pose_cost_max"], wrong)
     assert real["cheapest_pose_dist_mean"] < fals["cheapest_pose_dist_mean"], (real, fals)
     print(f"[B] goal pose cost {real['goal_pose_cost_max']:.1e}; cheapest pose {real['cheapest_pose_dist_mean']:.3f} m "
           f"< shuffled goal {fals['cheapest_pose_dist_mean']:.3f} m (rho {real['rho_median']:+.2f} / "

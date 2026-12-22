@@ -194,6 +194,19 @@ class WM2Core(nn.Module):
         yield self
 
 
+class ActionReader(nn.Module):
+    """Which action lies between two moments' slots, [N, K, D] twice -> [N, action_dim]; order-free over the slot pairs."""
+
+    def __init__(self, D: int, action_dim: int):
+        super().__init__()
+        self.f = nn.Sequential(nn.LayerNorm(2 * D), nn.Linear(2 * D, 256), nn.SiLU(), nn.Linear(256, 257))
+        self.out = nn.Sequential(nn.SiLU(), nn.Linear(256, action_dim))
+
+    def forward(self, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+        v = self.f(torch.cat([a, b], -1))
+        return self.out((torch.softmax(v[..., 256:], -2) * v[..., :256]).sum(-2))
+
+
 class _Encoder(nn.Module):
     """`world_model.encoder` for callers that read `vec_dim` / `image_size` or encode frames (the view key)."""
 
@@ -233,7 +246,8 @@ class WM2WorldModel(nn.Module):
                  proprio_dim: int = 0, num_slots: int = 5, slot_dim: int = 64, deterministic_size: int = 256,
                  learning_rate: float = 3e-4, open_loop: int = 8, open_loop_starts: int = 3,
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
-                 occlusion_p: float = 0.0, occlusion_len: int = 4, **ignored):
+                 occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
+                 inverse_shuffle: bool = False, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -244,7 +258,8 @@ class WM2WorldModel(nn.Module):
                                 slot_dim=slot_dim, deterministic_size=deterministic_size, learning_rate=learning_rate,
                                 open_loop=open_loop, open_loop_starts=open_loop_starts, action_token=action_token,
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
-                                occlusion_p=occlusion_p, occlusion_len=occlusion_len)
+                                occlusion_p=occlusion_p, occlusion_len=occlusion_len,
+                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -266,6 +281,13 @@ class WM2WorldModel(nn.Module):
         self.continue_predictor = nn.Sequential(nn.Linear(L, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
         self.encoder = _Encoder(self)
         self.decoder = _Decoder(self)
+        # GOV-038 3.6 (default OFF: 0.0 = the model, its start and its training exactly as before). The inverse-dynamics
+        # lesson of arXiv 2610.03137: read the action back from two moments, so sight keeps what the body changes.
+        # `inverse_shuffle` is that paper's control (actions dealt to the wrong moments), never a setting to live with.
+        self.inverse_weight, self.inverse_shuffle = float(inverse_weight), bool(inverse_shuffle)
+        if self.inverse_weight < 0:
+            raise ValueError("wm2.inverse_weight must be >= 0")
+        self.action_reader = ActionReader(slot_dim, action_dim) if self.inverse_weight > 0 else None
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
         self.nonfinite_steps = 0
@@ -365,7 +387,7 @@ class WM2WorldModel(nn.Module):
             posts.append(post)
             preds.append(pred)
             masses.append(mass)
-        return {"h": torch.stack(hs, 1), "post": torch.stack(posts, 1), "pred": torch.stack(preds, 1),
+        return {"f": f, "h": torch.stack(hs, 1), "post": torch.stack(posts, 1), "pred": torch.stack(preds, 1),
                 "mass": torch.stack(masses, 1), "tgt": tgt, "a_in": a_in}
 
     def observe_sequence(self, observations, actions, proprio=None, return_maps=False, elapsed=None, is_first=None):
@@ -390,6 +412,26 @@ class WM2WorldModel(nn.Module):
                 "rewards": torch.stack(rewards, 1), "continues": torch.stack(continues, 1)}
 
     # ------------------------------------------------------------------ losses
+    def _inverse_loss(self, u, is_first=None):
+        """Two terms, one reader. SIGHT: the slots each PICTURE gives by itself (attention from the learned start, then from the
+        frame before), because WM2's tracked slots were already told the action and could answer without looking. IMAGINATION:
+        from the present to the predicted next slots, with the present held fixed, so it teaches the dynamics only."""
+        f, post, a = u["f"], u["post"], u["a_in"][:, 1:]
+        B, T = f.shape[:2]
+        core, flat = self.rssm, lambda x: x.reshape(B * (T - 1), *x.shape[2:])
+        still, _ = core.attend(f.reshape(B * T, 64, 64), core.init.unsqueeze(0).expand(B * T, -1, -1))
+        s0 = flat(still.view(B, T, core.K, core.D)[:, :-1])
+        s1, _ = core.attend(flat(f[:, 1:]), s0)
+        now, act = flat(post[:, :-1]).detach(), flat(a)
+        want = act[torch.randperm(len(act), device=act.device)] if self.inverse_shuffle else act
+        sight = ((self.action_reader(s0, s1) - want) ** 2).mean(-1)
+        mind = ((self.action_reader(now, core.step(now, act)) - want) ** 2).mean(-1)
+        both = sight + mind
+        if is_first is not None:                                  # a pair across two worlds holds no action
+            ok = ~flat(is_first[:, 1:]).bool()
+            return (both * ok).sum() / ok.sum().clamp(min=1)
+        return both.mean()
+
     def compute_loss(self, observations, actions, rewards, continues, importance_weights=None, proprio=None,
                      elapsed=None, is_first=None, per_sample: bool = False, **_):
         """The bench `slots` loss (100 x (reconstruction / T + one-step prediction + open loop), colour target) plus the
@@ -423,9 +465,11 @@ class WM2WorldModel(nn.Module):
         else:
             rec, p1, rew_l, cont_l = rec_bt.mean(), p1_bt.mean(), rew.mean(), cont.mean()
         total = 100.0 * (rec + p1 + ol) + rew_l + cont_l
+        inv = self._inverse_loss(u, is_first) if self.action_reader is not None and T > 1 else total.new_zeros(())
+        total = total + self.inverse_weight * inv
         m = u["mass"]
         out = {"total": total, "reconstruction": rec, "kl": p1, "horizon": ol, "reward": rew_l, "continue": cont_l,
-               "inverse": total.new_zeros(()), "flow": total.new_zeros(()), "flow_mask": total.new_zeros(()),
+               "inverse": inv, "flow": total.new_zeros(()), "flow_mask": total.new_zeros(()),
                "slot": total.new_zeros(()), "slots_used": (m.mean((0, 1)) > 0.02).sum().float(),
                "gate_tau": self.rssm.tau.exp()}
         if per_sample:

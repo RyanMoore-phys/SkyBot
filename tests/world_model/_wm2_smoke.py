@@ -340,6 +340,59 @@ def main() -> int:
     assert save_src.index("keep_other_kind(") < save_src.index("save_arch(self.world_model") < save_src.index('"world_model.pt"')
     print("[M] WM2 rebuilt from its arch record (resize refused); another kind's world model kept, never overwritten "
           "(falsifier: same kind / empty moves nothing); fleet resets clear the frame cache: PASS")
+
+    # ---- N (GOV-038 3.6): the inverse-dynamics lesson (arXiv 2610.03137), default off
+    kw = dict(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, proprio_dim=0)
+    torch.manual_seed(3)
+    off = WM2WorldModel(**kw)
+    torch.manual_seed(3)
+    on = WM2WorldModel(**kw, inverse_weight=1.0)
+    extra = set(on.state_dict()) - set(off.state_dict())
+    assert extra and all(k.startswith("action_reader.") for k in extra) and off.action_reader is None
+    assert all(torch.equal(v, on.state_dict()[k]) for k, v in off.state_dict().items()), "the shared start must not move"
+    torch.manual_seed(4)
+    ob, ac = torch.rand(3, 6, 3 * 64 * 64), torch.rand(3, 6, 2) * 2 - 1
+    z1 = torch.zeros(3, 6)
+    np.random.seed(0)
+    lo = off.compute_loss(ob, ac, z1, z1 + 1)
+    np.random.seed(0)
+    ln = on.compute_loss(ob, ac, z1, z1 + 1)
+    assert float(lo["inverse"]) == 0.0 and float(ln["inverse"]) > 0
+    assert abs(float(ln["total"] - ln["inverse"] - lo["total"])) < 1e-3, "it only ADDS its own term"
+
+    got = {}
+    keep = on.action_reader.forward
+    def spy(a, b):
+        got.setdefault("in", []).append((a, b))
+        return keep(a, b)
+    on.action_reader.forward = spy
+    def sight_and_mind(actions):
+        got.clear()
+        on._inverse_loss(on._unroll(ob, actions))
+        return got["in"]
+    p1, p2 = sight_and_mind(ac), sight_and_mind(-ac)
+    assert torch.equal(p1[0][0], p2[0][0]) and torch.equal(p1[0][1], p2[0][1]), "SIGHT must not be told the action"
+    u1, u2 = on._unroll(ob, ac), on._unroll(ob, -ac)
+    with torch.no_grad():
+        on.rssm.dyn_out.weight.normal_(0, 0.1)
+    u1, u2 = on._unroll(ob, ac), on._unroll(ob, -ac)
+    assert not torch.allclose(u1["post"], u2["post"]), "FALSIFIER: the tracked slots ARE told the action"
+
+    a0, b0 = p1[0]
+    on.zero_grad()
+    ((keep(a0, b0)) ** 2).mean().backward()
+    assert on.rssm.enc[0].weight.grad.abs().sum() > 0, "sight teaches the eye"
+    on.action_reader.forward = spy
+    a1, b1 = sight_and_mind(ac)[1]
+    on.zero_grad()
+    ((keep(a1, b1)) ** 2).mean().backward()
+    assert on.rssm.enc[0].weight.grad is None and on.rssm.dyn_out.weight.grad.abs().sum() > 0, "imagination teaches the dynamics only"
+    on.action_reader.forward = keep
+    cut = torch.zeros(3, 6)
+    cut[:, 1:] = 1
+    assert float(on._inverse_loss(on._unroll(ob, ac), cut)) == 0.0, "no lesson across two worlds"
+    print("[N] inverse-dynamics lesson: off = as before; on = one added term; sight is never told the action (falsifier: tracked "
+          "slots are); imagination teaches the dynamics only; nothing across a reset: PASS")
     print("[wm2] ALL PASS")
     return 0
 
