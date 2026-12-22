@@ -640,3 +640,6 @@ same program (held plans, goals given by feeling, 40 targets, target seed 100 + 
 - **If it fails:** compiling alone, which is the same lesson, is proposed instead.
 - Reported, not bars: the joint error 8 imagined steps ahead, and the training time against P-A's 2.0 hours.
 - **Limit:** training windows are 16 moments here and 32 in SkyBot's loop; the longest lesson is 8 moments in both.
+
+**Queued 2026-12-22:** job 1000 (seeds 1-3, one at a time), tree `wm2ps_20261222_code` (commit 485997a), behind P-E's first seed; it may
+run beside P-E when memory allows, so its training time is only comparable with P-A's in part.
