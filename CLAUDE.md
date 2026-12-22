@@ -107,7 +107,7 @@ surprise, a learning-progress drive) replaces it.
   RSSM beside the world model. Tree `fixd_20261221_code` is the working default (X-1 and X-3 PASS, 2026-12-22);
   X-4 = the WM2 tours, seeds 6-15, on it.
 - **Curiosity and reset fixes (owner 2026-12-22; ASS-047 5.1-5.2), built, OFF by default:** `curiosity.wm_progress` (pay = WM2 predicts
-  better than an older copy of itself; 1,500-update check 2 of 3, NOT met; full 3,000-update check on seeds 20-22 running),
+  better than an older copy of itself; offline check PASSES 3 of 3 at 3,000 updates, after two failed forms; behaviour untested),
   `loop.keep_policy_on_reward_change`, `loop.refuse_brain_loss`.
 - **`main` has a new CPU** (owner, 2026-12-22: Ryzen 9 3950X, 32 threads; Slurm still lists 12). It hit its 95 C limit on the old
   cooler: boost is OFF until the new cooler is in (a reboot turns it back on; ask the owner). Keep own checks light there.

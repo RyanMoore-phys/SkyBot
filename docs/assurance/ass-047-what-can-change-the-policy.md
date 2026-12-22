@@ -217,6 +217,19 @@ update 950-1,000, so the second half of 1,500 updates still holds real learning.
 **Registered before it runs: the original length.** 3,000 updates, everything else and every bar unchanged (lag 100, `unit:
 typical`), fresh seeds 20-22, 3 of 3 needed. This is the last change to the test: if it fails, the drive is what is short.
 
+**Read (2026-12-22; `runs/wmprog_dev/d_s{20,21,22}.json`, development tree): PASSES, 3 of 3.**
+
+| Seed | Ball, 1st half (>= 0.05) | Noise, 1st half | Noise, 2nd half (within 0.02) | Still, 2nd half (within 0.05) | Still once mastered (reported) |
+|---|---|---|---|---|---|
+| 20 | +0.071 | +0.002 | 0.000 | -0.001 | +0.007 |
+| 21 | +0.070 | +0.001 | 0.000 | +0.003 | +0.009 |
+| 22 | +0.070 | +0.001 | 0.000 | +0.003 | +0.007 |
+
+It took three registrations: the first form of the pay failed, the second missed by 0.004 on a test too short to be fair, this
+one passes at the original length with the original bars. **What it does not show:** nearly all of the ball's pay comes from
+the first two readings (updates 100-150), when WM2 learns what the ball looks like; its flight is hardly learned here, so
+pay for learning a MOTION is untested. The drive stays off. Next is behaviour: with, without and shuffled, in the reach world.
+
 ### 5.2 B-6, nothing learned is thrown away (same instruction)
 
 - `loop.keep_policy_on_reward_change` (default off): a changed reward or game keeps the action head, critic and Adam;
