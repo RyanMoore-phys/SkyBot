@@ -2153,6 +2153,7 @@ class DevelopmentalAI:
             kl_check_every=int(pol_cfg.get("kl_check_every", 32) or 32),
             # RES-019 T-3, T-6, F-4/F-5 (default off: the policy unchanged)
             logit_bound_mode=str(pol_cfg.get("logit_bound_mode", "rescale")),
+            continuous_draw=str(pol_cfg.get("continuous_draw", "gauss")),   # GOV-037 A2; buttons never read it
             adv_norm_scope=str(pol_cfg.get("adv_norm_scope", "all")),
             ppo_telemetry=bool((pol_cfg.get("telemetry") or {}).get("ppo_extra", False)),
             advantage=pol_cfg.get("advantage"),          # RES-015 IMP-49; absent / source gae = the critic, unchanged

@@ -613,6 +613,10 @@ class StandaloneActorCritic:
         # T-3: 'tanh' bounds the logits by (R/2) tanh(2c/R) on the centred logits, the same bound as 'rescale' but with a
         #      gradient everywhere ('rescale' has none past the cap with two valid actions: RES-019 F-1)
         logit_bound_mode: str = "rescale",
+        # GOV-037 5.6 A2, continuous actions only. 'tanh': the body receives tanh(u) of the drawn u, so it is always inside
+        #      [-1, 1]; u itself is stored and is what PPO's ratio is about (the squash cancels in it). 'gauss' (default) is
+        #      the unbounded draw, unchanged: its mean can drift past the joint's limit and stay there (A1b, 2026-12-18)
+        continuous_draw: str = "gauss",
         # T-6: 'valid' takes the advantage mean and SD over rows with at least 2 valid actions only (one-action rows carry
         #      no policy gradient but set the scale for those that do)
         adv_norm_scope: str = "all",
@@ -757,6 +761,9 @@ class StandaloneActorCritic:
         assert logit_bound_mode in ("rescale", "tanh"), f"unknown logit_bound_mode {logit_bound_mode!r}"
         assert adv_norm_scope in ("all", "valid"), f"unknown adv_norm_scope {adv_norm_scope!r}"
         self.logit_bound_mode = str(logit_bound_mode)
+        assert continuous_draw in ("gauss", "tanh"), f"unknown continuous_draw {continuous_draw!r}"
+        self.continuous_draw = str(continuous_draw)
+        self.squashed = bool(continuous) and self.continuous_draw == "tanh"
         self.adv_norm_scope = str(adv_norm_scope)
         self.ppo_telemetry = bool(ppo_telemetry)
         # fixed policy probe for the I(S;A) / drift readout (measurement
@@ -1530,8 +1537,12 @@ class StandaloneActorCritic:
             action_np = action.squeeze(0).cpu().numpy()
             _lp, _v = log_prob.reshape(-1)[0], value.reshape(-1)[0]
             _scalars = torch.stack((_lp, _v)).tolist()   # 1 sync
-            return action_np, {"log_prob": float(_scalars[0]),
-                               "value": float(_scalars[1])}
+            info = {"log_prob": float(_scalars[0]),
+                    "value": float(_scalars[1])}
+            if self.squashed:                    # the body moves by tanh(u); u goes back with the row (store_transition)
+                info["raw_action"] = action_np
+                return np.tanh(action_np), info
+            return action_np, info
         _scalars = torch.stack((
             action.reshape(-1)[0].to(value.dtype),
             log_prob.reshape(-1)[0].to(value.dtype),
@@ -1616,8 +1627,12 @@ class StandaloneActorCritic:
         is_weight: Optional[float] = None,
         advice: Optional[int] = None,
         mem: Optional[Tuple] = None,
+        raw_action: Optional[np.ndarray] = None,
     ) -> None:
         """Store a transition (tau = env steps this decision spanned).
+
+        `raw_action` (continuous_draw 'tanh' only, and then required): info["raw_action"] of the decision, the draw BEFORE
+        the squash. The log-probability belongs to it, not to what the body received.
 
         `stream` names the body this row came from. Rows from different
         streams may be interleaved in the buffer in any order; GAE segments
@@ -1626,6 +1641,14 @@ class StandaloneActorCritic:
 
         `mem` (memory 'lstm' only): (h_in, c_in, t) from mem_take at the decision; absent = taken here.
         """
+        if self.squashed:                      # checked before any column grows: a refused row leaves the rollout whole
+            if raw_action is None:
+                raise ValueError("continuous_draw='tanh' store_transition needs raw_action (info['raw_action']): the squashed "
+                                 "action cannot give back the draw its log-probability belongs to")
+            raw_action = np.asarray(raw_action, dtype=np.float32).reshape(-1)
+            if not np.allclose(np.tanh(raw_action), np.asarray(action, dtype=np.float32).reshape(-1), atol=1e-4):
+                raise ValueError("store_transition: raw_action is not the draw behind this action (another decision's?)")
+            action = raw_action
         if self.mem_lstm is not None:          # GOV-036: the state this decision was acted from, and its continuity
             _h, _c, _t = mem if mem is not None else self.mem_take(int(stream))
             _last = self._mem_last_t.get(int(stream))
@@ -2057,7 +2080,7 @@ class StandaloneActorCritic:
             np.stack(self.rollout_feats).astype(np.float32, copy=False)
         ).to(self.device) if self.arch in ("rssm", "hybrid") else None)
         actions = (torch.LongTensor(self.rollout_actions) if not self.continuous
-                   else torch.FloatTensor(self.rollout_actions)).to(self.device)
+                   else torch.from_numpy(np.stack(self.rollout_actions).astype(np.float32))).to(self.device)
         old_log_probs = torch.FloatTensor(self.rollout_log_probs).to(self.device)
         old_values_np = np.array(self.rollout_values, dtype=np.float32)
         old_values = torch.FloatTensor(old_values_np).to(self.device)
@@ -2264,15 +2287,18 @@ class StandaloneActorCritic:
         # actor froze epochs earlier. Device tensors, one sync at the end.
         _gn_applied = []
         _rollout_mode = (self.kl_check == "rollout" and _use_mb
-                         and not self.continuous)
+                         and (not self.continuous or self.squashed))
 
         def _rollout_kl() -> float:
             """k3 KL(act-time policy || current) over EVERY rollout row,
             no grad, no RNG — the same masked, bounded distribution the
             update and the acting path use."""
-            lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t,
-                                    masks_t, mem_ctx=_mctx)
-            nl = lp.gather(-1, actions.reshape(-1, 1)).reshape(-1)
+            if self.continuous:
+                nl = self._rollout_logp(obs, feats_t, knowledge, proprio_t, None, mem_ctx=_mctx, taken=actions)
+            else:
+                lp = self._rollout_logp(obs, feats_t, knowledge, proprio_t,
+                                        masks_t, mem_ctx=_mctx)
+                nl = lp.gather(-1, actions.reshape(-1, 1)).reshape(-1)
             lr = nl - old_log_probs
             return float(((lr.exp() - 1.0) - lr).mean().item())
 
@@ -2677,6 +2703,10 @@ class StandaloneActorCritic:
             "approx_kl_mb_max": float(_mb_kl_max),
             # RES-019: the switches' effect counters and the F-4 / F-5 telemetry
             "logit_bound_mode": self.logit_bound_mode,
+            # GOV-037 A2: the squashed draw's effect counters (None on buttons)
+            "continuous_draw": (self.continuous_draw if self.continuous else None),
+            "log_std": (self.actor.log_std.detach().cpu().tolist() if self.continuous else None),
+            "action_at_bound": (float((torch.tanh(actions).abs() >= 0.96).float().mean()) if self.squashed else None),
             "adv_norm_scope": self.adv_norm_scope,
             "adv_norm_rows": _adv_norm_rows,
             "kl_pre": _kl_pre,
@@ -2853,11 +2883,11 @@ class StandaloneActorCritic:
             return self._mem_rollout(torch.cat(rows, dim=0), mem_ctx)
 
     def _rollout_logp(self, obs, feats_t, knowledge, proprio_t, masks_t,
-                      chunk: int = 2048, mem_ctx=None) -> torch.Tensor:
+                      chunk: int = 2048, mem_ctx=None, taken=None) -> torch.Tensor:
         """log pi(.|s) for every rollout row, exactly as train_step builds it
         (stored latent / encoded obs, knowledge, proprio, bounded, masked).
         Shape (N, A). `mem_ctx` (memory 'lstm'): the rows' memory through the
-        chunk path."""
+        chunk path. Continuous: `taken` holds the stored draws; the result is their log-density, shape (N,)."""
         out = []
         n = int(obs.shape[0]) if feats_t is None else int(feats_t.shape[0])
         mem_all = (None if mem_ctx is None
@@ -2870,6 +2900,10 @@ class StandaloneActorCritic:
                 a = self._augment(_f, None if knowledge is None else knowledge[sl],
                                   None if proprio_t is None else proprio_t[sl],
                                   mem=None if mem_all is None else mem_all[sl])
+                if self.continuous:
+                    d = torch.distributions.Normal(self.actor.mean_head(self.actor.shared(a)), self.actor.log_std.exp())
+                    out.append(d.log_prob(taken[sl]).sum(-1))
+                    continue
                 m = None if masks_t is None else masks_t[sl]
                 lg = self._bound_logits(self.actor.action_head(self.actor.shared(a)), m)
                 if m is not None:
