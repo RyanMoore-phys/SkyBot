@@ -168,9 +168,14 @@ def main(argv=None):
     ap.add_argument("run_dir")
     ap.add_argument("--untrained", action="store_true")
     ap.add_argument("--window", type=int, default=WINDOW)
+    ap.add_argument("--tag", default="", help="D0b (ASS-045): output voe_probe[_untrained]_<tag>.json, so a probe on "
+                                                "another clip set never overwrites D0's result")
     a = ap.parse_args(argv)
+    name = ("voe_probe_untrained" if a.untrained else "voe_probe") + (f"_{a.tag}" if a.tag else "") + ".json"
+    if a.tag and os.path.exists(os.path.join(a.run_dir, name)):
+        raise SystemExit(f"{name} exists in {a.run_dir}: never overwrite a probe result")
     res = probe(a.run_dir, a.untrained, a.window)
-    name = "voe_probe_untrained.json" if a.untrained else "voe_probe.json"
+    res["clips"] = os.environ.get("DEVWORLD_CLIPS")
     with open(os.path.join(a.run_dir, name), "w") as f:
         json.dump(res, f, indent=1)
     print("VOEPROBE " + json.dumps({"run": res["run"], "untrained": res["untrained"], "all": res["summary"]["all"]}))

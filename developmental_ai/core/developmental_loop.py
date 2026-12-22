@@ -216,6 +216,24 @@ def _os_path_join_checkpoints(log_dir):
     return _os.path.join(str(log_dir), "checkpoints") if log_dir else None
 
 
+def _await_step(fut, timeout: float, grace: float):
+    """One env step's result, telling a SUSPENDED host apart from a hung client (GOV-036 L4 harness finding, 2026-12-15).
+
+    When Slurm suspends the job (gaming / AI mode on `main`), the waiting thread sleeps too; on waking its deadline has
+    passed, so `fut.result(timeout)` raises at once although the client finishes the step milliseconds later. The loop
+    then cut a healthy episode ("step hung/failed"), which put a stray step into two L4 runs (`none` seed 5: 2 events,
+    twin 1003: 1; the clean suspended runs had 0). With `grace` > 0 a timed-out step is waited for once more: a step that
+    completes within it is KEPT (returns late=True); one still running raises TimeoutError as before. `grace` <= 0 is the
+    old behaviour exactly. Returns (result, late)."""
+    from concurrent.futures import TimeoutError as _FT
+    try:
+        return fut.result(timeout=timeout), False
+    except _FT:
+        if not grace or grace <= 0:
+            raise
+        return fut.result(timeout=grace), True
+
+
 class DevelopmentalAI:
     """
     The complete developmental AI agent.
@@ -273,6 +291,10 @@ class DevelopmentalAI:
         if self._segment_profiler.enabled:
             _segment = self._collect_segment
             self._collect_segment = lambda: self._segment_profiler.run(_segment)
+        if isinstance(self.config, dict):                  # GOV-037 5.3 step 3: RSSM-only machinery off under wm2
+            from developmental_ai.world_model.wm2 import wm2_config_overrides
+            for _line in wm2_config_overrides(self.config):
+                logger.info("world_model.kind wm2: %s", _line)
         try:
             from developmental_ai.infra.config_echo import TrackedConfig
             if isinstance(self.config, dict):
@@ -656,7 +678,13 @@ class DevelopmentalAI:
                 "discrimination the flow head needs.",
                 self._wm_proprio_dim,
                 ", ".join(getattr(self._proprio_source, "PROPRIO_KEYS", ())))
-        self.world_model = WorldModel(
+        # GOV-037 5.3 step 2: world_model.kind = rssm_v1 (the RSSM below, unset) | wm2 (the object-slot model)
+        from developmental_ai.world_model.wm2 import world_model_kind, build_from_config as _build_wm2
+        self._wm_kind = world_model_kind(wm_cfg)
+        self.world_model = _build_wm2(wm_cfg, self.obs_dim, self.action_dim, self.image_size,
+                                      (int(self._sensor_bus.vector_width) if self._sensor_bus is not None
+                                       else self._wm_proprio_dim),
+                                      self.device) if self._wm_kind == "wm2" else WorldModel(
             obs_dim=self.obs_dim,
             action_dim=self.action_dim,
             stochastic_size=wm_cfg.get("stochastic_size", 32),
@@ -5906,6 +5934,9 @@ class DevelopmentalAI:
         # unaffected (thread overhead is microseconds).
         self._curiosity_boundary()
         obs_list = self._parallel_reset(envs)
+        # every stream was just reset: no cached frame belongs to these worlds (a scout's last frame from the old world
+        # would read as one transition of false surprise; CodeRabbit on PR #4, ASS-013 section 51)
+        self._flow_prev_latent, self._flow_prev_valid = None, None
         self.symbolic_decoder.update_discretizer(obs_list[0])
 
         # Goal broadcaster (July 2026): the parallel path predates the goal
@@ -6104,6 +6135,9 @@ class DevelopmentalAI:
             from concurrent.futures import TimeoutError as _FTimeout
             _step_to = float(self.config.get("parallel_envs", {}).get(
                 "step_timeout_s", 120))
+            # extra wait after a timeout before calling a step hung (_await_step; 0 = the old behaviour)
+            _step_grace = float(self.config.get("parallel_envs", {}).get(
+                "step_timeout_grace_s", 0) or 0)
             # WHERE THE WALL CLOCK GOES (2026-08-17). The run holds ~3.4
             # steps/s against a 10 steps/s ceiling (20 server ticks/s over
             # action_repeat 2) while the GPU sits idle, so two thirds of
@@ -6138,7 +6172,11 @@ class DevelopmentalAI:
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
-                    nobs, rew, term, trunc, _inf = f.result(timeout=_step_to)
+                    (nobs, rew, term, trunc, _inf), _late = _await_step(f, _step_to, _step_grace)
+                    if _late:   # completed within the grace: a suspended host, not a hung client
+                        self._step_late_kept = getattr(self, "_step_late_kept", 0) + 1
+                        logger.warning("env %d step late beyond %.0fs but completed within grace — kept "
+                                       "(host suspended?; %d so far)", e_i, _step_to, self._step_late_kept)
                     if isinstance(_inf, dict):
                         step_infos[e_i] = _inf
                         if (self._proprio_per_env is not None
@@ -6157,6 +6195,8 @@ class DevelopmentalAI:
                     # obs, zero reward. One straggler can't freeze the fleet.
                     logger.warning("env %d step hung/failed (%s) — truncating",
                                    e_i, ex)
+                    if isinstance(ex, _FTimeout):
+                        self._step_hung = getattr(self, "_step_hung", 0) + 1
                     nobs = (obs_list[e_i]
                             if obs_list[e_i] is not None
                             else np.zeros(self.obs_dim, dtype=np.float32))
@@ -6574,8 +6614,10 @@ class DevelopmentalAI:
             # reach. Deliberately NOT gated on the symbolizer: this is
             # geometry read off the world model, and it exists in an env that
             # never grounds a single symbol.
-            if getattr(self.world_model, "flow_enabled", False):
-                if not use_dream_actor:
+            if getattr(self.world_model, "flow_enabled", False) or getattr(self.world_model, "kind", "") == "wm2":
+                # GOV-037 5.3: WM2 keeps the one-step memory (its own surprise feeds learning progress, C-8); the flow
+                # senses below stay flow-head only
+                if not use_dream_actor and getattr(self.world_model, "flow_enabled", False):
                     self._flow_now = self._flow_senses(
                         latent[0:1], self._flow_resid_now)
                     self._spatial_step(
@@ -7193,6 +7235,9 @@ class DevelopmentalAI:
         # unaffected (thread overhead is microseconds).
         self._curiosity_boundary()
         obs_list = self._parallel_reset(envs)
+        # every stream was just reset: no cached frame belongs to these worlds (a scout's last frame from the old world
+        # would read as one transition of false surprise; CodeRabbit on PR #4, ASS-013 section 51)
+        self._flow_prev_latent, self._flow_prev_valid = None, None
         self.symbolic_decoder.update_discretizer(obs_list[0])
 
         # Goal broadcaster (July 2026): the parallel path predates the goal
@@ -7409,6 +7454,9 @@ class DevelopmentalAI:
             from concurrent.futures import TimeoutError as _FTimeout
             _step_to = float(self.config.get("parallel_envs", {}).get(
                 "step_timeout_s", 120))
+            # extra wait after a timeout before calling a step hung (_await_step; 0 = the old behaviour)
+            _step_grace = float(self.config.get("parallel_envs", {}).get(
+                "step_timeout_grace_s", 0) or 0)
             # WHERE THE WALL CLOCK GOES (2026-08-17). The run holds ~3.4
             # steps/s against a 10 steps/s ceiling (20 server ticks/s over
             # action_repeat 2) while the GPU sits idle, so two thirds of
@@ -7439,7 +7487,11 @@ class DevelopmentalAI:
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
-                    nobs, rew, term, trunc, _inf = f.result(timeout=_step_to)
+                    (nobs, rew, term, trunc, _inf), _late = _await_step(f, _step_to, _step_grace)
+                    if _late:   # completed within the grace: a suspended host, not a hung client
+                        self._step_late_kept = getattr(self, "_step_late_kept", 0) + 1
+                        logger.warning("env %d step late beyond %.0fs but completed within grace — kept "
+                                       "(host suspended?; %d so far)", e_i, _step_to, self._step_late_kept)
                     self.__dict__.setdefault("_stream_fails", {}).pop(e_i, None)
                     if isinstance(_inf, dict):
                         step_infos[e_i] = _inf
@@ -7460,6 +7512,8 @@ class DevelopmentalAI:
                     # truncation. Carry last obs, zero reward.
                     logger.warning("env %d step hung/failed (%s) — restart",
                                    e_i, ex)
+                    if isinstance(ex, _FTimeout):
+                        self._step_hung = getattr(self, "_step_hung", 0) + 1
                     # ...but only MineRL's wrapper rebuilds itself. A Doom or
                     # Player stream whose engine/capture died raises on EVERY
                     # step forever; count it so the advance loop below can
@@ -7881,8 +7935,10 @@ class DevelopmentalAI:
             # reach. Deliberately NOT gated on the symbolizer: this is
             # geometry read off the world model, and it exists in an env that
             # never grounds a single symbol.
-            if getattr(self.world_model, "flow_enabled", False):
-                if not use_dream_actor:
+            if getattr(self.world_model, "flow_enabled", False) or getattr(self.world_model, "kind", "") == "wm2":
+                # GOV-037 5.3: WM2 keeps the one-step memory (its own surprise feeds learning progress, C-8); the flow
+                # senses below stay flow-head only
+                if not use_dream_actor and getattr(self.world_model, "flow_enabled", False):
                     self._flow_now = self._flow_senses(
                         latent[0:1], self._flow_resid_now)
                     self._spatial_step(
@@ -11209,18 +11265,32 @@ class DevelopmentalAI:
             os.path.join(checkpoint_dir, "knowledge_graph.json")
         )
 
-        # Save world model
-        torch.save(
-            self.world_model.state_dict(),
-            os.path.join(checkpoint_dir, "world_model.pt"),
-        )
-        # ...and the architecture that reads it (stage D: tools/grow_brain.py
-        # rebuilds this model at a new size from the checkpoint alone)
+        # Save world model. A world model of ANOTHER kind in this folder (rssm_v1 <-> wm2) is moved aside first, never
+        # overwritten, so switching world_model.kind back can still restore it (ASS-013 section 51). If it cannot be moved
+        # (a filesystem error), this save skips the world model and the next save retries. The arch record is written
+        # BEFORE the weights, so a world_model.pt without a record is only ever a legacy RSSM (CodeRabbit, PR #4 2nd review).
+        _wm_write = True
         try:
-            from developmental_ai.world_model.growth import save_arch
-            save_arch(self.world_model, checkpoint_dir)
-        except Exception as _ae:                       # pragma: no cover
-            logger.warning("world_model_arch.json not written: %r", _ae)
+            from developmental_ai.world_model.growth import keep_other_kind
+            _kept = keep_other_kind(checkpoint_dir, getattr(self.world_model, "kind", "") or "rssm_v1")
+            if _kept:
+                logger.warning("world model of another kind kept as %s (not overwritten by this %s model)", _kept,
+                               getattr(self.world_model, "kind", "") or "rssm_v1")
+        except OSError as _ke:
+            _wm_write = False
+            logger.error("world model NOT saved this time: another kind's world model could not be moved aside (%r); "
+                         "the next save retries", _ke)
+        if _wm_write:
+            # ...the architecture that reads it (stage D: tools/grow_brain.py rebuilds this model from the checkpoint)
+            try:
+                from developmental_ai.world_model.growth import save_arch
+                save_arch(self.world_model, checkpoint_dir)
+            except Exception as _ae:                       # pragma: no cover
+                logger.warning("world_model_arch.json not written: %r", _ae)
+            torch.save(
+                self.world_model.state_dict(),
+                os.path.join(checkpoint_dir, "world_model.pt"),
+            )
 
         # Save curiosity module
         torch.save(
@@ -11887,6 +11957,7 @@ class DevelopmentalAI:
         (eff_w * distill).backward()
         torch.nn.utils.clip_grad_norm_(self.policy.actor.parameters(), 10.0)
         self._distill_opt.step()
+        self._distill_steps = int(getattr(self, "_distill_steps", 0)) + 1      # the switch's effect counter (ASS-013 51.3)
         return {"dream_distill_loss": float(distill.item()),
                 "dream_distill_gate_frac": gate_frac,
                 "dream_distill_trust_frac": float(trust_frac),
@@ -14201,6 +14272,30 @@ class DevelopmentalAI:
             out[e_i, :min(d, v.shape[0])] = v[:d]
         return torch.from_numpy(out).to(self.device)
 
+    def _wm2_surprise_batch(self, next_obs_t, action_tensor, n: int):
+        """GOV-037 C-8 under world_model.kind wm2: the learning-progress channel the flow residual fed, now WM2's own
+        surprise for THIS step's transition (the decoded prediction from last step's posterior and the action, against
+        the frame that came), per stream. Streams whose previous frame belongs to another world (a death, a rebuild)
+        read 0, as the flow residual's `valid` mask did: a splice is not news. Standing still in a still world: the
+        prediction is right, the error flat, and learning progress (which pays error going DOWN) pays nothing."""
+        pl = self._flow_prev_latent
+        if pl is None or pl.shape[0] != n:
+            return None
+        det = self.world_model.rssm.deterministic_size
+        try:
+            with self._wm_param_lock, torch.no_grad():
+                err = self.world_model.get_prediction_error(
+                    {"h": pl[:, :det], "z": pl[:, det:]}, action_tensor, next_obs_t)
+            if self._flow_prev_valid is not None:
+                err = err * self._flow_prev_valid.to(err.dtype)
+            self._wm2_surprise_last = float(err.mean())
+            return err.detach().float()
+        except Exception as e:                                   # never let a drive read kill a step
+            if not getattr(self, "_wm2_surprise_warned", False):
+                self._wm2_surprise_warned = True
+                logger.warning("WM2 surprise channel unavailable: %r", e)
+            return None
+
     def _flow_residual_batch(self, obs_t, next_obs_t, action_tensor, n: int,
                              ego=None):
         """(n,) unexplained-motion fraction for THIS step's transition.
@@ -14216,6 +14311,8 @@ class DevelopmentalAI:
         Returns None when there is no flow head or no usable previous latent,
         which the caller passes straight through as "no extra channel".
         """
+        if getattr(self.world_model, "kind", "") == "wm2":
+            return self._wm2_surprise_batch(next_obs_t, action_tensor, n)
         if not getattr(self.world_model, "flow_enabled", False):
             return None
         pl = self._flow_prev_latent

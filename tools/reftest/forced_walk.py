@@ -11,8 +11,10 @@ import numpy as np
 from cue_hprobe import find_maze
 
 
-def allowed_slots(t):
-    return (2,) if t < 5 else (4, 5)
+def allowed_slots(t, wait=0):
+    """Controller slots allowed at maze step t: no-op (slot 1) during the `wait` forced waits (GOV-036 L5b), up (slot 2)
+    for the 5 forced steps after them, then left/right (4, 5) at the junction. wait=0 is the original maze."""
+    return (1,) if t < wait else (2,) if t < wait + 5 else (4, 5)
 
 
 def require_action(row, selected):
@@ -58,7 +60,7 @@ def install(ai):
             for e, maze in enumerate(mazes):
                 trace_maze(maze, e)
         normal = original_mask(base, stream)
-        slots = list(allowed_slots(mazes[stream].t))
+        slots = list(allowed_slots(mazes[stream].t, mazes[stream].wait))
         if not normal[slots].all():
             raise ValueError(f"controller lacks required slots {slots}")
         result = np.zeros_like(normal)
@@ -69,7 +71,7 @@ def install(ai):
         if dream or len(mazes) != n or pending:
             raise ValueError("missing forced decision or RSSM observation")
         for e, (mz, action) in enumerate(zip(mazes, actions)):
-            if action not in allowed_slots(mz.t) or executor.runtimes[e].active:
+            if action not in allowed_slots(mz.t, mz.wait) or executor.runtimes[e].active:
                 raise ValueError(f"unexpected controller action {action} at step {mz.t}")
             native.pop(e, None)
             pending.append((e, mz.cue, mz.t, int(action)))
@@ -91,12 +93,13 @@ def install(ai):
             if len(rows) != len(pending):
                 raise ValueError("RSSM stream count changed")
             for row, (e, cue, step, slot) in zip(rows, pending):
-                if step < 5:
+                junction = mazes[e].wait + 5
+                if step < junction:
                     expected = cue if step == 0 or mazes[e].variant == "forced_visible" else "grey"
                     observed = "red" if colours[e] > 0.2 else "blue" if colours[e] < -0.2 else "grey"
                     if observed != expected:
                         raise ValueError(f"encoder saw {observed}, expected {expected} after step {step}")
-                if step == 5:
+                if step == junction:
                     junction_h.append(state["h"][e].detach().float().cpu().numpy().copy())
                     junction_y.append(int(cue == "red"))
                 if native.get(e) != slot - 1:
@@ -111,7 +114,8 @@ def install(ai):
         if pending or not counts:
             raise ValueError("missing forced-walk observation")
         output = Path(os.environ["PROBE_OUT"]).with_name("forced_actions.json")
-        output.write_text(json.dumps({"variant": mazes[0].variant, "counts": dict(counts)}, indent=1))
+        output.write_text(json.dumps({"variant": mazes[0].variant, "wait": mazes[0].wait, "counts": dict(counts)},
+                                     indent=1))
         np.savez_compressed(output.with_name("live_junction.npz"), h=np.asarray(junction_h), y=np.asarray(junction_y))
         with output.with_name("forced_returns.jsonl").open("w") as f:
             for outcome in outcomes:

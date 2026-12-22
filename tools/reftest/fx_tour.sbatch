@@ -23,7 +23,7 @@ set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE}
 seed=${SEED:-1}; SEGS=${SEGS:-32}
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 unset PORT_DEVICE
 W=$(mktemp -d /tmp/fx_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
@@ -34,6 +34,7 @@ done
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $W/code/tools/reftest/cue_tmaze_env.py \
    $B/ladder/probe.py $W/
 out=$B/runs/${OUTNAME:-fx_tour_s${seed}}   # OUTNAME: a new name per re-run (RES-019 8.2: fx_tour32k_s1)
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 mkdir -p $W/games
 for leg in maze_a maze_b; do
@@ -82,6 +83,9 @@ game:
 primary: {}
 EOG
 OVL='{"diagnostic":{"enabled":true,"label":"fx_tour"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"hybrid","hybrid":{"latent":true,"latent_dropout":0.0}}}'
+# MEM (GOV-036 L3): unset = the overlay exactly as before. MEM=lstm adds policy.memory lstm (give OUTNAME, e.g.
+#   fxlstm_tour32k_s1, so the run never shares a folder with a memory-off tour).
+case ${MEM:-} in "") ;; lstm) OVL=${OVL/'"arch":"hybrid",'/'"arch":"hybrid","memory":"lstm",'} ;; *) echo "MEM must be lstm"; exit 2 ;; esac
 echo "$OVL" > $out/overlay.json
 "$PY" -c 'import torch; print("versions torch", torch.__version__)'
 echo "fx host $(hostname) code $CODE seed $seed segs per leg $SEGS"

@@ -38,9 +38,76 @@ One brain, never reset, carries through every stage. The stages, their measures 
 The foundation (stage S0: a policy that learns and holds a simple choice) is being fixed now. Nothing above it can be
 read until it holds.
 
+**The world model is being rebuilt (owner 2026-12-16; [ADR-017](docs/decisions/adr-017-world-model-rebuild.md),
+[GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md)).** D0b showed the RSSM is surprised by novelty, not physics.
+WM2 (object slots that persist, abstract multi-step prediction, blurry-to-sharp vision, action-conditioned, per-object
+surprise, a learning-progress drive) replaces it.
+- WM2 is the DEFAULT as soon as it is built; the old RSSM stays only as the control (`world_model.kind: rssm_v1`), never
+  the default. This overrides the default-off rule for this program only.
+- No step without its gate: proven equivalence, or a satisfactory result against the control.
+- Everything built on the old model gets a very short re-check on WM2 or is retired (GOV-037 section 6).
+- No old brain carries over; the first WM2 brain to pass GOV-037 P4 becomes the continuing SkyBot.
+- Policy reliability (P0) comes first wherever it would change WM2's results.
+- Run many tests per run (GOV-037 section 8).
+
 ---
 
 ## 1. Current state (update this section, not a new bullet, whenever it changes)
+
+**Now (2026-12-18):**
+- **P0 MET** (GOV-036 7.1): F-1 F = 0 (10 of 10 fresh memory-on brains learn `basic`) and F-2 F2 = 0 (5 of 5 tours learn
+  `basic` after the maze, +59 to +77, and pass C1-C3). The reliability item is closed.
+- **P1:** no WM2 design passes the bench (ASS-046 7.1, 8.1); re-read by the gap rule (8.3): no design expects a hidden
+  object to re-emerge at K = 8 (latent the wrong way in 6 of 6). **Longer K = 16, read: NO design passes** (ASS-046 8.5; P-K1 not met).
+  **Motion target** (ASS-046 9, owner: "go ahead and build the motion target test"): `--target motion`, tree
+  `wm2_20261217b_code`, jobs 785-787. **Read: NO design passes** (ASS-046 9.2; P-M1 not met; physics seeds 0 of 3 in
+  both; `slotlat` collapses to zero surprise; gravity 1.00 everywhere). No further watching variant runs without the
+  owner. **Permanence MOVED TO P5** (owner 2026-12-17; GOV-037 5.1): P1's gate is now support + gravity; permanence is
+  tested by acting in the playroom. Post hoc, `slots` (colour target) meets the amended gate in 8 of 9 seeds (ASS-046
+  9.3); **confirmation on fresh seeds 4-6, read: P-C2 MET 3 of 3** (ASS-046 9.5; support 0.85/1.00/0.75, gravity 1.00,
+  untrained 0.00 with a real surprise scale): **`slots` (colour target) is the design P2 builds.** P1 is closed; next is
+  P2 (build WM2 into SkyBot). Three full `slots` runs do NOT fit `main`'s GPU: two at a time (ASS-046 9.4).
+  **What is measured** (ASS-046 9.6): gravity and support learned; permanence not (P5); solidity and continuity NOT
+  measurable yet (untrained already "passes"; no novelty twins). **D0c read** (ASS-046 9.7-9.8, jobs 801-802): continuity
+  has no fair twin (hidden-object only) and the solidity twin (a hinged flap) is far more surprising than the violation
+  (share 0.00 in 12 of 12), so solidity stays unmeasured; both go to P5 with permanence. Per-object surprise (C-5)
+  does not yet beat untrained: P2 reads surprise from the decoded frame (GOV-037 5.2).
+- **P2 COMPLETE; WM2 IS THE DEFAULT** (2026-12-18; GOV-037 5.3): `developmental_ai/world_model/wm2.py`,
+  `world_model.kind: wm2` in `configs/universal.yaml` (wins) and the base; `rssm_v1` = the control (a config with no `kind`
+  still reads rssm_v1). E-1 rssm_v1 exact repeat; E-2/E-2b WM2 trains, its surprise feeds learning progress (mean 0.10);
+  E-3 `basic` +78.3/+76.6/+77.2 (RSSM 73.1-78.6); E-4 the default is WM2 in what a run gets. Tree `wm2def_20261218_code`
+  is the working default. Under wm2 the foundation shadow, flow head, dream trust gate and autoscaler are switched off
+  (logged); RF-0 terminal step, carry-across-death and cross-episode windows are refused. `rw/posctl.sbatch` has `WM=wm2`.
+  **Body first, kept for life** (owner 2026-12-17; GOV-037 5.4, GOV-035 6): after P2 the continuing brain is born in
+  SkyBot's body (owner: call it that, never "MIMo's body"; no built-in reflexes, gripping included; GOV-037 5.5;
+  stages B0 crib to B5 skilled, a caregiver that arranges the world, never pays a skill); the foundation
+  tour and WM2 claim run in parallel on throwaway benchmark brains. Needs a continuous action head first.
+- **Body action interface (GOV-037 5.6):** A0 reach world built; reference A1/A1b FAILED as registered (clipped-Gaussian
+  mean jams joints at the bound: elbow 100 %; not vision: the no-vision arm jams too; 128 x 128 no better);
+  **A1c PASSES 2 of 3 with a tanh-squashed draw** (0.058 / 0.081 m). Owner 2026-12-18: the body is the ONLY way the
+  continuing SkyBot acts (games later via its hands); `node1` has EGL/GL now; run everything you can on `main`. Next: A2
+  (SkyBot's continuous head with the squashed draw, plan in 5.6).
+  **48-HOUR QUEUE running (jobs 849-898; `runs/queue48_ids.txt`; GOV-037 5.6 "48-hour queue"):** Q1 reference reach
+  seeds/budgets/delta/128; Q2 WM2 `basic` seeds 4-23; Q3 WM2 tours seeds 6-15; Q4 WM2 bench slots seeds 7-12 + re-read.
+  Read each block by the record named there and append the results to GOV-037 5.6.
+- **GOV-038 adopted (owner 2026-12-20; [GOV-038](docs/governance/gov-038-learning-efficiency-plan.md)):** self-pretraining on
+  SkyBot's own worlds (early infancy; ADR-016 unchanged), planning (MPC) with curiosity goals, a world-model hierarchy,
+  novelty vs violation, hidden-object memory; human approval NOT now. P-A plan-to-reach (`tools/devworld/reach_plan.py`)
+  and P-B early infancy at scale registered and queued first; P-D hidden-object memory (occlusion training: WM2
+  `occlusion_p`, bench `--occlude`, default off) queued (924-925). Ids: `runs/queue_gov038_ids.txt`. **P-C built** (novelty vs violation by habituation RATE, `tools/devworld/wm_bench_habituate.py`; GOV-038 3.4, amended twice before any read after two cold reviews, 3.4.1-3.4.2: each family's own floor, counts not floats); tree `wm2pc_20261220b_code` (the plain `wm2pc_20261220_code` is superseded, never used); **P-C read: NOT met** (GOV-038 3.4.3): support 0 of 3 (the untrained model's twin also habituates faster), gravity 0 of 3 and backwards (a hanging ball is easier to learn than a thrown one): habituation rate reads how learnable a motion is, not lawfulness; solidity stays with P5. **P-D read: NOT met** (permanence 1 of 3 with occlusion training; support/gravity kept 3 of 3; GOV-038 3.3.1). Q4: `slots` meets support+gravity in 8 of 8 readable fresh seeds (GOV-037 5.6). Physics clips render on `main` only (a `node1` software render was 21-27 % off, GOV-038 4.3). **P-A read: NOT met** (GOV-038 3.1.2): 0 of 3 seeds reach at any budget (0.17-0.24 m against 0.10; a still arm 0.25), and more babbling did not help. The registered diagnosis (model, cost, oracle planner; `tools/devworld/reach_plan_diag.py`, tree `wm2pad_20261221_code`, job 959) is read before P-E or P-F is built. The picture cost is local and nearly flat far from the goal. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
+  plateau, not WM2).
+- **CodeRabbit + fix batch (2026-12-21; ASS-013 51, 51.1):** CodeRabbit reviews PR #4 only when asked (`@coderabbitai
+  review`; the repo has under 10 stars; one included review an hour). Its findings changed no recorded verdict (73 seed
+  records re-read exactly). Main real defect: `ppo_ref.py` added the time-out bootstrap BEFORE reward scaling (since
+  2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code` (second review: `fixc_20261221_code`, 51.2); X-1
+  (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1.
+- **Dream distillation is OFF under WM2** (owner 2026-12-21; ASS-013 51.3): measured, never applied
+  (`dream_training.distill_measure_only`, set by `WM2_OFF`), until a trust gate on WM2's slot prediction error exists. From
+  2026-12-18 to then WM2 runs copied dreams into the policy UNCHECKED (E-3, Q2, Q3 seed 6), a second difference from the
+  RSSM beside the world model. Tree `fixd_20261221_code` is the working default once X-1 and X-3 (positive control) pass;
+  X-4 = the WM2 tours, seeds 6-15, on it.
+- **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
+  does not run it; the memory claim stays at short delays.
 
 **Read first: [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) (the November review), then
 [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) sections 3.2 to 3.6 and
@@ -206,6 +273,35 @@ read until it holds.
     checks: posctl 648 on tree `mem_20261210_code`, dry 649 (`MEM=lstm`). **L1 passes** (dry run clean; posctl seed 2
     +78.04, identical to the parent tree). **L2 visible control PASSES** (job 652, last tenth +0.878; GOV-036 4.1); hidden
     seeds 1-3 run one at a time as job 654, reading 655 (`runs/l2_dispatch/screen.json`; 2 of 3 above +0.5 to go on).
+    **L2 PASSES 3 of 3** (2026-12-11; +0.983, +0.985, +0.988 on the hidden forced-walk maze where every memory-less arm
+    played at chance): the first SkyBot that remembers a cue it no longer sees. **L3 queued** (GOV-036 4.1): posctl `lstm`
+    658-660, fix tours `lstm` 661/663/665 and matched `none` 662/664/666 on `mem_20261210_code` (`runs/l3_dispatch`).
+    **L3 read** (2026-12-12): posctl `lstm` 3 of 3 (+77.8 to +78.7, seed 1 too); tours: `basic` after the maze fails in
+    `lstm` seeds 1 and 3 and `none` seed 2, so `lstm` passes C1-C3 1 of 3 (bar 2 of 3: NOT met), `none` 2 of 3; retention
+    follows whether `basic` was learned (interference), not the memory. Throughput equal. Next: seeds 4-5 both arms
+    (owner's call); L4 waits.
+    **L3 extension read: L3 PASSES** (2026-12-14; GOV-036 4.1; jobs 667-670): over 5 seeds `lstm` passes C1-C3 3 of 5,
+    `none` 2 of 5; `basic` after the maze fails `lstm` 2, `none` 1 (within the bar). L4 (jobs 671-675) is read when it
+    ends: `lstm` hidden maze seeds 4/5 +0.988 / +0.005, so `lstm` learns it in 4 of 5; `none` and A/A twins still running.
+    **L4 read: CLAIM MADE** (2026-12-15; GOV-036 4.1): `lstm` minus `none` +0.97/+0.99/+0.99/+1.00/-0.01, floor 0.012
+    (A/A SD 0.026, t, df 4), 4 of 5 beyond, mean +0.79; every memory-off run and twin at chance. Two runs (`none` s5, twin
+    1003) fail the reader's audit after host suspensions (AI/gaming mode) and are read from trial outcomes; the claim also
+    holds without them. L0-L4 all passed: `policy.memory: lstm` default on is the owner's call (GOV-036 section 5).
+    **L5b (longer delay, reference first): DOES NOT LEARN** (2026-12-15, GOV-036 5.1): at a 14-frame delay the reference
+    LSTM stays at chance 3 of 3 over 32,768 trials (controls valid), so SkyBot does not run it; the memory claim holds for
+    short delays. L5a (MiniGrid Memory reference) runs on the CPU nodes (jobs 723-724).
+    **OWNER PRIORITY (2026-12-15): "go ahead and fix the learner reliability first."** About 1 in 4-5 runs under the
+    current learner never starts learning `basic` within 32,768 decisions (GOV-036 7.1). F-1 (fresh `basic`, seeds 5-14,
+    tree `memdef_20261215e_code`, jobs 706-715 behind the default check 705) measures the rate any fix must beat; then
+    screen fixes aimed at "the policy settles on a mediocre behaviour without finding the reward".
+    **`policy.memory: lstm` IS THE DEFAULT since 2026-12-15** (owner: "turn memory on by default"; GOV-036 section 5):
+    `configs/minecraft_skybot.yaml`, beside `arch: hybrid`. A memory-off checkpoint resumes with its weights and a fresh
+    LSTM (R-8). The first lab tree with this default needs its positive control before any wave on it is read.
+    **Correction:** the first default check (job 684) FAILED: the run had no memory, because `configs/universal.yaml`
+    (merged OVER the base) still said `none` (ASS-013 section 49). Fixed there; the default takes effect from tree
+    `memdef_20261215e_code`, whose check reruns first. Test `tests/infra/_composed_defaults_smoke.py`.
+    **Rerun PASSES** (job 705): +77.82, identical to the explicit-memory run, memory on in every record. Trees from
+    `memdef_20261215e_code` on are the working default.
     **Reference on every rung** (owner 2026-12-06: "add a single-file PPO reference to the plan ... doesn't necessarily
     need to beat model"; [GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)): `tools/reftest/ppo_ref.py`
     (single-file PPO, SB3's recipe; contracts pass). **R0 VALIDATED** (GOV-034 section 8): maze +1.00 x3, learned by
@@ -241,7 +337,10 @@ read until it holds.
     D0 scene generator built and verified (`tools/devworld/voe_scenes.py`: five possible/impossible event pairs at 64 x 64
     seen through SkyBot's own eye, contracts pass on `main` to the renderer's measured precision, inspected by eye;
     GOV-035 section 3.4). MIMo downloaded (commit `040b0ae`, MIT) and checked: all scenes load and simulate on MuJoCo 3.17,
-    and the eye cameras `eye_left`/`eye_right` render first person; its pinned requirements are not installed. **D0
+    and the eye cameras `eye_left`/`eye_right` render first person; its pinned requirements are not installed.
+    **MuJoCo under Python 3.15** (checked 2026-12-15): `venv_py315` already has MuJoCo 4.1.0; it renders D0's clips
+    within the renderer's precision (`tests/devworld/_voe_novel_smoke.py` A, `_voe_scenes_smoke.py`). Do NOT put
+    `pylib_bench` on PYTHONPATH for MuJoCo under 3.15: its MuJoCo 3.17 is built for 3.10 and shadows 4.1.0. **D0
     registered** ([ASS-044](docs/assurance/ass-044-d0-physical-expectation.md)): clip set rendered once (500 possible,
     100 held-out pairs), watch world, surprise probe (KL posterior||prior at the onset), wave `tools/devworld/d0_watch.sbatch`,
     reader `d0_check.py`; pass if VoE rate >= 0.70 and >= 0.20 over untrained in 2 of 3 seeds. Chain queued behind R0: jobs 552 pre-flight, 553-555 dry, 556-557
@@ -252,6 +351,10 @@ read until it holds.
     +0.13 against gaps of 17 and 10 nats) although their rates are 1.00 and 0.94. Surprise holds where impossible clips
     move LESS, so motion does not explain it; "novelty, not physics" is not ruled out. Next (owner's call): 5 seeds with a
     gap-relative bound, or the content-matched control first.
+    **D0b read: NOVELTY EXPLAINS D0** (2026-12-15; [ASS-045](docs/assurance/ass-045-d0b-novelty-control.md)): against a
+    possible-but-never-watched twin, the kept brains score 0.67 / 0.57 / 0.55 (bar 0.70). Gravity 1.00 in all three
+    (an expectation of falling), support 1.00/0.70/0.65, permanence 0.00 in all three (a slowing ball that stops hidden
+    surprises MORE than one that vanishes). Next by the registration: the world model's objective, before more seeds.
   - **`reftest` workflow built** (owner 2026-12-07: "ok, build the run workflow meanwhile"; OPS-012 section 11): waves as
     committed JSON requests (`tools/reftest/requests/`, validated by `tools/reftest/dispatch.py`), owner-only
     `workflow_dispatch`, remote output scrubbed, tree built from the dispatched commit with a receipt. Remote paths checked
@@ -283,15 +386,19 @@ read until it holds.
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
   2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
   1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
-  whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm does not enforce `--mem`**
-  (a cue run peaked at 4.97 GB under 4,300, job 337): size by measured peaks, which grow with run length (3.5 GB at
-  1,024 decisions, 4.97 GB at 16,384), so three runs fit only when their peaks sum under 12,952 MB.
+  whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm DOES enforce `--mem`
+  now** (2026-12-16, ASS-013 section 50: a job under a 900 MB request was killed at 1.45 GB; the 2026-11-30 note that it
+  did not is out of date): request at least the measured peak. **Memory-on SkyBot runs peak at 5.5 GB and request 6,000,
+  so `main` runs TWO at a time**; the WM2 bench requests 3,500 MB (three at a time when no SkyBot run is on `main`).
 - **Gaming mode can pause `main`** (homelab-infra ADR-0012, 2026-12-01): the owner lends `main`'s GPU to games from
   Grafana's Gaming dashboard. It drains `main`, SUSPENDS its running Slurm jobs (requeues `gpubench`, and the newest job
   while memory is short) and resumes them when play ends; it refuses while a campaign stage or `sw_*` job runs. A resumed
   run can have one episode cut short (`step hung/failed` in its run.log, the 120 s step timeout firing on waking): read
   such a seed's timing and repeatability with that in mind. Every job it touched: `sudo homelab-gaming status` and
-  `/var/log/homelab-gaming.log` on `main` (OPS-012 section 10).
+  `/var/log/homelab-gaming.log` on `main` (OPS-012 section 10). **AI mode** (homelab-infra ADR-0014) does the same and
+  with `--now` REQUEUES running jobs. Since 2026-12-15 (GOV-036 harness fix): trees from `memdef_20261215b_code` on keep
+  a step that completes within `parallel_envs.step_timeout_grace_s` (60 s) after waking, and every lab/repo job script
+  moves a requeued job's own partial folder aside (`<out>_requeued_<time>_r<n>`). Older trees still cut the episode.
 - **Firm November findings** (claims, gym): MEM-1 (new-data share) on CliffWalking; MEM-1b (cross-episode windows) on
   FrozenLake; a toured brain learns new games worse because of the old replay, not the weights (GOV-025, ASS-030).
 - **Deferred:** IMP-50 to IMP-53 (GOV-033) until the reward work is read; the 3-day continuous run (owner: leave it out of
@@ -313,7 +420,8 @@ read until it holds.
 **Principles**
 - **Learned, not declared — always.** Meaning, skill, goals and checkpoints are earned from experience, never scripted.
   Enforced by `tests/policy/_no_scripted_skills_smoke.py`. Only universal, learned signals: no surprise-times-agency
-  drive, no hard-wired cue ("red flash = pain").
+  drive, no hard-wired cue ("red flash = pain"). A learning-progress drive on WM2's own prediction errors IS approved
+  (owner 2026-12-16, ADR-017 item 7: "learnable surprise").
 - **No outside-model weights in a SkyBot brain** (owner 2026-12-10; [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)):
   never start from, distil from or edit towards weights an LLM (or any outside model) wrote. It is declared knowledge,
   it would void the developmental measurements, and early gains can cost lifelong plasticity. Instinct comes from
@@ -337,7 +445,19 @@ read until it holds.
   works again.** Build no new package until the ladder reaches the layer it needs (R-4).
 - **Testing economy:** a dry run whose check asks for each switch's EFFECT counter; then a 3-seed screen; seeds 4 and 5
   only for an arm that leans favourably; stop for futility; one question per wave; no arm before its prerequisite passed;
-  budget sized to where learning shows; fast nodes only.
+  budget sized to where learning shows; GPU learning runs on `main`, everything CPU-only on the CPU nodes (section 3).
+- **Test tiers (owner 2026-12-15: "focus mainly on if it works or not types of tests and save the longer tests for
+  actually important tests"):** pick the cheapest tier that answers the question.
+  1. **Works / is the same (minutes):** local suites, the COMPOSED config (`tests/infra/_composed_defaults_smoke.py`),
+     and short exact-equivalence runs: GPU runs on `main` repeat exactly per seed, so a few segments compared number for
+     number against a known run show whether a change altered behaviour (this would have caught ASS-013 section 49 in
+     about 5 minutes instead of 75). Quick checks can go to the CPU nodes.
+  2. **Screen (hours, 3 seeds):** only for a real learning question.
+  3. **Claim (5 seeds + A/A twins):** only before changing a default.
+  Before shortening a budget, check on existing runs that the shorter reading agrees with the full one (GOV-036 7.1: a
+  half-length `basic` control misreads memory-on runs, so it was NOT shortened).
+- **No Python-version comparisons** (owner 2026-12-15: "no need to run tests for 3.15 vs 3.10 completely
+  unnecessary"): 3.15 is the environment; do not queue 3.10-vs-3.15 tests.
 - **Positive control first (R-1):** before reading any wave from a new code tree, run `rw/posctl.sbatch` on that tree
   (8,192 decisions, ~18 min on `main`).
 - **No run longer than it needs (owner, 2026-11-30):** before queuing, check where learning shows in existing runs and size
@@ -374,8 +494,14 @@ read until it holds.
   `pgrep -fa "incident_smoke|supervise_skybot"`.
 - **Slurm** ([OPS-012](docs/operations/ops-012-slurm-cluster.md)): submit on `skybot` through `main`
   (`ssh -o BatchMode=yes`, `timeout` on the inner hop, `nohup` for anything that must outlive the connection). Shared NFS
-  `/srv/openmc/skybot/`. **Exclude `node1`** (about 9x slower) and, for reference-test runs, **`skybot`** (about 6-7x slower than
-  `main`, 2026-11-30); `node2` stays off torch jobs. Scheduling is FIFO: `nice`
+  `/srv/openmc/skybot/`. **Run everything you can on `main`** (owner 2026-12-18: "Run everything you can on main"; it
+  supersedes the CPU-node preference below for anything `main` can take; a wave's seeds stay on one machine). Physics
+  worlds render 20 x faster there (GPU EGL; the CPU nodes render in software). Previously: **use the CPU nodes** (owner 2026-12-15; OPS-012 section 13): `skybot` and `node1` have Python
+  3.15 and the shared CPU venv `/srv/openmc/skybot/venv_py315`; put CPU-only reference runs (`ppo_ref.py`, 3-4x slower
+  than `main`), suites, dry runs, readers and quick checks there (`--nodelist`/`--exclude=node2` override a script's
+  `--exclude`); keep SkyBot learning runs (GPU, 6-9x slower elsewhere) on `main`; never mix CPU and GPU machines inside one
+  comparison, and keep each seed's paired runs on one machine. `node2` stays off torch jobs (no AVX2). Check a job's
+  state (`squeue -j`) before `scancel`: a running array task is lost (GOV-036 5.1). Scheduling is FIFO: `nice`
   and `scontrol top` do nothing; `scontrol hold`/`release` to reorder. `main`'s NFS client can lag a minute: read anything a
   decision rests on through `skybot`.
 - **Reference-test harness:** `/srv/openmc/skybot/reftest_20261123/` (waves `rw/*.sbatch`, one JSON overlay per arm in
@@ -417,7 +543,12 @@ Each of these has bitten more than once. Check for them by name in review. (Less
   unquoted `$VAR`; do not copy `--nodelist` lines between job scripts; a parent snapshot is the newest one holding every fix
   the test reads; build a shared file as parent + this change's hunk and diff both ways; ship a suite's imports with it.
 - **Do not trust `STATE.md`** or any status note over the running system.
-- **Host facts worth knowing:** `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
+- **A default is what `compose` returns** (`configs/universal.yaml` is merged OVER `minecraft_skybot.yaml`): change it
+  where it wins and check the composed config (`tests/infra/_composed_defaults_smoke.py`; the memory default was silently
+  overridden on 2026-12-15, ASS-013 section 49).
+- **Host facts worth knowing:** the campaign's checkpoints and replay data (before 2026-12-14) are on `main`'s 5.5 TB
+  drive, `/mnt/temp_drive/archive/workspace-experiments/`, same paths; records stay in `stages/` (ASS-013 section 48);
+  `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
   abrupt restarts (make waves restart-safe); `workflow_run` executes the DEFAULT branch's workflow file; Actions logs are
   public and `.env` values are not masked (never `echo` a host value).
 
@@ -426,6 +557,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 | Question | Document |
 |---|---|
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
+| The world-model rebuild (WM2): decision, plan, timeline | [ADR-017](docs/decisions/adr-017-world-model-rebuild.md), [GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md), [ASS-046](docs/assurance/ass-046-wm2-reference-bench.md) |
 | Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
 | Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |

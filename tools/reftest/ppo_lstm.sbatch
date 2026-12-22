@@ -26,7 +26,11 @@ case $i in
   *) echo "index must be 0-4"; exit 2 ;;
 esac
 STEPS=${STEPS:-196608}
+# WAIT (GOV-036 L5b): unset = the maze exactly as before. WAIT=10: 10 forced waits before the walk (cue gone 14 frames,
+#   trials of 16 frames; give PFX=ppow10 and STEPS=524288 for the same 32,768 trials). Read: lstm_ref_check.py --prefix.
+case ${WAIT:-} in "") ;; 10) ENV=${ENV}_w10 ;; *) echo "WAIT must be 10"; exit 2 ;; esac
 out=$B/runs/${PFX:-ppo}_${NAME}_s${seed}
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"   # never overwrite a retained run
 PY=/workspace/devai/venv_py315/bin/python
 W=$(mktemp -d /tmp/ppo_lstm_XXXX)

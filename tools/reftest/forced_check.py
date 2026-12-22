@@ -7,7 +7,9 @@ from cue_check import tenths
 from forced_walk import allowed_slots
 
 
-def read_run(directory, budget, seed, replace=False, visible=False):
+def read_run(directory, budget, seed, replace=False, visible=False, wait=0):
+    """wait (GOV-036 L5b): the maze's forced waits; a trial is then L = wait + 6 steps (wait=0: the original 6)."""
+    L = wait + 6
     result = json.loads((directory / "tour/result.json").read_text())
     leg, = result["legs"]
     if not (result["pass"] and result["seed"] == seed and result["streams"] == 2
@@ -23,35 +25,38 @@ def read_run(directory, budget, seed, replace=False, visible=False):
     audit = json.loads((directory / "forced_actions.json").read_text())
     if audit["variant"] != ("forced_visible" if visible else "forced"):
         raise ValueError("unexpected maze variant")
+    if int(audit.get("wait", 0)) != wait:
+        raise ValueError(f"unexpected maze wait {audit.get('wait', 0)} (expected {wait})")
     counts = audit["counts"]
-    per_phase = [[0] * 6 for _ in range(2)]
+    per_phase = [[0] * L for _ in range(2)]
     per_stream = [0, 0]
     phases = set()
     by_colour = {}
     for key, count in counts.items():
         stream, cue, phase, slot = key.split("/")
         e, t = int(stream), int(phase)
-        if e not in (0, 1) or cue not in ("red", "blue") or not 0 <= t <= 5 or int(slot) not in allowed_slots(t) or count <= 0:
+        if (e not in (0, 1) or cue not in ("red", "blue") or not 0 <= t < L or int(slot) not in allowed_slots(t, wait)
+                or count <= 0):
             raise ValueError(f"invalid action count: {key}={count}")
         per_phase[e][t] += count
         per_stream[e] += count
         phases.add((e, cue, t))
-        by_colour.setdefault((e, cue), [0] * 6)[t] += count
-    expected = [budget // 6 + int(t < budget % 6) for t in range(6)]
+        by_colour.setdefault((e, cue), [0] * L)[t] += count
+    expected = [budget // L + int(t < budget % L) for t in range(L)]
     if per_phase != [expected, expected]:
         raise ValueError(f"incomplete phase coverage {per_phase}")
     for values in by_colour.values():
-        excess = [v - values[5] for v in values]
-        if excess not in ([0] * 6, [int(t < budget % 6) for t in range(6)]):
+        excess = [v - values[L - 1] for v in values]
+        if excess not in ([0] * L, [int(t < budget % L) for t in range(L)]):
             raise ValueError("cue changed within a forced trial")
-    if per_stream != [budget, budget] or len(phases) != 24:
+    if per_stream != [budget, budget] or len(phases) != 4 * L:
         raise ValueError(f"incomplete RSSM audit: {per_stream}, {len(phases)} phases")
     rows = [json.loads(line) for line in (directory / "forced_returns.jsonl").read_text().splitlines()]
     for e in (0, 1):
         actual = [r["steps"] for r in rows if r["stream"] == e]
-        if actual != list(range(6, budget + 1, 6)):
+        if actual != list(range(L, budget + 1, L)):
             raise ValueError(f"missing or duplicated terminal steps on stream {e}")
-    if any(r["stream"] not in (0, 1) or r["len"] != 6 or abs(r["return"]) != 1 for r in rows):
+    if any(r["stream"] not in (0, 1) or r["len"] != L or abs(r["return"]) != 1 for r in rows):
         raise ValueError("non-binary outcome or unexpected trial length")
     return tenths(rows), [r["return"] for r in rows]
 

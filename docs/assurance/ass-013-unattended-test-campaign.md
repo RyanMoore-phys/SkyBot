@@ -1503,6 +1503,235 @@ Recorded before anything further is built.
   - The `defend_the_center` readers likely share it; not checked.
   - Fix before the next wave that reads a first tenth: skip the held-out episodes.
 
+## 48. The campaign's bulk data moved off `main`'s SSD (owner, 2026-12-14)
+
+`main`'s SSD was 82 % full (41 GB free); 48 GB of it was this campaign's `stages/`. The owner asked to move tests worth
+keeping to the 5.5 TB drive and delete those with no value under the current design. Shown as a dry run first, then applied
+on the owner's "Apply both". Only bulk files were touched: checkpoints `*.pt`, arrays `*.npy` `*.npz`, `*.pkl`, `*.zds` and
+replay `chunk-*.jsonl.gz`. Every stage's records (json, md, logs, `run.log.gz`, `learning.jsonl.gz`) stay where the driver
+and the board read them (272 stages, 4,544 json files, before and after).
+- **Moved** (35.8 GB, 105,665 files): the bulk of the 218 other stages and of `doom_ab00_20261022`, to
+  `main:/mnt/temp_drive/archive/workspace-experiments/`, which mirrors `/workspace/experiments` (same relative paths).
+  Checked by file count and total bytes before anything was deleted; none left behind on the SSD.
+- **Deleted** (15.5 GB, 3,087 files): the same kinds of files in the 54 dry-run, pilot and stopped stages (names containing
+  `dryrun`, `pilot` or `_stopped`; a dry run or pilot is never evidence, and all predate the working learner). Also 30
+  pre-flight code trees and one pre-flight script from 2026-11-11 to 11-20 (1.1 GB; copies of committed code; their results are
+  in section 9). Pre-flight trees from 2026-11-26 on were kept.
+- **Kept on the SSD:** `devai` (both venvs, `brain_universal`, `mc-build`), the campaign's code trees, drivers and state.
+- **Result:** SSD 60 % (90 GB free); `/workspace` 77 to 28 GB. The two research jobs on `main` ran throughout.
+- **Where things are:** each folder has `ARCHIVED_BULK_20261214.txt`; the lists (`move.tsv`, `delete.tsv`, `trees.txt`) and
+  the log are in `main:/mnt/temp_drive/archive/`. A stage's checkpoint is now at the same path under the archive, which is
+  mounted `noexec` (read data from it; run nothing from it). The deletions cannot be undone.
+
+## 49. The memory default that did not reach any run: caught by its registered default check (2026-12-15)
+
+- **What happened:** the owner's "turn memory on by default" was made as `policy.memory: lstm` in
+  `configs/minecraft_skybot.yaml` (commit `7507474`). Every local suite passed. The registered default check (GOV-036
+  section 5: job 684, posctl seed 1 on tree `memdef_20261215b_code`, `MEM` unset, predicted to reproduce +77.82) FAILED:
+  last tenth -54.63, all 128 PPO records `memory None`, the exact number of the memory-off seed 1 under Python 3.15.
+- **Cause:** `tools/compose_run_config.compose` (every launch and every lab run, `tools/brain_portability.py:94`) merges
+  `configs/universal.yaml` OVER `minecraft_skybot.yaml`, and that file still said `memory: none`. No suite checked the
+  composed values. My defect: I changed the base file without composing a run's config.
+- **Fix:** `universal.yaml` `memory: lstm`; new suite `tests/infra/_composed_defaults_smoke.py` asserts every owner
+  default in the composed config of every gym game (falsifier: the old line gives `none`). The check reruns on a new tree;
+  the ten F-1 runs queued on the faulty tree (692-701, all still pending) were cancelled and requeued there.
+- **Rule:** a default is what `compose` returns, not what a base file says; check the composed config before calling a
+  default changed (CLAUDE.md section 4).
+
+## 50. Slurm enforces `--mem`: a dry run killed under a request I lowered (2026-12-16)
+
+**What happened.** To fit the WM2 bench dry run (GOV-037 P1, ASS-046) beside F-1's two memory-on runs (6,000 MB each, 12,000
+of the 13,000 MB Slurm can allocate on `main`), I lowered job 731's request to 900 MB with `scontrol update`. I relied on
+this file's earlier note that Slurm does not enforce `--mem`. All four tasks were killed at about 2.5 s (rc 137, peak RSS
+1.45 GB). No run was harmed: F-1's pending jobs were held for about 5 minutes and released by a watcher.
+
+**Cause.** My defect: I sized the request below the job's need on the strength of an old note, without checking. The note
+was true for job 337 (2026-11-30) and is not true now: the cgroup kills at the request.
+
+**Fixes.**
+- CLAUDE.md section 1's device note is corrected: `--mem` IS enforced, so size requests from measured peaks.
+- Memory-on SkyBot runs peak at 5.5 GB (F-1 jobs 706, 707), so `main` takes two at a time, not three.
+- The bench requests 3,500 MB (measured 2.7-2.9 GB, plus about 0.4 GB for the step-0 raw-pixel reference).
+
+The dry run was redone directly on `main` at `nice -n 19` (a works check; evidence still comes from Slurm runs).
+
+## 51. First CodeRabbit review (PR #4), each finding checked against the code; one defect of mine found (2026-12-21)
+
+**Context.** Owner 2026-12-21: "open a PR into main? I just set up code rabbit ... test if it works or not, and review
+any suggestions it says". PR #4 (`Adjustments` into `main`, 185 commits, 67 files). CodeRabbit posted within a minute
+but skipped the review on its own: the repository has fewer than 10 stars. A `@coderabbitai review` comment started it;
+the review came about 16 minutes later: 21 line comments and 2 architecture notes (profile "chill", no repository config;
+the plan allows one included review per hour). Each was checked against the code before being accepted. Nothing was
+changed in a code tree yet: the fixes are proposed below.
+
+**Does any finding change a recorded result? No.** The float-margin findings (d0b, bench check, D0c, re-read) were
+re-applied with exact fractions to every stored verdict on the lab NFS (73 seed records: every `*_reread82.json`,
+`wmb_check.json`, `wmbs_check.json`, `d0c_slots.json`, D0b seeds 1-3): 0 flips. The D0c read missed no seed folder
+(seeds 1-6 only).
+
+**Valid, worth fixing (proposed):**
+- `tools/reftest/ppo_ref.py` (the reference learner): the time-out bootstrap `gamma * V` is added to the RAW reward and
+  the sum is then divided by the return SD. SB3 adds it after normalising, since V is already in normalised units. The
+  bootstrap is shrunk by the reward scale and enters the scale's statistics. Present since the first version (2026-12-06);
+  it matters most in the reach world, where every episode ends by time-out. R0 (maze, `basic`) and A1/A1b/A1c/Q1 were
+  measured with it. Fixing it changes the reference: a new tree and re-runs are the owner's call.
+- `ppo_ref.py` resets stream 0 twice since 2026-12-18 (`first = E[0].reset()`), so stream 0's first episode is skipped;
+  discrete runs after that date are not byte-identical to earlier ones (no bias).
+- Under `world_model.kind: wm2`, a config with no `dream_training.trust_gate` keeps the loop's default `True`, because
+  `wm2_config_overrides` skips absent keys whose target is False; the first dream-distillation segment would then read
+  `posterior_logits`, which WM2 does not return. Shipped configs set it explicitly, so no run was affected.
+- Switching an existing checkpoint folder from RSSM to WM2 refuses the RSSM world model cleanly but the next save
+  writes WM2 over the same `world_model.pt`, so going back to `rssm_v1` there cannot restore it. Lab runs always use
+  fresh folders; any long-lived brain folder must be copied before a trainer on the new default starts in it.
+- `growth.build_from_arch` always builds the RSSM, so `snapshot_battery`, `transfer_probe` and `grow_brain` cannot
+  rebuild a WM2 checkpoint.
+- WM2's one-step frame cache is not cleared at the episode-parallel fleet reset: a scout still running when the primary
+  ends compares the new world's first frame with the old world's (one transition of false surprise). Pre-existing for
+  the flow head; WM2 makes it the default path.
+- Readers: float comparisons at registered margins (`0.85 - 0.65 < 0.20` in floats) in `d0b_check.py`,
+  `wm_bench_check.py`, `wm_bench_d0c.py`, `wm_bench_reread.py`; `minigrid_check.py` decides on rates rounded to 4
+  places; `wm_bench_habituate.py` uses `round(0.20 * n)` (exact only at the registered n = 20); `wm_bench_d0c.py`
+  globs `s[0-9]` (misses seeds >= 10); `wm_bench_reread.py` globs `s[0-9]*`, which also matches retained folders such as
+  `_s3_oom_20261217` (an abort if that folder has no `bench.json`). Fix: count-based comparisons and an exact `_s\d+$`
+  match.
+- `reach_plan.py` never seeds NumPy's global generator, which WM2's loss uses for its open-loop starts: P-A runs are
+  not exactly repeatable per seed (no bias). WM2 and the bench sample starts from `[0, T-K-1)`, one short of the last
+  valid start (K = T-1 crashes); changing WM2's default sampling would alter E-1-style equivalence, so it waits.
+- Small: `d0_watch.sbatch` splits a `TAG` with spaces; the `ppo_minigrid.sbatch` scoring comment lacks `--steps`;
+  `reach_plan_diag.py model --episodes 1` cannot shuffle actions; nine older job scripts still fall back to the old
+  3.14 venv on CPU nodes (OPS-012 13 says they select `venv_py315`).
+
+**Not accepted as stated:** "WM2 ignores `world_model.learning_rate: 0.0001`": the 0.0001 is the `curiosity` block's;
+`world_model.learning_rate` is 0.0003, WM2's own default (only the design point stands: WM2 reads its rate from
+`world_model.wm2`). Low value, not planned: tying a requeued job's folder move to the job that made the folder (a race
+our `mkdir` refusal already narrows) and content hashes for P-C parts (the P-C read used one rendered habituation set).
+
+**A defect of mine found while checking finding 15.** `rw/requeue_wmbd_s9.sh` COPIED `wmbd_reread82.json` aside
+instead of moving it; `wm_bench_reread.py` refuses to overwrite its output, so re-read 961 would have exited without
+reading. The original was byte-identical to the kept copy (`cmp`) and was removed at 19:51 UTC while 961 was still
+pending (logged in `runs/queue48_ids.txt`). The retained `wmbd_slots_s9_interrupted_restart_20261220` matches the
+re-read's glob; it has `bench.json` and no `model.pt`, so it reads as one invalid extra entry and does not change the
+verdict rule (which counts valid seeds).
+
+### 51.1 The fix batch, built and registered before any lab run (owner 2026-12-21: "yes build the fix batch and fix the reference learner too, fix the PR")
+
+**Built** (one commit on `Adjustments`, PR #4; each with a contract that FAILS on the old code, checked):
+- `ppo_ref.py`: `scaled_reward()` = scale(raw reward) + gamma * V(final frame), in `train` and `train_seq` (LSTM); stream 0
+  reset once. Contracts F, G of `tests/audits/_ppo_ref_smoke.py` (G on the old code: resets `[2, 1, 1, 1, 1, 1, 1, 1]`).
+- `wm2.py`: `WM2_ABSENT_IS_ON` = {`dream_training.trust_gate`}: an absent trust gate is written off (contract H).
+- `growth.py`: `build_from_arch` rebuilds a WM2 from its record and refuses resizing it; `keep_other_kind` moves another
+  kind's `world_model.pt` and record to `world_model.<kind>.kept[.N].pt` before the loop's save (never deletes).
+  `_run_episode_parallel` and `_start_stream` clear the WM2 frame cache after the fleet reset. Contract M of
+  `tests/world_model/_wm2_smoke.py`.
+- Readers: `EPS = 1e-9` at every registered margin (rates are counts / n <= 60, so a real gap is >= 1/60);
+  `minigrid_check` decides on unrounded rates; P-C's margin by integer cross-multiplication and its parts matched by
+  `hab_sha256`; `wm_bench_reread` reads only `<design>_s<digits>` folders, `wm_bench_d0c` any digit count;
+  `reach_plan_diag` refuses one episode; `reach_plan` seeds NumPy. `tests/devworld/_reader_margins_smoke.py` A-H: every
+  case on the old readers FAILS (A-G; H crashes), on the new ones passes.
+- Small: `d0_watch.sbatch` tag as one argument; eight job scripts fall back to `venv_py315` on CPU nodes (`sb3_maze`
+  keeps the old venv on purpose); `ppo_minigrid` scoring comment.
+- Not changed (recorded above): WM2's and the bench's open-loop start range, requeue ownership, P-C model identity.
+
+Local: every touched suite and `tests/run_all.py unit` ALL PASS (Mac, development evidence only).
+
+**Lab checks, registered now.** Tree `fixb_20261221_code` = this commit, exported whole (`git archive`); it also
+carries P-D's occlusion code (default off) that `wm2def_20261218_code` predates.
+- **X-1, exact equivalence (tier 1):** `rw/posctl.sbatch`, `CODE=fixb_20261221_code`, WM unset (the default, WM2),
+  seed 1, `SEGS=3` (768 decisions). Pass: stream by stream, every episode's return, length and steps equal the first
+  episodes of `posctl_wm2def_20261218_code_s1` (GPU runs repeat per seed; E-1's method). None of the loop fixes acts in a
+  fresh run (the cache is empty at the first fleet reset, the folder holds no other kind, shipped configs set the trust
+  gate), so a difference is a defect, read before anything else on this tree.
+- **X-2, the reference reach with the fixed bootstrap:** `rw/a1_reach.sbatch` settings of A1c/Q1 (tanh, 64 x 64,
+  524,288 steps, eval 40), seeds 1-6, `main`, outputs `a1_reach_tanh_fixb_s<seed>_524288_eval40`. Read: (a) A1c's rule on
+  seeds 1-3 (best-guess final distance <= 0.10 m in 2 of 3); (b) seed for seed against the old runs (A1c seeds 1-3, Q1
+  seeds 4-6), descriptive: how many seeds end closer, and whether the count within 0.10 m changes. If the fix changes
+  the reach reference materially, R0 (`basic`, also time-outs) is re-run next (owner's call); if not, R0 stands.
+
+### 51.2 CodeRabbit's second review (of 42ecb2a), checked; fixes in the next commit, X-1 moved to its tree
+
+The second review was rate-limited first ("Review limit reached", 20:25 UTC) and ran on a second request (21:16 UTC):
+7 line comments and 3 architecture notes, each checked against the code.
+
+**Fixed (contracts in `_wm2_smoke` M and `_reader_margins_smoke` I-L; each fails on 42ecb2a):**
+- `keep_other_kind` could still let a save overwrite another kind: an UNREADABLE record returned "nothing to move", and a
+  failed rename only warned. Now the kind comes from the weights themselves when the record is missing or unreadable
+  (the RSSM has a top-level `encoder`; WM2 has `rssm.grid8` / `rssm.act_tok` / `rssm.init`; neither = `unknown`, kept
+  too). A failed rename skips this save's world-model write (logged as an error; the next save retries, so no latch).
+  The suffix is chosen where NEITHER the weights' nor the record's name exists. A record left without weights (a move
+  cut between its two renames) is kept as `world_model_arch.<kind>.kept.orphan[.N].json`. The loop now writes the record
+  BEFORE the weights, so a recordless `world_model.pt` can only be a legacy RSSM (the architecture note on a recordless WM2
+  being read as RSSM).
+- `wm_bench_d0c` decided on shares rounded to 3 places (exact at the registered 20 pairs, not at e.g. 80): now
+  `passes_rule` on counts by integer cross-multiplication.
+- P-C `merge` accepted parts with no `hab_sha256` (both `None`): a part without a digest is now refused (re-read to
+  merge). `reach_plan` seeds NumPy with `seed % 2**32` (legacy seeding takes 32 bits). `ppo_ref.train` refuses `--eval`
+  with a memory learner instead of dropping it. The requeue archive name now carries seconds and the job id, and a
+  taken name gets a suffix, so two requeues of one output never nest (nine job scripts; portable, no GNU `mv -T`).
+
+**For the owner (not changed): WM2 dream distillation runs without a model-quality check.** `dream_training.enabled:
+true, control: false` is the default (augment mode), and under WM2 the KL trust gate is switched off (it reads RSSM
+categoricals). GOV-037 5.3 said the gate is "replaced by the slot prediction error if dreams stay on"; that replacement
+was never built. Measured on the WM2 positive control (`posctl_wm2def_20261218_code_s1`): 8 dream batches, 2 distill
+calls, value-gate fraction 0.0, so no distilled update had weight there; on longer runs it can. Options: (a) switch dream
+distillation off under WM2 until a slot-error trust gate is built and tested (a default change: needs X-1-style
+equivalence plus a positive control); (b) build the slot-error gate now (GOV-037's plan). Recommended: (a) now, (b) as
+its own step.
+
+**Not changed:** a still-running displaced job acting on its successor's files (the requeue-ownership point again;
+every launcher refuses an existing output name with `mkdir`, and Slurm requeues the same job, so two live owners of one
+name need two submissions with one name).
+
+**X-1 moves to the newer tree.** Tree `fixc_20261221_code` = the commit with these fixes; X-1's job on `fixb` (962, still
+pending) is cancelled and resubmitted on `fixc` with the same rule (job 969, 21:29 UTC; X-2 jobs 963-968 held until it starts, `rw/pa_diag_reorder4.sh`). X-2 stays on `fixb`: its path (`ppo_ref.train`,
+`--memory none`) is identical in both. The hold that keeps the nine tours behind 959 and 960 now also waits for the new
+X-1 and holds X-2 until X-1 has started.
+
+### 51.3 Dream distillation OFF under WM2 (owner 2026-12-21: "yes turn dream distillation off under WM2"), and a correction of 51.2
+
+**Correction (my error).** 51.2 said of the WM2 "positive control" `posctl_wm2def_20261218_code_s1`: value-gate fraction
+0.0, "so no distilled update had weight there", and I told the owner no dreamed lesson had been applied. That run is a
+3-SEGMENT dry run (756 decisions, 2 distill calls), not a full control. The full WM2 runs say otherwise (mean value-gate
+fraction over the last 100 distill calls of each leg, `rw/dream_corr.py`):
+
+| Runs | Gate open |
+|---|---|
+| WM2 `basic`, 23 full runs (E-3, Q2) | 0.00 in 5; 0.002-0.13 in 14; 0.21, 0.32, 0.35, 0.52 in 4 |
+| WM2 tour seed 6 | maze 1.00, `basic` 0.013, maze again 1.00 |
+| RSSM `basic`, 29 full runs | 0.00-0.003 in 28, 0.027 in 1 |
+| RSSM tours, 11 | maze 0.06-0.82, `basic` 0.003-0.026, maze again 0-0.56 |
+
+- **Making WM2 the default changed TWO things**: the world model, and the check on dream copying. Under the RSSM a state
+  counts only if the model's surprise there is low, and the step's weight is scaled by how often that holds; the RSSM rows
+  above already include that check. WM2 has neither. So E-3, Q2 and Q3 compared "WM2 with unchecked copying" with "RSSM
+  with checked copying".
+- **The RSSM did copy in the maze** (up to 0.82 of states passed value gate AND model check), and its tours mostly learned
+  it, so copying as such is not shown to be harmful; only the unchecked kind is new. How many steps each run took was
+  never recorded (the counter below is new).
+- **A closed gate did not stop it either.** With the gate at 0.0 the gradient is zero, but Adam's momentum from any
+  earlier open step still moves the actor (measured on the test stub: 6.7e-03; 0 with no earlier step).
+- **Not shown: that this caused any failure.** In `basic` the gate does not separate failures (0.32, 0.013, 0.012) from
+  passes (0.52 and 0.35 pass), and a failing policy opens the gate by itself (its own value estimate is low). Tour seed 6
+  failed its first maze (C1) with the gate at 1.00: one run, consistent with it, not evidence of it.
+
+**Built.** `WM2_OFF` gains `dream_training.distill_measure_only: True`: the dream actor still trains and the loss and gate
+are still measured, the real policy is never updated; replay sampling and random draws stay as they were. `rssm_v1` is
+untouched. `effect_counters.dreams` now carries `distill_steps` (whole run) and `measure_only`. Contracts:
+`_ppo_fixes_smoke` D (full weight, Adam momentum present: actor bit-identical; falsifier: off, it moves),
+`_wm2_smoke` H, `_composed_defaults_smoke` A. What re-opens it: a trust gate on WM2's slot prediction error (GOV-037),
+built and tested; then the row goes.
+
+**Lab checks, registered before any run.** Tree `fixd_20261221_code` = this commit (it includes everything in `fixc`).
+- **X-1 moves again** (969, pending, replaced): same rule, `SEGS=3`, seed 1, against `posctl_wm2def_20261218_code_s1`.
+  That run's two distill calls both had gate 0.0 with no earlier step, so exact equality is still the prediction. Also
+  required: `measure_only` true and `distill_steps` 0.
+- **X-3, positive control (R-1):** `posctl.sbatch`, seed 2, `SEGS=128` (32,768). Pass: `posctl.json` passes and
+  `distill_steps` is 0. (E-3's seed 2: +76.6.)
+- **X-4, the WM2 tours on the real default:** Q3's question and bar (5.6), seeds 6-15, outputs `fxwm2d_tour32k_s<seed>`.
+  Replaces the nine pending Q3 tours (888, 926-933), which would have measured the retired setting. Read only if X-1 and
+  X-3 pass. Seed 6 is also a pair with `fxwm2_tour32k_s6` (copying on): descriptive, one pair.
+- The three failed `basic` seeds are NOT re-run as a test: WM2 passes 20 of 23, so three fresh draws would all pass about
+  two times in three with no effect at all.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

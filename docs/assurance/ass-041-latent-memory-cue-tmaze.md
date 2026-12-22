@@ -260,4 +260,6 @@ d = 1..5 in any of the nine brains reads the cue above its floor; the untrained 
 ## Referenced by
 
 - [ASS-043](ass-043-forced-walk-memory-screen.md): Can the policy use a cue after five forced moves?
+- [ADR-017](../decisions/adr-017-world-model-rebuild.md): A new world model for SkyBot: objects, abstract prediction, learned from its own experience
+- [GOV-037](../governance/gov-037-world-model-rebuild-plan.md): WM2: rebuilding SkyBot's world model after the infant mind
 <!-- backlinks:end -->

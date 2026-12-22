@@ -37,7 +37,7 @@ case $ARCH in hybrid) TAG="" ;; rssm) TAG=rssm_ ;; *) echo "ARCH must be hybrid 
 #   policy.memory lstm; output runs/posctl_<TAG>lstm_<CODE>_s<seed>.
 MEMX=""
 case ${MEM:-} in "") ;; lstm) MEMX=',"memory":"lstm"'; TAG=${TAG}lstm_ ;; *) echo "MEM must be lstm"; exit 2 ;; esac
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/posctl_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +

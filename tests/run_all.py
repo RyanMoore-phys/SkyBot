@@ -172,6 +172,12 @@ CONTRACT = [
     "tests/devworld/_voe_scenes_smoke.py",
     "tests/devworld/_watch_env_smoke.py",
     "tests/devworld/_d0_check_smoke.py",
+    "tests/devworld/_voe_novel_smoke.py",    # ASS-045 D0b novel controls (needs MuJoCo, as _voe_scenes_smoke)
+    "tests/devworld/_d0b_check_smoke.py",    # ASS-045 reader
+    "tests/devworld/_wm_bench_smoke.py",     # GOV-037 P1 / ASS-046 WM2 reference bench (CPU, synthetic)
+    "tests/devworld/_wm_bench_check_smoke.py",  # ASS-046 bench reader
+    "tests/devworld/_wm_bench_reread_smoke.py",  # ASS-046 8.2 gap-size permanence re-read
+    "tests/devworld/_reader_margins_smoke.py",  # ASS-013 51: readers at exact registered margins (CodeRabbit, PR #4)
     "tests/devworld/_voe_probe_smoke.py",
     # 2026-10-17: stage D — the brain grows in place, shrinks only within tolerance.
     "tests/world_model/_growth_smoke.py",
@@ -255,6 +261,10 @@ LEGACY = [
     "tests/curiosity/_anticipation_smoke.py",
     "tests/audits/_learning_rate_wave_smoke.py",
     "tests/loop/_skybot_boot_smoke.py",
+    "tests/loop/_step_timeout_grace_smoke.py",   # GOV-036 L4: a suspended host is not a hung client
+    "tests/infra/_composed_defaults_smoke.py",   # owner defaults in the COMPOSED config (ASS-013 section 49)
+    "tests/environments/_cue_delay_smoke.py",    # GOV-036 L5b: the longer-delay maze (wait=0 is the original)
+    "tests/audits/_minigrid_check_smoke.py",     # GOV-036 L5a reader
     "tests/infra/_metrics_sink_smoke.py",
     # Loop-detector damp (now applied to stream-0 intrinsic too, 2026-10-04).
     # Runner-only (not in ci.yml's core list); runs wherever gymnasium does.

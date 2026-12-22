@@ -600,7 +600,10 @@ def _dream_stats(ai):
     g = [float(x) for x in (tm.get("dream_distill_gate_frac") or [])]
     return {"batches": int(getattr(ai, "_dream_batches", 0) or 0),
             "failure": (dict(ai._fail_stats) if getattr(ai, "_fail_dreams", None) is not None else None),
-            "gate": (sum(g) / len(g) if g else None), "distills": len(g)}
+            "gate": (sum(g) / len(g) if g else None), "distills": len(g),
+            # updates of the REAL policy by distillation, over the whole run (the lists above keep the last 100 only)
+            "distill_steps": int(getattr(ai, "_distill_steps", 0) or 0),
+            "measure_only": bool(getattr(ai, "dream_distill_measure_only", False))}
 
 
 def _heldout_sum(ai):
@@ -652,6 +655,8 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             "trained": trained(curve) if batch is not None else None, "wm_settled": settled, "async_wm": ASYNC_WM,
             "wm_every": WM_EVERY or None, "plasticity": {"before": plast0, "after": plast1}, "pk": PK,
             "effect_counters": effect_counters,
+            # parallel_envs.step_timeout_grace_s (GOV-036 L4 harness finding): steps kept after a suspension vs real hangs
+            "step_timeouts": {"late_kept": int(getattr(ai, "_step_late_kept", 0)), "hung": int(getattr(ai, "_step_hung", 0))},
             "pk_steps": getattr(getattr(ai.world_model, "plasticity_keep", None), "steps", None),
             "pk_events": getattr(getattr(ai.world_model, "plasticity_keep", None), "events", None),
             "replay_mix": replay_mix, "cross_episode": bool(getattr(ai.world_model, "cross_episode", False)),

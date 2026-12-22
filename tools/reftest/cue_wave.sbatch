@@ -106,7 +106,7 @@ case $MODE in
   otprobe) SEGS=0; P=${PFX:-cuek};;
   *) echo "MODE must be calib, dry, full, keep, probe or otprobe"; exit 2;;
 esac
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/cueab_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
 find $W/code -name __pycache__ -type d -prune -exec rm -r {} +
@@ -119,6 +119,7 @@ if [ $MODE = probe ] || [ $MODE = otprobe ]; then
   test -d $out/tour/brain/logs/checkpoints || { echo "probe: $out has no kept brain"; exit 2; }
   mkdir -p $W/games
 else
+  if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
   if [[ ${FORCED_WALK:-0} == 1 ]]; then mkdir "$out"; else rm -rf "$out"; mkdir -p "$out"; fi
   mkdir -p "$W/games"
 fi

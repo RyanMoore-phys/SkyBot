@@ -553,6 +553,9 @@ consolidation:
     old_after: 0.5          # "old" = age above this fraction of the span
 
 world_model:
+  # GOV-037 P2 step 4 (2026-12-18; ADR-017, owner 2026-12-16/17): WM2, the object-slot world model, is the DEFAULT;
+  # rssm_v1 (the RSSM) is kept as the control only. Gate passed: E-1 exact, E-2/E-2b, E-3 basic 3 of 3 (GOV-037 5.3).
+  kind: wm2               # wm2 | rssm_v1
   # GOV-020 / ASS-025: exactly one isolated RSSM experiment; no default change.
   experimental: null
   recon_reduction: sum
@@ -826,7 +829,10 @@ policy:
   # hybrid: {latent: true, latent_dropout: 0.0}   # latent: false = conv only through the same path (ablation); conv_dim defaults to policy.enc_dim
   # GOV-036 (L1): lstm = the policy's own working memory, an LSTM(128) over its input row, stepped once per decision per
   # stream and trained by PPO through time; its output is appended to the actor's and critic's input. none = unchanged.
-  memory: none
+  # DEFAULT -> lstm (owner 2026-12-15: "turn memory on by default"; GOV-036 section 5). This file is merged OVER
+  # minecraft_skybot.yaml (compose_run_config), so the default must be set HERE: the first default check (job 684) read
+  # `none` because this line still said so (tests/infra/_composed_defaults_smoke.py now checks the composed config).
+  memory: lstm
   # with memory lstm, dream distillation trains the actor with a zero memory input (zero) or not at all (skip)
   memory_distill: zero
   hold_intrinsic_without_extrinsic: true   # no anneal toward a reward never earned

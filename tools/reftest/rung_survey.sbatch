@@ -66,7 +66,7 @@ if [[ $ARM == paid ]]; then
 else
   EXTRA='{"policy":{"extrinsic_reward_weight":0.0,"intrinsic_reward_weight":0.7}}'
 fi
-if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv/bin/python; fi
+if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 if [[ $MODE != neutral ]]; then
   unset PORT_DEVICE        # never inherit a CPU request into a GPU run
   "$PY" -c 'import torch; assert torch.cuda.is_available(), "the survey runs on the CUDA backend (main)"'
@@ -83,6 +83,7 @@ if [[ $CODE == aa_20261206_code ]]; then
 fi
 cp $W/code/tools/reftest/ref_gym_adapter.py $W/code/tools/reftest/vizdoom_scenario_env.py $B/ladder/probe.py $W/
 out=$B/runs/${P}_${ARM}_${SCEN}_s${seed}
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -e "$out" ]; then d="${out}_requeued_$(date +%Y%m%d%H%M%S)_j${SLURM_JOB_ID:-x}_r${SLURM_RESTART_COUNT}"; while [ -e "$d" ]; do d="${d}x"; done; mv "$out" "$d"; fi   # requeued by Slurm (AI/gaming mode): keep the partial run aside, start fresh (GOV-036 L4 harness finding)
 mkdir "$out"  # retain evidence if the same arm and seed already exist
 mkdir -p "$W/games"
 cat > $W/games/ref_${SCEN}.yaml <<EOG
