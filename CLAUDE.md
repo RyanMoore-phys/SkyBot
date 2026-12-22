@@ -118,6 +118,16 @@ surprise, a learning-progress drive) replaces it.
   the policy's retention (X-4, now jobs 982-991, keeps the ledger that settles it); changing any reward setting or the
   number of actions resets the action head and critic. Birth set B-1 to B-8 proposed, the owner's call. No WM2 learning
   run has been paid by the drive.
+- **A2 steps 1-2 built (2026-12-22; GOV-037 5.6 "A2 build record"):** SkyBot's own loop acts through joints (`policy.continuous_draw: tanh`,
+  `game.body: true`, `tools/devworld/reach_body.py`, `configs/games/body/`), default off. **Its registered budget does not fit** (about
+  6.8 decisions a second: 2,097,152 = 3.5 days a seed): no seed queued; proposed: dry run, then arm control by planning. The owner's call.
+- **Speed (owner 2026-12-22: "3.5days is absurd"; GOV-037 5.6 "Where a decision's time goes", "Walking the moments side by side"):**
+  WM2 training is 87 % of a decision's time, physics 1 %; a Rust rewrite could give at most 1.15 x. Two switches, default OFF:
+  `world_model.wm2.stride: 8` (pieces of 8 moments trained side by side) and `compile_step: true`: 443 -> 183 ms a step, same losses.
+  Whether it LEARNS as well is P-S (GOV-038 3.7, `tools/devworld/pspeed.sbatch`). Owner: reach by imagining first, in the main brain.
+  Every new job script needs its own `#SBATCH --time=7-00:00:00`: without it Slurm cuts the job at ONE hour (998/999, caught in time).
+- **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
+  uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 

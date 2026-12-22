@@ -275,6 +275,19 @@ asks 3,000). Nothing missing. By 3.4.2 (decoded-frame channel, `wmbc` `slots` se
   the model side (P-D's occlusion training, and acting in the body, P5) rather than from how surprise is read. Nothing
   further is built for P-C without the owner.
 
+### 3.4.4 The owner's idea for new against impossible (2026-12-22; a design note, nothing built)
+
+Owner: telling impossible from new "will take massive amounts of data. Once we can establish and guide SkyBot to understand that
+the rules it has learned in the physics world as truth, that would help distinguish impossible and new."
+- **What it adds:** P-C and D0b read only HOW surprised SkyBot is. This asks how SURE it was. New = it was unsure, and wrong.
+  Impossible = it was sure, from long experience, and wrong.
+- **How it stays learned, not declared:** nobody hands SkyBot a list of rules. The sureness has to come from its own record: an
+  expectation that held thousands of times, over many objects and places, is held firmly; one met a few times is not.
+- **What it needs:** WM2 to state its own uncertainty beside each prediction (it does not today), checked for calibration on
+  held-out lawful clips, and enough variety that a rule is seen to hold beyond one scene.
+- **Where:** P5, with acting. SkyBot can then test a rule itself: push, drop and lift. The caregiver may arrange such scenes (5.4 of
+  GOV-037), never state the answer. To be registered, with an untrained control and a new-but-lawful twin, before any run.
+
 ### 3.3.1 P-D read (2026-12-21; jobs 924, 925; `runs/pdocc_reread82.json`): P-D NOT met
 
 `slots`, `--occlude 0.5`, seeds 1-3, by ASS-046 8.2's re-read (all three valid):
@@ -585,6 +598,9 @@ same newborn: 2,000 random decisions and 1,500 WM2 updates, then 10 rounds of 1,
 **Queued 2026-12-22:** P-E is job 998, P-G is 999 behind it (tree from commit 2674af5). They go before the X-4 tours, which were held
 until 998 starts and then released, unchanged (`rw/pe_submit.sh`, `rw/pe_guard.sh`).
 
+**Time limit corrected before the start (2026-12-22):** the job script set no limit, so 998 and 999 carried Slurm's default of ONE hour
+against about 17,500 updates a seed; they would have been cut off. Raised to 7 days while both were still waiting. Nothing else changed.
+
 ### 3.6 P-G, keeping WM2 plannable (owner 2026-12-22: "Can we add the Keeping JEPA World Models Plannable for SkyBot")
 
 Strohm et al. 2026 (arXiv 2610.03137): a world model can predict well while ignoring what the body does, when little of the picture
@@ -612,3 +628,15 @@ three arms from the same weights on the same data: `off`, `on` (weight 1.0, the 
   features' spread over pictures is 0.3 % of their size in the practice seed), and the lesson trains exactly that; `eye_signal` reports it.
 - **If it does not pass** it stays off, and is asked again when the body is a small part of a large view.
 - Not bars: `sensitivity` (trained by the lesson itself, 3.5.1), `seen_sensitivity`, `eye_signal`, posture error.
+
+### 3.7 P-S, does the faster training learn as well? Registered before any counted run (2026-12-22)
+
+Owner: "yes go ahead ... Is there a way we not walk through 32 moments one by one". What was built and timed: GOV-037 5.6, "Walking the
+moments side by side". `tools/devworld/pspeed.sbatch`, `main`, seeds 1-3: WM2 trained with `stride` 8 and `compile_step` on the same
+50,000 babbling decisions, seeds and 20,000 updates as P-A's `pa_reach_b50000_s1` to `s3`, which are the control. Both are read by the
+same program (held plans, goals given by feeling, 40 targets, target seed 100 + seed).
+- **P-S passes if** the fast model ends at 0.10 m or less in 3 of 3 AND its mean final distance over the seeds is at most 0.02 m above
+  the control's. Then the two settings are proposed as defaults (the owner's call).
+- **If it fails:** compiling alone, which is the same lesson, is proposed instead.
+- Reported, not bars: the joint error 8 imagined steps ahead, and the training time against P-A's 2.0 hours.
+- **Limit:** training windows are 16 moments here and 32 in SkyBot's loop; the longest lesson is 8 moments in both.

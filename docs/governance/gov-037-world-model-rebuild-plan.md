@@ -747,6 +747,73 @@ new brain for specific changes". Equivalence is checked by exact-repeat comparis
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
 the null.
 
+**A2 build record (2026-12-22; owner: "Okay perfect otherwise, please keep going").** Steps 1 and 2 of the plan above are built.
+- **Step 1, the squashed draw** (`policy.continuous_draw: tanh`, default `gauss` = unchanged; `_squashed_action_smoke` A-F pass).
+  - Buttons and the old Gaussian are identical to the commit before in 8 of 8 settings (actions, weights, random state).
+  - The first form of contract D failed and was changed only after measuring why: a target that JUMPS between -0.9 and 0.9 parks
+    0.55 of the best guesses at the bound (plain Gaussian 0.8), a smooth one 0.00. An entropy bonus that counts the squash
+    lowered 0.56 to 0.29 at weight 0.03 but aimed worse (0.19 against 0.16), so it was not added.
+- **Step 2, a body in the loop** (`tools/devworld/reach_body.py`, `configs/games/body/reach_body.yaml`, `game.body: true`;
+  `_reach_body_smoke` A-D and `life` pass). SkyBot's real loop runs start to finish on two joints: no button table, skill slots
+  off, WM2 trained on the movements, imagined movements drawn from the same head, no traceback at DEBUG level.
+  - Found on the way: the loop steps worlds from a pool, and a renderer belongs to the thread that made it (the first run
+    stalled); a dropped world's renderer hung on the wrong thread. Each body world now lives and closes on its own thread.
+  - Button games, old tree against new on the laptop: the same to 6 digits. That is not exact there, because the old tree also
+    differs from itself by as much (three runs each); the exact check belongs on `main`.
+- **The registered budget does not fit (open, the owner's call).** SkyBot's loop makes about 6.8 decisions a second on `main`
+  (65,536 over two streams in 2 h 40 min, `posctl` seeds 18-23); the reference makes about 240. A2's 2,097,152 decisions would be
+  about 3.5 days a seed, 524,288 about 21 hours. No seed is queued at that size. P-A2 reached 0.020-0.036 m from 220,000 of its
+  own movements by planning (GOV-038 3.1.7), so the proposal is: a dry run of the head, then arm control in the main brain
+  through planning first, with the policy head learning beside it.
+
+**Where a decision's time goes (2026-12-22; owner: "3.5 days per seed is quite alot ... explore ways where we can increase the number
+of movements per second, either by refining, shirking code or by potentially rewritting in rust?").** Measured on `main` beside three
+benches, boost off, the real loop on the reach body, `posctl`'s settings (development tree, not evidence; ratios, not absolutes).
+
+| Form | Decisions a second | Note |
+|---|---|---|
+| As it is | 7.0 | WM2 training is 87 % of the time: 240 steps for 1,024 decisions, 0.53 s each |
+| WM2 trained a quarter as often | 19.4 | effect on learning unknown |
+| Eight arms, almost no WM2 training yet | 82 | then out of GPU memory; acting speed only |
+
+- **Inside one WM2 step** (about 445 ms alone): walking through the 32 moments is 278 ms, and there the processor's time to SEND the work
+  equals the whole time, so the card waits. Decoding pictures is real card work.
+- **Compiling the moment** (`torch.compile`): 445 -> 324 ms, gradients equal to 1.6e-7 (plain against itself 1.1e-9). Compiling the whole
+  walk gave the same 324 ms. Removing the per-moment question to the card gained nothing; the processor alone took 2,065 ms.
+- **Rust:** physics and pictures are 1 % of the time and everything but WM2 training is 13 %, so rewriting all of it could give at most
+  1.15 x. WM2's own work already runs in compiled code; the waste is in how it is sent, which compiling and larger batches address.
+- **Learning to reach by imagining needs far fewer movements:** P-A2's method on 50,000 decisions reached 0.013-0.029 m (3 of 3, development,
+  GOV-038 3.5) with 20,000 WM2 steps.
+- Not measured: larger batches (the card's memory is taken by the benches), and any effect on learning.
+
+**Walking the moments side by side (2026-12-22; owner: "Is there a way we not walk through 32 moments one by one, but by doing them all at
+once, like parallelized training?").** Yes, in part. Each moment needs the one before it, because that is how WM2 knows an object is still
+the same object. `world_model.wm2.stride: 8` first walks the clip once in order without learning (cheap), which gives the true state at every
+cut, then learns from the four pieces of 8 side by side. `world_model.wm2.compile_step: true` compiles one moment. Both default OFF.
+
+| One training step, 8 clips x 32 moments, `main` | ms |
+|---|---|
+| As it is | 443 |
+| Pieces of 8 / of 4 | 300 / 278 |
+| Pieces of 8, compiled | 244 |
+| The same, and the three look-aheads side by side | 183 |
+
+- **Same numbers:** the losses agree to nine digits; starting the pieces from nothing instead of the true state changes them (falsifier).
+- **Not the same lesson:** nothing learned in one piece reaches back into the piece before it. On random clips the gradient keeps its
+  direction only in part (cosine 0.74 at pieces of 4), so it needs a learning check: GOV-038 3.7. Compiling alone is the same lesson (6e-7).
+- Doing ALL moments at once would mean giving up the slots' step-by-step tracking, a different model: not proposed.
+- Tests: `tests/world_model/_wm2_speed_smoke.py`.
+
+**Independent review of A2 steps 1-2 (2026-12-22), to fix before any counted run.** The squashed PPO was found exact and buttons unchanged. Open:
+(1) nothing measures the registered best-guess distance; the episode log is the sampled one, and a perfect aim with spread 0.5 would read
+0.116 m; (2) the 50-step limit is stored as a death, the reference bootstraps it; (3) a crash before `close()` can hang the process;
+(4) the entropy bonus counts the draw before the squash (weight 0.03; the reference uses 0 for joints); (5) `rssm_v1` crashes on a body when
+its flow head is on; (6) targets repeat after a rebuild; (7) the options-off path hands the policy no body sense; (8) the `life` test cannot
+see a drive that died quietly; (9) the dream actor is not squashed; (10) the curiosity gate's "idle" is mid-range, not holding still;
+(11) the draw type is not saved with the brain; (12) misleading readouts.
+Fixed 2026-12-22: (3), (5), (11), and the running total in (12). Open, and required before the policy head is judged on the arm: (1), (2),
+(4), (6)-(10). None of them touches reaching by imagining, which uses neither the policy head nor the end-of-episode label.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".

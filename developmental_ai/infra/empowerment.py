@@ -61,7 +61,7 @@ def _accepts_knowledge(imagine_fn: Any) -> bool:
 
 def empowerment_score(world_model: Any, start_state: Dict[str, torch.Tensor],
                       action_dim: int, n_seq: int = 8,
-                      horizon: int = 8) -> float:
+                      horizon: int = 8, continuous: bool = False) -> float:
     """Divergence of imagined futures from one state; higher = freer.
 
     ``start_state`` is a single latent state ``{"h": [1,H], "z": [1,Z]}``.
@@ -99,6 +99,8 @@ def empowerment_score(world_model: Any, start_state: Dict[str, torch.Tensor],
             # its autograd graph in our list for the rollout's lifetime.
             harvested.append(latent.detach())
             rows = latent.shape[0]
+            if continuous:                       # a body: every joint anywhere in its range (GOV-037 A2)
+                return 2.0 * torch.rand(rows, action_dim, device=latent.device) - 1.0
             idx = torch.randint(action_dim, (rows,), device=latent.device)
             one_hot = torch.zeros(rows, action_dim, dtype=torch.float32,
                                   device=latent.device)

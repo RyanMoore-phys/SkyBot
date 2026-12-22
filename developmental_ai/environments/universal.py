@@ -103,6 +103,21 @@ class UniversalControllerWrapper(gym.Wrapper):
         return self.env.step(self.to_native(action))
 
 
+class UniversalBodyWrapper(gym.Wrapper):
+    """A body instead of a controller (GOV-037 5.6 A2; owner 2026-12-18: the body is how the continuing SkyBot acts): the joints go
+    through as they are, in [-1, 1], with no buttons, no padding and no mask. The picture must still be the brain's canonical one."""
+
+    def __init__(self, env: gym.Env, image_size: int, channels: int = 3, game: str = "?"):
+        super().__init__(env)
+        sp = env.action_space
+        if not (isinstance(sp, gym.spaces.Box) and np.all(sp.low == -1.0) and np.all(sp.high == 1.0)):
+            raise ValueError(f"universal body: {game} must take joint actions in [-1, 1], has {sp}")
+        want, got = int(channels) * int(image_size) ** 2, int(np.prod(env.observation_space.shape))
+        if got != want:
+            raise ValueError(f"universal body: {game} observation has {got} numbers, the brain's canonical frame {want}")
+        self.game = game
+
+
 # ---------------------------------------------------------------- audio
 
 _MEL_CACHE: dict = {}

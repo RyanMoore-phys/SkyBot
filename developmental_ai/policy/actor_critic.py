@@ -1553,6 +1553,12 @@ class StandaloneActorCritic:
             "value": float(_scalars[2]),
         }
 
+    def imagined_action(self, aug: torch.Tensor) -> torch.Tensor:
+        """Continuous actions: one draw per row for the world model to imagine, exactly what the body would receive (GOV-037 A2)."""
+        f = self.actor.shared(aug)
+        u = torch.distributions.Normal(self.actor.mean_head(f), self.actor.log_std.exp()).sample()
+        return torch.tanh(u) if self.squashed else u
+
     @torch.no_grad()
     def _select_exploring(self, aug: torch.Tensor, action_mask, eps: float, held: Optional[int]) -> Tuple[int, Dict[str, float]]:
         """RES-015 IMP-41/42: act from mu = (1 - eps) pi + eps [a == held] (core/explore_drive.py). pi is the distribution the update
@@ -1911,6 +1917,10 @@ class StandaloneActorCritic:
         if state_dict.get("value_space") != self.value_space:
             raise ValueError(f"policy full: value_space stored="
                              f"{state_dict.get('value_space')} live={self.value_space}")
+
+        if self.continuous and state_dict.get("continuous_draw", "gauss") != self.continuous_draw:
+            raise ValueError(f"policy full: continuous_draw stored={state_dict.get('continuous_draw', 'gauss')} "
+                             f"live={self.continuous_draw}")
 
         def _check(name, sd, mod):
             if mod is None:
@@ -3229,6 +3239,8 @@ class StandaloneActorCritic:
             # mis-scaling this project keeps paying for.
             "value_space": self.value_space,
         }
+        if self.continuous:
+            sd["continuous_draw"] = self.continuous_draw       # the same numbers mean other movements under another draw
         if self.conditioner is not None:
             sd["conditioner"] = self.conditioner.state_dict()
         if self.arch == "hybrid":

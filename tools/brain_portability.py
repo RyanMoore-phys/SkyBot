@@ -294,18 +294,24 @@ def heldout(game, n=24, T=16, seed=12345):
     from developmental_ai.environments.wrappers import make_env
     cfg = compose(game)
     s = cfg["parallel_envs"]["streams"][0]
+    if s["game_cfg"].get("body"):
+        s["game_cfg"].pop("return_log", None)        # these episodes are the harness's, not SkyBot's: keep them out of its record
     env, _ = make_env(env_name=s["env_name"], curriculum=False, image_size=IMAGE, universal=dict(cfg["universal"], enabled=True, image_size=IMAGE),
                       game_cfg=s["game_cfg"], stream_index=0, seed=seed)
     rng = np.random.default_rng(seed)
     native = len(s["game_cfg"]["controller"]) - 1
-    obs, act = np.zeros((n, T, 3 * IMAGE * IMAGE), np.float32), np.zeros((n, T, 48), np.float32)
+    joints = int(np.prod(env.action_space.shape)) if s["game_cfg"].get("body") else 0      # GOV-037 A2: a body, not buttons
+    obs, act = np.zeros((n, T, 3 * IMAGE * IMAGE), np.float32), np.zeros((n, T, joints or 48), np.float32)
     cont = np.ones((n, T), np.float32)
     o, _ = env.reset(seed=seed)
     for i in range(n):
         for t in range(T):
-            a = int(rng.integers(0, native + 1))
+            a = rng.uniform(-1.0, 1.0, joints).astype(np.float32) if joints else int(rng.integers(0, native + 1))
             obs[i, t] = np.asarray(o, np.float32)
-            act[i, t, a] = 1.0
+            if joints:
+                act[i, t] = a
+            else:
+                act[i, t, a] = 1.0
             o, _, te, tr, _ = env.step(a)
             if te or tr:
                 cont[i, t] = 0.0
@@ -686,6 +692,9 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             # RES-015 IMP-49: the segment-group advantage's effect counters (None when the actor reads the critic)
             "ta_grpo": (dict(getattr(ai.policy, "ta_stats", None) or {}) or None),
             "policy_resume": getattr(ai, "_policy_resume_mode", None),   # ASS-047 B-6: full | kept | features | None (fresh)
+            # GOV-037 A2: the continuous head at the leg's end (None on buttons)
+            "body": ({"draw": ai.policy.continuous_draw, "std": ai.policy.actor.log_std.detach().exp().cpu().tolist(),
+                      "joints": int(ai.action_dim)} if getattr(ai.policy, "continuous", False) else None),
             "resumed": getattr(ai, "_resumed_ok", None),   # GOV-032 FL-3a: the hot-stove leg runs the slow policy alone
             # GOV-030 AF-13: the event store's counters, saved here so the next leg loads exactly this store
             "events": (_events_save(ai) if getattr(ai, "_aff_store", None) is not None else None)}

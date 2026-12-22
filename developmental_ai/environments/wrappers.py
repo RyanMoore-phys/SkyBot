@@ -563,7 +563,9 @@ def make_env(
         if not universal or not universal.get("enabled"):
             return env
         from developmental_ai.environments.universal import (
-            UniversalControllerWrapper)
+            UniversalBodyWrapper, UniversalControllerWrapper)
+        if (game_cfg or {}).get("body"):         # joints, not buttons (GOV-037 A2)
+            return UniversalBodyWrapper(env, image_size=image_size, channels=1 if grayscale else 3, game=game)
         return UniversalControllerWrapper(
             env, action_slots=int(universal["action_slots"]),
             image_size=image_size, channels=1 if grayscale else 3, game=game)

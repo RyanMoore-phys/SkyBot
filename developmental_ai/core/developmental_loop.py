@@ -1460,7 +1460,8 @@ class DevelopmentalAI:
                 # ACTION-CONDITIONAL: pay only for surprise the agent's own
                 # action accounts for. False = off = byte-identical.
                 action_conditional=cur_cfg.get("action_conditional", False),
-                null_action=cur_cfg.get("null_action", 0),
+                # a body has no idle button: past the last joint = the all-zeros action (learning_progress.py)
+                null_action=(cur_cfg.get("null_action", 0) if self.is_discrete else int(self.action_dim)),
                 # PERSPECTIVE FROM MOTION: weight of the world model's flow
                 # residual against the forward-model error when the two are
                 # summed for BUCKETING. Only has an effect when a flow head
@@ -2895,7 +2896,7 @@ class DevelopmentalAI:
         try:
             from developmental_ai.infra.stack import InfraStack
             self.infra = InfraStack(self.config.get("infra", {}) or {},
-                                    action_dim=int(self.action_dim))
+                                    action_dim=int(self.action_dim), continuous=not self.is_discrete)
             self.infra.configure_autoscaler(
                 int(self.config.get("world_model", {}).get("deterministic_size", 512)),
                 int(self.config.get("parallel_envs", {}).get("num_envs", 1) or 1))
@@ -6673,7 +6674,7 @@ class DevelopmentalAI:
                         # from the GAP between the command and the outcome,
                         # so the command half has to come from the action
                         # actually issued to the primary body.
-                        self._is_move_action(int(_ex_actions[0])))
+                        self.is_discrete and self._is_move_action(int(_ex_actions[0])))
                 # THE MEMORY IS REFRESHED EVEN WHILE DREAMING, deliberately.
                 # The senses above are for ACTING and a dreaming agent is not
                 # acting, but the cache is a fact about which frame the next
@@ -7134,7 +7135,7 @@ class DevelopmentalAI:
                         done=dones[0], log_prob=primary_pol["log_prob"],
                         value=primary_pol["value"],
                         knowledge=primary_kv, feats=self._feats_row(0),
-                        is_weight=primary_pol.get("is_weight")))
+                        is_weight=primary_pol.get("is_weight"), raw_action=primary_pol.get("raw_action")))
 
             # REAL-TIME CREDIT: pay the primary's pending PPO row for the
             # interval just observed (core/realtime_credit.py).
@@ -7995,7 +7996,7 @@ class DevelopmentalAI:
                         # from the GAP between the command and the outcome,
                         # so the command half has to come from the action
                         # actually issued to the primary body.
-                        self._is_move_action(int(_ex_actions[0])))
+                        self.is_discrete and self._is_move_action(int(_ex_actions[0])))
                 # THE MEMORY IS REFRESHED EVEN WHILE DREAMING, deliberately.
                 # The senses above are for ACTING and a dreaming agent is not
                 # acting, but the cache is a fact about which frame the next
@@ -8966,7 +8967,7 @@ class DevelopmentalAI:
                         done=dones[0], log_prob=primary_pol["log_prob"],
                         value=primary_pol["value"],
                         knowledge=primary_kv, feats=self._feats_row(0),
-                        is_weight=primary_pol.get("is_weight")))
+                        is_weight=primary_pol.get("is_weight"), raw_action=primary_pol.get("raw_action")))
 
             # ---- 5b. SCOUT STREAMS FEED PPO TOO (2026-09-01) -------------
             # Every scout decision is the SHARED policy choosing under a
@@ -9002,7 +9003,7 @@ class DevelopmentalAI:
                         reward=_sc_mixed[_e], done=dones[_e],
                         log_prob=_pi["log_prob"], value=_pi["value"],
                         knowledge=None, tau=1,
-                        feats=self._feats_row(_e), is_weight=_pi.get("is_weight")))
+                        feats=self._feats_row(_e), is_weight=_pi.get("is_weight"), raw_action=_pi.get("raw_action")))
             elif (not use_dream_actor and self.option_executor is not None
                     and self._scouts_in_ppo and n > 1):
                 _sc_closed = self.option_executor.observe_scouts(
@@ -10395,6 +10396,8 @@ class DevelopmentalAI:
                       if _ikv is not None else None)
                 _aug = self.policy._augment(
                     _lat, _k, self._cur_proprio_t(stream))
+                if self.policy.continuous:
+                    return self.policy.imagined_action(_aug)
                 _lg = self.policy.actor.action_head(
                     self.policy.actor.shared(_aug))
                 _a = torch.distributions.Categorical(
@@ -10410,6 +10413,8 @@ class DevelopmentalAI:
             # prospection/distill sites bypassed the trunk).
             _aug = self.policy._augment(   # latent= read only by arch 'hybrid' (ASS-037 3.6)
                 self.policy._encode(_obs, latent=_lat), _k, self._cur_proprio_t(stream))
+            if self.policy.continuous:
+                return self.policy.imagined_action(_aug)
             _lg = self.policy.actor.action_head(
                 self.policy.actor.shared(_aug))
             _a = torch.distributions.Categorical(
@@ -10530,6 +10535,8 @@ class DevelopmentalAI:
                                     aug = self.policy._augment(   # latent=: arch 'hybrid' only
                                         self.policy._encode(obs_hat, latent=latent), _kvK,
                                         self._cur_proprio_t())
+                                if self.policy.continuous:
+                                    return self.policy.imagined_action(aug)
                                 feats = self.policy.actor.shared(aug)
                                 # options-aware: primitive slice only (the WM
                                 # was built P-wide; slot logits cancel)
@@ -11877,6 +11884,9 @@ class DevelopmentalAI:
         off this is None and reduces to the obs-only path. (Previously hardcoded
         None, which silently RuntimeError'd the whole distill whenever symbolic was
         on — the dream-augment never actually trained the policy.)"""
+        if self.policy.continuous:              # the teacher is a choice among buttons; a body has none to copy (GOV-037 A2)
+            return {"dream_distill_loss": 0.0, "dream_distill_gate_frac": 0.0, "dream_distill_eff_weight": 0.0,
+                    "dream_distill_skipped": True, "dream_distill_memory_skip": 1.0}
         if getattr(self.policy, "mem_lstm", None) is not None and self._memory_distill == "skip":
             # GOV-036 R-7: replay rows carry no working memory; 'skip' leaves the actor to PPO alone
             if not self._memory_distill_logged:
@@ -13470,6 +13480,8 @@ class DevelopmentalAI:
                 _o = self.world_model.decoder(_lat)
                 _in = self.policy._encode(_o.flatten(1) if self.pixel_obs else symexp(_o), latent=_lat)
             _aug = self.policy._augment(_in, None if kn is None else kn.to(_lat.device), None if pp is None else pp.to(_lat.device))
+            if self.policy.continuous:
+                return self.policy.imagined_action(_aug)
             _lg = self.policy.actor.action_head(self.policy.actor.shared(_aug))
             _a = torch.distributions.Categorical(logits=_lg[..., :_P]).sample()
             return torch.nn.functional.one_hot(_a, _P).float()
@@ -14802,6 +14814,16 @@ class DevelopmentalAI:
                 out.extend(float(x) for x in flat)
         return out
 
+    def _action_code(self, action) -> int:
+        """One whole number per kind of action, for the monitors that count repeats: the button itself, or for a body each joint's
+        third of its range (low, middle, high), first four joints (GOV-037 A2; infra/stack.py sizes its bins the same way)."""
+        if self.is_discrete:
+            return int(action)
+        code = 0
+        for x in np.asarray(action, np.float32).reshape(-1)[:4]:
+            code = 3 * code + int(np.clip((float(x) + 1.0) * 1.5, 0, 2))
+        return code
+
     def _is_move_action(self, action_idx: int) -> bool:
         """Does this macro command forward translation?
 
@@ -15341,7 +15363,7 @@ class DevelopmentalAI:
             # just above (review finding: a farm running ON empowerment or
             # progress income would have been invisible to its own police)
             self.infra.on_step(
-                step=self.total_timesteps, action=int(action), events=ev,
+                step=self.total_timesteps, action=self._action_code(action), events=ev,
                 # the farm cell (infra.farm_key: engine = adapter world cell,
                 # view = perceptual cell of the frame — no engine read)
                 cell=self._farm_cell(0, wi), position=pos,
@@ -15539,7 +15561,7 @@ class DevelopmentalAI:
             # FARM DAMP on this stream's own cell and income
             if action is not None:
                 _ldi = float(self.infra.stream_farm_damp(
-                    e_i, self._farm_cell(e_i, _w), int(action),
+                    e_i, self._farm_cell(e_i, _w), self._action_code(action),
                     _int + _ext, self.total_timesteps))
                 if _ldi < 1.0:
                     _lpi["damp_farm"] = _int * (_ldi - 1.0)

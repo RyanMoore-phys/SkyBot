@@ -3,6 +3,7 @@
 #SBATCH --nodelist=main
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=3000
+#SBATCH --time=7-00:00:00
 #SBATCH --array=1-3%1
 #SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/pe_%x_%A_%a.out
 # GOV-038 3.5 (P-E, MODE=goals: SkyBot chooses its own goals) and 3.6 (P-G, MODE=plannable: the inverse-dynamics lesson).
