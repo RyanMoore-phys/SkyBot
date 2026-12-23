@@ -111,11 +111,15 @@ class WM2Core(nn.Module):
         g = (mass / (mass + self.tau.exp()))[..., None]
         return init + g * (sl - init), mass
 
-    def step(self, sl: torch.Tensor, action: Optional[torch.Tensor] = None) -> torch.Tensor:
-        """Predict the next slots. With the action token on, the action is one extra token the slots attend to."""
+    def step(self, sl: torch.Tensor, action: Optional[torch.Tensor] = None, gap: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """Predict the next slots. With the action token on, the action is one extra token the slots attend to. `gap` [N] (GOV-039 section 3):
+        moments that passed unseen before the next one; where it is above 0 the token says how long, in place of a movement."""
         if not self.use_action_token or action is None:
             return sl + self.dyn_out(self.dyn(sl))
         tok = self.act_tok(action.to(sl.dtype))[:, None]
+        if gap is not None:
+            far = self.gap_tok(torch.log1p(gap.to(sl.dtype).clamp(min=0))[:, None] / 10.0)[:, None]
+            tok = torch.where((gap > 0)[:, None, None], far, tok)
         out = self.dyn(torch.cat([sl, tok], 1))[:, :self.K]
         return sl + self.dyn_out(out)
 
@@ -258,7 +262,7 @@ class WM2WorldModel(nn.Module):
                  learning_rate: float = 3e-4, open_loop: int = 8, open_loop_starts: int = 3,
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
-                 inverse_shuffle: bool = False, record: bool = False, **ignored):
+                 inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -270,7 +274,7 @@ class WM2WorldModel(nn.Module):
                                 open_loop=open_loop, open_loop_starts=open_loop_starts, action_token=action_token,
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
-                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record)
+                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -299,6 +303,13 @@ class WM2WorldModel(nn.Module):
         if self.inverse_weight < 0:
             raise ValueError("wm2.inverse_weight must be >= 0")
         self.action_reader = ActionReader(slot_dim, action_dim) if self.inverse_weight > 0 else None
+        # GOV-039 section 3, truthful lessons (default OFF: no weight more, training exactly as before). A lesson stitched from two moments far
+        # apart says how much time lies between them. Without this switch such a lesson is REFUSED: it would pose as one unbroken stretch.
+        self.gap_token = bool(gap_token)
+        if self.gap_token:
+            if not action_token:
+                raise ValueError("wm2.gap_token needs the action token")
+            self.rssm.gap_tok = nn.Linear(1, slot_dim)
         # Speed, default OFF (GOV-037 5.6 "One recorded job"; owner 2026-12-22: "Is there a way we not walk through 32 moments one by
         # one"). The walk through a clip is thousands of small jobs, and the card waits for each to be sent. `record` has the card
         # record the whole walk, forward and backward, once, and replay it: the same maths and the FULL lesson through every moment.
@@ -378,23 +389,26 @@ class WM2WorldModel(nn.Module):
             m[b, int(starts[b]):int(starts[b]) + L] = True
         return m
 
-    def _moment(self, h, z, a, f, pr):
+    def _moment(self, h, z, a, f, pr, gap=None):
         """One moment of the walk on plain tensors: the loop body of _unroll with no reset and nothing hidden. The start slots are
         put in without asking the card whether any row needs them (slots_of asks, which stops a compiled step)."""
         c = self.rssm
         z = z.view(-1, c.K, c.D)
         prev = torch.where((z.abs().sum((1, 2)) == 0)[:, None, None], c.init.to(z.dtype).unsqueeze(0).expand_as(z), z)
-        pred = c.step(prev, a)
+        pred = c.step(prev, a, gap)
         post, mass = c.attend(f, pred)
         return c._scene(h, post, a, pr), post, pred, mass
 
-    def _walk(self, f, a_in, pr=None):
+    def _walk_told(self, f, a_in, gap, pr=None):
+        return self._walk(f, a_in, pr, gap)
+
+    def _walk(self, f, a_in, pr=None, gap=None):
         """(clips, moments, ...) from a fresh start -> h, post, pred, mass stacked over the moments. No question is ever put to the
         card, so it can be recorded."""
         s, out = self.rssm.initial_state(f.shape[0], f.device), []
         h, z = s["h"], s["z"]
         for t in range(a_in.shape[1]):
-            h, post, pred, mass = self._moment(h, z, a_in[:, t], f[:, t], None if pr is None else pr[:, t])
+            h, post, pred, mass = self._moment(h, z, a_in[:, t], f[:, t], None if pr is None else pr[:, t], None if gap is None else gap[:, t])
             z = post.reshape(post.shape[0], -1)
             out.append((h, post, pred, mass))
         return tuple(torch.stack(x, 1) for x in zip(*out))
@@ -430,16 +444,33 @@ class WM2WorldModel(nn.Module):
     def _recording(self, *tensors) -> bool:
         return self.record and self.training and torch.is_grad_enabled() and all(t.is_cuda for t in tensors)
 
-    def _unroll(self, observations, actions, proprio=None, is_first=None, occlude=None):
+    def _told(self, gap, elapsed=None):
+        """Moments skipped before each frame [B, T], or None when nothing was. What cannot be told to the model is refused."""
+        if elapsed is not None:
+            raise NotImplementedError("WM2 does not read `elapsed`: say the moments skipped before each frame as `gap` (GOV-039 section 3)")
+        if gap is None:
+            return None
+        if bool((gap < 0).any()) or bool((gap[:, 0] > 0).any()):
+            raise ValueError("a gap lies between two moments of the lesson, and time does not run backwards")
+        if not bool((gap > 0).any()):
+            return None
+        if not self.gap_token:
+            raise ValueError("a lesson with skipped time needs world_model.wm2.gap_token: untold, it would pose as one unbroken stretch")
+        return gap
+
+    def _unroll(self, observations, actions, proprio=None, is_first=None, occlude=None, gap=None):
         B, T, _ = observations.shape
         x64, tgt = self._frames(observations.reshape(B * T, -1))
         f = self.rssm.features(x64).view(B, T, 64, 64)
         tgt = tgt.view(B, T, 3, TARGET_SIZE, TARGET_SIZE)
         a_in = self._aligned(actions.float())
+        if gap is not None:                                       # the movement before a gap did not lead to the moment after it
+            a_in = a_in * (gap <= 0)[..., None]
         if self._recording(f, a_in) and is_first is None and (occlude is None or not bool(occlude.any())):
             body = () if self.proprio_dim <= 0 else ((proprio[:, :, :self.proprio_dim].to(f.dtype) if proprio is not None
                                                       else f.new_zeros(B, T, self.proprio_dim)),)
-            h, post, pred, mass = self._replay("walk", self._walk, f, a_in, *body)
+            h, post, pred, mass = (self._replay("walk", self._walk, f, a_in, *body) if gap is None else
+                                   self._replay("told", self._walk_told, f, a_in, gap.to(f.dtype), *body))
             self.recorded_batches += 1
             return {"f": f, "h": h, "post": post, "pred": pred, "mass": mass, "tgt": tgt, "a_in": a_in}
         state = self.rssm.initial_state(B, observations.device)
@@ -453,7 +484,7 @@ class WM2WorldModel(nn.Module):
                     a_in = a_in.clone()
                     a_in[reset, t] = 0.0
             prev = self.rssm.slots_of(state)
-            pred = self.rssm.step(prev, a_in[:, t])
+            pred = self.rssm.step(prev, a_in[:, t], None if gap is None else gap[:, t])
             post, mass = self.rssm.attend(f[:, t], pred)
             if occlude is not None and bool(occlude[:, t].any()):          # P-D: unseen frame -> keep the prediction
                 hid = occlude[:, t][:, None, None]
@@ -491,7 +522,7 @@ class WM2WorldModel(nn.Module):
                 "rewards": torch.stack(rewards, 1), "continues": torch.stack(continues, 1)}
 
     # ------------------------------------------------------------------ losses
-    def _inverse_loss(self, u, is_first=None):
+    def _inverse_loss(self, u, is_first=None, gap=None):
         """Two terms, one reader. SIGHT: the slots each PICTURE gives by itself (attention from the learned start, then from the
         frame before), because WM2's tracked slots were already told the action and could answer without looking. IMAGINATION:
         from the present to the predicted next slots, with the present held fixed, so it teaches the dynamics only."""
@@ -508,23 +539,39 @@ class WM2WorldModel(nn.Module):
         both = sight + mind
         if is_first is not None:                                  # a pair across two worlds holds no action
             ok = ~flat(is_first[:, 1:]).bool()
+            if gap is not None:
+                ok = ok & (flat(gap[:, 1:]) <= 0)
+            return (both * ok).sum() / ok.sum().clamp(min=1)
+        if gap is not None:                                       # nor does a pair with unseen time between
+            ok = flat(gap[:, 1:]) <= 0
             return (both * ok).sum() / ok.sum().clamp(min=1)
         return both.mean()
 
+    @staticmethod
+    def _fair(err, gap):
+        """err, gap [B, starts, steps]: the mean error of the looks ahead up to the first gap each one meets."""
+        ok = ((gap > 0).cumsum(-1) == 0).to(err.dtype)
+        return (err * ok).sum() / ok.sum().clamp(min=1)
+
     def compute_loss(self, observations, actions, rewards, continues, importance_weights=None, proprio=None,
-                     elapsed=None, is_first=None, per_sample: bool = False, **_):
+                     elapsed=None, is_first=None, per_sample: bool = False, gap=None, **_):
         """The bench `slots` loss (100 x (reconstruction / T + one-step prediction + open loop), colour target) plus the
         reward (symlog MSE) and continue (BCE) heads. Keys as the RSSM's metrics: `kl` carries the one-step prediction
-        error (WM2's counterpart of the RSSM's prior mismatch); RSSM-only terms are reported as 0."""
+        error (WM2's counterpart of the RSSM's prior mismatch); RSSM-only terms are reported as 0. `gap` [B, T] (GOV-039): moments
+        skipped before each frame. The first moment after a gap, and a look-ahead over one, are not scored: nobody could have foreseen them."""
+        gap = self._told(gap, elapsed)
         B, T = observations.shape[:2]
         occ = self._occlusion_mask(B, T, observations.device) if self.training else None
-        u = self._unroll(observations, actions, proprio, is_first, occlude=occ)
+        u = self._unroll(observations, actions, proprio, is_first, occlude=occ, gap=gap)
         dec = self.rssm.decode
         tgt, post, pred = u["tgt"], u["post"], u["pred"]
         if self.training:
             self.last_posts = post.detach()
         rec_bt = ((dec(post.flatten(0, 1)) - tgt.flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T)
         p1_bt = ((dec(pred[:, 1:].flatten(0, 1)) - tgt[:, 1:].flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T - 1)
+        if gap is not None:                                       # the mean over the moments that could be foreseen
+            fair = (gap[:, 1:] <= 0).to(p1_bt.dtype)
+            p1_bt = p1_bt * fair * (T - 1) / fair.sum(1, keepdim=True).clamp(min=1)
         ol = observations.new_zeros(())
         Kh = min(self.open_loop, T - 2)
         if Kh >= 1 and self.open_loop_starts > 0:
@@ -532,13 +579,21 @@ class WM2WorldModel(nn.Module):
             if self._recording(post):                             # the same starts and the same sum, side by side
                 n, at = len(starts), torch.as_tensor(starts, device=post.device)[:, None] + torch.arange(1, Kh + 1, device=post.device)
                 seen = self._replay("ahead", self._look_ahead, post[:, at[:, 0] - 1].flatten(0, 1), u["a_in"][:, at].flatten(0, 1))[0]
-                ol = ((dec(seen.flatten(0, 1)) - tgt[:, at].flatten(0, 2)) ** 2).mean() * (n * Kh)
+                each = (dec(seen.flatten(0, 1)) - tgt[:, at].flatten(0, 2)) ** 2
+                ol = (each.mean() if gap is None else self._fair(each.mean((1, 2, 3)).view(B, n, Kh), gap[:, at])) * (n * Kh)
                 starts = ()
+            plain = []
             for t0 in starts:
                 g = post[:, t0]
                 for j in range(1, Kh + 1):
                     g = self.rssm.step(g, u["a_in"][:, t0 + j])
-                    ol = ol + ((dec(g) - tgt[:, t0 + j]) ** 2).mean()
+                    if gap is None:
+                        ol = ol + ((dec(g) - tgt[:, t0 + j]) ** 2).mean()
+                    else:
+                        plain.append(((dec(g) - tgt[:, t0 + j]) ** 2).mean((1, 2, 3)))
+            if plain:
+                at = torch.as_tensor(starts, device=post.device)[:, None] + torch.arange(1, Kh + 1, device=post.device)
+                ol = self._fair(torch.stack(plain, 1).view(B, len(starts), Kh), gap[:, at]) * (len(starts) * Kh)
             ol = ol / (self.open_loop_starts * Kh)
         latent = torch.cat([u["h"], post.reshape(B, T, -1)], -1)
         rew = ((self._reward_symlog(latent) - symlog(rewards.float())) ** 2)
@@ -552,7 +607,7 @@ class WM2WorldModel(nn.Module):
         else:
             rec, p1, rew_l, cont_l = rec_bt.mean(), p1_bt.mean(), rew.mean(), cont.mean()
         total = 100.0 * (rec + p1 + ol) + rew_l + cont_l
-        inv = self._inverse_loss(u, is_first) if self.action_reader is not None and T > 1 else total.new_zeros(())
+        inv = self._inverse_loss(u, is_first, gap) if self.action_reader is not None and T > 1 else total.new_zeros(())
         total = total + self.inverse_weight * inv
         m = u["mass"]
         out = {"total": total, "reconstruction": rec, "kl": p1, "horizon": ol, "reward": rew_l, "continue": cont_l,
@@ -564,10 +619,10 @@ class WM2WorldModel(nn.Module):
         return out
 
     def train_step(self, observations, actions, rewards, continues, importance_weights=None,
-                   return_per_sample: bool = False, proprio=None, elapsed=None):
+                   return_per_sample: bool = False, proprio=None, elapsed=None, gap=None):
         self.train()
         losses = self.compute_loss(observations, actions, rewards, continues, importance_weights=importance_weights,
-                                   proprio=proprio, per_sample=return_per_sample)
+                                   proprio=proprio, per_sample=return_per_sample, elapsed=elapsed, gap=gap)
         per_sample = losses.pop("_per_sample", None)
         self.optimizer.zero_grad(set_to_none=True)
         losses["total"].backward()

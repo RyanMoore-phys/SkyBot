@@ -128,12 +128,12 @@ surprise, a learning-progress drive) replaces it.
   `configs/games/body/reach_imagine.yaml`): random newborn, learns to read its own posture, aims at postures it has felt, plans in WM2.
   Every new job script needs its own `#SBATCH --time=7-00:00:00`: without it Slurm cuts the job at ONE hour (998/999, caught in time).
 - **Imagining first does not reach yet** (GOV-038 3.8.1, development): the stale posture reader is fixed (0.50 -> 0.14 rad); WM2 in the loop has studied
-  about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). How much is enough is being measured.
+  about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). Enough is about 80,000 clips (40,000 is not); being tried in the loop.
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
-  true:** only lived moments, every gap told as a gap (WM2 ignores `elapsed` today: fix before LB-4). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
+  true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
   it found that each episode began with the LAST episode's body sense: fixed, **`loop.body_at_reset` is the DEFAULT since 2026-12-23** (owner; 8.2; re-check BR-1).
-  The diary stays on that one drive for now (owner: RAID 1 later). Diaries of retired brains are deleted only from a list the owner agrees to.
+  The diary stays on that one drive for now (owner: RAID 1 later). Queued: LB-1 = 1001, BR-1 = 1002-1004. Diaries of retired brains are deleted only from a list the owner agrees to.
 - **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
   uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot

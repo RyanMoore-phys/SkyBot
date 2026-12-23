@@ -42,6 +42,7 @@ all along. Permanence is still not learned today (GOV-038 3.3.1: 1 of 3).
    invented moment. Imagination is never written into it.
 2. **A gap is always told as a gap.** A stitched lesson states the true elapsed time and never poses as 32 moments in a row.
    **Known defect, to fix before LB-4:** WM2 accepts `elapsed` today and ignores it (`wm2.py`, `compute_loss`), so a stitched lesson would look continuous.
+   Fixed 2026-12-23, section 8.3.
 3. **Order is kept.** The earlier moment is shown earlier.
 4. **A moment without a body reading** (a crashed step) is stored as missing, never as zeros.
 5. **Nothing from the evaluator.** Which lamp is lawful, what the true cause was and any told goal are kept outside the diary, for scoring only.
@@ -147,6 +148,17 @@ world itself writes down. Job script `tools/devworld/lb1_diary.sbatch`; both cas
 - **Re-check, registered before it runs (BR-1):** `rw/posctl.sbatch`, ViZDoom `basic`, the new tree, everything at its default, 32,768 decisions, seeds
   1-3. **Passes when at least 2 of 3 learn it** (last tenth above -50; under WM2 before: 17 of 20 fresh seeds). If the last tenths equal the earlier
   tree's to the digit, `basic` has no body sense to correct and nothing changed there.
+
+### 8.3 Skipped time is told, or the lesson is refused (2026-12-23)
+
+`world_model.wm2.gap_token` (default OFF: no weight more, the same loss to the bit). A lesson may say how many moments were skipped before each frame.
+- The model is told how long the gap was, in the place where it is otherwise told its movement.
+- The first moment after a gap is not scored, nor is a look-ahead over one: nobody could have foreseen it. The movement before a gap is not blamed for it.
+- **Switch off, a stitched lesson is refused**, and so is `elapsed`, which was swallowed in silence before. Time running backwards is refused.
+- `tests/world_model/_gap_token_smoke.py` A-E pass, on `main`'s card too (recorded and plain walk 3e-07 apart).
+- The replay's own lessons never cross an episode's end, so nothing trained so far was given a hidden gap this way.
+
+Queued: LB-1 = job 1001; BR-1 = 1002-1004; both behind P-E (998). `rw/lb_guard.sh` keeps the lower-priority jobs held until these have started.
 
 <!-- backlinks:start -->
 <!-- backlinks:end -->
