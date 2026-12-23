@@ -789,6 +789,9 @@ realtime_credit:
   bootstrap_proprio: true
 
 loop:
+  # The first picture of a new life goes with the body of THAT life (owner 2026-12-23; GOV-039 8.1). false = the old behaviour: the
+  # replay paired it with the last thing the body felt in the life before.
+  body_at_reset: true
   log_dir: ./brain_universal/logs          # checkpoints/ lives under this
   checkpoint_wall_minutes: 0               # WP-17: also checkpoint every N real minutes (0 = off; each save writes the replay, use 30+)
   # the base list + policy_features (lists REPLACE in the composer, so the

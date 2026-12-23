@@ -5744,7 +5744,7 @@ class DevelopmentalAI:
         timeout = float(pcfg.get("reset_timeout_s", 300))
         try:
             envs[i] = self._make_one_env(i)
-            o = self._env_pool.submit(envs[i].reset).result(timeout=timeout)[0]
+            o, _hi = self._env_pool.submit(envs[i].reset).result(timeout=timeout)[:2]
         except Exception as ex:
             logger.error("env %d: heal failed (%s) — next try after %d more "
                          "failed steps", i, ex, int(pcfg.get("heal_after_failures", 3)))
@@ -5756,6 +5756,7 @@ class DevelopmentalAI:
         if getattr(self, "_viewer_env", None) is old:
             self._viewer_env = envs[i]
         logger.warning("env %d: dead stream REBUILT (%d heal(s) this hour)", i, len(hist))
+        self._body_at_reset(i, _hi)
         return np.asarray(o, dtype=np.float32)
 
     def _parallel_reset(self, envs):
@@ -5827,7 +5828,7 @@ class DevelopmentalAI:
                 try:
                     envs[i] = self._make_one_env(i)
                     rf = self._env_pool.submit(envs[i].reset)
-                    o = rf.result(timeout=timeout)[0]
+                    o, self._first_info[i] = rf.result(timeout=timeout)[:2]
                     if i == 0:
                         # SELF.ENV FOLLOWS SLOT 0 (2026-10-11). `envs` IS
                         # self._parallel_envs, so a slot-0 rebuild replaced the
@@ -5845,7 +5846,7 @@ class DevelopmentalAI:
             return np.zeros(self.obs_dim, dtype=np.float32)
 
         obs_list = [None] * len(envs)
-        self._first_info = {}                     # what each body felt as its world began (read by _body_at_reset)
+        self._first_info = {i: {} for i in range(len(envs))}      # what each body felt as its world began ({} = not felt)
         futs = {i: self._env_pool.submit(e.reset) for i, e in enumerate(envs)}
         for i, f in futs.items():
             try:
@@ -5861,6 +5862,8 @@ class DevelopmentalAI:
                 logger.warning("env %d reset error (%s) — rebuilding", i, ex)
                 _reap(envs[i], i)
                 obs_list[i] = _bounded_rebuild(i)
+        for i, info in self._first_info.items():
+            self._body_at_reset(i, info)          # no memory of a body yet: applied when that memory is made
         return obs_list
 
     def _drain_goal_paging(self) -> None:
@@ -6228,6 +6231,8 @@ class DevelopmentalAI:
                     and (self._wm_proprio_prev is None
                          or len(self._wm_proprio_prev) != n)):
                 self._wm_proprio_prev = [None] * n
+                for _e, _i in getattr(self, "_first_info", {}).items():
+                    self._body_at_reset(_e, _i)
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
@@ -7184,8 +7189,9 @@ class DevelopmentalAI:
                         # finish together). Just carry the obs; it's discarded.
                         obs_list[e_i] = next_obs_list[e_i]
                     else:
-                        o, _ = envs[e_i].reset()
+                        o, _ri = envs[e_i].reset()
                         obs_list[e_i] = np.asarray(o, dtype=np.float32)
+                        self._body_at_reset(e_i, _ri)
                         # Reset that env's latent row to the initial state.
                         rssm_state["h"][e_i] = 0.0
                         rssm_state["z"][e_i] = 0.0
@@ -14860,9 +14866,9 @@ class DevelopmentalAI:
         return code
 
     def _body_at_reset(self, e_i: int, info) -> None:
-        """GOV-039 section 3 (`loop.body_at_reset`, default off): the first picture of a new life goes with the body of that life. Without it
+        """GOV-039 section 3 (`loop.body_at_reset`; on by default since 2026-12-23, the owner): the first picture of a new life goes with the body of that life. Without it
         the replay pairs that picture with the last thing the body felt in the life before (found by the diary's live check, 2026-12-23)."""
-        if self._wm_proprio_prev is not None and (self.config.get("loop") or {}).get("body_at_reset", False):
+        if self._wm_proprio_prev is not None and e_i < len(self._wm_proprio_prev) and (self.config.get("loop") or {}).get("body_at_reset", False):
             info = info or {}
             self._wm_proprio_prev[e_i] = info.get("sensors") if info.get("sensors") is not None else info.get("proprio")
             self._bodies_at_reset = getattr(self, "_bodies_at_reset", 0) + 1

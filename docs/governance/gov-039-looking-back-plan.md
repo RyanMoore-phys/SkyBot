@@ -60,7 +60,8 @@ all along. Permanence is still not learned today (GOV-038 3.3.1: 1 of 3).
 - **Each brain has its own diary.** It records which brain lived it and is never read by another brain.
 - **Deleting** (owner: "delete diaries if they have not been experienced by an active brain"): a diary whose brain is retired goes on a list with its
   size and last use. It is deleted after the owner agrees to that list. The continuing brain's diary is never on it.
-- **One copy only:** that drive has no second copy. Before the continuing brain is born its diary needs a backup. The owner's call.
+- **One copy only, for now** (owner, 2026-12-23: "keep the diary only there for right now, I will buy another drive at a certain point to do a simple
+  raid 1 system with 2 drives"). A failed drive loses it. RAID 1 guards against a dead drive, not against a deletion or a bad write.
 
 ## 5. The tests, in order
 
@@ -132,6 +133,20 @@ order, every movement right, nothing lost, about 3.6 KB a moment.
 2. One more life is killed with SIGKILL past its half and woken: everything on disk is exact, at most 64 moments a stream are missing, and the
    second session does not continue the first.
 3. The same seeds with the diary off, one after the other on the same machine: the median time of a segment is at most 5 % longer with it on.
+
+**Amended before any counted run (2026-12-23):** (2) the harness cannot wake a killed run, so the two are read on two lives: one killed past its half, and
+one brain that lives through two legs (two wakings of one brain: two sessions of one diary). (3) is read as the median time of an EPISODE, which the
+world itself writes down. Job script `tools/devworld/lb1_diary.sbatch`; both cases pass in a small CPU dry run (killed: 27 moments a stream missing).
+
+### 8.2 `loop.body_at_reset` is the default (2026-12-23; owner: "yes turn the body-feeling fix on everywhere")
+
+- `configs/universal.yaml`: `true`. Every path that starts a life hands its body over: both stepping bodies, the first reset, a rebuilt client, a healed
+  stream; a world that never came up is "not felt". `tests/infra/_body_at_reset_smoke.py` (falsifier: off, the last life's body stays).
+- Live check with no setting of its own: 1,024 of 1,024 moments right, 22 lives begun with their own body.
+- **What earlier results are affected:** any run whose game has a body sense had one wrong pairing an episode. Not re-run; read them with that in mind.
+- **Re-check, registered before it runs (BR-1):** `rw/posctl.sbatch`, ViZDoom `basic`, the new tree, everything at its default, 32,768 decisions, seeds
+  1-3. **Passes when at least 2 of 3 learn it** (last tenth above -50; under WM2 before: 17 of 20 fresh seeds). If the last tenths equal the earlier
+  tree's to the digit, `basic` has no body sense to correct and nothing changed there.
 
 <!-- backlinks:start -->
 <!-- backlinks:end -->

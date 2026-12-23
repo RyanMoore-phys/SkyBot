@@ -18,5 +18,4 @@ primary:
   policy: {continuous_draw: tanh}
   skills_as_options: {enabled: false}
   async_wm: {enabled: false}               # the reader learns beside WM2, on one thread
-  loop: {body_at_reset: true}              # a new life begins with its own body, not the last one's
   body_planner: {enabled: true}

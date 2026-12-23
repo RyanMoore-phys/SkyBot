@@ -132,7 +132,8 @@ surprise, a learning-progress drive) replaces it.
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (WM2 ignores `elapsed` today: fix before LB-4). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
-  it found that each episode began with the LAST episode's body sense (fixed behind `loop.body_at_reset`, off: the owner's call to make it the default). Diaries of retired brains are deleted only from a list the owner agrees to.
+  it found that each episode began with the LAST episode's body sense: fixed, **`loop.body_at_reset` is the DEFAULT since 2026-12-23** (owner; 8.2; re-check BR-1).
+  The diary stays on that one drive for now (owner: RAID 1 later). Diaries of retired brains are deleted only from a list the owner agrees to.
 - **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
   uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
