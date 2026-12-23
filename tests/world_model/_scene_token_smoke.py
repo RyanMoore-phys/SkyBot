@@ -39,6 +39,19 @@ def main() -> int:
         for j in range(6):
             st = on.rssm.imagine_step(st, u["a_in"][:, 10 + j])
             assert torch.allclose(st["z"], ahead[:, j].reshape(B, -1), atol=1e-5), j
+        np.random.seed(3)                                         # the plain looks ahead that training scores off the card: the same steps
+        on.rssm.scene_tok.weight.mul_(30)                         # loud enough that a memory one moment off shows in the loss
+        u = on._unroll(c["observations"], c["actions"], c["proprio"])
+        t0s, k, e = np.random.randint(0, T - on.open_loop - 1, size=on.open_loop_starts), on.open_loop, []
+        for t0 in t0s:
+            z, = on._look_ahead(u["post"][:, t0], u["a_in"][:, t0 + 1:t0 + 1 + k], u["h"][:, t0])
+            e.append(float(((on.rssm.decode(z.flatten(0, 1)) - u["tgt"][:, t0 + 1:t0 + 1 + k].flatten(0, 1)) ** 2).mean()))
+        got, late = float(loss(on, c)["horizon"]), []
+        for t0 in t0s:
+            z, = on._look_ahead(u["post"][:, t0], u["a_in"][:, t0 + 1:t0 + 1 + k], u["h"][:, t0 + 1])
+            late.append(float(((on.rssm.decode(z.flatten(0, 1)) - u["tgt"][:, t0 + 1:t0 + 1 + k].flatten(0, 1)) ** 2).mean()))
+        off_by_one = abs(np.mean(late) - np.mean(e))              # the falsifier: a memory that already holds the next moment
+        assert abs(got - np.mean(e)) < 0.05 * off_by_one and off_by_one > 1e-6, (got, np.mean(e), np.mean(late))
         st = on.rssm.initial_state(B, "cpu")
         for t in range(T):
             st, info = on.rssm.observe_step(st, u["a_in"][:, t], on.embed(c["observations"][:, t], c["proprio"][:, t]))

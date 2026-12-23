@@ -112,6 +112,8 @@ surprise, a learning-progress drive) replaces it.
   `loop.keep_policy_on_reward_change`, `loop.refuse_brain_loss`.
 - **`main` has a new CPU** (owner, 2026-12-22: Ryzen 9 3950X, 32 threads; Slurm still lists 12). It hit its 95 C limit on the old
   cooler: boost is OFF until the new cooler is in (a reboot turns it back on; ask the owner). Keep own checks light there.
+- **Clip streams on the 5.5 TB drive must be read by single reads** (`wm_bench.windows`), never through a memory map: it read 103 MB a step for 4 MB and kept the card
+  idle (GOV-038 3.2.1; three P-B runs resubmitted as 1010-1012).
 - **What can change the policy or rewards, listed** (owner 2026-12-21: "yes start on the list"; [ASS-047](docs/assurance/ass-047-what-can-change-the-policy.md);
   nothing changed): learning progress is almost silent (0.10 % of scored visits paid); the imagination bonus pays indecision
   under WM2 and its RF-0 fix reads 0; saved skill copies made 30 % of one WM2 tour's decisions, so C3 is not yet evidence of
@@ -133,7 +135,10 @@ surprise, a learning-progress drive) replaces it.
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
   it found that each episode began with the LAST episode's body sense: fixed, **`loop.body_at_reset` is the DEFAULT since 2026-12-23** (owner; 8.2; re-check BR-1).
-  The diary stays on that one drive for now (owner: RAID 1 later). Queued: LB-1 = 1005, BR-1 = 1006-1008. **The button-and-lamps room is built** (`tools/devworld/lamp_room.py`; GOV-039 8.4); LB-2 (`tools/devworld/open_questions.py`) amended before any run (8.5: only looking back can tell the two lamps apart); pilot running. Diaries of retired brains are deleted only from a list the owner agrees to.
+  The diary stays on that one drive for now (owner: RAID 1 later). Queued: LB-1 = 1005, BR-1 = 1006-1008. **The button-and-lamps room is built** (`tools/devworld/lamp_room.py`; GOV-039 8.4); LB-2 (`tools/devworld/open_questions.py`) amended before any run (8.5: only looking back can tell the two lamps apart). **Pilot
+  read** (8.6): 98 % of its open questions are the real lamp, none the random one; but WM2 did not learn a 0.8 s wait INSIDE a lesson: **its prediction reads only the
+  slots, never its scene memory `h`**. `world_model.wm2.scene_token` (default OFF) connects them: the wait is learned (one seed, 8.6.1). Counted test of both, 3 seeds:
+  `tools/devworld/lb2_noise.sbatch` (8.7; id in `runs/lb2_submit.txt`). Diaries of retired brains are deleted only from a list the owner agrees to.
 - **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
   uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot

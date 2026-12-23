@@ -240,5 +240,40 @@ looks ahead and in imagination. Off, WM2 trains the same to the bit as before (t
 - If it does not, the next single change is 4 times the study with the switch off, then on. Lamps are not enlarged: they are seen.
 - Whatever it shows, it is one seed. The default stays off until a counted test, and the owner decides.
 
+#### 8.6.1 The scene memory read: the wait is learned (2026-12-23; development, one seed)
+
+| 16-moment room, same diary, seed and study | Lawful lamp, times quiet | Random lamp | Asked about the lawful lamp |
+|---|---|---|---|
+| `scene_token` off (the pilot) | 393 | 391 | yes (it should not be a mystery there) |
+| `scene_token` on | **65** | 383 | no |
+
+Registered bar: half the random lamp's or less; read 0.17: **it helps.** 105 of 129 lightings are foreseen. The other 24 are nearly all those where the random
+lamp lit within the 24 moments before: still a surprise in 88 % of such cases, 3 % otherwise. A flash during the wait makes it lose count.
+
+**Independent review before anything counted (cold).** No leak of the answer into the prediction, and off is unchanged. Three findings, all fixed first:
+- The repaired `happenings` counted the slope of one long, fading surprise as several. A happening must now be the peak of the whole score around it.
+  Read again, the pilot's shares in 8.6 are the same (0.98 and 0.98).
+- The test never ran the looks ahead as training scores them off the card. It does now, and a build with the memory one moment late fails it.
+- The test of the 3-times mark could not fail. It now shows that without the mark the ripples stand out.
+
+Known limits: in looks ahead the scene memory moves on with a body sense of zeros, as `imagine_step` always did. A brain saved without the switch does not
+go on with it: the world model starts afresh, and says so.
+
+### 8.7 LB-2 and the scene memory, counted: registered 2026-12-23 before it runs
+
+`tools/devworld/lb2_noise.sbatch`, tree `lb2_20261223_code`. Fresh brains, seeds 2, 3, 4, rooms 2, 3, 4 (the pilot was room 1), delays 16 and 100. Each brain lives
+twice in its room (20,000 moments, new clocks); WM2 studies the first life (20,000 steps of 4 clips) with `scene_token` off and on, and the second life
+is walked and asked about. One difference between the arms. Everything in `open_questions.py` is frozen as in that tree.
+
+- **The scene memory is needed and works** when, in the 16-moment room, the lawful lamp's middle surprise is at most half the random lamp's with the switch
+  on AND more than half with it off, in 2 of 3 seeds.
+- **LB-2 passes** for an arm when, in the 100-moment room, the lawful lamp's share of the open questions is at least 0.75 and higher than under size alone, in 2 of 3
+  seeds. Both arms are read and reported; the arm that counts for LB-3 and LB-4 is `on` if the scene memory passes, else `off`.
+- **The positive control** (section 5) is the first bullet's `on` arm: if it fails, LB-3 and LB-4 wait.
+- Reported beside: is the lawful lamp still asked about in the 16-moment room (it should not be with the switch on)?
+- Passing does not turn the switch on by default. That needs the reaching and `basic` checks with it on, and the owner.
+
+A dry run of the script went through every line (1,500 moments, 20 steps; not a result).
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

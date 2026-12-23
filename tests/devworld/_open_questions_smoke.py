@@ -73,9 +73,16 @@ def main() -> int:
     assert Q.happenings(s)[:3] == [300, 200, 100] and 103 not in Q.happenings(s)[:20]
     s[350] = 2e-3                                                 # smaller than 103: the search once stopped there and lost all that followed
     assert Q.happenings(s)[:4] == [300, 200, 100, 350]
-    calm = np.exp(rng.normal(-9, 1e-4, 400))                      # nothing moves: ripples of 0.01 % are not happenings
+    calm = np.full(400, 1e-4)                                     # nothing moves: its spread is nil, and ripples of 1 % are not happenings
+    calm[[60, 160, 260]] *= 1.01
     calm[[100, 300]] *= 10
+    least, Q.LEAST = Q.LEAST, 1.0
+    assert Q.notable(calm) == [60, 100, 160, 260, 300], "the falsifier: without LEAST the ripples stand out"
+    Q.LEAST = least
     assert Q.notable(calm) == [100, 300], Q.notable(calm)
+    fade = np.full(400, 1e-4)                                     # one surprise that fades for 40 moments is one happening
+    fade[100:140] = 1e-2 * 0.93 ** np.arange(40)
+    assert Q.notable(fade) == [100], Q.notable(fade)
     pic = rng.normal(0, 0.02, (6, 3, 8, 8))
     pic[[0, 2, 4], 0, 1, 1] += 1.0
     pic[[1, 3, 5], 0, 1, 6] += 1.0

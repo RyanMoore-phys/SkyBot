@@ -91,14 +91,12 @@ def happenings(score, skip=LESSON):
     """Moments that stand out from the `APART` on either side, biggest first."""
     s = np.array(score, float)
     s[:skip] = -np.inf
-    out = []
-    for t in np.argsort(-s, kind="stable"):
-        if not np.isfinite(s[t]):                                 # beside a bigger one: skip it, never stop here (GOV-039 8.6)
-            continue
-        if s[t] == s[max(0, t - APART):t + APART + 1].max():
+    out, taken = [], np.zeros(len(s), bool)
+    taken[:skip] = True
+    for t in np.argsort(-s, kind="stable"):                       # beside a bigger one: skip it, never stop here (GOV-039 8.6); and what is only
+        if not taken[t] and s[t] == s[max(0, t - APART):t + APART + 1].max():    # the slope of a bigger one is no happening of its own
             out.append(int(t))
-            s[max(0, t - APART):t] = -np.inf
-            s[t + 1:t + APART + 1] = -np.inf
+            taken[max(0, t - APART):t + APART + 1] = True
     return out
 
 
