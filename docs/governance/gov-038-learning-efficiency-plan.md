@@ -678,6 +678,35 @@ three arms from the same weights on the same data: `off`, `on` (weight 1.0, the 
 - **If it does not pass** it stays off, and is asked again when the body is a small part of a large view.
 - Not bars: `sensitivity` (trained by the lesson itself, 3.5.1), `seen_sensitivity`, `eye_signal`, posture error.
 
+### 3.6.2 P-G read (2026-12-23; job 999): NOT met, 2 of 3; the first sign that the lesson can help a young WM2
+
+All nine arms finished (`runs/pg_s1` to `pg_s3`). Mean final distance to the target, goals given as pictures, 40 targets an arm:
+
+| | Seed 1 | Seed 2 | Seed 3 | Mean |
+|---|---|---|---|---|
+| Start | 0.269 | 0.271 | 0.261 | 0.267 |
+| `off` | **0.160** | 0.254 | 0.338 | 0.251 |
+| `on` | 0.268 | **0.042** | **0.063** | 0.124 |
+| `shuffled` | 0.163 | 0.105 | 0.151 | 0.140 |
+| Lawful lamp foreseen: `off` / `on` | 0.436 / 0.509 | 0.658 / 0.674 | 0.638 / 0.584 | 0.577 / 0.589 |
+| Posture error (mean of 2 joints, rad): `off` / `on` / `shuffled` | 0.121 / 0.051 / 0.116 | 0.088 / 0.054 / 0.101 | 0.110 / 0.048 / 0.081 | 0.106 / 0.051 / 0.099 |
+
+- **Nearer than both other arms: 2 of 3** (3 needed). In seed 1 `on` is the worst arm: it ends where it started.
+- By at least 10 % on average: yes, on the means (50 % nearer than `off`, 11 % nearer than `shuffled`, the latter carried by seeds 2 and 3).
+- The lawful lamp no more than 0.05 below `off`: yes (+0.012).
+- **So P-G does not pass, and the lesson stays off,** as registered. "No pass" was the registered expectation; the reason given for it was not borne out: gains of
+  this size in two seeds were not expected.
+
+**Seen after the fact, not bars.** With the lesson the arm's posture is read 1.6 to 2.4 times as accurately in 3 of 3 seeds, against both other arms. That is not enough
+to reach: seed 1 has the good posture reading and does not move nearer. `shuffled`, which teaches nothing true about actions, also beats `off` in seeds 2
+and 3, so part of the difference between arms is not the lesson's content. `off` alone runs from 0.16 to 0.34 m: at this budget (4,000 updates) reaching
+is a noisy measure, and three seeds cannot size an effect. `eye_signal` rose in one seed only (seed 2), so the registered guess (a faint eye) is not supported.
+
+**Not tested:** whether the gain remains once WM2 has studied enough to reach without the lesson (these arms studied 64,000 clips; in 3.8.1's loop 40,000 was too few and about 80,000 enough), or whether the lesson lowers the study needed.
+That is a new question, needing fresh seeds and its own registration; the owner's call.
+
+**Memory:** peak 3.05-3.09 GB against a request of 3,000 MB, too close. A later run of this script asks for 4,000 MB.
+
 ### 3.7 P-S, does the faster training learn as well? Registered before any counted run (2026-12-22)
 
 Owner: "yes go ahead ... Is there a way we not walk through 32 moments one by one". What was built and timed: GOV-037 5.6, "Walking the
