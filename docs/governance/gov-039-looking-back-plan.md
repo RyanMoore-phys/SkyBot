@@ -161,5 +161,24 @@ world itself writes down. Job script `tools/devworld/lb1_diary.sbatch`; both cas
 Queued: LB-1 = job 1005; BR-1 = 1006-1008; both behind P-E (998). (1001-1004 were cancelled before they started: LB-1 waited for 2.6 GB of the card, and a life
 with lessons of 8 clips takes about 2.8 GB, as the development life `im_b4` showed by running out of memory.) `rw/lb_guard.sh` keeps the lower-priority jobs held until these have started.
 
+### 8.4 The button-and-lamps room is built (2026-12-23)
+
+`tools/devworld/lamp_room.py`, tests `tests/devworld/_lamp_room_smoke.py` A-F (pass on the Mac, and on `main` with real pictures). Development, no brain yet.
+- **The law:** any press of the button, by a stick or by SkyBot's own hand, lights the lawful lamp exactly `delay` moments later (16, 100, 600, 2,400).
+  Nothing else lights it. The next press waits until that lamp has gone out, so each lighting has one cause.
+- **The random lamp** has its own clock of the same kind: 163 +- 105 moments between lightings against 170 +- 106 (delay 16). It falls on the
+  lawful lamp's moment as often as chance: 203 times against 195 expected, 40 fresh seeds.
+- **The decoy** is pushed 10 to 19 moments before a press in 307 of 380 presses, and 92 times on its own. It lights nothing.
+- Side and colour change with the seed (8 layouts), so no place or colour means "cause".
+- One unbroken life, no episodes. `--truth` writes what really happened to a file of its own; the diary never holds it.
+- **Seen in the pictures alone** (one life read back from its diary, delay 100, 5,000 moments): one lamp lit exactly 100 moments after a press in 20
+  of 20 lightings, the other in 0 of 22; every press and every decoy push was visible.
+- Cost: about 100 moments a second on `main` beside other jobs, 0.2 KB a moment.
+- The card may draw the same life a few pixels apart, by 1 step of 255. The diary keeps exactly what was seen; the test compares with that.
+- **Known limits, for the pilot to watch:** the lamps are small (about 43 of 4,096 pixels change), so WM2 may overlook them: the 16-moment positive
+  control is read first. A raised or falling stick can hide part of the lamp behind it.
+
+Next: LB-2 (what is usually surprising, and the list of open questions), pilot first; its numbers are frozen here before the counted run.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
