@@ -836,6 +836,32 @@ see a drive that died quietly; (9) the dream actor is not squashed; (10) the cur
 Fixed 2026-12-22: (3), (5), (11), and the running total in (12). Open, and required before the policy head is judged on the arm: (1), (2),
 (4), (6)-(10). None of them touches reaching by imagining, which uses neither the policy head nor the end-of-episode label.
 
+### 5.7 Using all of `main`: graphics memory, RAM and processor (owner 2026-12-23)
+
+Owner, after fitting 32 GB (about 38 GB usable; 32 threads since 2026-12-22): "include the graphics memory limit in the slurm update. Move smaller jobs to the processor, and if we could measure how
+much jobs actually use so we could potentially trim their vram usage ... Redoing some scratch work instead of storing on vram would be great as well, even if they run slightly slower ... Careful
+not to cut quality learning ... test the graphics usage first then set limits". **Order: measure, trim, then limit.** Slurm's file is changed once, after the new cooler is in.
+
+**Where the memory goes** (`tools/perf_vram.py`, `main`, one lesson of 4 clips x 32 moments, beside two other jobs). The weights are about 5 MB. A lesson draws about a thousand pictures (5 slots x every moment, three
+times over) and keeps every half-drawn one until the end.
+
+| Setting | Memory needed | Held by PyTorch | Whole process | Time a lesson |
+|---|---|---|---|---|
+| plain | 916 MB | 934 MB | 1,182 MB | 568 ms |
+| `lean` | **484 MB** | 534 MB | 782 MB | 602 ms |
+| `record` | 930 MB | 1,206 MB | 1,566 MB | 174 ms |
+| `record` + `lean` | **469 MB** | 878 MB | 1,238 MB | 122 ms |
+
+Times share a busy card (`record` + `lean` faster than `record` is noise): read them as "no large cost". About 250 MB of every process is the card's own overhead.
+
+- **`world_model.wm2.lean`** (default OFF): the pictures' workings are let go and drawn again on the way back. The lesson is the same: loss and weights equal to the last bit on the processor (contract O of
+  `_wm2_smoke.py`); on the card the losses are equal and the weights differ in the ninth digit, as they do between the other settings.
+- **Never trimmed to save memory:** clips a lesson, moments a clip, amount of study, precision (half precision has rounded the picture away before, GOV-038 3.5.2).
+- **Seen whole:** a SkyBot `basic` run grows from 2.7 to 3.2 GB in its first ten minutes. Two of them and a reaching life do not fit in 8 GB; a limit set from the first minutes would be wrong.
+
+**Next:** (1) the true peak of each kind of whole run, with and without `lean`; (2) one `basic` run with `lean` against a known run, number for number, before any counted job uses it; (3) Slurm: memory and threads
+as they are now, and the card shared out by measured need; (4) scoring, readers and small checks as processor jobs, timed first. One comparison never mixes the two.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".

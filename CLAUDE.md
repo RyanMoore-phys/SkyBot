@@ -117,6 +117,8 @@ surprise, a learning-progress drive) replaces it.
   `loop.keep_policy_on_reward_change`, `loop.refuse_brain_loss`.
 - **`main` has a new CPU** (owner, 2026-12-22: Ryzen 9 3950X, 32 threads; Slurm still lists 12). It hit its 95 C limit on the old
   cooler: boost is OFF until the new cooler is in (a reboot turns it back on; ask the owner). Keep own checks light there.
+- **`main` has 40 GB of RAM since 2026-12-23** (owner; about 38 usable); Slurm still lists 12 threads and 15 GB until the owner says the new cooler is in, then it is updated once, with a graphics-memory limit, and in
+  homelab-infra. **The 8 GB card is the limit now** (GOV-037 5.7): a SkyBot `basic` run grows from 2.7 to 3.2 GB in ten minutes. Measure, trim, then limit. `world_model.wm2.lean` (default OFF): the same lesson for about half the memory.
 - **Clip streams on the 5.5 TB drive must be read by single reads** (`wm_bench.windows`), never through a memory map: it read 103 MB a step for 4 MB and kept the card
   idle (GOV-038 3.2.1; three P-B runs resubmitted as 1010-1012).
 - **What can change the policy or rewards, listed** (owner 2026-12-21: "yes start on the list"; [ASS-047](docs/assurance/ass-047-what-can-change-the-policy.md);

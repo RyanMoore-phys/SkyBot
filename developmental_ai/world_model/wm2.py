@@ -30,6 +30,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from developmental_ai.world_model.rssm import symexp, symlog
 
@@ -269,7 +270,7 @@ class WM2WorldModel(nn.Module):
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
-                 scene_token: bool = False, **ignored):
+                 scene_token: bool = False, lean: bool = False, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -282,7 +283,7 @@ class WM2WorldModel(nn.Module):
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
-                                scene_token=scene_token)
+                                scene_token=scene_token, lean=lean)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -332,6 +333,10 @@ class WM2WorldModel(nn.Module):
         # CUDA only; a clip with a reset or hidden frames inside takes the plain walk.
         self.record, self._tapes = bool(record), {}
         self.recorded_batches = 0                                 # effect counter
+        # Memory, default OFF (owner 2026-12-23: "Redoing some scratch work instead of storing on vram would be great"; GOV-037 5.7). A lesson
+        # draws about a thousand pictures (every slot of every moment) and keeps every half-drawn one until the end, only to learn from it: most of
+        # a run's graphics memory. `lean` lets them go and draws them once more when they are needed: the same lesson, less memory, some time.
+        self.lean = bool(lean)
         self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
@@ -428,6 +433,12 @@ class WM2WorldModel(nn.Module):
             z = post.reshape(post.shape[0], -1)
             out.append((h, post, pred, mass))
         return tuple(torch.stack(x, 1) for x in zip(*out))
+
+    def _drawn(self, sl):
+        """rssm.decode; under `lean` its workings are not kept but drawn again on the way back."""
+        if self.lean and torch.is_grad_enabled() and sl.requires_grad:
+            return checkpoint(self.rssm.decode, sl, use_reentrant=False, preserve_rng_state=False)      # nothing in it is random
+        return self.rssm.decode(sl)
 
     def _look_ahead(self, g, a, h=None):
         """Slots g [N, K, D] pushed through actions a [N, steps, A] with no picture -> [N, steps, K, D]. With the scene token on, the scene
@@ -582,7 +593,7 @@ class WM2WorldModel(nn.Module):
         B, T = observations.shape[:2]
         occ = self._occlusion_mask(B, T, observations.device) if self.training else None
         u = self._unroll(observations, actions, proprio, is_first, occlude=occ, gap=gap)
-        dec = self.rssm.decode
+        dec = self._drawn
         tgt, post, pred = u["tgt"], u["post"], u["pred"]
         if self.training:
             self.last_posts = post.detach()
