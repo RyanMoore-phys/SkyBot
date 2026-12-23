@@ -4,6 +4,7 @@
      check on the random lamp and on the decoy fails.
   B  the two lamps cannot be told apart by how often, how long or in what rhythm they light; the random one tells nothing of the press.
   C  the decoy comes before most presses, not all, and is also pushed alone; it lights nothing.
+  C2 presses come when their clock says, whatever the lamps do: also while a lamp is still due.
   D  the button is a thing: it sinks under the stick and springs back; a resting arm never touches it; with no sticks, a hand moved onto it
      presses it and the law holds; no layout makes a place or a colour mean "cause".
   E  (--render) both lamps look the same when lit; the press, the decoy and the lamps are all seen, in every layout.
@@ -71,6 +72,11 @@ def main() -> int:
     f, p, q = np.sum(lead, 0)
     assert 0.6 < f / p < 0.95 and q > f + 5, (f, p, q)
     print(f"[C] the decoy comes before {f} of {p} presses, and {q - f} times alone: PASS")
+
+    on = life(4, 600, 40000)[0]
+    owed = [np.sum((on["button"] < p) & (on["button"] + 600 > p)) for p in on["button"]]
+    assert np.mean(np.array(owed) > 0) > 0.3, owed
+    print(f"[C2] {np.sum(np.array(owed) > 0)} of {len(owed)} presses came while the lamp of an earlier one was still due: PASS")
 
     room = L.LampRoom(1, 100, render=False)
     deep = []

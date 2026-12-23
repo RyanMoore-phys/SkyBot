@@ -61,16 +61,15 @@ def _xml(layout: int) -> str:
     return x.replace('type="plane" size="4 4 0.1"', 'type="plane" size="4 4 0.1" contype="0" conaffinity="0"')
 
 
-class Rounds:
-    """When the next push comes: a rest of random length after the last lighting is over. The random lamp has a clock of the same kind."""
+class Clock:
+    """Times drawn at random: at least `least` moments apart, then as long again as chance has it. It looks at nothing in the room."""
 
-    def __init__(self, delay: int, rng):
-        self.delay, self.rng = int(delay), rng
-        self.at = 0
-        self.next(0)
+    def __init__(self, rng, mean: float, least: int = 40):
+        self.rng, self.mean, self.least, self.at = rng, float(mean), int(least), 0
+        self.next()
 
-    def next(self, now: int) -> int:
-        self.at = now + 40 + int(self.rng.exponential(max(100, self.delay)))
+    def next(self) -> int:
+        self.at += self.least + int(self.rng.exponential(self.mean))
         return self.at
 
 
@@ -100,9 +99,11 @@ class LampRoom:
 
     def reset(self, seed: int = 0):
         """The life begins. It is called once a life: nothing in this room ends one."""
-        r = [np.random.default_rng([int(seed), k]) for k in range(3)]                 # presses, the random lamp, the decoy: three clocks
+        r = [np.random.default_rng([int(seed), k]) for k in range(4)]                 # the presses, the random lamp, the decoy: clocks of their own
         self.t, self.due, self.lit = 0, [], {"lawful": False, "random": False}
-        self.rounds, self.clock, self.decoy_rng = Rounds(self.delay, r[0]), Rounds(self.delay, r[1]), r[2]
+        rest = max(100, self.delay)
+        self.presses, self.clock, self.alone, self.decoy_rng = Clock(r[0], rest), Clock(r[1], rest), Clock(r[3], (40 + rest) / ALONE), r[2]
+        self.flash = []                                           # when the random lamp lights: as far behind its clock as the other behind a press
         self.down = {"button": False, "decoy": False}
         self.plan = {"button": [], "decoy": []}
         self._mj.mj_resetData(self.model, self.data)
@@ -115,15 +116,29 @@ class LampRoom:
 
     # ------------------------------------------------------------------------------------------------------- what the sticks do
     def _arrange(self):
-        """The next round: when the button is pushed, whether the decoy goes before it, and whether the decoy is also pushed alone."""
+        """The next press, and whether the decoy goes before it. Presses come when their own clock says, whatever the lamps do."""
         if not self.sticks:
             return
-        push, r = self.rounds.at, self.decoy_rng
-        self.plan["button"] = [push]
-        before = [push - int(r.integers(*LEAD))] if r.random() < FOLLOWS else []
-        if r.random() < ALONE:                                    # at any time until the lamp of this round has been lit
-            before.append(push + 20 + int(r.integers(0, max(1, self.delay + 40))))
-        self.plan["decoy"] = sorted(before)
+        push, r = self.presses.at, self.decoy_rng
+        self.plan["button"].append(push)
+        if r.random() < FOLLOWS:
+            self.plan["decoy"].append(push - int(r.integers(*LEAD)))
+
+    def _clocks(self):
+        """What the clocks say for the moment that begins now."""
+        t, long = self.t, sum(PUSH)
+        if t >= self.presses.at:                                  # the press begins: the one after it is drawn
+            self.presses.next()
+            self._arrange()
+        if t >= self.alone.at:                                    # the decoy alone, unless it is being pushed or about to be
+            if self.sticks and all(abs(t - s) > long + 2 for s in self.plan["decoy"]):
+                self.plan["decoy"].append(t)
+            self.alone.next()
+        for k in self.plan:
+            self.plan[k] = [s for s in self.plan[k] if s + long + 2 >= t]
+        if t + 1 >= self.clock.at:
+            self.flash.append(self.clock.at + self.delay)
+            self.clock.next()
 
     def _stick_z(self, name: str, t: float) -> float:
         for s in self.plan[name]:
@@ -136,6 +151,7 @@ class LampRoom:
     # ------------------------------------------------------------------------------------------------------- one moment
     def step(self, action):
         self.data.ctrl[:2] = R.to_ctrl(action)
+        self._clocks()
         for i in range(R.FRAME_SKIP):
             if self.sticks:
                 for n, k in self.moc.items():
@@ -151,17 +167,11 @@ class LampRoom:
                 self.down[n] = False
         if now.get("button"):
             self.due.append(self.t + self.delay)                  # the law
-        self.due = [d for d in self.due if self.t < d + LIT]
-        law = any(d <= self.t for d in self.due)
-        rnd = self.clock.at + self.delay <= self.t < self.clock.at + self.delay + LIT
+        self.due, self.flash = ([d for d in q if self.t < d + LIT] for q in (self.due, self.flash))
+        law, rnd = (any(d <= self.t for d in q) for q in (self.due, self.flash))
         for n, on in (("lawful", law), ("random", rnd)):
             if on and not self.lit[n]:
                 now[n] = True
-            if self.lit[n] and not on and n == "lawful" and self.sticks and not self.due:
-                self.rounds.next(self.t)
-                self._arrange()
-            if self.lit[n] and not on and n == "random":
-                self.clock.next(self.t)
             self.lit[n] = on
         return self._obs(), 0.0, False, False, {"truth": self._truth(now)}
 
@@ -212,11 +222,12 @@ def main():
     ap.add_argument("--diary", required=True)
     ap.add_argument("--truth", required=True)
     ap.add_argument("--brain", default=None)
+    ap.add_argument("--layout", type=int, default=None)          # the same room again, with new clocks
     ap.add_argument("--min-free-gb", type=float, default=200.0)
     a = ap.parse_args()
     if os.path.exists(a.truth):
         raise SystemExit(f"{a.truth} exists")
-    room, t0 = LampRoom(a.seed, a.delay), time.time()
+    room, t0 = LampRoom(a.seed, a.delay, a.layout), time.time()
     d = Diary(a.diary, a.brain or new_brain_id(), 1, min_free_gb=a.min_free_gb)
     with open(a.truth, "w") as f:
         f.write(json.dumps({"brain": d.brain, "session": d.session, "seed": a.seed, "delay": a.delay, "layout": room.layout, "moments": a.moments}) + "\n")

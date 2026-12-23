@@ -180,5 +180,27 @@ with lessons of 8 clips takes about 2.8 GB, as the development life `im_b4` show
 
 Next: LB-2 (what is usually surprising, and the list of open questions), pilot first; its numbers are frozen here before the counted run.
 
+### 8.5 LB-2 amended before any run (2026-12-23), and a fault in the room
+
+**The room had a second law nobody announced.** In 8.4 the next press waited until the lamp had gone out, so the lamp truly foretold the press, while
+section 5.1 says presses come at random times. The search below found it on known lives. Fixed: presses, the random lamp and the lone decoy
+pushes each follow a clock of their own that looks at nothing else. Every lighting still has exactly one cause, `delay` moments earlier; with long
+delays several presses can now be waiting for their lamp. The figures in 8.4 for the decoy and for the time between lightings are of the older room;
+the test prints the new ones. No brain had studied that room.
+
+**LB-2 as written in section 5 cannot be passed honestly.** Beyond one lesson the two lamps are the same to SkyBot at the moment they light: same look,
+same length, same kind of clock. Neither the size of a surprise nor how usual it is there can tell them apart; that takes looking back. So:
+- "The noise test" now asks whether **looking back** keeps the mystery and drops the flicker. Learning what is usually surprising stays, for things that
+  flicker all the time.
+- `tools/devworld/open_questions.py`: surprises that look alike are one kind of thing (SkyBot's own kinds). For each kind it searches the first half of
+  the life for what, and how long ago (further back than a lesson), foretells it better than its own rhythm does. It is asked about only if that holds on
+  the second half, by more than the same search ever finds when the thing's times are slid round the clock (40 times).
+- This moves LB-3's comparing into LB-2. LB-3 keeps its own question: the right single memory for a given moment.
+- The pass mark stays: the lawful lamp's share of the open questions at least 0.75, and higher than under size alone. The remaining numbers are frozen
+  after the pilot, before the counted run.
+
+On known lives (no brain, `tests/devworld/_open_questions_smoke.py`): the lawful lamp was asked about in 8 of 8, delays 100 and 600, each time with the
+button that long ago as the suspect; the random lamp in none. Where nothing causes anything, 1 of 48 things was asked about.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
