@@ -806,3 +806,24 @@ Six lives, all valid (24 told goals read in each; 81,408 lessons in each studied
 - Memory: peak 4.23 GB of 5,000 MB asked.
 
 **Proposed next, the owner's call:** the same life with the goal SEEN (a target in view) instead of felt, which is what reaching for an object needs, before the crib (B0).
+
+### 3.9 See it and reach for it (owner 2026-12-23: "yes go ahead and build the see it and reach test")
+
+Until now the exam handed SkyBot the posture to reach (3.8). Now it only says "touch it": where the ball is, SkyBot has to see.
+
+- **How it can want something it only sees.** The hand has skin: it feels 1 while it meets the ball (hand and ball 3 cm each, so within 0.06 m), 0 otherwise. Touch is one of a human
+  body's senses. By chance its own random movements touch the ball in about 3 % of moments. A second small reader learns from the clips WM2 replays what a touch LOOKS like
+  in WM2's slots, exactly as the posture reader learned what a posture looks like. To reach, SkyBot imagines held movements and takes the one that would most likely end in the feeling of touching.
+- **Nothing is given:** no posture, position, distance or reward. The exam is one word. Its own aims are still postures it has felt; choosing to touch things by itself is not built.
+- **Switches, all default off:** `body_planner.touch` (the column of the body sense), `game.touch`, `game.exam: touch`, `game.ball: glass`. Off, the planner moves and learns
+  exactly as the committed one (compared bit for bit). `configs/games/body/reach_seen.yaml`.
+- **The control: a glass ball.** The same life, with the ball there and felt when touched, but not seen. A brain that ignores the picture can learn where balls usually lie. Computed over
+  20,000 targets: the best single spot is 0.147 m away on average and touches 1 ball in 8.
+- **Cold review (2026-12-23):** nothing that breaks the test. It corrected one claim: 0.147 m is the floor for a blind arm that stays in ONE spot. A blind arm that sweeps and stops where it
+  feels a touch ends at 0.054 m (800 scripted episodes). The planner cannot do that: what it feels never enters what it imagines while `wm2.scene_token` is off, so the job pins it off. `touch_seen`
+  is about 0.79 for a brain that only knows its own posture, not 0.5: compare it with the glass life. Fixed as well: what the touch reader learned survives a time with the sense switched off. Left: the
+  first decision of an exam is still SkyBot's own (as in 3.8, the same in both arms).
+- **Feasibility, development** (`main`, P-A's frozen 200,000-decision model of seed 1, 40 targets, not evidence): told only "touch", 0.292 -> **0.080 m** with the touch reader learned from 10,000 babbling
+  decisions, 0.083 m from 30,000; a reader with four votes instead of one, 0.079 and 0.086 m. So neither more touches nor a larger reader is the limit. The hand comes within 0.045 to 0.052 m at its closest
+  and then drifts: the reader tells a touch from a near miss (within 0.15 m) only 80 to 85 % of the time. A posture goal ended at 0.029 m on this model (3.1.7).
+- Tests: `_body_planner_smoke.py` F (falsifiers: a glass ball; another moment's touch), `_reach_body_smoke.py` E, `_reach_seen_score_smoke.py`.

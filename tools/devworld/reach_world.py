@@ -28,6 +28,7 @@ J2 = (-2.4, 2.4)                    # elbow range (rad; 0 = straight)
 R_MIN, R_MAX = 0.16, 0.36           # target distance from the shoulder (inside the reachable annulus)
 ANGLE = (-1.1, 1.1)                 # target bearing from straight ahead (rad)
 REACHED = 0.04                      # hand within 4 cm of the target's centre
+TOUCH = 0.06                        # the hand (3 cm) and the ball (3 cm) meet: what a skin there would feel
 TABLE_Z = 0.05                      # the arm moves in the plane z = TABLE_Z
 DELTA_STEP = 0.05                   # action_mode "delta": the largest change of a joint target a step (5 % of its range)
 
@@ -43,7 +44,7 @@ XML = f"""<mujoco><compiler angle="radian"/><option timestep="{DT}" gravity="0 0
     <site name="hand" pos="0 {L2} 0" size="0.03" rgba="0.92 0.72 0.6 1" type="sphere"/>
   </body></body>
 <body name="target" pos="0 0.25 {TABLE_Z}" mocap="true">
-  <geom type="sphere" size="0.03" rgba="0.9 0.15 0.15 1" contype="0" conaffinity="0"/></body>
+  <geom name="ball" type="sphere" size="0.03" rgba="0.9 0.15 0.15 1" contype="0" conaffinity="0"/></body>
 <camera name="eye" pos="0 -0.12 0.42" xyaxes="1 0 0 0 0.757 0.654" fovy="75"/>
 </worldbody>
 <actuator><position joint="shoulder" kp="8" ctrlrange="{J1[0]} {J1[1]}"/>
@@ -115,6 +116,13 @@ class ReachWorld:
 
     def distance(self) -> float:
         return float(np.linalg.norm(self.hand() - self.target()))
+
+    def touching(self) -> bool:
+        return self.distance() <= TOUCH
+
+    def hide_target(self):
+        """A glass ball: there, and it can be felt, but not seen."""
+        self.model.geom("ball").rgba[3] = 0.0
 
     def _obs(self) -> np.ndarray:
         if self.obs_mode == "state":

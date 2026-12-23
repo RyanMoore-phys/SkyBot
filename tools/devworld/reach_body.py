@@ -4,7 +4,9 @@
 targets in [-1, 1], one episode every 50 decisions. No buttons, no reflexes. `game.body_sense` (default false, as the reference learner
 A1c had it: pixels only): cos and sin of both joints and their speed, in the first six places of the body vector. `game.exam_every: k`
 (default 0): every k-th episode SkyBot is TOLD the posture that puts the hand on the target, as a feeling (`info["told_goal"]`). That is
-the evaluator asking, for throwaway brains only; the other episodes stay its own. The reward, minus the hand-to-target distance x `diagnostic_reward.native`, is a
+the evaluator asking, for throwaway brains only; the other episodes stay its own. `game.touch` (default false; GOV-038 3.9): the skin of the hand,
+1 while it meets the ball, in the seventh place. `game.exam: touch` (default posture): the exam only says "touch it"; where the ball is, it has
+to see. `game.ball: glass` (default seen): the ball is there and can be felt, but not seen (the control). The reward, minus the hand-to-target distance x `diagnostic_reward.native`, is a
 DIAGNOSTIC (ADR-011 clause 3; core/diagnostic.py refuses it outside a diagnostic run) and never enters the continuing brain.
 
 One JSON line per episode goes to `game.return_log`: the final distance (what A2 is judged on) and the share of joint actions at the
@@ -56,12 +58,20 @@ class ReachBody(GameAdapterTemplate):
         self._frame, self._a = None, np.zeros(self.world.action_dim, np.float32)
         self.episodes, self._ret, self._edge = 0, 0.0, 0
         self._info = {}
+        self._skin, self._ask, ball = bool(self.game_cfg.get("touch", False)), self.game_cfg.get("exam", "posture"), self.game_cfg.get("ball", "seen")
+        if self._ask not in ("posture", "touch") or ball not in ("seen", "glass") or (self._ask == "touch" and not self._skin):
+            raise ValueError(f"exam {self._ask!r} (posture|touch, touch needs game.touch), ball {ball!r} (seen|glass)")
+        if ball == "glass":
+            self.world.hide_target()
+        self._touches = 0
         self._sense, self._exam = bool(self.game_cfg.get("body_sense", False)), int(self.game_cfg.get("exam_every", 0) or 0)
 
     def _told(self):
         """The goal as a feeling in an exam episode, else None. Streams take their exams at different times."""
         if self._exam <= 0 or (self.episodes + self.stream_index) % self._exam != self._exam - 1:
             return None
+        if self._ask == "touch":
+            return "touch"
         q = R.ik(self.world.target())
         return np.concatenate([np.cos(q), np.sin(q)]).astype(np.float32)
 
@@ -70,17 +80,20 @@ class ReachBody(GameAdapterTemplate):
         if self._sense:
             q, qd = self.world.data.qpos[:2], self.world.data.qvel[:2]
             v[:6] = np.concatenate([np.cos(q), np.sin(q), qd * 0.1])
+        if self._skin:
+            v[6] = float(self.world.touching())
         return v
 
     def _engine_reset(self, seed):
         # the loop resets with one fixed seed every time: re-seeding here would show the same target for life
         self._frame, self._info = self._own.submit(self.world.reset).result()
-        self._ret, self._edge, self._out_ep = 0.0, 0, 0
+        self._ret, self._edge, self._out_ep, self._touches = 0.0, 0, 0, 0
 
     def _engine_advance(self, slot):
         self._frame, r, _, trunc, self._info = self._own.submit(self.world.step, self._a).result()
         self._ret += r
         self._r = r
+        self._touches += int(self.world.touching())
         self._edge += int((np.abs(self._a) >= 0.96).sum())
         if not trunc:
             return {}
@@ -91,6 +104,7 @@ class ReachBody(GameAdapterTemplate):
             with open(self._log, "a") as f:
                 f.write(json.dumps({"t": time.time(), "stream": self.stream_index, "episode": self.episodes, "steps": self.steps + 1,
                                     "return": self._ret, "final": self._info["dist"], "told": told, "reached": self._info["reached"],
+                                    "touches": self._touches, "touching": bool(self.world.touching()),
                                     "edge": self._edge / (self.world.t * self._a.size), "out_of_range": self._out_ep}) + "\n")
         return {"events": ["life_end"]}
 

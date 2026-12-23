@@ -7,6 +7,8 @@
      dropped without close(): it must not hang (it did, 2026-12-22: its renderer was collected on the wrong thread).
   C  The monitors' action code: a button is itself; a body's joints give 9 codes, all inside the drift monitor's bins.
   D  Imagined movements are what the body would receive: inside [-1, 1], and spread as the head's own spread says.
+  E  Touch (GOV-038 3.9): the skin says 1 exactly when hand and ball meet; the exam only says "touch"; a glass ball is felt but not seen, and
+     nothing else in the picture changes. Without the switches the body vector is as before. FALSIFIER: asking for touch without a skin is refused.
   life (slow, about 2 minutes on a laptop): the REAL loop (tools/brain_portability.py tour), 2 streams, joints throughout: finishes,
      every action inside the range, the world model trained on them, no traceback anywhere at DEBUG level.
 
@@ -101,6 +103,38 @@ def quick():
     sd = torch.atanh(a.clamp(-0.9999, 0.9999)).std(0)
     check("D", tuple(a.shape) == (4000, 2) and float(a.abs().max()) <= 1.0 and abs(float(sd[0]) - 0.1) < 0.01 and float(sd[1]) > 1.5,
           f"4,000 imagined movements, largest {float(a.abs().max()):.3f}, spread before the squash {sd.tolist()} (head: 0.1, 3.0)")
+
+
+    e, glass, plain = (make(0, body_sense=True, exam_every=1, **k) for k in (dict(touch=True, exam="touch"), dict(touch=True, exam="touch", ball="glass"), {}))
+    from tools.devworld import reach_world as W
+    seen = [x.reset(seed=5)[0] for x in (e, glass, plain)]
+    w, skins, told, hits = e.unwrapped.world, [], set(), 0
+    red = lambda f: int(((f.reshape(3, -1)[0] > 0.45) & (f.reshape(3, -1)[1] < 0.3)).sum())
+    first, where = [red(np.asarray(x)) for x in seen], []
+    for t in range(120):
+        q = W.ik(w.target())
+        a = np.array([(q[0] - W.J1[0]) / (W.J1[1] - W.J1[0]), (q[1] - W.J2[0]) / (W.J2[1] - W.J2[0])]) * 2 - 1 if t % 50 > 20 else g.uniform(-1, 1, 2)
+        for x in (e, glass, plain):
+            o, _, te, tr, info = x.step(a)
+            v = info["proprio"]
+            if x is plain:
+                where.append(float(np.abs(v[6:]).max()))
+            else:
+                d = x.unwrapped.world.distance()
+                skins.append(v[6] == float(d <= W.TOUCH))
+                hits += int(v[6])
+            if not (te or tr) and x is not plain:
+                told.add(str(info["told_goal"]))
+            if te or tr:
+                x.reset(seed=5)
+    try:
+        make(0, exam="touch")
+        refused = False
+    except ValueError:
+        refused = True
+    check("E", all(skins) and 20 < hits < 200 and told == {"touch"} and first[0] >= 8 and first[1] == 0 and first[2] == first[0] and max(where) == 0 and refused,
+          f"the skin is right in {sum(skins)} of {len(skins)} moments ({hits} touches); told {told}; red pixels: seen {first[0]}, glass {first[1]}; refused without a skin {refused}")
+    [x.close() for x in (e, glass, plain)]
 
 
 def life():

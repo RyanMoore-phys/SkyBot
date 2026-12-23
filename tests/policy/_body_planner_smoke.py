@@ -9,7 +9,10 @@ A-D use a stand-in world whose slots carry the posture and whose imagination is 
   C  an episode's end clears the aim; a told goal lasts the episode and is never remembered into the next.
   D  saved and loaded it goes on as the same planner.
   E  from_config: off by default; refuses buttons, options, the RSSM and a missing body sense.
-Run: PYTHONPATH=. python tests/policy/_body_planner_smoke.py
+  F  touch (GOV-038 3.9): only told "touch", it finds a ball it sees, somewhere new every episode. FALSIFIERS: a ball it cannot see; a touch
+     sense that belongs to other moments. Off, the planner moves and learns exactly as it did (a second reader draws nothing from it).
+     Saved and loaded it keeps the sense; a posture told after a touch is a posture again.
+Run: PYTHONPATH=. python tests/policy/_body_planner_smoke.py [posture|touch]      (the two halves share nothing: run them side by side)
 """
 import sys
 import types
@@ -66,6 +69,7 @@ def live(steps=1000, wrong=False, blind=False, told=False, seed=0, p=None, ends=
         if t % ends == 0:
             ask = feel_of(rng.uniform(-1.5, 1.5, (n, 2))) if told and t > steps // 2 else None
         f = feel_of(rng.uniform(-1.8, 1.8, q.shape)) if wrong else feel_of(q)
+        f = np.concatenate([f, np.zeros((n, 9), np.float32)], 1)   # the whole body vector: posture first, nothing touched
         p.observe(core, {"q": torch.as_tensor(q, dtype=torch.float32), "z": core.z(q)}, torch.as_tensor(f), [end] * n,
                   None if ask is None or end else list(ask))
         past.append((q.copy(), core.z(q), f))
@@ -79,6 +83,92 @@ def live(steps=1000, wrong=False, blind=False, told=False, seed=0, p=None, ends=
         if end:
             q = np.zeros((n, 2))
     return p, np.stack(acts)
+
+
+class Room(Core):
+    """The stand-in world with a ball at a posture `b`: the slots show the arm in some places and the ball in others."""
+
+    def __init__(self, glass=False):
+        super().__init__()
+        self.N, self.glass = torch.randn(4, K * D, generator=torch.Generator().manual_seed(5)), glass
+
+    def see(self, q, b):
+        q, b = torch.as_tensor(q, dtype=torch.float32), torch.as_tensor(b, dtype=torch.float32)
+        ball = torch.cat([torch.cos(b), torch.sin(b)], -1) @ self.N
+        return self.z(q) + (0 if self.glass else 1) * ball
+
+    def imagine_step(self, st, a):
+        q = st["q"] + 0.25 * (2 * a - st["q"])
+        return {"q": q, "b": st["b"], "z": self.see(q, st["b"])}
+
+
+def touch_life(glass=False, wrong=False, steps=1500, seed=0):
+    """Final gap between hand and ball (rad, worst joint) in the episodes it was told "touch", and the planner."""
+    core, n, rng = Room(glass), 2, np.random.default_rng(seed)
+    p = BodyPlanner(2, n, "cpu", slot_dim=D, seed=seed, birth=600, candidates=64, learn_steps=12, touch=6)
+    q, past, ends, near = np.zeros((n, 2)), [], [], 0.35
+    for t in range(steps):
+        if t % 30 == 0:
+            b, ask = rng.uniform(-1.4, 1.4, (n, 2)), t >= steps * 2 // 3
+        st = {"q": torch.as_tensor(q, dtype=torch.float32), "b": torch.as_tensor(b, dtype=torch.float32), "z": core.see(q, b)}
+        q = q + 0.25 * (2 * p.act(core, st) - q)
+        end, hit = t % 30 == 29, np.abs(q - b).max(1) < near
+        f = np.zeros((n, 13), np.float32)
+        f[:, :4], f[:, 6] = feel_of(q), (rng.random(n) < 0.06) if wrong else hit
+        s1 = {"q": torch.as_tensor(q, dtype=torch.float32), "b": torch.as_tensor(b, dtype=torch.float32), "z": core.see(q, b)}
+        p.observe(core, s1, torch.as_tensor(f), [end] * n, ["touch"] * n if ask and not end else None)
+        past.append((s1["z"].numpy(), f))
+        if t % 4 == 3 and t > 40:
+            ix = rng.integers(0, t - 16, 8)[:, None] + np.arange(16)
+            Z, Fl = (np.stack([x[k] for x in past[:t]]) for k in range(2)) if t % 40 == 3 or t < 44 else (Z, Fl)
+            ix = np.minimum(ix, len(Z) - 1)
+            p.lesson(torch.as_tensor(Z[ix, 0]).reshape(8, 16, K, D), torch.as_tensor(Fl[ix, 0]))
+        if end:
+            if ask:
+                ends += np.abs(q - b).max(1).tolist()
+            q = np.zeros((n, 2))
+    return float(np.mean(ends)), p
+
+
+def touch() -> int:
+    ok, ask = dict(wm=types.SimpleNamespace(proprio_dim=13, rssm=types.SimpleNamespace(D=64)), wm_kind="wm2", discrete=False, options=False,
+                   action_dim=2, n=2, device="cpu"), feel_of(np.array([1.0, -1.0]))
+    (good, p), (glass, g), (wrong, _) = touch_life(), touch_life(glass=True), touch_life(wrong=True)
+    s = p.stats()
+    assert good < 0.5 and glass > 2 * good and wrong > 2 * good and s["told"] > 900 and s["touched"] > 50, (good, glass, wrong, s)
+    assert s["touch_seen"] > 0.75 and s["touch_seen"] > g.stats()["touch_seen"] + 0.05, (s, g.stats())
+    n = BodyPlanner(2, 2, "cpu", slot_dim=D, seed=9, birth=600, candidates=64, touch=6)
+    n.load_state_dict(p.state_dict())
+    x = torch.randn(4, K, D)
+    assert torch.equal(p.skin(x), n.skin(x)) and n.touched == p.touched
+    off = BodyPlanner(2, 2, "cpu", slot_dim=D)                    # lived with the sense switched off for a while: nothing learned is lost
+    off.load_state_dict(p.state_dict())
+    n = BodyPlanner(2, 2, "cpu", slot_dim=D, seed=9, birth=600, candidates=64, touch=6)
+    n.load_state_dict(off.state_dict())
+    assert off.skin is None and torch.equal(p.skin(x), n.skin(x)) and n.touched == p.touched
+    n.load_state_dict(BodyPlanner(2, 2, "cpu", slot_dim=D).state_dict())      # a brain from before it had touch
+    core, st, f = Room(), {"q": torch.zeros(2, 2), "b": torch.ones(2, 2), "z": Room().see(np.zeros((2, 2)), np.ones((2, 2)))}, torch.zeros(2, 13)
+    f[:, :2] = 1.0
+    p.observe(core, st, f, [False, False], ["touch", None])
+    was = p.want[0]
+    p.act(core, st)
+    p.observe(core, st, f, [False, False], [ask, None])
+    assert was == "touch" and p.want[0] == "posture" and p.kind[0] == "told"
+    p.observe(core, st, f, [True, False], ["touch", None])
+    assert p.kind[0] == "random" and p.want[0] == "posture"
+    for bad in (lambda: BodyPlanner(2, 2, "cpu").observe(core, st, f, [False] * 2, ["touch", None]), lambda: BodyPlanner(2, 2, "cpu", touch=2),
+                lambda: from_config({"body_planner": {"enabled": True, "touch": 13}}, **ok)):
+        try:
+            bad()
+        except ValueError:
+            continue
+        raise AssertionError("not refused")
+    same = [live(700, told=True, p=BodyPlanner(2, 2, "cpu", slot_dim=D, seed=3, birth=300, candidates=64, touch=k)) for k in (-1, 6)]
+    assert np.array_equal(same[0][1], same[1][1]) and same[0][0].skin is None and "touched" not in same[0][0].stats()
+    assert all(torch.equal(a, b) for a, b in zip(same[0][0].reader.state_dict().values(), same[1][0].reader.state_dict().values()))
+    print(f"[F] told only \"touch\", it ends {good:.2f} rad from a ball it sees; falsifiers: a glass ball {glass:.2f}, another moment's touch {wrong:.2f}; "
+          f"a touch looks like one {s['touch_seen']:.2f} (glass {g.stats()['touch_seen']:.2f}); the posture side is unchanged to the last bit: PASS")
+    return 0
 
 
 def main() -> int:
@@ -150,9 +240,12 @@ def main() -> int:
         raise AssertionError(f"not refused: {bad}")
     assert abs(float(angle_gap(feel_of(np.array([3.1, 0.0])), feel_of(np.array([-3.1, 0.0])))) - (2 * np.pi - 6.2) / 2) < 1e-4
     print("[E] off by default; what it cannot do is refused: PASS")
-    print("[body_planner] ALL PASS")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    torch.set_num_threads(2)
+    rc = (main() if what in ("all", "posture") else 0) or (touch() if what in ("all", "touch") else 0)
+    print(f"[body_planner] {what.upper()} PASS")
+    sys.exit(rc)
