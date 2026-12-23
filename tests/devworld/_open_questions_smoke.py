@@ -4,7 +4,7 @@
      FALSIFIER: the same life with the lawful lamp's times drawn afresh is not asked about.
   B  chance: in lives where nothing causes anything, hardly anything is asked about.
   C  a cause nearer than one lesson is left to ordinary lessons.
-  D  happenings are peaks, one each; surprises that look alike are one kind, others are not.
+  D  happenings are peaks, one each, none lost beside a bigger one, and ripples are none; surprises that look alike are one kind, others are not.
   E  what is usually surprising is learned: a constant flicker stops standing out. FALSIFIER: by size alone it does.
   F  the walk over a life gives the surprises of the life lived moment by moment; no truth enters the asking.
 """
@@ -71,6 +71,11 @@ def main() -> int:
     s = np.full(400, 1e-4)
     s[[100, 103, 200, 300]] = [1e-2, 5e-3, 2e-2, 3e-2]
     assert Q.happenings(s)[:3] == [300, 200, 100] and 103 not in Q.happenings(s)[:20]
+    s[350] = 2e-3                                                 # smaller than 103: the search once stopped there and lost all that followed
+    assert Q.happenings(s)[:4] == [300, 200, 100, 350]
+    calm = np.exp(rng.normal(-9, 1e-4, 400))                      # nothing moves: ripples of 0.01 % are not happenings
+    calm[[100, 300]] *= 10
+    assert Q.notable(calm) == [100, 300], Q.notable(calm)
     pic = rng.normal(0, 0.02, (6, 3, 8, 8))
     pic[[0, 2, 4], 0, 1, 1] += 1.0
     pic[[1, 3, 5], 0, 1, 6] += 1.0

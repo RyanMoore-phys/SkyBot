@@ -25,6 +25,7 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 LESSON = 32
 APART = 8                            # surprises closer than this are one happening
+LEAST = 3.0                          # what stands out is at least this many times the everyday surprise
 LONGEST = 6000                       # how far back it looks (moments)
 KINDS = ("button", "decoy", "lawful", "random")
 
@@ -41,11 +42,11 @@ def pages(root, brain, session, n):
     return c
 
 
-def study(c, steps, seed, dev, batch=8, log=print):
+def study(c, steps, seed, dev, batch=8, log=print, **wm2):
     from developmental_ai.world_model.wm2 import WM2WorldModel
     torch.manual_seed(seed), np.random.seed(seed)
     x, a, f = c["observations"], torch.as_tensor(c["actions"], device=dev), torch.as_tensor(c["feel"], device=dev)
-    wm = WM2WorldModel(obs_dim=x.shape[1], action_dim=a.shape[1], image_size=64, proprio_dim=f.shape[1], record=dev == "cuda").to(dev)
+    wm = WM2WorldModel(obs_dim=x.shape[1], action_dim=a.shape[1], image_size=64, proprio_dim=f.shape[1], record=dev == "cuda", **wm2).to(dev)
     rng, zero, one = np.random.default_rng(seed), torch.zeros(batch, LESSON, device=dev), torch.ones(batch, LESSON, device=dev)
     for i in range(1, steps + 1):
         at = rng.integers(0, len(x) - LESSON + 1, batch)[:, None] + np.arange(LESSON)
@@ -92,8 +93,8 @@ def happenings(score, skip=LESSON):
     s[:skip] = -np.inf
     out = []
     for t in np.argsort(-s, kind="stable"):
-        if not np.isfinite(s[t]):
-            break
+        if not np.isfinite(s[t]):                                 # beside a bigger one: skip it, never stop here (GOV-039 8.6)
+            continue
         if s[t] == s[max(0, t - APART):t + APART + 1].max():
             out.append(int(t))
             s[max(0, t - APART):t] = -np.inf
@@ -123,10 +124,11 @@ def usual(was, s, seed=0, steps=600):
 
 
 def notable(s):
-    """Happenings well above the everyday: beyond the middle surprise by 6 times the usual spread (robust, on the log)."""
+    """Happenings well above the everyday: beyond the middle surprise by 6 times the usual spread (robust, on the log), and at least
+    `LEAST` times it: where nothing moves the spread is nil, and ripples of 1 % would all stand out (GOV-039 8.6)."""
     y = np.log(s + 1e-7)
     m = np.median(y)
-    floor = m + 6 * 1.4826 * np.median(np.abs(y - m))
+    floor = m + max(6 * 1.4826 * np.median(np.abs(y - m)), np.log(LEAST))
     return sorted(t for t in happenings(s) if y[t] > floor)
 
 
@@ -266,6 +268,7 @@ def main():
     ap.add_argument("--steps", type=int, default=20000)
     ap.add_argument("--batch", type=int, default=4)              # 8 does not fit beside three benches (2026-12-23)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--scene-token", action="store_true")        # the prediction reads the scene memory (wm2.scene_token)
     ap.add_argument("--wm")
     ap.add_argument("--truth")
     ap.add_argument("--share", type=float, default=0.27)
@@ -278,7 +281,7 @@ def main():
         torch.cuda.set_per_process_memory_fraction(a.share)
     c = pages(a.diary, a.brain, a.session, a.moments)
     if a.cmd == "study":
-        wm = study(c, a.steps, a.seed, dev, a.batch)
+        wm = study(c, a.steps, a.seed, dev, a.batch, scene_token=a.scene_token)
         torch.save({"init": wm.init_kwargs, "state": wm.state_dict()}, a.out)
     else:
         from developmental_ai.world_model.wm2 import WM2WorldModel

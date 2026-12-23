@@ -90,6 +90,7 @@ class WM2Core(nn.Module):
         self.scene_in = nn.Linear(2 * D + action_dim + proprio_dim, deterministic_size)
         self.scene = nn.GRUCell(deterministic_size, deterministic_size)   # C-6
         self.scene_norm = nn.LayerNorm(deterministic_size)
+        self.scene_tok = None                                     # wm2.scene_token (default off): see WM2WorldModel
 
     # ------------------------------------------------------------------ the bench machinery
     def features(self, x64: torch.Tensor) -> torch.Tensor:
@@ -111,16 +112,21 @@ class WM2Core(nn.Module):
         g = (mass / (mass + self.tau.exp()))[..., None]
         return init + g * (sl - init), mass
 
-    def step(self, sl: torch.Tensor, action: Optional[torch.Tensor] = None, gap: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def step(self, sl: torch.Tensor, action: Optional[torch.Tensor] = None, gap: Optional[torch.Tensor] = None,
+             h: Optional[torch.Tensor] = None) -> torch.Tensor:
         """Predict the next slots. With the action token on, the action is one extra token the slots attend to. `gap` [N] (GOV-039 section 3):
-        moments that passed unseen before the next one; where it is above 0 the token says how long, in place of a movement."""
+        moments that passed unseen before the next one; where it is above 0 the token says how long, in place of a movement. `h` is the scene
+        memory so far: read only with wm2.scene_token on, and then never left out silently."""
+        if self.scene_tok is not None and (h is None or action is None):
+            raise ValueError("wm2.scene_token is on: the prediction needs the scene memory and the action")
         if not self.use_action_token or action is None:
             return sl + self.dyn_out(self.dyn(sl))
         tok = self.act_tok(action.to(sl.dtype))[:, None]
         if gap is not None:
             far = self.gap_tok(torch.log1p(gap.to(sl.dtype).clamp(min=0))[:, None] / 10.0)[:, None]
             tok = torch.where((gap > 0)[:, None, None], far, tok)
-        out = self.dyn(torch.cat([sl, tok], 1))[:, :self.K]
+        toks = [sl, tok] if self.scene_tok is None else [sl, tok, self.scene_tok(h)[:, None]]
+        out = self.dyn(torch.cat(toks, 1))[:, :self.K]
         return sl + self.dyn_out(out)
 
     def decode(self, sl: torch.Tensor) -> torch.Tensor:
@@ -172,7 +178,7 @@ class WM2Core(nn.Module):
         inferred slots and the primary surprise (decoded predicted frame vs the observed one, per row)."""
         f, tgt, pr = self.split_embed(observation)
         prev = self.slots_of(prev_state)
-        pred = self.step(prev, action)
+        pred = self.step(prev, action, h=prev_state["h"])
         post, mass = self.attend(f, pred)
         surprise = ((self.decode(pred) - tgt) ** 2).mean((1, 2, 3))
         h = self._scene(prev_state["h"], post, action, pr)
@@ -183,7 +189,7 @@ class WM2Core(nn.Module):
 
     def imagine_step(self, prev_state: Dict[str, torch.Tensor], action: torch.Tensor,
                      knowledge: Optional[torch.Tensor] = None) -> Dict[str, torch.Tensor]:
-        pred = self.step(self.slots_of(prev_state), action)
+        pred = self.step(self.slots_of(prev_state), action, h=prev_state["h"])
         h = self._scene(prev_state["h"], pred, action, None)
         return {"h": h, "z": pred.reshape(pred.shape[0], -1)}
 
@@ -262,7 +268,8 @@ class WM2WorldModel(nn.Module):
                  learning_rate: float = 3e-4, open_loop: int = 8, open_loop_starts: int = 3,
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
-                 inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False, **ignored):
+                 inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
+                 scene_token: bool = False, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -274,7 +281,8 @@ class WM2WorldModel(nn.Module):
                                 open_loop=open_loop, open_loop_starts=open_loop_starts, action_token=action_token,
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
-                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token)
+                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
+                                scene_token=scene_token)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -310,6 +318,14 @@ class WM2WorldModel(nn.Module):
             if not action_token:
                 raise ValueError("wm2.gap_token needs the action token")
             self.rssm.gap_tok = nn.Linear(1, slot_dim)
+        # GOV-039 8.6 (default OFF: no weight more, training exactly as before). The prediction of the next moment reads the slots and the
+        # action only; the scene memory h never reaches it, and only the reward and continue heads teach h. With this switch h is one more
+        # token the slots attend to, in the walk, in the looks ahead and in imagination, so what happened a while ago can foretell what comes.
+        self.scene_token = bool(scene_token)
+        if self.scene_token:
+            if not action_token:
+                raise ValueError("wm2.scene_token needs the action token")
+            self.rssm.scene_tok = nn.Linear(deterministic_size, slot_dim)
         # Speed, default OFF (GOV-037 5.6 "One recorded job"; owner 2026-12-22: "Is there a way we not walk through 32 moments one by
         # one"). The walk through a clip is thousands of small jobs, and the card waits for each to be sent. `record` has the card
         # record the whole walk, forward and backward, once, and replay it: the same maths and the FULL lesson through every moment.
@@ -395,7 +411,7 @@ class WM2WorldModel(nn.Module):
         c = self.rssm
         z = z.view(-1, c.K, c.D)
         prev = torch.where((z.abs().sum((1, 2)) == 0)[:, None, None], c.init.to(z.dtype).unsqueeze(0).expand_as(z), z)
-        pred = c.step(prev, a, gap)
+        pred = c.step(prev, a, gap, h)
         post, mass = c.attend(f, pred)
         return c._scene(h, post, a, pr), post, pred, mass
 
@@ -413,11 +429,14 @@ class WM2WorldModel(nn.Module):
             out.append((h, post, pred, mass))
         return tuple(torch.stack(x, 1) for x in zip(*out))
 
-    def _look_ahead(self, g, a):
-        """Slots g [N, K, D] pushed through actions a [N, steps, A] with no picture -> [N, steps, K, D]."""
+    def _look_ahead(self, g, a, h=None):
+        """Slots g [N, K, D] pushed through actions a [N, steps, A] with no picture -> [N, steps, K, D]. With the scene token on, the scene
+        memory h goes along, moved on by what is imagined, exactly as in imagine_step."""
         seen = []
         for j in range(a.shape[1]):
-            g = self.rssm.step(g, a[:, j])
+            g = self.rssm.step(g, a[:, j], h=h)
+            if self.scene_token:
+                h = self.rssm._scene(h, g, a[:, j], None)
             seen.append(g)
         return (torch.stack(seen, 1),)
 
@@ -484,7 +503,7 @@ class WM2WorldModel(nn.Module):
                     a_in = a_in.clone()
                     a_in[reset, t] = 0.0
             prev = self.rssm.slots_of(state)
-            pred = self.rssm.step(prev, a_in[:, t], None if gap is None else gap[:, t])
+            pred = self.rssm.step(prev, a_in[:, t], None if gap is None else gap[:, t], state["h"])
             post, mass = self.rssm.attend(f[:, t], pred)
             if occlude is not None and bool(occlude[:, t].any()):          # P-D: unseen frame -> keep the prediction
                 hid = occlude[:, t][:, None, None]
@@ -535,7 +554,7 @@ class WM2WorldModel(nn.Module):
         now, act = flat(post[:, :-1]).detach(), flat(a)
         want = act[torch.randperm(len(act), device=act.device)] if self.inverse_shuffle else act
         sight = ((self.action_reader(s0, s1) - want) ** 2).mean(-1)
-        mind = ((self.action_reader(now, core.step(now, act)) - want) ** 2).mean(-1)
+        mind = ((self.action_reader(now, core.step(now, act, h=flat(u["h"][:, :-1]).detach())) - want) ** 2).mean(-1)
         both = sight + mind
         if is_first is not None:                                  # a pair across two worlds holds no action
             ok = ~flat(is_first[:, 1:]).bool()
@@ -578,15 +597,18 @@ class WM2WorldModel(nn.Module):
             starts = np.random.randint(0, T - Kh - 1, size=self.open_loop_starts)
             if self._recording(post):                             # the same starts and the same sum, side by side
                 n, at = len(starts), torch.as_tensor(starts, device=post.device)[:, None] + torch.arange(1, Kh + 1, device=post.device)
-                seen = self._replay("ahead", self._look_ahead, post[:, at[:, 0] - 1].flatten(0, 1), u["a_in"][:, at].flatten(0, 1))[0]
+                mem = (u["h"][:, at[:, 0] - 1].flatten(0, 1),) if self.scene_token else ()
+                seen = self._replay("ahead", self._look_ahead, post[:, at[:, 0] - 1].flatten(0, 1), u["a_in"][:, at].flatten(0, 1), *mem)[0]
                 each = (dec(seen.flatten(0, 1)) - tgt[:, at].flatten(0, 2)) ** 2
                 ol = (each.mean() if gap is None else self._fair(each.mean((1, 2, 3)).view(B, n, Kh), gap[:, at])) * (n * Kh)
                 starts = ()
             plain = []
             for t0 in starts:
-                g = post[:, t0]
+                g, mem = post[:, t0], u["h"][:, t0]
                 for j in range(1, Kh + 1):
-                    g = self.rssm.step(g, u["a_in"][:, t0 + j])
+                    g = self.rssm.step(g, u["a_in"][:, t0 + j], h=mem)
+                    if self.scene_token:
+                        mem = self.rssm._scene(mem, g, u["a_in"][:, t0 + j], None)
                     if gap is None:
                         ol = ol + ((dec(g) - tgt[:, t0 + j]) ** 2).mean()
                     else:
@@ -647,7 +669,7 @@ class WM2WorldModel(nn.Module):
     @torch.no_grad()
     def get_prediction_error(self, state, action, next_observation) -> torch.Tensor:
         """The primary surprise of one transition (C-5): decoded predicted frame vs the observed one at 32 x 32."""
-        pred = self.rssm.step(self.rssm.slots_of(state), action)
+        pred = self.rssm.step(self.rssm.slots_of(state), action, h=state["h"])
         _, tgt = self._frames(next_observation)
         return ((self.rssm.decode(pred) - tgt) ** 2).mean((1, 2, 3))
 

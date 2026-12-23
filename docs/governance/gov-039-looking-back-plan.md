@@ -202,5 +202,43 @@ same length, same kind of clock. Neither the size of a surprise nor how usual it
 On known lives (no brain, `tests/devworld/_open_questions_smoke.py`): the lawful lamp was asked about in 8 of 8, delays 100 and 600, each time with the
 button that long ago as the suspect; the random lamp in none. Where nothing causes anything, 1 of 48 things was asked about.
 
+### 8.6 The LB-2 pilot read, and the prediction that cannot see its own memory (2026-12-23)
+
+Development, one brain a delay, the same room lived twice (20,000 moments each), 20,000 study steps of 4 clips. A pilot is not evidence.
+
+**The lamps are seen.** Lighting up surprises SkyBot 280 to 390 times more than a quiet moment, a decoy push 30 times, a press 12 to 16 times.
+
+**First reading: nothing was asked about, through two faults of the asking tool.**
+- `happenings` stopped at the first surprise that lay beside a bigger one, where it should have skipped it: 13 and 32 happenings kept, of about 500.
+  The known lives of the test never had two so close in that order. Fixed; the test now holds such a pair.
+- Where nothing moves, the everyday spread of surprise is nil (0.01 %), so ripples of 1 % counted as standing out. What stands out must now also be at
+  least 3 times the everyday surprise. In the pilot nothing lies between 1.1 and about 9 times, so any mark in between gives the same list.
+
+**Read again from the same saved surprises (no new run):**
+
+| Room | Lawful lamp's share of the open questions | Under size alone | Random lamp | Suspect named for the lawful lamp |
+|---|---|---|---|---|
+| 100 moments (5 s) | 0.98 | 0.73 | 0 | the button, 97 to 112 moments earlier (gain 1.08 a happening, chance at most 0.02 to 0.06) |
+| 16 moments (0.8 s) | 0.98 | 0.75 | 0 | the decoy, 34 to 40 earlier (gain 0.053, bar 0.05: barely) |
+
+The tool was corrected on these lives, so they prove nothing about it: the counted run uses fresh seeds and other layouts. The mark of 3 is frozen here.
+
+**The positive control FAILS: the 16-moment wait is not learned.** Cause and effect lie inside one lesson, yet the lawful lamp surprises as much as the
+random one (393 against 391 times quiet). It also explains the second row above: the lamp should not have been a mystery there, and the suspect
+is a thing that goes with the cause, not the cause. LB-4 stands on this: a stitched lesson can only teach what an ordinary lesson can.
+
+**A gap in WM2's design, found by reading the code.** WM2 keeps two memories: the slots (the things it tracks) and the scene memory `h`. The prediction of
+the next moment reads the slots and the action only. `h` never reaches it, and only the reward and continue heads teach `h`. Read from the pilot's
+states just before the lamp lights (linear reader, first half of the life to second half): a press 16 moments ago is told from no press at 0.99 from
+`h` and 0.82 from the slots (0.5 is a guess). So SkyBot holds the press, best in the place its prediction cannot look. That this is the cause of
+the failure is NOT shown.
+
+**Registered before it runs (development): `world_model.wm2.scene_token`**, default off: `h` is one more token the prediction attends to, in the walk, in the
+looks ahead and in imagination. Off, WM2 trains the same to the bit as before (three settings). Test: `tests/world_model/_scene_token_smoke.py`.
+- Same diary, seed, steps and batch as the pilot's 16-moment brain; the only difference is the switch.
+- It helps if the lawful lamp's middle surprise falls to half the random lamp's or less.
+- If it does not, the next single change is 4 times the study with the switch off, then on. Lamps are not enlarged: they are seen.
+- Whatever it shows, it is one seed. The default stays off until a counted test, and the owner decides.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
