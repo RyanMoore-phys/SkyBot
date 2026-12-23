@@ -615,6 +615,41 @@ until 998 starts and then released, unchanged (`rw/pe_submit.sh`, `rw/pe_guard.s
 **Time limit corrected before the start (2026-12-22):** the job script set no limit, so 998 and 999 carried Slurm's default of ONE hour
 against about 17,500 updates a seed; they would have been cut off. Raised to 7 days while both were still waiting. Nothing else changed.
 
+### 3.5.4 P-E read (2026-12-23; job 998): NOT met; and seeds 2 and 3 were cut off by a fault of mine
+
+**The fault, recorded before its fix.** `main` killed seeds 2 and 3 for memory during their third way of picking (flipped). The job asked for
+3,000 MB; the process held 2.9-3.0 GB of its own by then, because it keeps every life in memory and grows from one arm to the next. I
+sized the request without a measured peak, against this repo's own rule. Seed 1 stayed just under the limit. The kernel's record: usage 3,072,000 kB
+of 3,072,000 kB at 11:20 and 12:35 UTC. The job's `Exit status: 0` in `time.txt` is wrong for a killed run; `PE_DONE` is missing in both.
+
+**What is complete:** all four arms of seed 1; curiosity in seeds 2 and 3 (measured and saved before the kill); random's ten rounds in seeds
+2 and 3 (where it aimed, not its final tests).
+
+| | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| Curiosity: distance to a goal told as a feeling (bar 0.10 m) | 0.176 | **0.070** | 0.1007 |
+| Newborn, the same test | 0.236 | 0.268 | 0.236 |
+| Lawful share of goals, rounds 2-9: curiosity | **0.72** | 0.42 | 0.46 |
+| ... random | 0.37 | 0.33 | 0.34 |
+| ... flipped | 0.40 | cut off | cut off |
+| Lawful lamp foreseen: curiosity | 0.699 | 0.703 | 0.679 |
+| ... random | 0.713 | cut off | cut off |
+| ... flipped / surprise | 0.552 / 0.702 | cut off | cut off |
+| Noisy lamp foreseen: curiosity | -0.04 | -0.05 | -0.03 |
+
+- **(a) It acts: not met,** 1 of 3 (2 needed). Seed 3 misses the bar by 0.7 mm and is counted as a miss.
+- **(b) It steers: open.** Above random in 3 of 3 and above flipped in the one seed that has it; the rule needs flipped in all three.
+- **(c) It pays off: not met.** In seed 1 random foresees the lawful lamp as well as curiosity (0.713 against 0.699); 3 of 3 were needed.
+- **So P-E does not pass, whatever the cut-off arms would show.**
+
+**What it says.** In seed 1 every way of picking taught WM2 the lawful lamp (-0.14 newborn, 0.55-0.71 at the end) without any pay. Curiosity aims at the learnable lamp more than chance does, but
+aiming there bought nothing here: in seed 1 three of the four ways of picking end at the same 0.70, so the lamp is learned within this budget however goals are
+picked, and choosing well cannot show. Reaching in seed 1 is poor in every arm (0.108-0.269 m), so that is not curiosity's doing alone. Not tested:
+whether aiming at one side for 72 % of its goals cost seed 1 its reaching on the other side.
+
+**The rerun:** seeds 2 and 3 whole and unchanged (same tree, script and arms), with 4,500 MB. Fixed before it starts: the numbers
+above stand for (a) and (c); the rerun answers only (b), and shows whether curiosity's numbers repeat. A better second draw does not reopen the verdict.
+
 ### 3.6 P-G, keeping WM2 plannable (owner 2026-12-22: "Can we add the Keeping JEPA World Models Plannable for SkyBot")
 
 Strohm et al. 2026 (arXiv 2610.03137): a world model can predict well while ignoring what the body does, when little of the picture
