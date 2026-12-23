@@ -550,6 +550,29 @@ def make_stream(out: str, n: int) -> dict:
     return {"n": n, "shape": list(first.shape), "s": round(time.time() - t0, 1)}
 
 
+def windows(frames, clips, starts, w):
+    """Stretches of `w` frames from many clips. From a file on disk each is read by itself and nothing more: through the memory map the
+    system read ahead 103 MB a step for the 4 MB used, and the drive held three benches back (2026-12-23, GOV-038 3.2.1). Same bytes."""
+    if not isinstance(frames, np.memmap):
+        return np.stack([frames[c, s:s + w] for c, s in zip(clips, starts)])
+    T, one = frames.shape[1], frames[0, 0].nbytes
+    fd = _FILES.get(frames.filename)
+    if fd is None:
+        fd = _FILES[frames.filename] = os.open(frames.filename, os.O_RDONLY)
+        if hasattr(os, "posix_fadvise"):
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_RANDOM)
+    out = np.empty((len(clips), w) + frames.shape[2:], frames.dtype)
+    for k, (c, s) in enumerate(zip(clips, starts)):
+        got = os.pread(fd, w * one, frames.offset + (int(c) * T + int(s)) * one)
+        if len(got) != w * one:
+            raise OSError(f"{frames.filename}: a short read at clip {c}, frame {s}")
+        out[k] = np.frombuffer(got, frames.dtype).reshape(out.shape[1:])
+    return out
+
+
+_FILES = {}
+
+
 def train(a) -> int:
     import torch
     if os.path.exists(os.path.join(a.out, "bench.json")):
@@ -594,7 +617,7 @@ def train(a) -> int:
             break
         ci = rng.integers(0, N, a.batch)
         t0 = rng.integers(0, T - a.window + 1, a.batch)
-        x = np.stack([frames[c, s:s + a.window] for c, s in zip(ci, t0)])
+        x = windows(frames, ci, t0, a.window)
         x = torch.as_tensor(x, device=dev).float().div_(255.0).movedim(-1, -3)
         loss, info = model.run(x, train=True, K=a.K, frac=step / a.steps)
         if not math.isfinite(float(loss.detach())):

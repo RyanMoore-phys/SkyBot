@@ -62,6 +62,19 @@ K = 8, read by ASS-046 8.2's re-read (support, gravity, the permanence gap rule)
   in 2 of 2 seeds, or when any design meets the permanence gap rule (>= 15 of 20 gaps > 0 and rel >= 0.10) in 2 of 2.**
 - Recorded: every design's shares and gaps beside its P1b values.
 
+### 3.2.1 P-B's jobs were held back by the hard drive (2026-12-23)
+
+Three P-B benches ran at once on `main` for 19 to 22 hours with the card mostly idle: all three were waiting for the 5.5 TB drive. A step uses 4 MB of clips
+(16 stretches of 20 frames), but through the memory map the system read ahead **103 MB** a step to fetch them (measured on the same file); together they
+had read 11 TB. `wm_bench.windows` now reads each stretch by itself: 4 MB a step, the same bytes (checked on the real file and in
+`tests/devworld/_wm_bench_windows_smoke.py`). How much faster a whole run gets is not measured yet: with the old jobs still holding the drive, a step's reading
+took 1.96 s against 2.61.
+
+The running jobs cannot be changed and go on. The three P-B runs not yet started (`slots` seed 2, `latent` seed 1, `slotlat` seed 2) are resubmitted from
+tree `bench_20261223_code` with every setting the same; only the reading differs (the tree also holds P-D's switch, off). They start once the
+goal-choosing, looking-back, body-at-reset and reaching jobs have started, and so now come behind the tours. The re-read 915 waits for them. The two folders of
+`latent` seed 1 and `slots` seed 2 left by the restart of 2026-12-22 (stopped after step 6,000) are kept under `_partial_20261222`.
+
 ## 4. Queue (2026-12-20)
 
 Ids in `runs/queue_gov038_ids.txt`. To put GOV-038 first (owner: "queue the tests for these changes as soon as
