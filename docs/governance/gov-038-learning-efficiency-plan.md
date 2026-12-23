@@ -784,3 +784,25 @@ dry run showed that a told goal is acted on even then, so that was no control. C
 - **MET** if at least 2 of 3 seeds pass. A life with fewer than 20 told goals read, or whose updates are not as set, makes the test invalid, not failed.
 - **What it does not show:** the goal is told as a feeling (the posture), not seen; the arm world has two joints and nothing to bump into. No default changes.
 - Queued: job 1009, tree `reach_20261223_code`, behind P-E, LB-1 and BR-1.
+
+#### 3.8.3 Read (2026-12-23; job 1009): MET, 3 of 3. SkyBot reaches in its own loop, by imagining first
+
+Six lives, all valid (24 told goals read in each; 81,408 lessons in each studied life, 636 in each unstudied one). Recomputed from the raw episode records: the same numbers.
+
+| Hand's mean final distance (m), told goals from episode 80 on | Seed 2 | Seed 3 | Seed 4 |
+|---|---|---|---|
+| Studies and imagines (bar 0.10) | **0.043** | **0.037** | **0.024** |
+| Same life, hardly studies | 0.294 | 0.309 | 0.330 |
+| Within 0.10 m, of 24: studied / unstudied | 23 / 2 | 23 / 2 | 24 / 0 |
+| Worst single reach, studied | 0.108 | 0.122 | 0.086 |
+
+- **Learning over the life** (told goals in episodes 0-39, 40-79, 80-119, 120-159, 160 on): 0.32, 0.13, 0.05, 0.05, 0.03 (seed 2); 0.27, 0.21, 0.05, 0.05, 0.02
+  (seed 3); 0.30, 0.08, 0.04, 0.02, 0.02 (seed 4). The unstudied lives show no such fall.
+- **What it cost:** 10,240 decisions over the two streams, 105 to 117 minutes a life beside other jobs. The reward-taught arm (A2) was budgeted at 2,097,152 decisions, 3.5 days a
+  seed: about 200 times as many. A2 never ran, so this compares budgets, not results.
+- **No reward was paid for reaching.** SkyBot was born random, moved, learned what its movements do, set itself postures it had felt before, and was examined on told goals.
+- **What it does not show** (as registered): the goal is told as a posture, not seen; two joints, nothing to touch or bump into; one arm world. 3 seeds are a screen, not a claim.
+  No default changes: `body_planner.enabled`, `wm2.record` and the larger study stay settings of this test until the owner decides.
+- Memory: peak 4.23 GB of 5,000 MB asked.
+
+**Proposed next, the owner's call:** the same life with the goal SEEN (a target in view) instead of felt, which is what reaching for an object needs, before the crib (B0).
