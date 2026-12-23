@@ -140,6 +140,8 @@ surprise, a learning-progress drive) replaces it.
   about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). Enough is about 80,000 clips (40,000 is not). **With 4x the study (about 81,000 clips) the same life REACHES** (`im_b5`, one development seed: 0.028 m, 23 of 24, in 43 minutes); counted 3-seed test queued (3.8.2; job 1009).
 - **Counted reaching test MET, 3 of 3** (2026-12-23; job 1009; GOV-038 3.8.3): SkyBot's own loop reaches to 0.043 / 0.037 / 0.024 m in 10,240 decisions (about 2 hours, no reward paid);
   the same lives with hardly any study stay at 0.29-0.33. The goal is told as a posture, not seen. Defaults unchanged; proposed next: a SEEN goal, then the crib.
+- **See it and reach for it** (owner 2026-12-23; GOV-038 3.9): the exam only says "touch"; SkyBot learns what a touch looks like from its own and imagines the movement that ends in one (`body_planner.touch`,
+  default off; `configs/games/body/reach_seen.yaml`). The practice life reaches (0.075 m, one development seed); counted test beside glass-ball twins registered and queued (3.9.2; ids in `runs/reach_seen.txt`).
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;

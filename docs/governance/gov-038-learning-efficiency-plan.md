@@ -827,3 +827,20 @@ Until now the exam handed SkyBot the posture to reach (3.8). Now it only says "t
   decisions, 0.083 m from 30,000; a reader with four votes instead of one, 0.079 and 0.086 m. So neither more touches nor a larger reader is the limit. The hand comes within 0.045 to 0.052 m at its closest
   and then drifts: the reader tells a touch from a near miss (within 0.15 m) only 80 to 85 % of the time. A posture goal ended at 0.029 m on this model (3.1.7).
 - Tests: `_body_planner_smoke.py` F (falsifiers: a glass ball; another moment's touch), `_reach_body_smoke.py` E, `_reach_seen_score_smoke.py`.
+
+#### 3.9.1 The practice life reaches (2026-12-23; development on `main`, seed 1, not evidence)
+
+10,240 decisions, set as 3.8.2's studied lives, told only "touch". Mean final distance over its exams in episodes 0-39, 40-79, 80-119, 120-159, 160 on: 0.245, 0.153, 0.096, 0.077, **0.052 m**. From
+episode 80 on: **0.075 m**, 17 of 24 within 0.10 m, 13 of 24 ending on the ball, worst 0.20 m. It learns later than the life that was told the posture (`im_b5`: 0.028 m over the same episodes). It touched
+the ball in 769 of its moments; `touch_seen` 0.94. 53 minutes. A first attempt was cut at episode 98 when the owner fitted new memory; it was started again from the beginning, unchanged.
+
+#### 3.9.2 The counted test, registered 2026-12-23 before it runs
+
+`tools/devworld/reach_seen.sbatch`, tree `seen_20261223_code`. Seeds 2, 3, 4 (seed 1 was development), 10,240 decisions a life. Beside each the same life, same seed, with a glass ball.
+- **Read:** the hand's final distance to the ball over the exams from episode 80 on (24 a life), `tools/devworld/reach_seen_score.py`.
+- **A seed passes** if the mean is at most 0.10 m AND at least 0.05 m less than the glass life's.
+- **MET** if at least 2 of 3 seeds pass. Invalid, not failed: a life with fewer than 20 exams read, study not as set, or no touch ever felt.
+- **If the glass life is near too** (0.10 m or less), SkyBot is not using its eyes, or something leaks: the test says nothing about seeing until that is explained.
+- Reported, not bars: share ending on the ball, `touch_seen` beside the glass life's, the distance over the life.
+- **What it does not show:** one ball, always in view, in a flat world; the hand passes through it; "touch it" is asked by the evaluator. SkyBot does not choose to touch things by itself yet. No default changes.
+- **Queued as three jobs, one a seed** (`SEEDS=`, `OUT=`; job ids in `runs/reach_seen.txt`), so that the coming change of the cooler costs at most one seed's work; read together afterwards with the same reader.
