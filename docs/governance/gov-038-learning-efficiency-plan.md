@@ -683,10 +683,26 @@ lesson, so there is nothing left for P-S to decide. `pspeed.sbatch`, `stride` an
 - **Checked on its own:** P-A's babbling and trainer with the loop's amount (5,088 updates, batch 4) gives 0.73 rad. The amount is enough to explain it.
 - **How much study is enough** (`dose_b8`, the same babbling, batch 8; joint error after 8 imagined steps): 0.73 rad at 40,000 clips, **0.09 at 80,000**,
   0.05 at 160,000. It comes suddenly, between 40,000 and 80,000. One seed.
-- Next: the same life with about 160,000 clips of study (`im_b5`: batch 4, 128 updates every 32 decisions). No counted run is queued before a
+- Next: the same life with about 81,000 clips of study (`im_b5`: batch 4, 128 updates every 32 steps; first written here as 160,000, a slip). No counted run is queued before a
   development life reaches.
+
+- **`im_b5` REACHES** (2026-12-23; one development seed): the same life with 128 updates every 32 steps instead of 32: 20,352 updates of 4 clips, about
+  81,000 clips, 4 times the lives above (the log's `learned 81408` counts the reader's own steps, 4 an update). Told goals in the
+  last 120 of 200 episodes end at **0.028 m** on average, 23 of 24 within 0.10 m (`im_b1` 0.352, `im_b3` 0.370 over the same episodes). It passes 0.10 m for
+  good at about 4,000 decisions, 17 minutes in; the life took 43 minutes beside three other jobs. The same length as the lives that did not reach:
+  what was missing was study, not experience. Posture reader 0.04 rad; WM2's joint error after 8 imagined steps 0.08 rad.
 
 **Cold review of the build (2026-12-23), all acted on except the last:** recording beside a background trainer is refused; a told goal never becomes an aim of
 its own; a crashed step is no posture; the unseen-reading error no longer freezes; a wrapped memory comes back newest first; planned rows are not
 written to replay as the policy's choices; the planner is refused, not ignored, outside the continuous life. Open: the first replay row of an episode carries
 the previous episode's body sense (older than this change).
+
+#### 3.8.2 The counted test, registered 2026-12-23 before it runs
+
+`tools/devworld/reach_imagine.sbatch`. Three fresh lives (seeds 2, 3, 4; seed 1 was development), 10,240 decisions each, set as `im_b5`. Beside each a life
+of the same seed that plans just the same but hardly studies (1 update every 32 steps instead of 128). (First written as a life that only babbles; the
+dry run showed that a told goal is acted on even then, so that was no control. Changed before any counted run.)
+- **Read:** the hand's final distance to the target over the told goals from episode 80 on (every fifth episode of each stream; about 24 a life).
+- **A seed passes** if that mean is at most 0.10 m and at most half the unstudied life's.
+- **MET** if at least 2 of 3 seeds pass. A life with fewer than 20 told goals read, or whose updates are not as set, makes the test invalid, not failed.
+- **What it does not show:** the goal is told as a feeling (the posture), not seen; the arm world has two joints and nothing to bump into. No default changes.
