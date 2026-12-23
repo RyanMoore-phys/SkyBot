@@ -2,7 +2,8 @@
 its own loop, must say the same, moment by moment. The world's record is a file, so it survives a kill as the diary must.
 
     LB1_LOG=FILE python tools/devworld/diary_live.py tour --order reach_imagine --seed 1 --out DIR     (the harness; its settings by PORT_*)
-    python tools/devworld/diary_live.py check DIARY_ROOT FILE [--killed]        --killed: the last page may be missing, 64 moments a stream
+    python tools/devworld/diary_live.py check DIARY_ROOT FILE [--killed] [--sessions N]
+        --killed: the last page may be missing, 64 moments a stream; --sessions: how often this brain woke (1)
     python tools/devworld/diary_live.py pace ON/returns.jsonl OFF/returns.jsonl [...]     median seconds an episode, diary on against off
 """
 import hashlib
@@ -37,7 +38,7 @@ def tap(path):
     ReachBody._engine_reset, ReachBody._engine_advance = r, s
 
 
-def check(root, path, killed=False) -> bool:
+def check(root, path, killed=False, sessions=1) -> bool:
     from developmental_ai.world_model.diary import Diary
     brains = os.listdir(root)
     if len(brains) != 1:
@@ -52,8 +53,14 @@ def check(root, path, killed=False) -> bool:
                 world.setdefault(e, []).append(rest)
     spans = d.spans()
     print(f"LB1 brain {brains[0]}: sessions {sorted({s for s, _ in spans})}")
+    if not world:
+        print("LB1 FAIL: the world's own record is empty: nothing was compared")
+        return False
     for e, log in sorted(world.items()):
-        at = -1
+        at, held = -1, len({s for s, x in spans if x == e})
+        if held != sessions:                                      # an empty diary has nothing to compare, so it must not pass (job 1005)
+            print(f"LB1 FAIL stream {e}: {held} session(s) in the diary, {sessions} lived")
+            good = False
         for s in sorted({s for s, x in spans if x == e}):
             run = spans[(s, e)]
             c, moved, shown_only, feel, first = d.clip(s, e, 0, run[0][1]), 0, 0, [], []
@@ -99,7 +106,8 @@ def pace(paths) -> bool:
 
 if __name__ == "__main__":
     if sys.argv[1] == "check":
-        sys.exit(0 if check(sys.argv[2], sys.argv[3], "--killed" in sys.argv) else 1)
+        n = int(sys.argv[sys.argv.index("--sessions") + 1]) if "--sessions" in sys.argv else 1
+        sys.exit(0 if check(sys.argv[2], sys.argv[3], "--killed" in sys.argv, n) else 1)
     if sys.argv[1] == "pace":
         sys.exit(0 if pace(sys.argv[2:]) else 1)
     if os.environ.get("LB1_LOG"):

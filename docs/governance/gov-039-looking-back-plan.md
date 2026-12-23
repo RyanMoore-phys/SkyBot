@@ -275,5 +275,22 @@ is walked and asked about. One difference between the arms. Everything in `open_
 
 A dry run of the script went through every line (1,500 moments, 20 steps; not a result).
 
+### 8.8 LB-1 read (2026-12-23; job 1005): exact and cheap; the waking life crashed on a full graphics card and is still to be read
+
+| Rule (8.1) | Result |
+|---|---|
+| 1. The life is kept exactly | **PASS 3 of 3:** 4,096 moments a stream, two streams a seed; every picture, movement and body right; nothing lost |
+| 2a. Killed without warning past its half | **PASS:** 1,280 moments a stream exact on disk, 1 moment a stream missing (at most 64 allowed) |
+| 2b. One brain, two wakings, one diary | **not read:** the life crashed after 20 seconds, before its first page |
+| 3. It costs little | **PASS:** episode time +2.1 %, -3.6 %, -0.5 % with the diary on; median -0.5 % (at most +5 %) |
+
+- **The crash is not the diary's:** `CUDA out of memory`. P-E's seed 3 held 3.3 GB of the card, the noise test 1.4 GB, this life 2.7 GB and growing. The
+  script waits for 3.4 GB free before a life starts, but a neighbour that started a minute earlier had not grown to its full size yet.
+- **A fault in my checker, found by this:** it printed `LB1 PASS` for the crashed life, whose diary holds nothing: with no session to compare, nothing could
+  fail. The job still ended in failure because the life's own exit was counted. The seven streams that did pass were compared moment by moment, so they stand.
+- **Fixed after this record:** a stream the world showed and the diary does not hold is a FAIL, and the number of wakings expected can be stated
+  (`--sessions 2`). `tests/devworld/_diary_live_smoke.py`: an empty diary, a missing stream and a missing waking must each fail.
+- **The rerun:** only the life with two wakings (`ONLY=twice`), same seed, settings and rule. LB-1 passes if it passes; the parts above are not repeated.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
