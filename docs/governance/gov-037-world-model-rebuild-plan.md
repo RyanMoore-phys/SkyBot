@@ -155,6 +155,8 @@ The order is the build order. A change is listed with the phase (section 5) that
 - **Benefit:** learning and memory organised by events, not fixed windows; efficient replay of what was surprising.
 - **Cost:** another interacting mechanism; boundaries can be noisy.
 - **Reason:** people remember in events; boundaries at prediction errors are a robust finding.
+- **Carried out by [GOV-039](gov-039-looking-back-plan.md)** (owner 2026-12-23): a diary of the whole life, searched backwards from what stays unexplained.
+  Its tests LB-1 to LB-4 do not wait for P5; LB-5 (trying it out) and LB-7 (peekaboo, the permanence gate of 5.1) belong to P5.
 
 ### C-8. The learning-progress drive: seek learnable surprise (P5; owner-approved 2026-12-16)
 
@@ -803,6 +805,26 @@ cut, then learns from the four pieces of 8 side by side. `world_model.wm2.compil
   direction only in part (cosine 0.74 at pieces of 4), so it needs a learning check: GOV-038 3.7. Compiling alone is the same lesson (6e-7).
 - Doing ALL moments at once would mean giving up the slots' step-by-step tracking, a different model: not proposed.
 - Tests: `tests/world_model/_wm2_speed_smoke.py`.
+
+**One recorded job: the full lesson, faster still (2026-12-23; owner: "If there are better options for the lesson being short than 8 moments,
+that would be best, otherwise learning would be extremely hurt in the future for longer lessons").** `world_model.wm2.record: true`
+(default OFF) replaces `stride` and `compile_step`, which are removed; no run ever used them. The card records the whole walk through a clip,
+forward and backward, once (`torch.cuda.make_graphed_callables`), then replays it, so the thousands of small jobs are sent as one.
+
+| One training step, 8 clips x 32 moments, `main`, beside three benches | ms | Longest lesson |
+|---|---|---|
+| As it is | 456 | 32 moments |
+| Pieces of 8, compiled, look-aheads side by side (removed) | 183 | 8 moments |
+| Recorded walk | 222 | 32 moments |
+| **Recorded walk and look-aheads** | **153** | **32 moments** |
+
+- **The same lesson:** gradients 2e-7 apart; after 40 updates the weights are 4e-4 of the distance moved apart (the plain walk against itself:
+  2e-4). The last moment still teaches the first. So no learning test is needed, and P-S (GOV-038 3.7) is withdrawn.
+- **It cannot go stale:** a recording is tied to the addresses of the weights. Loaded weights are followed, moved or copied ones recorded again;
+  with that guard blinded the lesson is wrong by a factor of 2 (falsifier). A reset or hidden frames inside a clip: the plain walk.
+- **Limits:** CUDA only; at most 4 clip shapes; the longest lesson is still the clip, 32 moments. Longer clips are now affordable in time,
+  not yet in memory. Memory for the recording: about 0.2 GB.
+- Tests: `tests/world_model/_wm2_speed_smoke.py` (A to F, C to F on the card).
 
 **Independent review of A2 steps 1-2 (2026-12-22), to fix before any counted run.** The squashed PPO was found exact and buttons unchanged. Open:
 (1) nothing measures the registered best-guess distance; the episode log is the sampled one, and a perfect aim with spread 0.5 would read

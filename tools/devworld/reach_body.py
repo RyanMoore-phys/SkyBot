@@ -1,8 +1,10 @@
 """The reach world as a body SkyBot's own loop can live in (GOV-037 5.6, A2).
 
 `ReachWorld` is unchanged; this only speaks the loop's language (WP-16, the game template): first-person 64 x 64 pictures, two joint
-targets in [-1, 1], one episode every 50 decisions. No buttons, no reflexes, and no body sense yet (as the reference learner A1c had
-it: pixels only; the template's neutral zeros). The reward, minus the hand-to-target distance x `diagnostic_reward.native`, is a
+targets in [-1, 1], one episode every 50 decisions. No buttons, no reflexes. `game.body_sense` (default false, as the reference learner
+A1c had it: pixels only): cos and sin of both joints and their speed, in the first six places of the body vector. `game.exam_every: k`
+(default 0): every k-th episode SkyBot is TOLD the posture that puts the hand on the target, as a feeling (`info["told_goal"]`). That is
+the evaluator asking, for throwaway brains only; the other episodes stay its own. The reward, minus the hand-to-target distance x `diagnostic_reward.native`, is a
 DIAGNOSTIC (ADR-011 clause 3; core/diagnostic.py refuses it outside a diagnostic run) and never enters the continuing brain.
 
 One JSON line per episode goes to `game.return_log`: the final distance (what A2 is judged on) and the share of joint actions at the
@@ -22,6 +24,7 @@ import gymnasium as gym
 import numpy as np
 
 from developmental_ai.game_template.adapter_template import GameAdapterTemplate
+from tools.devworld import reach_world as R
 from tools.devworld.reach_world import ReachWorld
 
 
@@ -53,6 +56,21 @@ class ReachBody(GameAdapterTemplate):
         self._frame, self._a = None, np.zeros(self.world.action_dim, np.float32)
         self.episodes, self._ret, self._edge = 0, 0.0, 0
         self._info = {}
+        self._sense, self._exam = bool(self.game_cfg.get("body_sense", False)), int(self.game_cfg.get("exam_every", 0) or 0)
+
+    def _told(self):
+        """The goal as a feeling in an exam episode, else None. Streams take their exams at different times."""
+        if self._exam <= 0 or (self.episodes + self.stream_index) % self._exam != self._exam - 1:
+            return None
+        q = R.ik(self.world.target())
+        return np.concatenate([np.cos(q), np.sin(q)]).astype(np.float32)
+
+    def _proprio(self, world):
+        v = super()._proprio(world)
+        if self._sense:
+            q, qd = self.world.data.qpos[:2], self.world.data.qvel[:2]
+            v[:6] = np.concatenate([np.cos(q), np.sin(q), qd * 0.1])
+        return v
 
     def _engine_reset(self, seed):
         # the loop resets with one fixed seed every time: re-seeding here would show the same target for life
@@ -66,12 +84,13 @@ class ReachBody(GameAdapterTemplate):
         self._edge += int((np.abs(self._a) >= 0.96).sum())
         if not trunc:
             return {}
+        told = self._told() is not None
         self.episodes += 1
         if self._log:
             os.makedirs(os.path.dirname(self._log) or ".", exist_ok=True)
             with open(self._log, "a") as f:
                 f.write(json.dumps({"t": time.time(), "stream": self.stream_index, "episode": self.episodes, "steps": self.steps + 1,
-                                    "return": self._ret, "final": self._info["dist"], "reached": self._info["reached"],
+                                    "return": self._ret, "final": self._info["dist"], "told": told, "reached": self._info["reached"],
                                     "edge": self._edge / (self.world.t * self._a.size), "out_of_range": self._out_ep}) + "\n")
         return {"events": ["life_end"]}
 
@@ -91,4 +110,6 @@ class ReachBody(GameAdapterTemplate):
         self._out_ep += int((np.abs(a) > 1.0).sum())                    # a squashed head never does this: counted, then clipped
         self._a, self._r = np.clip(a, -1.0, 1.0), 0.0
         obs, _, te, tr, info = super().step(0)
+        if self._exam > 0 and not te:
+            info["told_goal"] = self._told()
         return obs, self._native_w * self._r, te, tr, info

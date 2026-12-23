@@ -1,0 +1,22 @@
+# GOV-038 3.8: SkyBot's own loop reaches by imagining (policy/body_planner.py). Throwaway brains only: the told goals are an exam.
+# Run as reach_body.yaml. No reward is paid: the distance goes to game.return_log, for the evaluator.
+game:
+  name: reach_imagine
+  env_name: Body-Reach-v0
+  backend: plugin
+  adapter: tools.devworld.reach_body:ReachBody
+  body: true
+  body_sense: true
+  exam_every: 5
+  action_mode: target
+  timing: synchronous
+  streams: 2
+  audio: {enabled: false, sample_rate: 22050}
+  controller:
+  - {}
+primary:
+  policy: {continuous_draw: tanh}
+  skills_as_options: {enabled: false}
+  async_wm: {enabled: false}               # the reader learns beside WM2, on one thread
+  loop: {body_at_reset: true}              # a new life begins with its own body, not the last one's
+  body_planner: {enabled: true}

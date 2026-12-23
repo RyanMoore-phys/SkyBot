@@ -737,6 +737,9 @@ class ReplayBuffer:
         _tap = getattr(self, "lifelong_tap", None)
         if _tap is not None:
             _tap[0].observe(_tap[1], observation, action_array, reward, done, restart=restart, proprio=proprio)
+        _tap = getattr(self, "diary_tap", None)                   # GOV-039 LB-1 (diary.enabled, default off: None)
+        if _tap is not None:
+            _tap[0].observe(_tap[1], observation, action_array, reward, done, restart=restart, proprio=proprio)
 
     DEFAULT_SEAM_MARGIN = 4096
 

@@ -237,6 +237,17 @@ class _Decoder(nn.Module):
         return img.reshape(*lead, -1)
 
 
+class _Tape(nn.Module):
+    """What gets recorded: a function of tensors, with the core's weights in sight. Held outside the model's own modules."""
+
+    def __init__(self, core: nn.Module, fn):
+        super().__init__()
+        self.core, self._fn = core, fn
+
+    def forward(self, *args):
+        return self._fn(*args)
+
+
 class WM2WorldModel(nn.Module):
     """The adapter: rssm.WorldModel's interface over WM2Core (GOV-037 5.3)."""
 
@@ -247,7 +258,7 @@ class WM2WorldModel(nn.Module):
                  learning_rate: float = 3e-4, open_loop: int = 8, open_loop_starts: int = 3,
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
-                 inverse_shuffle: bool = False, stride: int = 0, compile_step: bool = False, **ignored):
+                 inverse_shuffle: bool = False, record: bool = False, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -259,8 +270,7 @@ class WM2WorldModel(nn.Module):
                                 open_loop=open_loop, open_loop_starts=open_loop_starts, action_token=action_token,
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
-                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, stride=stride,
-                                compile_step=compile_step)
+                                inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -289,22 +299,20 @@ class WM2WorldModel(nn.Module):
         if self.inverse_weight < 0:
             raise ValueError("wm2.inverse_weight must be >= 0")
         self.action_reader = ActionReader(slot_dim, action_dim) if self.inverse_weight > 0 else None
-        # Speed, both default OFF (GOV-037 5.6 "Where a decision's time goes"; owner 2026-12-22: "Is there a way we not walk
-        # through 32 moments one by one, but by doing them all at once").
-        # stride S > 0: a training clip is cut into pieces of S moments that are walked side by side. One walk in order, without
-        # gradients, first gives the exact state at every cut, so every prediction and the loss are the same numbers; what is lost
-        # is only the lesson that reaches back across a cut. compile_step: torch.compile on one moment, the same maths.
-        self.stride, self.compile_step, self._compiled = int(stride), bool(compile_step), None
-        if self.stride < 0:
-            raise ValueError("wm2.stride must be >= 0")
-        self.strided_batches = 0                                  # effect counter
+        # Speed, default OFF (GOV-037 5.6 "One recorded job"; owner 2026-12-22: "Is there a way we not walk through 32 moments one by
+        # one"). The walk through a clip is thousands of small jobs, and the card waits for each to be sent. `record` has the card
+        # record the whole walk, forward and backward, once, and replay it: the same maths and the FULL lesson through every moment.
+        # CUDA only; a clip with a reset or hidden frames inside takes the plain walk.
+        self.record, self._tapes = bool(record), {}
+        self.recorded_batches = 0                                 # effect counter
+        self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
         self.nonfinite_steps = 0
         self.updates = 0                                          # optimizer steps taken (curiosity.wm_progress reads it)
 
-    def __getstate__(self):                                       # a copy or a saved model compiles its own step again
-        return dict(super().__getstate__() if hasattr(super(), "__getstate__") else self.__dict__, _compiled=None)
+    def __getstate__(self):                                       # a copy or a saved model records its own walk again
+        return dict(super().__getstate__() if hasattr(super(), "__getstate__") else self.__dict__, _tapes={}, last_posts=None)
 
     # ------------------------------------------------------------------ mode setters
     # The RSSM's RF-0 terminal step, carry-across-death and cross-episode windows have no WM2 implementation yet. They
@@ -380,37 +388,47 @@ class WM2WorldModel(nn.Module):
         post, mass = c.attend(f, pred)
         return c._scene(h, post, a, pr), post, pred, mass
 
-    def _walk(self, h, z, a_in, f, pr):
-        """(rows, moments, ...) -> h, post, pred, mass stacked over the moments."""
-        if self.compile_step and self._compiled is None:
-            self._compiled = torch.compile(self._moment, dynamic=False)
-        step, out = self._compiled if self.compile_step else self._moment, []
+    def _walk(self, f, a_in, pr=None):
+        """(clips, moments, ...) from a fresh start -> h, post, pred, mass stacked over the moments. No question is ever put to the
+        card, so it can be recorded."""
+        s, out = self.rssm.initial_state(f.shape[0], f.device), []
+        h, z = s["h"], s["z"]
         for t in range(a_in.shape[1]):
-            h, post, pred, mass = step(h, z, a_in[:, t], f[:, t], None if pr is None else pr[:, t])
+            h, post, pred, mass = self._moment(h, z, a_in[:, t], f[:, t], None if pr is None else pr[:, t])
             z = post.reshape(post.shape[0], -1)
             out.append((h, post, pred, mass))
-        return [torch.stack(x, 1) for x in zip(*out)]
+        return tuple(torch.stack(x, 1) for x in zip(*out))
 
-    def _unroll_fast(self, f, tgt, a_in, pr):
-        """The same walk with the speed settings on; see `stride` and `compile_step` in __init__."""
-        B, T, S = f.shape[0], f.shape[1], self.stride
-        s = self.rssm.initial_state(B, f.device)
-        if not (self.training and torch.is_grad_enabled() and 0 < S < T and T % S == 0):
-            h, post, pred, mass = self._walk(s["h"], s["z"], a_in, f, pr)
-        else:
-            n, last = T // S, T - S
-            with torch.no_grad():                                 # in order, to the last cut
-                h, post, _, _ = self._walk(s["h"], s["z"], a_in[:, :last], f[:, :last], None if pr is None else pr[:, :last])
-            cuts = torch.arange(S - 1, last, S, device=f.device)
-            h0 = torch.cat([s["h"][:, None], h[:, cuts]], 1).reshape(B * n, -1)
-            z0 = torch.cat([s["z"][:, None], post[:, cuts].reshape(B, n - 1, -1)], 1).reshape(B * n, -1)
+    def _look_ahead(self, g, a):
+        """Slots g [N, K, D] pushed through actions a [N, steps, A] with no picture -> [N, steps, K, D]."""
+        seen = []
+        for j in range(a.shape[1]):
+            g = self.rssm.step(g, a[:, j])
+            seen.append(g)
+        return (torch.stack(seen, 1),)
 
-            def cut(x):
-                return None if x is None else x.reshape(B * n, S, *x.shape[2:])
+    MAX_TAPES = 4
 
-            h, post, pred, mass = (x.reshape(B, T, *x.shape[2:]) for x in self._walk(h0, z0, cut(a_in), cut(f), cut(pr)))
-            self.strided_batches += 1
-        return {"f": f, "h": h, "post": post, "pred": pred, "mass": mass, "tgt": tgt, "a_in": a_in}
+    def _replay(self, name: str, fn, *args):
+        """fn(*args) as one recorded job (torch.cuda.make_graphed_callables). A recording is tied to the shapes it saw and to the
+        ADDRESSES of the weights: moved weights (a .to(), a swapped tensor) are recorded again, a loaded state is copied in place and
+        is not. More than MAX_TAPES shapes: the odd ones are walked plainly."""
+        core = self.rssm
+        where = tuple(p.data_ptr() for p in core.parameters())
+        if self._tapes.get("where") != where:
+            self._tapes.clear()
+            self._tapes["where"] = where
+        key = (name,) + tuple((tuple(a.shape), a.dtype, a.requires_grad) for a in args)
+        if key not in self._tapes:
+            if len(self._tapes) > self.MAX_TAPES:
+                return fn(*args)
+            self._tapes[key] = torch.cuda.make_graphed_callables(
+                _Tape(core, fn), tuple(torch.zeros_like(a).normal_().requires_grad_(a.requires_grad) for a in args),
+                allow_unused_input=True)
+        return tuple(x.clone() for x in self._tapes[key](*args))  # the next replay writes over the recording's own outputs
+
+    def _recording(self, *tensors) -> bool:
+        return self.record and self.training and torch.is_grad_enabled() and all(t.is_cuda for t in tensors)
 
     def _unroll(self, observations, actions, proprio=None, is_first=None, occlude=None):
         B, T, _ = observations.shape
@@ -418,8 +436,12 @@ class WM2WorldModel(nn.Module):
         f = self.rssm.features(x64).view(B, T, 64, 64)
         tgt = tgt.view(B, T, 3, TARGET_SIZE, TARGET_SIZE)
         a_in = self._aligned(actions.float())
-        if (self.stride or self.compile_step) and is_first is None and (occlude is None or not bool(occlude.any())):
-            return self._unroll_fast(f, tgt, a_in, proprio[:, :, :self.proprio_dim] if (proprio is not None and self.proprio_dim > 0) else None)
+        if self._recording(f, a_in) and is_first is None and (occlude is None or not bool(occlude.any())):
+            body = () if self.proprio_dim <= 0 else ((proprio[:, :, :self.proprio_dim].to(f.dtype) if proprio is not None
+                                                      else f.new_zeros(B, T, self.proprio_dim)),)
+            h, post, pred, mass = self._replay("walk", self._walk, f, a_in, *body)
+            self.recorded_batches += 1
+            return {"f": f, "h": h, "post": post, "pred": pred, "mass": mass, "tgt": tgt, "a_in": a_in}
         state = self.rssm.initial_state(B, observations.device)
         hs, posts, preds, masses = [], [], [], []
         for t in range(T):
@@ -499,20 +521,18 @@ class WM2WorldModel(nn.Module):
         u = self._unroll(observations, actions, proprio, is_first, occlude=occ)
         dec = self.rssm.decode
         tgt, post, pred = u["tgt"], u["post"], u["pred"]
+        if self.training:
+            self.last_posts = post.detach()
         rec_bt = ((dec(post.flatten(0, 1)) - tgt.flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T)
         p1_bt = ((dec(pred[:, 1:].flatten(0, 1)) - tgt[:, 1:].flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T - 1)
         ol = observations.new_zeros(())
         Kh = min(self.open_loop, T - 2)
         if Kh >= 1 and self.open_loop_starts > 0:
             starts = np.random.randint(0, T - Kh - 1, size=self.open_loop_starts)
-            if self.stride or self.compile_step:                  # the same starts and the same sum, side by side
-                t0s = torch.as_tensor(starts, device=post.device)
-                g, seen = post[:, t0s].flatten(0, 1), []
-                for j in range(1, Kh + 1):
-                    g = self.rssm.step(g, u["a_in"][:, t0s + j].flatten(0, 1))
-                    seen.append(g)
-                want = torch.stack([tgt[:, t0s + j].flatten(0, 1) for j in range(1, Kh + 1)])
-                ol = ((dec(torch.stack(seen).flatten(0, 1)) - want.flatten(0, 1)) ** 2).mean() * (len(starts) * Kh)
+            if self._recording(post):                             # the same starts and the same sum, side by side
+                n, at = len(starts), torch.as_tensor(starts, device=post.device)[:, None] + torch.arange(1, Kh + 1, device=post.device)
+                seen = self._replay("ahead", self._look_ahead, post[:, at[:, 0] - 1].flatten(0, 1), u["a_in"][:, at].flatten(0, 1))[0]
+                ol = ((dec(seen.flatten(0, 1)) - tgt[:, at].flatten(0, 2)) ** 2).mean() * (n * Kh)
                 starts = ()
             for t0 in starts:
                 g = post[:, t0]

@@ -586,6 +586,7 @@ The queued replay A/B `mem_20261108c_seam` never started and is superseded (bloc
 - [GOV-030](gov-030-affective-learning-implementation-plan.md): Implementation plan: from today's SkyBot to affective memory and learning
 - [GOV-031](gov-031-lifelong-learning-fixes.md): Lifelong-learning fixes 1 to 6: balance, mix, anchor, savings, context, and emotion as reward
 - [GOV-033](gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)
+- [GOV-039](gov-039-looking-back-plan.md): Looking back: how SkyBot learns causes that are further away than its lesson
 - [RES-015](../research/res-015-ppo-investigation-and-policy-improvement-register.md): PPO investigation and the policy-learning improvement register
 - [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

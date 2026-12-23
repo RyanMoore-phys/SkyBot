@@ -121,11 +121,18 @@ surprise, a learning-progress drive) replaces it.
 - **A2 steps 1-2 built (2026-12-22; GOV-037 5.6 "A2 build record"):** SkyBot's own loop acts through joints (`policy.continuous_draw: tanh`,
   `game.body: true`, `tools/devworld/reach_body.py`, `configs/games/body/`), default off. **Its registered budget does not fit** (about
   6.8 decisions a second: 2,097,152 = 3.5 days a seed): no seed queued; proposed: dry run, then arm control by planning. The owner's call.
-- **Speed (owner 2026-12-22: "3.5days is absurd"; GOV-037 5.6 "Where a decision's time goes", "Walking the moments side by side"):**
-  WM2 training is 87 % of a decision's time, physics 1 %; a Rust rewrite could give at most 1.15 x. Two switches, default OFF:
-  `world_model.wm2.stride: 8` (pieces of 8 moments trained side by side) and `compile_step: true`: 443 -> 183 ms a step, same losses.
-  Whether it LEARNS as well is P-S (GOV-038 3.7, `tools/devworld/pspeed.sbatch`). Owner: reach by imagining first, in the main brain.
+- **Speed (owner 2026-12-22: "3.5days is absurd"; GOV-037 5.6 "Where a decision's time goes", "One recorded job"):**
+  WM2 training is 87 % of a decision's time, physics 1 %; a Rust rewrite could give at most 1.15 x. `world_model.wm2.record: true` (default
+  OFF, CUDA): the card replays the whole 32-moment walk as one recorded job: 456 -> 153 ms a step, the SAME lesson (2e-7).
+- **Imagining first, in the main loop** (owner 2026-12-23; GOV-038 3.8): `body_planner.enabled` (default OFF; `policy/body_planner.py`,
+  `configs/games/body/reach_imagine.yaml`): random newborn, learns to read its own posture, aims at postures it has felt, plans in WM2.
   Every new job script needs its own `#SBATCH --time=7-00:00:00`: without it Slurm cuts the job at ONE hour (998/999, caught in time).
+- **Imagining first does not reach yet** (GOV-038 3.8.1, development): the stale posture reader is fixed (0.50 -> 0.14 rad); WM2 in the loop has studied
+  about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). How much is enough is being measured.
+- **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
+  questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
+  true:** only lived moments, every gap told as a gap (WM2 ignores `elapsed` today: fix before LB-4). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
+  it found that each episode began with the LAST episode's body sense (fixed behind `loop.body_at_reset`, off: the owner's call to make it the default). Diaries of retired brains are deleted only from a list the owner agrees to.
 - **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
   uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
@@ -580,6 +587,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 |---|---|
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
 | The world-model rebuild (WM2): decision, plan, timeline | [ADR-017](docs/decisions/adr-017-world-model-rebuild.md), [GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md), [ASS-046](docs/assurance/ass-046-wm2-reference-bench.md) |
+| Looking back: causes further away than one lesson (LB-1 to LB-7) | [GOV-039](docs/governance/gov-039-looking-back-plan.md) |
 | Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
 | Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |

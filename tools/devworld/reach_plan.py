@@ -185,8 +185,7 @@ def main() -> int:
     ap.add_argument("--candidates", type=int, default=256)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--stride", type=int, default=0, help="WM2 speed setting (GOV-037 5.6): pieces of this many moments, side by side")
-    ap.add_argument("--compile", action="store_true", help="WM2 speed setting: compile one moment")
+    ap.add_argument("--record", action="store_true", help="WM2 speed setting (GOV-037 5.6): the walk as one recorded job")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=False)
     dev = "cuda" if torch.cuda.is_available() and not a.cpu else "cpu"
@@ -195,11 +194,11 @@ def main() -> int:
     F, A, P = babble(a.babble, a.seed)
     log(json.dumps({"babble_episodes": int(F.shape[0]), "decisions": int(F.shape[0] * R.T),
                     "seconds": round(time.time() - t0)}))
-    wm = train_wm(F, A, P, a.steps, dev, a.seed, log=log, stride=a.stride, compile_step=a.compile)
+    wm = train_wm(F, A, P, a.steps, dev, a.seed, log=log, record=a.record)
     t1 = time.time()
     ev = evaluate(wm, dev, a.eval, a.seed, {"horizon": a.horizon, "candidates": a.candidates})
     out = {"experiment": "P-A plan-to-reach (GOV-038)", "seed": a.seed, "babble_decisions": int(F.shape[0] * R.T),
-           "wm_steps": a.steps, "stride": a.stride, "compiled": a.compile, "strided_batches": wm.strided_batches, "horizon": a.horizon, "candidates": a.candidates, "device": dev,
+           "wm_steps": a.steps, "recorded_batches": wm.recorded_batches, "horizon": a.horizon, "candidates": a.candidates, "device": dev,
            "eval": ev, "seconds_train": round(t1 - t0), "seconds_eval": round(time.time() - t1),
            "host": os.uname().nodename}
     torch.save(wm.state_dict(), os.path.join(a.out, "wm.pt"))

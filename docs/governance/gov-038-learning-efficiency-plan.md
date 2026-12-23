@@ -37,6 +37,7 @@ curiosity, avoid 3 for right now, 2, and 1."
 | **P-C** novelty versus violation | the bench's surprise read in WM2's object space and relative to a habituated baseline, beside the pixel reading | built after P-B's read; contracts first |
 | **P-D** hidden-object memory | occlusion training (frames withheld at random, the slots carried through the gap and scored when the object returns), then by acting in B2 | a screen against WM2 without it on the permanence gap rule |
 | **P-E** curiosity-chosen goals for the planner | the planner's goal is a predicted state of high learning progress (C-8), not a teacher's picture | on A0 after P-A passes: reaching emerges without a goal image |
+| **LB-1 to LB-7** looking back | a diary, open questions, comparing, stitched lessons, trying it out ([GOV-039](gov-039-looking-back-plan.md)); **first of all new building** (owner 2026-12-23) | GOV-039 section 5; LB-4 decides |
 | **P-F** hierarchy | a slow world model over WM2's states (events, a few steps per slow step) proposing subgoals the fast planner reaches | after P-E; on a two-stage A0 task |
 
 The policy's exploration plateau (13 % in `basic`) is read beside P-A: planning may make it matter less.
@@ -643,3 +644,46 @@ same program (held plans, goals given by feeling, 40 targets, target seed 100 + 
 
 **Queued 2026-12-22:** job 1000 (seeds 1-3, one at a time), tree `wm2ps_20261222_code` (commit 485997a), behind P-E's first seed; it may
 run beside P-E when memory allows, so its training time is only comparable with P-A's in part.
+
+**Withdrawn 2026-12-23, before it started (job 1000 cancelled while waiting):** the recorded walk (GOV-037 5.6) is faster and keeps the full
+lesson, so there is nothing left for P-S to decide. `pspeed.sbatch`, `stride` and `compile_step` are removed.
+
+### 3.8 Imagining first, in SkyBot's own loop (owner 2026-12-23: "go ahead and build imagining first into the main brain")
+
+`body_planner.enabled` (default OFF; `developmental_ai/policy/body_planner.py`), for a body with joints under WM2. In the continuous loop:
+1. **Newborn:** random movements, each held 3 to 12 decisions, for the first `birth` decisions (2,000).
+2. **Feels itself:** a small reader learns, for life, to tell from WM2's slots what the body feels (its own sight against its own body sense).
+3. **Chooses:** a posture it has felt before; one aim in five is random movement instead, for good, so nothing is ever closed off.
+4. **Imagines:** one held movement whose imagined feeling comes closest, searched again at every decision (P-A2's planner, unchanged).
+
+- No reward, target or distance enters. The policy head does not act, so its rows are NOT stored: PPO may only learn from its own choices.
+  Turning practised plans into habits (the policy head) is the next step, not built.
+- How it picks aims is plain chance for now: curiosity's choice waits for P-E's read (3.5.3).
+- `game.body_sense` gives the reach body its joint angles and speeds. `game.exam_every: 5`: every fifth episode the evaluator TELLS the posture
+  that puts the hand on the target, as a feeling. An exam for throwaway brains, never part of the continuing brain's world.
+- The reader, what it learned from and its age are saved with the brain, and read back only together with the WM2 they belong to.
+- Refused, not ignored: buttons, skill options, the RSSM, no body sense.
+- Tests: `tests/policy/_body_planner_smoke.py` (falsifiers: another moment's feeling; an imagination blind to the movement).
+
+#### 3.8.1 The first two development lives do NOT reach, and why (2026-12-23; development on `main`, one seed, not evidence)
+
+10,240 decisions each, seed 1, batch 4, 32 WM2 updates every 32 decisions. Told goals, mean final distance over the last eight: a still arm is about 0.25 m.
+
+| Life | Told goals end at | Posture reader's error |
+|---|---|---|
+| `im_b1`, as first built | 0.348 m | 0.50 rad |
+| `im_b3`, reader fixed | 0.327 m | 0.14 rad |
+
+- **First cause, a defect of the build:** the reader learned from slots kept from earlier, but WM2 had changed since, so they were seen with other
+  eyes. A fresh reader on a 4,096-decision life's WM2 (`im_b2`) reached 0.119 m where the lived one reached 0.474 m (6 tries). **Fixed:** it learns from the
+  clips WM2 replays, as WM2 sees them now. Contract B2 of `_body_planner_smoke.py`, with the old way as its falsifier.
+- **Second cause: WM2 has studied too little to know what a movement does.** Joint error after 8 imagined steps: 0.82 rad in `im_b3`, 0.04 to 0.05 in P-A's
+  models. The clips are in order: the movement stored at t explains the posture change from t to t+1 (0.99), and sudden jumps are as common as in
+  P-A's babbling (7.4 % against 8.0 %). The loop studied about 20,000 clips; P-A's models 320,000.
+- **Checked on its own:** P-A's babbling and trainer with the loop's amount (5,088 updates, batch 4) gives 0.73 rad. The amount is enough to explain it.
+- Being measured: how much study is enough (`dose_b8`). No counted run is queued before a development life reaches.
+
+**Cold review of the build (2026-12-23), all acted on except the last:** recording beside a background trainer is refused; a told goal never becomes an aim of
+its own; a crashed step is no posture; the unseen-reading error no longer freezes; a wrapped memory comes back newest first; planned rows are not
+written to replay as the policy's choices; the planner is refused, not ignored, outside the continuous life. Open: the first replay row of an episode carries
+the previous episode's body sense (older than this change).

@@ -32,22 +32,8 @@ FEEL = 4                                      # cos, sin of both joints; joint s
 
 
 def make_head(slot_dim: int = 64):
-    import torch
-    from torch import nn
-
-    class Head(nn.Module):
-        """Order-free over slots: each slot votes, a learned weight says how much its vote counts."""
-
-        def __init__(self):
-            super().__init__()
-            self.f = nn.Sequential(nn.LayerNorm(slot_dim), nn.Linear(slot_dim, 128), nn.SiLU(), nn.Linear(128, 129))
-            self.out = nn.Sequential(nn.SiLU(), nn.Linear(128, 128), nn.SiLU(), nn.Linear(128, FEEL))
-
-        def forward(self, z):
-            v = self.f(z)
-            return self.out((torch.softmax(v[..., 128:], -2) * v[..., :128]).sum(-2))
-
-    return Head()
+    from developmental_ai.policy.body_planner import SlotReader
+    return SlotReader(slot_dim, FEEL)
 
 
 def make_look(X=None):

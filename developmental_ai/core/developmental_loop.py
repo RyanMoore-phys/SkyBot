@@ -1128,6 +1128,8 @@ class DevelopmentalAI:
         import threading as _threading
         self._use_async_wm = self.config.get("async_wm", {}).get(
             "enabled", False)
+        if self._use_async_wm and getattr(self.world_model, "record", False):      # the card allows no other work while it records
+            raise ValueError("world_model.wm2.record needs async_wm off: a recording and the acting thread would share the card")
         self._wm_trainer_thread = None
         self._wm_ticket = _queue.Queue(maxsize=1)
         self._wm_trainer_stop = _threading.Event()
@@ -3176,8 +3178,9 @@ class DevelopmentalAI:
         # process (budget, cadence); the brain's age carries on from here.
         try:
             with open(_os.path.join(checkpoint_dir, "loop_meta.json")) as _f:
-                self._lifetime_base = max(0, int(
-                    (json.load(_f) or {}).get("lifetime_timesteps", 0)))
+                _lm0 = json.load(_f) or {}
+                self._lifetime_base = max(0, int(_lm0.get("lifetime_timesteps", 0)))
+                self._brain_id_saved = _lm0.get("brain_id")
             logger.info("resume: lifetime clock at %d timesteps",
                         self._lifetime_base)
         except (OSError, ValueError, TypeError):
@@ -3684,6 +3687,9 @@ class DevelopmentalAI:
                     _n, type(_e).__name__, _e)
         _refuse_brain_loss(self, checkpoint_dir, _ok, _skip)
         self._resumed_ok = list(_ok)      # GOV-032 FL-3a: what this trainer restored, readable by the harness
+        _bp = _os.path.join(checkpoint_dir, "body_planner.pt")      # GOV-038 3.8: read in WM2's slots, so only with that WM2
+        self._planner_from = _bp if "world_model" in _ok and _os.path.exists(_bp) else None
+        self._brain_id = getattr(self, "_brain_id_saved", None) if "world_model" in _ok else None      # a fresh world model is another brain
         logger.info("RESUMED %s from %s%s", _ok or "nothing", checkpoint_dir,
                     f" | skipped: {', '.join(_skip)}" if _skip else "")
         if "world_model" in _ok:
@@ -3750,6 +3756,8 @@ class DevelopmentalAI:
         if hasattr(self, "_bg_sampler") and self._bg_sampler is not None:
             self._bg_sampler.close()
         # After the trainer (it reads the memory): flush partial chunks, stop the writer, save the index.
+        if getattr(self, "_diary", None) is not None:
+            self._diary.close()
         if getattr(self, "_lifelong_memory", None) is not None:
             try:
                 self._lifelong_memory.close()
@@ -5837,11 +5845,13 @@ class DevelopmentalAI:
             return np.zeros(self.obs_dim, dtype=np.float32)
 
         obs_list = [None] * len(envs)
+        self._first_info = {}                     # what each body felt as its world began (read by _body_at_reset)
         futs = {i: self._env_pool.submit(e.reset) for i, e in enumerate(envs)}
         for i, f in futs.items():
             try:
-                obs_list[i] = np.asarray(f.result(timeout=timeout)[0],
-                                         dtype=np.float32)
+                _r = f.result(timeout=timeout)
+                obs_list[i] = np.asarray(_r[0], dtype=np.float32)
+                self._first_info[i] = _r[1]
             except _FTimeout:
                 logger.warning("env %d reset exceeded %.0fs — rebuilding "
                                "(abandoning the hung one)", i, timeout)
@@ -5964,6 +5974,8 @@ class DevelopmentalAI:
             curiosity SCOUTS that widen world-model coverage and first-break
             discovery without perturbing the policy update.
         """
+        if ((self.config.get("body_planner") or {}).get("enabled", False)):        # GOV-038 3.8: refused, never silently ignored
+            raise ValueError("body_planner needs the continuous life (lifelong)")
         self._ensure_parallel_envs()
         n = self._num_envs
         envs = self._parallel_envs
@@ -7351,6 +7363,8 @@ class DevelopmentalAI:
         # take the real-time streams back from the standby actor (if it was
         # playing them while the loop learned) BEFORE reading the carry
         self._standby_end()
+        self._body_plan(n)                        # GOV-038 3.8: built, or refused, before the first decision (default off: None)
+        self._open_diary(n)                       # GOV-039 LB-1 (default off: nothing is opened)
         envs = self._parallel_envs
         rssm_state = self._ll.rssm_state          # carried; observe_step mutates
         obs_list = self._stream_obs               # carried between segments
@@ -7454,6 +7468,11 @@ class DevelopmentalAI:
                         verify_feats=self._verify_enc_feats)
                     primary_pol = (self.option_executor._primary_primitive
                                    or {"log_prob": 0.0, "value": 0.0})
+                elif self._body_plan(n) is not None:
+                    # GOV-038 3.8 (default off): the movement is imagined, not drawn from the policy head: no row for PPO
+                    with self._wm_param_lock:
+                        env_actions = list(self._planner.act(self.world_model.rssm, rssm_state))
+                    self._noopt_pol, primary_pol = [None] * n, {"log_prob": 0.0, "value": 0.0, "planned": True}
                 else:
                     env_actions = []
                     # SCOUT DECISIONS ARE KEPT HERE TOO (2026-09-01). This
@@ -7532,6 +7551,8 @@ class DevelopmentalAI:
                     and (self._wm_proprio_prev is None
                          or len(self._wm_proprio_prev) != n)):
                 self._wm_proprio_prev = [None] * n
+                for _e, _i in getattr(self, "_first_info", {}).items():
+                    self._body_at_reset(_e, _i)
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
@@ -7876,6 +7897,9 @@ class DevelopmentalAI:
                 )
                 latent = self.world_model.rssm.get_latent(rssm_state)
                 self._fl_obs = (next_obs_t, encoded_next)   # GOV-032 FT-2: the fast learner's frame key (references only)
+                if getattr(self, "_planner", None) is not None:      # GOV-038 3.8: what it sees now, what it feels now
+                    self._planner.observe(self.world_model.rssm, rssm_state, self._wm_proprio_batch(step_infos, n), dones,
+                                          [(i or {}).get("told_goal") for i in step_infos])
                 self._rt_check_h(rssm_state, step_infos)
             # LIFELONG carry fix: observe_step RETURNS A NEW dict, so the local
             # rssm_state diverges from self._ll.rssm_state (which otherwise stays
@@ -8961,7 +8985,7 @@ class DevelopmentalAI:
                                 action_mask=_pp["mask"],
                                 proprio=_pp.get("proprio"),
                                 feats=_pp.get("feats"), is_weight=_pp.get("is_weight")))
-                else:
+                elif not primary_pol.get("planned"):
                     self._ppo_store(0, dict(
                         obs=obs_list[0], action=env_actions[0], reward=mixed,
                         done=dones[0], log_prob=primary_pol["log_prob"],
@@ -9148,8 +9172,9 @@ class DevelopmentalAI:
                         # BOUNDED so a hung reset cannot freeze the whole fleet.
                         try:
                             _rf = self._env_pool.submit(envs[e_i].reset)
-                            o = _rf.result(timeout=_reset_to)[0]
+                            o, _ri = _rf.result(timeout=_reset_to)[:2]
                             obs_list[e_i] = np.asarray(o, dtype=np.float32)
+                            self._body_at_reset(e_i, _ri)
                         except Exception as _re:
                             logger.warning(
                                 "env %d bounded reset failed (%s) — carrying "
@@ -9618,6 +9643,7 @@ class DevelopmentalAI:
                         )
                     if _lm is not None:
                         self._lm_after_step(_wm, seq_len)
+                    self._planner_lesson(_wm, batch)
                     self._lt_wm_step(batch)     # telemetry: read-only
                     self._wm_frames_trained += int(batch["observations"].shape[0]
                                                    * batch["observations"].shape[1])
@@ -9644,6 +9670,7 @@ class DevelopmentalAI:
                     )
                 if _lm is not None:
                     self._lm_after_step(_wm, seq_len)
+                self._planner_lesson(_wm, batch)
                 self._lt_wm_step(batch)         # telemetry: read-only
                 # autoscaler replay ratio: frames trained / frames collected
                 self._wm_frames_trained += int(batch["observations"].shape[0]
@@ -11257,6 +11284,8 @@ class DevelopmentalAI:
         if replay:
             self._save_replay_buffer()
         # The lifelong memory's chunks are already on disk as they are written; this saves its index (and the archive's).
+        if getattr(self, "_diary", None) is not None:
+            self._diary.save()
         if getattr(self, "_lifelong_memory", None) is not None:
             try:
                 self._lifelong_memory.save()
@@ -11353,6 +11382,11 @@ class DevelopmentalAI:
             os.path.join(checkpoint_dir, "curiosity.pt"),
         )
 
+        if getattr(self, "_planner", None) is not None:
+            _pp = os.path.join(checkpoint_dir, "body_planner.pt")
+            torch.save(self._planner.state_dict(), _pp + ".tmp")
+            os.replace(_pp + ".tmp", _pp)
+
         # SIDECARS (2026-10-05): atomic (tmp + fsync + os.replace) so a
         # crash mid-write cannot leave a torn file for the next boot, and
         # guarded so a failed sidecar never costs the policy save below.
@@ -11410,7 +11444,8 @@ class DevelopmentalAI:
                 "saved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             })
             _atomic_json("loop_meta.json", {
-                "schema": 1, "lifetime_timesteps": int(self.lifetime_timesteps)})
+                "schema": 1, "lifetime_timesteps": int(self.lifetime_timesteps),
+                **({"brain_id": self._brain_id} if getattr(self, "_brain_id", None) else {})})
         except Exception as _e:
             logger.warning("policy_meta/policy_optim/loop_meta not written: %s", _e)
 
@@ -12853,7 +12888,7 @@ class DevelopmentalAI:
             else:
                 pp = primary_pol
                 sc = getattr(self, "_noopt_pol", None)
-            if pp:
+            if pp and not pp.get("planned"):                  # GOV-038 3.8: an imagined movement was not the policy's choice
                 out[0] = (float(pp["log_prob"]), float(pp["value"]))
             if sc:
                 for e in range(1, min(n, len(sc))):
@@ -14823,6 +14858,49 @@ class DevelopmentalAI:
         for x in np.asarray(action, np.float32).reshape(-1)[:4]:
             code = 3 * code + int(np.clip((float(x) + 1.0) * 1.5, 0, 2))
         return code
+
+    def _body_at_reset(self, e_i: int, info) -> None:
+        """GOV-039 section 3 (`loop.body_at_reset`, default off): the first picture of a new life goes with the body of that life. Without it
+        the replay pairs that picture with the last thing the body felt in the life before (found by the diary's live check, 2026-12-23)."""
+        if self._wm_proprio_prev is not None and (self.config.get("loop") or {}).get("body_at_reset", False):
+            info = info or {}
+            self._wm_proprio_prev[e_i] = info.get("sensors") if info.get("sensors") is not None else info.get("proprio")
+            self._bodies_at_reset = getattr(self, "_bodies_at_reset", 0) + 1
+
+    def _open_diary(self, n: int) -> None:
+        """GOV-039 LB-1 (`diary.enabled`, default off): every moment lived from here on is kept on disk, in this brain's own folder."""
+        c = self.config.get("diary") or {}
+        if not c.get("enabled", False) or getattr(self, "_diary", None) is not None:
+            return
+        from developmental_ai.world_model.diary import Diary, new_brain_id
+        self._brain_id = getattr(self, "_brain_id", None) or new_brain_id()
+        self._diary = Diary(str(c["root"]), self._brain_id, n, home=os.path.abspath(_os_path_join_checkpoints((self.config.get("loop") or {}).get("log_dir", "./logs"))), min_free_gb=float(c.get("min_free_gb", 200)))
+        for i, s in enumerate(self.replay_buffer.streams):
+            s.diary_tap = (self._diary, i)
+        logger.info("DIARY ON: %s", self._diary.line())
+
+    def _planner_lesson(self, wm, batch) -> None:
+        """GOV-038 3.8: the planner's reader learns from the batch WM2 just replayed (default off: no planner, nothing runs)."""
+        p = getattr(self, "_planner", None)
+        if p is not None and batch.get("proprio") is not None:
+            b = batch["proprio"]
+            p.lesson(wm.last_posts, b if torch.is_tensor(b) else torch.as_tensor(b, device=self.device))
+
+    def _body_plan(self, n: int):
+        """The planner that acts by imagining (GOV-038 3.8; policy/body_planner.py), built at the first decision; None = off."""
+        if not hasattr(self, "_planner"):
+            from developmental_ai.policy.body_planner import from_config
+            self._planner = from_config(self.config, self.world_model, self._wm_kind, self.is_discrete, self.option_executor is not None,
+                                        self.action_dim, n, self.device, seed=int(self.config.get("seed", 0) or 0),
+                                        background=bool(self._use_async_wm))
+            if self._planner is not None:
+                logger.info("BODY PLANNER ON: movements are imagined (newborn for %d decisions); the policy head neither acts nor learns",
+                            self._planner.birth)
+                p = getattr(self, "_planner_from", None)
+                if p:
+                    self._planner.load_state_dict(torch.load(p, map_location=self.device))
+                    logger.info("body planner resumed: %s", self._planner.lines()[0])
+        return self._planner
 
     def _is_move_action(self, action_idx: int) -> bool:
         """Does this macro command forward translation?

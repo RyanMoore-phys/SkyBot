@@ -910,6 +910,9 @@ foundation:
   shadow:
     root: brain_universal/foundation_shadow
 
+# THE DIARY (GOV-039 LB-1): every moment this brain lives, kept exactly, in its own folder on the large drive. Default off.
+diary: {enabled: false, root: /mnt/temp_drive/skybot_diary, min_free_gb: 200}
+
 # ACTING NEVER WAITS FOR WORLD-MODEL TRAINING (docs/architecture/arc-004-universal-games.md §10 R2).
 # The trainer trains its own copy and publishes into the one SkyBot acts on
 # every `publish_every` gradient steps (and at the end of every block).

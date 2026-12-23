@@ -1,0 +1,137 @@
+# Looking back: how SkyBot learns causes that are further away than its lesson
+
+> **Document control:** [GOV-039](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-23); LB-1 built, its counted run not queued yet · **Custodian:** Repository maintainer · Revision history: Git.
+
+Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2; this is how its C-7, events and memory, is carried out),
+[GOV-038](gov-038-learning-efficiency-plan.md) (goals and planning), [GOV-025](gov-025-human-like-long-term-memory-plan.md)
+(replay) and [ASS-030](../assurance/ass-030-lifelong-memory-protocol.md) (the disk store).
+
+## 1. Why
+
+- One lesson is 32 moments: 1.6 s in the arm world (20 decisions a second), about 3.7 s in Doom. A cause further back than that, with
+  nothing in between that connects it, sends no learning signal to its effect.
+- Lengthening the lesson does not solve it: one hour in the arm world is 72,000 moments, about 500 GB of graphics memory at roughly 7 MB each
+  (an estimate); `main` has 8 GB.
+- Choosing moments as they happen does not solve it either: surprise marks the EFFECT. The cause looked ordinary at the time.
+- Owner, 2026-12-23: "by looking back, like how humans do it"; then "write out the documents for this test and include these tests in the
+  implementation plan ... bring these tests to top priority without stopping current tests ... Make sure that what skybot is receiving is truthful".
+
+## 2. The mechanism
+
+| Step | When | What happens |
+|---|---|---|
+| **Diary** | awake | every moment is kept: picture, movement, what the body felt, how surprised SkyBot was |
+| **Open question** | awake | a surprise beyond what is usual THERE, and still there after the last lesson was restudied, is noted |
+| **Compare** | asleep | the moment is set beside the most similar moments that ended as expected; what differed BEFOREHAND is a suspect |
+| **Check** | asleep | a suspect counts only if remembering it makes the surprise smaller |
+| **Stitched lesson** | asleep | 16 moments around the suspect, the TRUE time gap, 16 around the effect: still one lesson of 32 |
+| **Try it** | next life | the best guess becomes a goal: bring the suspect about again, and also leave it out |
+| **Recall** | awake | the present calls up the memory that matters, so that the link can be used while living |
+
+**Telling noise from a mystery.** (a) SkyBot learns how unpredictable each thing usually is, and only surprise beyond that counts. (b) The same
+situation tried again with different outcomes is chance, or a cause it cannot see. (c) A question has a limited number of tries, then is parked
+and comes back later: parked, never deleted, so the guard cannot become a latch. Learning speed alone is NOT enough: P-C (GOV-038 3.4.3) showed it
+reads how easy a motion is, not whether it is lawful.
+
+**Hidden objects.** When a hidden thing comes back, the diary holds where it went in. Looking back gives SkyBot its own evidence that it was there
+all along. Permanence is still not learned today (GOV-038 3.3.1: 1 of 3).
+
+## 3. Truthfulness: rules every part must meet
+
+1. **Only what was lived.** The diary holds SkyBot's own senses and movements, exactly as they were (lossless). Never an imagined, repaired or
+   invented moment. Imagination is never written into it.
+2. **A gap is always told as a gap.** A stitched lesson states the true elapsed time and never poses as 32 moments in a row.
+   **Known defect, to fix before LB-4:** WM2 accepts `elapsed` today and ignores it (`wm2.py`, `compute_loss`), so a stitched lesson would look continuous.
+3. **Order is kept.** The earlier moment is shown earlier.
+4. **A moment without a body reading** (a crashed step) is stored as missing, never as zeros.
+5. **Nothing from the evaluator.** Which lamp is lawful, what the true cause was and any told goal are kept outside the diary, for scoring only.
+6. **The worlds do not lie.** A law of a test world never changes in secret; a random lamp is truly random.
+7. **Control arms** that study the "wrong" memory still show two real moments of that life with their true gap. They run on throwaway brains only.
+8. **No reward** for an open question, an answer or a recall (GOV-035 section 2).
+
+## 4. The diary: where it lives and when it goes
+
+- **Built on what exists:** `world_model.lifelong_memory` (default off) already stores the replay losslessly on disk from a background thread.
+  New: keep everything (no eviction), store the body sense, the surprise and the time of each moment, one folder a brain, and an index.
+- **Place:** `main`'s 5.5 TB drive (4.9 TB free on 2026-12-23), `/mnt/temp_drive/skybot_diary/<brain id>/`. At most about 12 KB a moment before
+  compression, about 0.9 GB for an hour of arm-world time. That drive is slow at jumping about, so the index lives on the fast disk.
+- **Index:** a small fingerprint for each moment, made from WM2's slots. WM2 keeps learning, so old fingerprints go stale (the posture reader failed
+  exactly this way, GOV-038 3.8.1): sleep refreshes them, and the pictures stay the truth.
+- **Each brain has its own diary.** It records which brain lived it and is never read by another brain.
+- **Deleting** (owner: "delete diaries if they have not been experienced by an active brain"): a diary whose brain is retired goes on a list with its
+  size and last use. It is deleted after the owner agrees to that list. The continuing brain's diary is never on it.
+- **One copy only:** that drive has no second copy. Before the continuing brain is born its diary needs a backup. The owner's call.
+
+## 5. The tests, in order
+
+Every test: throwaway brains, development pilot first, exact numbers frozen in this document BEFORE the counted run, 3 seeds, a falsifier in its
+suite. "Passes" means 2 of 3 seeds unless it says otherwise.
+
+| Test | Question | Must beat | Passes when |
+|---|---|---|---|
+| **LB-1** Diary | Is the life kept exactly, and cheaply? | the live record | every sampled moment comes back identical, also after a kill and restart; living is at most 5 % slower; another brain's diary is refused |
+| **LB-2** Noise | Does SkyBot ask about the mystery and not the flicker? | picking surprises by size alone | among its open questions the lawful lamp's share is higher than under size alone, and at least 0.75 |
+| **LB-3** Finding | Does it find the true cause? | the newest, the most surprising and a random memory | the true cause is among its first 5 suspects in at least half of the cases, and more often than under all three |
+| **LB-4** Learning | **Does studying the pair teach the link?** | the same number of lessons stitched to a wrong memory; ordinary lessons | on life never studied, the lamp is foreseen better than under BOTH controls |
+| **LB-5** Trying | Does trying it out drop false causes? | the same time only watching | a decoy that merely came along before is dropped, the true cause is kept, in 3 of 3 |
+| **LB-6** Sleep | Is it better asleep, between lives? | the same number of lessons while awake | LB-4's gain at least as large, and living no slower |
+| **LB-7** Peekaboo | Does it help with hidden things? | the same life without looking back | GOV-037 5.1's permanence gate, tested by moving the screen aside |
+
+- **LB-4 decides the program.** If wrong memories teach as well as right ones, the search is not what helps (IMP-50's shuffled bandit did nearly as
+  well as the real one, ASS-040). Then stop and say so; LB-5 to LB-7 are not run.
+- **LB-4 has two parts.** 4a: the memory is handed over (does the link get learned at all?). 4b: SkyBot recalls it by itself.
+- **Positive control:** a delay inside one lesson. If ordinary lessons cannot learn that one, the world or the model is at fault, and nothing else is read.
+
+### 5.1 The world for LB-2 to LB-6: button and lamps
+
+One small MuJoCo room, first person, 64 x 64, 20 decisions a second. A button; a lamp that lights a fixed time after it is pressed; a second lamp that
+lights at random equally often; a decoy that often, but not always, moves shortly before a press. Delays: 16 moments (inside one lesson, the
+positive control), 100 (5 s), 600 (30 s) and 2,400 (2 minutes). For LB-2 to LB-4 the button is pressed at random times, so these tests do NOT wait
+for reaching. LB-5 and LB-7 do: SkyBot must press the button and move the screen itself.
+
+## 6. Order of work and priority
+
+1. **LB-1 to LB-4 come first of all new building** (owner 2026-12-23), ahead of P-F (hierarchy) and the policy head on the arm.
+2. **Reaching goes on beside them** (GOV-038 3.8), because LB-5 and LB-7 need it.
+3. **Running jobs are not stopped.** When a test is ready it is submitted, and waiting jobs of lower priority are held behind it (Slurm is
+   first-in-first-out). P-E and P-G (998, 999) keep their place: LB-5 uses SkyBot's own choice of goals.
+4. Then LB-6, LB-5 and LB-7.
+
+## 7. Risks
+
+| Risk | What is done about it |
+|---|---|
+| A recalled memory is not used (SkyBot's policy once held a cue and ignored it, ASS-043) | LB-4a before 4b |
+| With enough memories something always fits by luck | the "check" step on other moments, then LB-5 |
+| Noise fills the list of questions | LB-2; limited tries; parking |
+| Stale fingerprints | refreshed asleep; pictures are kept |
+| Sleep takes time from living | LB-6 counts the total |
+
+## 8. Records
+
+Results are appended below, never edited into the rules above.
+
+### 8.1 LB-1 built (2026-12-23; development, not evidence)
+
+**Built:** `developmental_ai/world_model/diary.py`, `diary.enabled` (default OFF, `configs/universal.yaml`), `tools/diaries.py` (whose diaries are there;
+delete one only with the owner's agreement). A module of its own, not a mode of the disk store of section 4: that store writes zeros where the body was
+not read, drops short stretches, keeps no time and deletes files it cannot read (rules 1, 2 and 4). Its lossless page format is reused. No reward is kept.
+- A brain now has a name (`brain_id` in `loop_meta.json`), kept only while its world model is kept.
+- Suite `tests/world_model/_diary_smoke.py` A-F: exact; SIGKILL and waking; gaps never joined; not felt is not zero; another's life refused; deleting.
+- A drive that is too full at the start is refused. First live try: every page was refused by the free-space guard and the run went on; now it does not start.
+
+**Live check** (`tools/devworld/diary_live.py`: the world's own record against the diary; 1,024 moments, CPU, two streams): every picture exact and in
+order, every movement right, nothing lost, about 3.6 KB a moment.
+- **Found: at the first moment of every episode SkyBot was given the body of the episode BEFORE** (11 of 11, both streams), so its replay paired a new
+  picture with an old body. Older than the diary, in every game whose body sense is not empty.
+- **Fixed behind `loop.body_at_reset`** (default OFF; on in `reach_imagine.yaml`): 1,024 of 1,024 right. **Making it the default is the owner's call**:
+  it changes what every game's world model is trained on.
+
+**LB-1's counted run, frozen before it runs:** `main` (GPU), `reach_imagine`, diary on the 5.5 TB drive, seeds 1-3, 4,096 decisions each.
+1. `diary_live.py` says PASS in 3 of 3 (pictures, movements, body; nothing lost).
+2. One more life is killed with SIGKILL past its half and woken: everything on disk is exact, at most 64 moments a stream are missing, and the
+   second session does not continue the first.
+3. The same seeds with the diary off, one after the other on the same machine: the median time of a segment is at most 5 % longer with it on.
+
+<!-- backlinks:start -->
+<!-- backlinks:end -->

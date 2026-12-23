@@ -650,6 +650,12 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
         effect_counters += list(ai._rw_segment_lines()) if hasattr(ai, "_rw_segment_lines") else []
         if getattr(ai, "_wmp", None) is not None:
             effect_counters += ai._wmp.lines()               # ASS-047 B-1
+        if getattr(ai, "_planner", None) is not None:
+            effect_counters += ai._planner.lines()           # GOV-038 3.8
+        if getattr(ai, "_diary", None) is not None:
+            effect_counters.append(ai._diary.line())         # GOV-039 LB-1
+        if getattr(ai, "_bodies_at_reset", 0):
+            effect_counters.append(f"body at reset: {ai._bodies_at_reset} lives began with their own body")
         if any((ai.__dict__.get("_rf0_flags") or {}).values()):
             from developmental_ai.core.reward_fixes import segment_lines as _rf0_lines
             effect_counters += list(_rf0_lines(ai))
