@@ -128,7 +128,7 @@ surprise, a learning-progress drive) replaces it.
   `configs/games/body/reach_imagine.yaml`): random newborn, learns to read its own posture, aims at postures it has felt, plans in WM2.
   Every new job script needs its own `#SBATCH --time=7-00:00:00`: without it Slurm cuts the job at ONE hour (998/999, caught in time).
 - **Imagining first** (GOV-038 3.8.1, development): the stale posture reader is fixed (0.50 -> 0.14 rad); WM2 in the loop has studied
-  about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). Enough is about 80,000 clips (40,000 is not). **With 4x the study (about 81,000 clips) the same life REACHES** (`im_b5`, one development seed: 0.028 m, 23 of 24, in 43 minutes); counted 3-seed test registered (3.8.2).
+  about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). Enough is about 80,000 clips (40,000 is not). **With 4x the study (about 81,000 clips) the same life REACHES** (`im_b5`, one development seed: 0.028 m, 23 of 24, in 43 minutes); counted 3-seed test queued (3.8.2; job 1009).
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;

@@ -706,3 +706,4 @@ dry run showed that a told goal is acted on even then, so that was no control. C
 - **A seed passes** if that mean is at most 0.10 m and at most half the unstudied life's.
 - **MET** if at least 2 of 3 seeds pass. A life with fewer than 20 told goals read, or whose updates are not as set, makes the test invalid, not failed.
 - **What it does not show:** the goal is told as a feeling (the posture), not seen; the arm world has two joints and nothing to bump into. No default changes.
+- Queued: job 1009, tree `reach_20261223_code`, behind P-E, LB-1 and BR-1.
