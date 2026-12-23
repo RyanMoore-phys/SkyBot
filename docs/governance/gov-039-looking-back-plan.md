@@ -158,7 +158,8 @@ world itself writes down. Job script `tools/devworld/lb1_diary.sbatch`; both cas
 - `tests/world_model/_gap_token_smoke.py` A-E pass, on `main`'s card too (recorded and plain walk 3e-07 apart).
 - The replay's own lessons never cross an episode's end, so nothing trained so far was given a hidden gap this way.
 
-Queued: LB-1 = job 1001; BR-1 = 1002-1004; both behind P-E (998). `rw/lb_guard.sh` keeps the lower-priority jobs held until these have started.
+Queued: LB-1 = job 1005; BR-1 = 1006-1008; both behind P-E (998). (1001-1004 were cancelled before they started: LB-1 waited for 2.6 GB of the card, and a life
+with lessons of 8 clips takes about 2.8 GB, as the development life `im_b4` showed by running out of memory.) `rw/lb_guard.sh` keeps the lower-priority jobs held until these have started.
 
 <!-- backlinks:start -->
 <!-- backlinks:end -->

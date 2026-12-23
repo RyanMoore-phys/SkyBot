@@ -683,7 +683,7 @@ lesson, so there is nothing left for P-S to decide. `pspeed.sbatch`, `stride` an
 - **Checked on its own:** P-A's babbling and trainer with the loop's amount (5,088 updates, batch 4) gives 0.73 rad. The amount is enough to explain it.
 - **How much study is enough** (`dose_b8`, the same babbling, batch 8; joint error after 8 imagined steps): 0.73 rad at 40,000 clips, **0.09 at 80,000**,
   0.05 at 160,000. It comes suddenly, between 40,000 and 80,000. One seed.
-- Next: the same life with about 160,000 clips of study (`im_b4`: batch 8, 64 updates every 32 decisions). No counted run is queued before a
+- Next: the same life with about 160,000 clips of study (`im_b5`: batch 4, 128 updates every 32 decisions). No counted run is queued before a
   development life reaches.
 
 **Cold review of the build (2026-12-23), all acted on except the last:** recording beside a background trainer is refused; a told goal never becomes an aim of
