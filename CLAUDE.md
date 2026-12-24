@@ -107,7 +107,7 @@ surprise, a learning-progress drive) replaces it.
   records re-read exactly). Main real defect: `ppo_ref.py` added the time-out bootstrap BEFORE reward scaling (since
   2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code` (second review: `fixc_20261221_code`, 51.2); X-1
   (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1. **X-2 read (2026-12-24): PASSES,
-  6 of 6** (0.024-0.038 m; before the fix 0.058-0.118): old reach-reference numbers are out of date; re-running R0 (`basic`) is the owner's call.
+  6 of 6** (0.024-0.038 m; before the fix 0.058-0.118): old reach-reference numbers are out of date; **R0 rerun with the fix: VALIDATED again** (2026-12-24; ASS-013 51.5): `basic` +80 in 3 of 3, maze identical; at SkyBot's 32,768 decisions the reference gives -53/+25/+29 (was -132/+48/+36).
 - **Dream distillation is OFF under WM2** (owner 2026-12-21; ASS-013 51.3): measured, never applied
   (`dream_training.distill_measure_only`, set by `WM2_OFF`), until a trust gate on WM2's slot prediction error exists. From
   2026-12-18 to then WM2 runs copied dreams into the policy UNCHECKED (E-3, Q2, Q3 seed 6), a second difference from the
@@ -119,6 +119,8 @@ surprise, a learning-progress drive) replaces it.
 - **`main` since 2026-12-24:** Ryzen 9 3950X (32 threads), 40 GB (about 38 usable) and a new cooler: 59 C at full load, boost ON, sums and memory checked (GOV-037 5.7.1). Slurm lists 32 CPUs, 38,000 MB and `vram:7600`.
   **Every job that uses the card must ask for its share:** `--gres=vram:N` (MB, measured peak plus a margin; OPS-012 14); Slurm counts, it does not enforce. **The 8 GB card is the limit now** (GOV-037 5.7): a SkyBot `basic`
   run grows from 2.7 to 3.2 GB in ten minutes; until whole runs are measured learning jobs ask 3,700, the bench 3,000. `world_model.wm2.lean` (default OFF): the same lesson for about half the memory.
+- **Queued 2026-12-24, first in line** (owner: "prioritize the memory saving tests ... 4 times as much study"; ids in `runs/q_20261224_ids.txt`): `wm2.lean` on `basic`, seeds 1-3 (1049-1052; GOV-037 5.7.3); the 16-moment wait at 80,000 study steps
+  (1053-1058; GOV-039 8.12); see-it-and-reach seeds 2 and 4 with their brains kept (1059-1060; GOV-038 3.9.4, whose probe is still to be built and frozen). A `basic` run peaks at 4,940 MB of RAM: ask 6,000; read peaks from `time.txt`.
 - **Clip streams on the 5.5 TB drive must be read by single reads** (`wm_bench.windows`), never through a memory map: it read 103 MB a step for 4 MB and kept the card
   idle (GOV-038 3.2.1; three P-B runs resubmitted as 1010-1012).
 - **What can change the policy or rewards, listed** (owner 2026-12-21: "yes start on the list"; [ASS-047](docs/assurance/ass-047-what-can-change-the-policy.md);
