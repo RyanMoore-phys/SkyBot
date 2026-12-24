@@ -292,5 +292,24 @@ A dry run of the script went through every line (1,500 moments, 20 steps; not a 
   (`--sessions 2`). `tests/devworld/_diary_live_smoke.py`: an empty diary, a missing stream and a missing waking must each fail.
 - **The rerun:** only the life with two wakings (`ONLY=twice`), same seed, settings and rule. LB-1 passes if it passes; the parts above are not repeated.
 
+### 8.9 LB-2 and the scene memory, counted: read (2026-12-24; jobs 1013 and 1020)
+
+Rule: 8.7. Seeds 2 and 3 come from job 1013. The owner shut `main` down on purpose for new memory during its seed 4, so seed 4 was run again from the beginning
+as job 1020, same tree and settings. All three are scored together with the script's own scoring code (`runs/lb2_noise_all/`).
+
+| Seed | 16-moment room: lawful lamp's surprise over the random lamp's, switch off / on (bar 0.5 with it on) | 100-moment room: lawful lamp's share of the open questions, off / on (bar 0.75) | The same share under size alone, off / on |
+|---|---|---|---|
+| 2 | 0.961 / 0.965 | 0.982 / 0.983 | 0.275 / 0.325 |
+| 3 | 0.962 / 0.966 | 1.000 / 1.000 | 0.250 / 0.000 |
+| 4 | 1.045 / 1.045 | 0.986 / 0.986 | 0.975 / 0.975 |
+
+- **The scene memory: NOT met, 0 of 3.** With `scene_token` on, the lawful lamp surprises as much as the random one, exactly as with it off. The pilot's 0.17 (8.6.1, room 1, one seed)
+  did not come back in any fresh brain. The switch stays off.
+- **The positive control FAILS**, so by 8.7 **LB-3 and LB-4 wait**: WM2 does not learn a wait of 16 moments even inside a lesson, and a stitched lesson can only teach what an ordinary lesson can.
+- **LB-2: passes, 3 of 3, in both arms.** Looking back picks the lamp that has a cause and never the random one. In seed 4 size alone does nearly as well (0.975), so only
+  seeds 2 and 3 show that looking back adds something.
+- In the 16-moment room the lawful lamp is not asked about in any arm (share 0), although its wait was not learned. Why is not established.
+- **Not established:** why the pilot's brain learned the wait and these did not. 8.6 names the next single change: 4 times the study, switch off, then on. Not queued.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
