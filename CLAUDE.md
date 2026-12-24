@@ -98,8 +98,8 @@ surprise, a learning-progress drive) replaces it.
   registered and queued, jobs 998 and 999** (owner 2026-12-22; GOV-038 3.5-3.6.1). Then A2. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
   plateau, not WM2).
 - **P-E read: NOT met** (2026-12-23; GOV-038 3.5.4): curiosity reaches 0.10 m in 1 of 3 seeds (0.176 / 0.070 / 0.1007) and random goals teach the
-  lawful lamp as well (seed 1: 0.713 against 0.699). It does aim at the learnable lamp more than random (3 of 3); against flipped it is open. Seeds 2-3 were
-  killed for memory (3,000 MB asked, peak never measured): rerun with 4,500 MB, for (b) only (job 1017). The play world is too easy to show whether choosing helps.
+  lawful lamp as well (seed 1: 0.713 against 0.699). It does aim at the learnable lamp more than random (3 of 3). Seeds 2-3 were
+  killed for memory (3,000 MB asked, peak never measured): rerun with 4,500 MB, for (b) only (job 1017): **(b) MET, 3 of 3** (3.5.5): SkyBot's own drive aims at what it can learn (0.72 / 0.47 / 0.69 of its goals against 0.33-0.37 at random, 0.37-0.40 flipped). The play world is too easy to show whether choosing helps.
 - **P-G read: NOT met** (2026-12-23; job 999; GOV-038 3.6.2): the inverse-dynamics lesson ends nearest in 2 of 3 seeds (0.268 / 0.042 / 0.063 m against `off` 0.160 / 0.254 / 0.338)
   and reads posture 1.6 to 2.4 times as accurately in 3 of 3, but seed 1 does not move at all. It stays off; reaching at 4,000 updates is a noisy measure.
 - **CodeRabbit + fix batch (2026-12-21; ASS-013 51, 51.1):** CodeRabbit reviews PR #4 only when asked (`@coderabbitai

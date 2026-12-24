@@ -650,6 +650,20 @@ whether aiming at one side for 72 % of its goals cost seed 1 its reaching on the
 **The rerun:** seeds 2 and 3 whole and unchanged (same tree, script and arms), with 4,500 MB. Fixed before it starts: the numbers
 above stand for (a) and (c); the rerun answers only (b), and shows whether curiosity's numbers repeat. A better second draw does not reopen the verdict.
 
+### 3.5.5 The rerun read (2026-12-24; job 1017, seeds 2 and 3 whole): (b) MET, 3 of 3; P-E stays NOT met
+
+| Lawful share of its goals, rounds 2-9 | Seed 1 (job 998) | Seed 2 | Seed 3 |
+|---|---|---|---|
+| Curiosity | **0.72** | **0.47** | **0.69** |
+| Random | 0.37 | 0.33 | 0.34 |
+| Flipped | 0.40 | 0.38 | 0.37 |
+
+- **(b) It steers: met.** Curiosity aims at the learnable lamp more than random and more than flipped in 3 of 3. So SkyBot's own drive picks what it can learn, and it is the drive that does it: turned round, the preference goes.
+- **It still buys nothing here** (c, decided in 3.5.4): the lawful lamp is foreseen at 0.743 and 0.770 by curiosity, 0.701 and 0.773 by random. The world is too easy for the choice of goal to show in what is learned.
+- **Curiosity's numbers do not repeat from run to run:** its share was 0.42 and 0.46 in the cut-off runs of the same seeds, its reach 0.070 and 0.1007 m, now 0.041 and 0.095 m. The newborns differ already. Read each run as a draw of its own;
+  a miss or a hit by a millimetre says nothing. This time both seeds reach within 0.10 m, which does not reopen (a), as fixed beforehand.
+- Memory: 3,613 MB at the peak, which is why 3,000 was too little; 3,439 MB of the card. About 1 h 50 a seed.
+
 ### 3.6 P-G, keeping WM2 plannable (owner 2026-12-22: "Can we add the Keeping JEPA World Models Plannable for SkyBot")
 
 Strohm et al. 2026 (arXiv 2610.03137): a world model can predict well while ignoring what the body does, when little of the picture
