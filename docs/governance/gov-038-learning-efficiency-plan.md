@@ -895,3 +895,23 @@ Development, a diagnosis; 3.9.3's verdict stands whatever they show. `reach_seen
 - **What each answer means** (3.9.3): (i) no: WM2 has to learn to see small things first. (i) yes and (ii) yes: more must be learned from few touches. (i) yes and (ii) no: the fault is in the touch reader or the planning.
 - Correction to 3.9.3: a life's RAM peak is 4,173 MB (its own `time.txt`), not the 3,988 the recorder caught.
 - Two brains show what happened in them, not how often it happens.
+
+#### 3.9.5 The questions frozen (2026-12-24, before either brain exists)
+
+`tools/devworld/reach_seen_probe.py` and `.sbatch`, exam seeds of their own. Reviewed cold; its five findings changed the tool before anything was read (the first version's "many more touches" was only about 1.5 times a life's own;
+its glass exam used a reader taught on balls it could see; its verdict ignored its controls; what is imagined was not looked at; "partly there" had no name). Pass marks:
+
+| Question | Mark |
+|---|---|
+| **Is the ball's place in the slots?** Reader taught on 1,600 balls, scored on 400 others | **There:** at most 0.06 m wrong AND at most half as wrong as beside a glass ball. **Not there:** at least 0.8 times as wrong. Between: **partly** |
+| ... counts only if | the same reader finds the hand, and a small network finds the ball in the pictures, both within 0.06 m |
+| **Do more touches make it reach?** A new touch reader on at least 5 times the life's touches | mean final distance at most 0.10 m AND 0.05 m nearer than a glass-ball reader with glass balls, on the same 40 balls |
+| ... counts only if | told the right posture, the same brain reaches 0.10 m, and the touches are enough |
+| Reported beside | the brain's own touch reader on the same exam; the ball's place in slots imagined 8 moments on; `touch_seen`; the posture reader's error |
+
+- **Read together:** place not there: WM2 has to learn to see small things first. There, and more touches reach: it had too few touches. There, and more touches do not reach: the planner or what it imagines; the imagined place says which.
+  Place not there, yet more touches reach: my place reader is too weak, and the first line says nothing.
+- **Seed 2 is also the check of the tool:** that brain reached (0.079 m), so if the place reads "not there" in it while it still reaches, the tool is at fault, not the brain.
+- **Tried on a brain that had hardly studied** (every line, full size, 14 minutes beside three other jobs): the picture network finds a ball it never met to 0.016 m, so the ball is there to be seen and 1,600 are enough; the brain's own slots
+  give neither ball nor hand, and the tool says so (`place_valid` false). Eight worlds at once: forty crashed the card's driver in the tool's own process; the running jobs were not touched.
+
