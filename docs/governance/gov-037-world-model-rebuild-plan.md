@@ -910,6 +910,17 @@ Tree `lean_20261224_code` (a commit's full archive). `tools/reftest/posctl.sbatc
 - Reported, not judged: the episode at which each run first differs from its plain twin (the weights differ in the ninth digit on the card, so they must part at some point); when each begins to score; hours a run.
 - **What a pass allows:** `lean` in counted runs on throwaway brains, and a third test on the card where the sums allow it. It does not change the default, which is the owner's. **What it cannot show:** a small loss of learning; three seeds are too few.
 
+**First read, and a fault of mine (2026-12-24; jobs 1049, 1050).**
+- **Step 1 passes:** the new tree with `lean` off repeats BR-1's seed 1, all 43 episodes of the check. (Its line `POSCTL FAIL` only says that 768 decisions are too few to learn in.)
+- **The fault, recorded before its fix:** I submitted the whole runs with `SEGS=32`, which is 8,192 decisions, not the registered 32,768 (`SEGS=128`). Job 1050 therefore ends at -106.9 and is marked FAIL. **It says nothing about `lean`:**
+  the plain run of the same seed stands at -106.90 at the same point. It is kept as `runs/posctl_lean8k_...`; jobs 1051 and 1052 were cancelled before they started.
+- **What it does show:** with `lean` on, SkyBot lived the same life as without it, all 400 episodes of 8,192 decisions, return for return, learning included. The card's peak was 2,482 MB against 3,178 (22 % less). 42.3 minutes against 38.1 to decision 8,000,
+  beside other jobs in both.
+
+**Amended before the whole runs start.** Seed 1 runs first, 32,768 decisions; seeds 2 and 3 are held.
+- If seed 1 repeats BR-1's seed 1 return for return to its end, `lean` changes nothing SkyBot does. Then it passes on that and on step 2's memory bar, and seeds 2 and 3 are not run: they would repeat known runs.
+- If it parts from its twin anywhere, seeds 2 and 3 run and step 2's rule is read as first written.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".
