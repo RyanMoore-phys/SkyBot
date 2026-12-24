@@ -311,5 +311,15 @@ as job 1020, same tree and settings. All three are scored together with the scri
 - In the 16-moment room the lawful lamp is not asked about in any arm (share 0), although its wait was not learned. Why is not established.
 - **Not established:** why the pilot's brain learned the wait and these did not. 8.6 names the next single change: 4 times the study, switch off, then on. Not queued.
 
+### 8.10 LB-1's last part read: LB-1 PASSES (2026-12-24; job 1018)
+
+Rule: 8.8's rerun (`ONLY=twice`, seed 4, two wakings expected, the corrected checker that fails an empty or missing stream).
+
+- **One brain, two wakings, one diary: PASS.** Both sessions sit under the one brain, 1,024 moments a stream in each, two streams: every picture, movement and
+  body right, in one unbroken stretch, nothing lost. The life finished normally; the job took about 7 minutes and ran beside a `basic` run.
+- **With 8.8's parts LB-1 passes whole:** the life is kept exactly (3 of 3), survives a kill, continues over a second waking, and costs nothing measurable.
+- **What it does not show:** that looking back helps SkyBot learn. That is LB-4's question, and LB-3 and LB-4 still wait for the 16-moment wait (8.9).
+- The diary stays OFF by default. The life's 4,096 moments take 12 MB on the drive.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
