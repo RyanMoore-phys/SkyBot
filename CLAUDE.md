@@ -122,7 +122,8 @@ surprise, a learning-progress drive) replaces it.
 - **Queued 2026-12-24, first in line** (owner: "prioritize the memory saving tests ... 4 times as much study"; ids in `runs/q_20261224_ids.txt`): `wm2.lean` on `basic` (GOV-037 5.7.3: identical to the plain run for 8,192 decisions, 22 % less of the card; whole seed 1 queued, seeds 2-3 held: they run only if it parts from its twin. `posctl.sbatch` counts SEGMENTS: 32,768 decisions = `SEGS=128`); the 16-moment wait at 80,000 study steps
   (1053-1058; GOV-039 8.12); see-it-and-reach seeds 2 and 4 with their brains kept (1059-1060; GOV-038 3.9.4), then each asked what it can see (`reach_seen_probe.py`, marks frozen in 3.9.5). A `basic` run peaks at 4,940 MB of RAM: ask 6,000; read peaks from `time.txt`.
 - **Clip streams on the 5.5 TB drive must be read by single reads** (`wm_bench.windows`), never through a memory map: it read 103 MB a step for 4 MB and kept the card
-  idle (GOV-038 3.2.1; three P-B runs resubmitted as 1010-1012).
+  idle (GOV-038 3.2.1). **P-B read: NOT met** (2026-12-24; 3.2.2): 4x the clips and 3x the study teach no permanence (0 of 6), and `slots` is lower on support in both seeds
+  (0.10 / 0.75); `slotlat` 2 of 2, but it already met the gate at the smaller size. More of the same watching is not the next step.
 - **What can change the policy or rewards, listed** (owner 2026-12-21: "yes start on the list"; [ASS-047](docs/assurance/ass-047-what-can-change-the-policy.md);
   nothing changed): learning progress is almost silent (0.10 % of scored visits paid); the imagination bonus pays indecision
   under WM2 and its RF-0 fix reads 0; saved skill copies made 30 % of one WM2 tour's decisions, so C3 is not yet evidence of

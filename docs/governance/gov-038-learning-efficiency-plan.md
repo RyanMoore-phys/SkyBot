@@ -75,6 +75,28 @@ tree `bench_20261223_code` with every setting the same; only the reading differs
 goal-choosing, looking-back, body-at-reset and reaching jobs have started, and so now come behind the tours. The re-read 915 waits for them. The two folders of
 `latent` seed 1 and `slots` seed 2 left by the restart of 2026-12-22 (stopped after step 6,000) are kept under `_partial_20261222`.
 
+### 3.2.2 P-B read: NOT met (2026-12-24; jobs 911-914, 1010-1012, re-read 915; `runs/pb45k_reread82.json`)
+
+All six runs finished and are valid. Seeds 1 and 2 start from the same newborn models as P1b's seeds 1 and 2, so each is set beside its own smaller run (15,000 clips, 15,000 steps -> 60,000 clips, 45,000 steps).
+
+| Design, seed | Support (bar 0.70) | Gravity | Amended gate | Permanence: gaps > 0 of 20, rel (bars 15 and 0.10) |
+|---|---|---|---|---|
+| `slots` 1 | 0.55 -> **0.10** | 1.00 -> 1.00 | no -> no | 0, -0.13 -> 2, -0.15 |
+| `slots` 2 | 0.95 -> 0.75 | 1.00 -> 1.00 | yes -> yes | 15, +0.06 -> 0, -0.16 |
+| `latent` 1 | 0.25 -> 0.75 | 1.00 -> 1.00 | no -> yes | 0, -0.28 -> 0, -0.22 |
+| `latent` 2 | 0.95 -> 0.25 | 1.00 -> 1.00 | yes -> no | 0, -0.25 -> 2, -0.19 |
+| `slotlat` 1 | 0.05 -> 0.75 | 1.00 -> 1.00 | no -> yes | 0, 0.00 -> 0, 0.00 |
+| `slotlat` 2 | 0.85 -> 1.00 | 1.00 -> 1.00 | yes -> yes | 12, 0.00 -> 0, -0.11 |
+
+- **Permanence: no design, no seed.** Three times the study on four times the clips does not make a hidden object expected back; where there is a gap it points the wrong way. This agrees with its move to P5 (acting).
+- **Support and gravity:** only `slotlat` meets the gate in 2 of 2, and it had already met it in 2 of 3 at P1b's scale (ASS-046 9.3), so it is not "a design that failed" there. `slots` and `latent` are 1 of 2 each.
+  **The rule's wording left room:** by P1b's own verdict of the day, permanence included, every design had failed, and then `slotlat` would pass P-B. The rule names the amended gate, so that is the one used for both sizes; 2 of 2 against 2 of 3 is no evidence that scale helped.
+- **`slots`, the design SkyBot uses, is lower on support in both seeds.** Two seeds, and support moves this much between seeds at one size (0.55 to 1.00), so this is not shown to be harm; it is no sign of help.
+- **`slotlat`'s readings are real, not ties:** its surprise is as large as `slots`' (1.7e-5 and 3.4e-5 against 7.7e-5 and 4.5e-5). Its slots do not give a ball's colour or speed to the reader, though (at chance in both seeds; `slots` 1.00 and above 0.90).
+- **Nothing changes:** `slots` stays WM2's design. More of the same watching is not the next step; what comes next is acting.
+- **Time:** the three runs with the new reading took 4.0 h (`slots`), 4.6 h (`slotlat`) and 0.8 h (`latent`) against 25 to 27 h before. The machine and what ran beside them changed too, so not all of it is the reading.
+- **Correction to 3.2:** 60,000 clips are 4 times P1b's 15,000, not 8.
+
 ## 4. Queue (2026-12-20)
 
 Ids in `runs/queue_gov038_ids.txt`. To put GOV-038 first (owner: "queue the tests for these changes as soon as
