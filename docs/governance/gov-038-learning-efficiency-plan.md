@@ -951,7 +951,7 @@ Four tests of this week did not pass. What each would change, one difference at 
 **The order:**
 1. **Wait for the two answers that decide it:** the reaching brains (1059, 1060, then 1064, 1065) and the extra study (1053-1058). The reaching jobs were moved ahead of the four extra-study jobs not yet started; running jobs are untouched.
 2. **Reaching.** One fix, chosen by 3.9.5's table, on fresh seeds beside the same lives without it. SkyBot needs it before it can uncover anything.
-3. **The richer play world** (this plan's P-E question again).
+3. **The richer play world** (this plan's P-E question again). *Amended the same day (owner): 3.10.3's test of new worlds comes between 2 and 3.*
 4. **Hidden objects by acting** (GOV-037 5.1's P5).
 
 **Rules for each step:** registered with its numbers before it runs; at least 3 fresh seeds, since brains differ widely; behind a default-off switch; no default changes without the owner. Starting easy and getting harder is the caregiver
@@ -987,3 +987,25 @@ Asked for by the owner: pixels stay SkyBot's input, no outside data in quantity,
 - **When:** only if the reaching probe says the ball is not in the slots AND the bigger ball (3.10) does not cure it. Then registered against today's grading, same study, at least 3 fresh seeds.
 - **Outside evidence** (abstracts and project pages read, no code run): models that predict descriptions showed intuitive physics where pixel predictors stayed near chance (arXiv 2502.11831), with far more video than ours; planning goes better when slots bind objects well (2608.12078); half of ten
   seeds collapsed without a guard (2611.21596). Kept for after reaching works: going from a goal straight to an action, learned from its own past movements (2607.26056 learns it from demonstrations).
+
+#### 3.10.3 Does experience help in a world it has never seen? (owner 2026-12-24: "yes add it to the plan"; design, not registered, nothing built)
+
+The owner: "providing SkyBot with the ability to act better in environments it has never seen through experience in previous and potentially similar environments". It is a program measure (learning speed on a new environment, ASS-007
+Amendment 9) and stage D4 asks for it ("success on new arrangements"), but nothing tested it on WM2 and no test was planned.
+
+**What is known, and it is little:**
+- One brain that had toured five games predicted a sixth 5.9 and 11.5 times better than a newborn (ASS-029 P6): one seed, the old world model, games that look alike, and nobody compared how well it played.
+- Toured brains then learned a new game slower, because of the old replay, not the weights (GOV-025); a larger share of new data helped.
+- On the fixed learner 5 of 5 brains learned `basic` after the maze (RES-019 8.5): the past does not stand in the way. Whether it helps was not measured.
+- Reaching works for places never tried, always in the same world (3.8.3).
+
+**The test, after reaching is fixed and before the richer play world:**
+1. Brains that reach. One thing is changed at a time: the ball's colour, the table's look, the arm's length.
+2. Read twice: the first exams, before any new study; and how many decisions it takes to reach 0.10 m again.
+3. Beside each: a **newborn** in the changed world, and a brain of the same age raised in an **unrelated** world. Better than the newborn only: any experience helps. Better than both: it is the similar experience that helps.
+4. At least 3 seeds an arm, every brain with the same study in the new world. Bars and budgets are set when it is registered.
+
+- **What would make it better: variety.** One red ball on one table can teach "red ball on this table". Worlds that differ in colour, size, weight and place make the general rule the cheaper thing to learn, and tell SkyBot nothing. This test comes first so that
+  the richer world's effect can be measured against it.
+- **It also judges the backup plan** (3.10.2): grading on pixels may tie what is learned to how things look, or may not. If the backup is built, both gradings take this test, and the one that adapts sooner is preferred.
+- **Truthful:** a changed world follows its own laws throughout; nobody tells SkyBot what was changed.
