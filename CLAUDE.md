@@ -106,7 +106,8 @@ surprise, a learning-progress drive) replaces it.
   review`; the repo has under 10 stars; one included review an hour). Its findings changed no recorded verdict (73 seed
   records re-read exactly). Main real defect: `ppo_ref.py` added the time-out bootstrap BEFORE reward scaling (since
   2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code` (second review: `fixc_20261221_code`, 51.2); X-1
-  (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1.
+  (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1. **X-2 read (2026-12-24): PASSES,
+  6 of 6** (0.024-0.038 m; before the fix 0.058-0.118): old reach-reference numbers are out of date; re-running R0 (`basic`) is the owner's call.
 - **Dream distillation is OFF under WM2** (owner 2026-12-21; ASS-013 51.3): measured, never applied
   (`dream_training.distill_measure_only`, set by `WM2_OFF`), until a trust gate on WM2's slot prediction error exists. From
   2026-12-18 to then WM2 runs copied dreams into the policy UNCHECKED (E-3, Q2, Q3 seed 6), a second difference from the
@@ -140,7 +141,9 @@ surprise, a learning-progress drive) replaces it.
 - **Counted reaching test MET, 3 of 3** (2026-12-23; job 1009; GOV-038 3.8.3): SkyBot's own loop reaches to 0.043 / 0.037 / 0.024 m in 10,240 decisions (about 2 hours, no reward paid);
   the same lives with hardly any study stay at 0.29-0.33. The goal is told as a posture, not seen. Defaults unchanged; proposed next: a SEEN goal, then the crib.
 - **See it and reach for it** (owner 2026-12-23; GOV-038 3.9): the exam only says "touch"; SkyBot learns what a touch looks like from its own and imagines the movement that ends in one (`body_planner.touch`,
-  default off; `configs/games/body/reach_seen.yaml`). The practice life reaches (0.075 m, one development seed); counted test beside glass-ball twins registered and queued (3.9.2; ids in `runs/reach_seen.txt`).
+  default off; `configs/games/body/reach_seen.yaml`). The practice life reaches (0.075 m, one development seed); **counted test read: NOT met, 1 of 3**
+  (2026-12-24; 3.9.3): 0.079 / 0.159 / 0.193 m against glass twins 0.182 / 0.193 / 0.162. Seeing guides the hand in some brains only; the distance falls as the touch picture (`touch_seen`) gets better. Cause open (the ball missing from
+  WM2's slots, or too few touches); no brain was kept. Proposed: rerun seeds 2 and 4 keeping the brain, and probe it (owner's call).
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;

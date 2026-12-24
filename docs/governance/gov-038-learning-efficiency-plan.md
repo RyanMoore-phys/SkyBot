@@ -844,3 +844,29 @@ the ball in 769 of its moments; `touch_seen` 0.94. 53 minutes. A first attempt w
 - Reported, not bars: share ending on the ball, `touch_seen` beside the glass life's, the distance over the life.
 - **What it does not show:** one ball, always in view, in a flat world; the hand passes through it; "touch it" is asked by the evaluator. SkyBot does not choose to touch things by itself yet. No default changes.
 - **Queued as three jobs, one a seed** (`SEEDS=`, `OUT=`; job ids in `runs/reach_seen.txt`), so that the coming change of the cooler costs at most one seed's work; read together afterwards with the same reader.
+
+#### 3.9.3 Read (2026-12-24; jobs 1021-1023): NOT met, 1 of 3
+
+Six lives, all valid (24 exams read, 81,408 lessons, touches felt in each); no errors. Recomputed from the raw episode records: the same numbers.
+
+| Mean final distance (m), exams from episode 80 on | Seed 2 | Seed 3 | Seed 4 |
+|---|---|---|---|
+| Sees the ball (bar 0.10) | **0.079** | 0.159 | 0.193 |
+| Glass ball | 0.182 | 0.193 | 0.162 |
+| Nearer than the glass life by (bar 0.05) | 0.102 | 0.034 | -0.031 |
+| Passes | yes | no | no |
+| Seeing life, by thirds of those exams | 0.132, 0.065, 0.040 | 0.145, 0.194, 0.137 | 0.186, 0.235, 0.158 |
+| Within 0.10 m, of 24: sees / glass | 18 / 4 | 5 / 3 | 6 / 4 |
+| `touch_seen`: sees / glass | 0.93 / 0.72 | 0.85 / 0.70 | 0.67 / 0.64 |
+| Moments with a touch: sees / glass | 719 / 356 | 348 / 266 | 270 / 273 |
+| Posture reader's error on unseen clips, seeing life (rad) | 0.036 | 0.042 | 0.029 |
+
+- **What holds:** seeing can guide the hand (seed 2, and the development seed: 0.075 m, `touch_seen` 0.94). It does not do so reliably. No glass life came within 0.10 m, so nothing leaks.
+- **Seed 4 did not use its eyes at all:** its touch picture is no better than its glass twin's, and it ended no nearer.
+- **Pattern, not a cause:** over the four seeing lives the distance falls as `touch_seen` rises (0.94: 0.075; 0.93: 0.079; 0.85: 0.159; 0.67: 0.193). The arm is not the difference: every life reads its own posture well.
+- **Two explanations, not told apart:** (a) too few touches early on to learn what one looks like (`touched` is also a RESULT of reaching well, so its total proves nothing); (b) WM2's slots do not show where the ball
+  is in some brains. Against (a): on P-A's frozen model 10,000 babbling decisions were enough and 30,000 no better (3.9), so (b) is the first to test.
+- **Gap in the design (mine):** the job keeps no brain, so (b) cannot be read from these lives.
+- **Proposed, the owner's call, not queued:** run the seeing lives of seeds 2 and 4 again with the brain kept, then ask of each brain (i) can the ball's place be read from its slots, and (ii) does a touch reader trained on
+  many more touches of that same brain reach? (i) no: WM2 must learn to see small things first. (i) yes, (ii) yes: more is to be learned from few touches. Diagnosis, development only; about an hour a life.
+- Memory: a whole life peaks at 2,545 MB of the card and 3,988 MB of RAM (asked: 3,700 and 5,000).

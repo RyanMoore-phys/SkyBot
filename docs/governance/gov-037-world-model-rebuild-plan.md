@@ -889,6 +889,9 @@ do not help much further. Bigger batches on the card save at most a fifth (8 cli
 - Slurm does not cleanly take back a `vram` request once a job has one: cancel it and submit it again.
 - **The 27.5 GB clip stream** is read once into spare RAM from outside the job when a watching test starts (a job's own reads count against its memory limit). The clips a job gets are the same.
 - **Next:** a third test on the card once a whole life's peak is known.
+- **Whole runs, measured (2026-12-24):** a see-it-and-reach life peaks at 2,545 MB of the card (next ones ask 2,800, not 3,700); the watching bench at 2,794 MB (asks 3,000). `basic` and the tours are not measured to the end yet: they keep 3,700.
+- **The clip stream read once into spare RAM** (166 s; bench seed 2, job 1010): 2,000 steps at 787 s and 6,000 at 2,181 s, against 2,576 s and 7,328 s for seed 1: about 3.3 times faster. Seed 1 ran on an older tree that read
+  through a memory map, and beside other jobs, so the single reads and the spare RAM are not told apart.
 
 ## 6. What the change affects, and how each is re-checked
 
