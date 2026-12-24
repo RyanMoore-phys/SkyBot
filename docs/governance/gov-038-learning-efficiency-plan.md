@@ -974,3 +974,16 @@ arranging the world (GOV-037 5.4): it pays nothing and tells SkyBot nothing. Not
 - **Not the same as knowing where it is.** The 200,000 model of seed 1 draws only 0.18 of the ball and still reached to 0.080 m told only "touch" (3.9, feasibility). A faint trace can be enough, so 3.9.5's own question (can the place be READ from the
   slots) decides, not this one; its marks are unchanged.
 - **Limits:** these are P-A's models, taught on recorded babbling, not the brains of 3.9; one look at each.
+
+#### 3.10.2 Backup plan: pixels in, but not graded on pixels (owner 2026-12-24: "Okay keep this as a backup option"; a design note, nothing built)
+
+Asked for by the owner: pixels stay SkyBot's input, no outside data in quantity, nothing told to it that it could not find itself.
+
+- **The eye stays SkyBot's own,** taught only by its own life (ADR-016), and it never stops learning: policies that read a frozen eye did not learn `basic` (ASS-037).
+- **Graded mostly on its own descriptions:** it predicts how it will describe the next moments, and checks when they come. **A little on a small blurry picture,** so that it cannot pass by describing everything alike. **And on its own body:** touch, posture, the movement it just made.
+- **Whole objects hidden during lessons,** to be worked out from the rest.
+- **What is known already:** the first two together are `slotlat`. Watching only, it learned support and gravity, no permanence, and a ball's colour and speed could not be read from its slots (3.2.2). Hiding: P-D, 1 of 3 (3.3.1). The movement lesson: P-G,
+  2 of 3 (3.6.2). All of them together have never been tried.
+- **When:** only if the reaching probe says the ball is not in the slots AND the bigger ball (3.10) does not cure it. Then registered against today's grading, same study, at least 3 fresh seeds.
+- **Outside evidence** (abstracts and project pages read, no code run): models that predict descriptions showed intuitive physics where pixel predictors stayed near chance (arXiv 2502.11831), with far more video than ours; planning goes better when slots bind objects well (2608.12078); half of ten
+  seeds collapsed without a guard (2611.21596). Kept for after reaching works: going from a goal straight to an action, learned from its own past movements (2607.26056 learns it from demonstrations).
