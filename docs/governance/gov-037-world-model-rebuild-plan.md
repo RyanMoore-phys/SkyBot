@@ -862,6 +862,16 @@ Times share a busy card (`record` + `lean` faster than `record` is noise): read 
 **Next:** (1) the true peak of each kind of whole run, with and without `lean`; (2) one `basic` run with `lean` against a known run, number for number, before any counted job uses it; (3) Slurm: memory and threads
 as they are now, and the card shared out by measured need; (4) scoring, readers and small checks as processor jobs, timed first. One comparison never mixes the two.
 
+#### 5.7.1 The new cooler, and Slurm's one update (2026-12-24)
+
+- **Cooler** (fitted by the owner): every thread at full load for 150 s reached 59 C with boost on, all cores at about 4.1 GHz; the old cooler hit the 95 C limit. 167,240 sums compared, 0 wrong. About 32 GB
+  of memory in use for two minutes, 142 rounds of patterns written and read back, 0 wrong. **Boost stays on; own checks on `main` need not be kept light any more.**
+- **Slurm** (`homelab-infra`, its Slurm role alone): `main` is now 32 CPUs, 38,000 MB (35,952 for jobs) and a countable `vram:7600`. A job asks for its share with `--gres=vram:N` (MB). Slurm counts it and does not
+  enforce it: **a job that shares the card and does not ask is invisible to the count.** Proven: two jobs of 3,000 run and a third waits; 9,000 is refused.
+- **Until whole runs are measured** learning jobs ask for 3,700 and the bench 3,000, so two share the card. A read-only recorder notes each job's real use every 20 s
+  (`/workspace/experiments/vram_20261223/use.csv`); the requests come down to the measured peaks plus a margin.
+- The card is the limit, not the processor: two learning jobs keep it 99 % busy with 8 of 32 threads.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".

@@ -115,10 +115,9 @@ surprise, a learning-progress drive) replaces it.
 - **Curiosity and reset fixes (owner 2026-12-22; ASS-047 5.1-5.2), built, OFF by default:** `curiosity.wm_progress` (pay = WM2 predicts
   better than an older copy of itself; offline check PASSES 3 of 3 at 3,000 updates, after two failed forms; behaviour untested),
   `loop.keep_policy_on_reward_change`, `loop.refuse_brain_loss`.
-- **`main` has a new CPU** (owner, 2026-12-22: Ryzen 9 3950X, 32 threads; Slurm still lists 12). It hit its 95 C limit on the old
-  cooler: boost is OFF until the new cooler is in (a reboot turns it back on; ask the owner). Keep own checks light there.
-- **`main` has 40 GB of RAM since 2026-12-23** (owner; about 38 usable); Slurm still lists 12 threads and 15 GB until the owner says the new cooler is in, then it is updated once, with a graphics-memory limit, and in
-  homelab-infra. **The 8 GB card is the limit now** (GOV-037 5.7): a SkyBot `basic` run grows from 2.7 to 3.2 GB in ten minutes. Measure, trim, then limit. `world_model.wm2.lean` (default OFF): the same lesson for about half the memory.
+- **`main` since 2026-12-24:** Ryzen 9 3950X (32 threads), 40 GB (about 38 usable) and a new cooler: 59 C at full load, boost ON, sums and memory checked (GOV-037 5.7.1). Slurm lists 32 CPUs, 38,000 MB and `vram:7600`.
+  **Every job that uses the card must ask for its share:** `--gres=vram:N` (MB, measured peak plus a margin; OPS-012 14); Slurm counts, it does not enforce. **The 8 GB card is the limit now** (GOV-037 5.7): a SkyBot `basic`
+  run grows from 2.7 to 3.2 GB in ten minutes; until whole runs are measured learning jobs ask 3,700, the bench 3,000. `world_model.wm2.lean` (default OFF): the same lesson for about half the memory.
 - **Clip streams on the 5.5 TB drive must be read by single reads** (`wm_bench.windows`), never through a memory map: it read 103 MB a step for 4 MB and kept the card
   idle (GOV-038 3.2.1; three P-B runs resubmitted as 1010-1012).
 - **What can change the policy or rewards, listed** (owner 2026-12-21: "yes start on the list"; [ASS-047](docs/assurance/ass-047-what-can-change-the-policy.md);
@@ -431,7 +430,7 @@ surprise, a learning-progress drive) replaces it.
   otherwise CPU. Historical immutable trees (including D-1's comparison tree) can report `cpu` while using CUDA;
   read their `Using device` log line. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
-  2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
+  2026-11-30): out of date since 2026-12-24, see "`main` since 2026-12-24" above: then `--mem=4300` (Slurm left 12,952 MB); memory was the limit, not the GPU (about
   1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
   whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm DOES enforce `--mem`
   now** (2026-12-16, ASS-013 section 50: a job under a 900 MB request was killed at 1.45 GB; the 2026-11-30 note that it
@@ -595,7 +594,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
   overridden on 2026-12-15, ASS-013 section 49).
 - **Host facts worth knowing:** the campaign's checkpoints and replay data (before 2026-12-14) are on `main`'s 5.5 TB
   drive, `/mnt/temp_drive/archive/workspace-experiments/`, same paths; records stay in `stages/` (ASS-013 section 48);
-  `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
+  `main` has 40 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
   abrupt restarts (make waves restart-safe); `workflow_run` executes the DEFAULT branch's workflow file; Actions logs are
   public and `.env` values are not masked (never `echo` a host value).
 
