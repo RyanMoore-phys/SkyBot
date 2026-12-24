@@ -914,4 +914,3 @@ its glass exam used a reader taught on balls it could see; its verdict ignored i
 - **Seed 2 is also the check of the tool:** that brain reached (0.079 m), so if the place reads "not there" in it while it still reaches, the tool is at fault, not the brain.
 - **Tried on a brain that had hardly studied** (every line, full size, 14 minutes beside three other jobs): the picture network finds a ball it never met to 0.016 m, so the ball is there to be seen and 1,600 are enough; the brain's own slots
   give neither ball nor hand, and the tool says so (`place_valid` false). Eight worlds at once: forty crashed the card's driver in the tool's own process; the running jobs were not touched.
-
