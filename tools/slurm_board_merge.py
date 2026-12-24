@@ -7,7 +7,8 @@ it runs inside the monitor stack's ingest container, piped over by scripts/slurm
   slurm_jobs   every Slurm job ever seen, keyed jobid@submit (Slurm reuses ids after a controller reset). Inserted, or updated as
                it starts and ends. NEVER deleted. A job that was pending or running and is missing from a later snapshot ended
                more than MinJobAge before the poll (a gap in polling): it is marked `ENDED (not seen)`, its end the last time it
-               was seen, never invented.
+               was seen, never invented. A job that has not ended has no end; one stored by mistake (its time limit, while gaming
+               mode had it suspended, until 2026-12-24) is cleared or set to the last time it was seen.
   slurm_nodes  the latest state of each node (replaced by each snapshot).
   slurm_meta   the latest snapshot's time and counts (one row).
 A snapshot older than the one already merged is refused. Contracts: tests/campaign/_slurm_board_smoke.py.
@@ -17,6 +18,7 @@ import sqlite3
 import sys
 
 ACTIVE = ("PENDING", "RUNNING", "CONFIGURING", "COMPLETING", "SUSPENDED", "RESIZING", "REQUEUED")
+NOT_ENDED = tuple(s for s in ACTIVE if s != "COMPLETING")
 JOB_COLS = ["jobid", "name", "user", "state", "node", "cpus", "mem", "submit", "start", "end", "elapsed", "limit", "reason", "gres"]
 
 
@@ -45,15 +47,16 @@ def merge(snap, cx):
         cur = cx.execute("INSERT OR IGNORE INTO slurm_jobs (job_key, " + ", ".join(f'"{c}"' for c in JOB_COLS) + ", first_seen, last_seen) "
                          "VALUES (" + ", ".join("?" * (len(JOB_COLS) + 3)) + ")", [key] + vals + [gen, gen])
         added += cur.rowcount
-        cx.execute('UPDATE slurm_jobs SET state = ?, node = COALESCE(?, node), start = COALESCE(?, start), "end" = COALESCE(?, "end"), '
+        cx.execute('UPDATE slurm_jobs SET state = ?, node = COALESCE(?, node), start = COALESCE(?, start), "end" = CASE WHEN ? THEN NULL ELSE COALESCE(?, "end") END, '
                    'elapsed = ?, reason = ?, cpus = COALESCE(?, cpus), last_seen = ? WHERE job_key = ?',
-                   [j.get("state"), j.get("node"), j.get("start"), j.get("end"), j.get("elapsed"), j.get("reason"), j.get("cpus"), gen, key])
+                   [j.get("state"), j.get("node"), j.get("start"), j.get("state") in NOT_ENDED, j.get("end"), j.get("elapsed"), j.get("reason"), j.get("cpus"), gen, key])
     gone = 0
     for key, last in cx.execute("SELECT job_key, last_seen FROM slurm_jobs WHERE state IN (" + ",".join("?" * len(ACTIVE)) + ")",
                                 ACTIVE).fetchall():
         if key not in seen and (last or "") < gen:
             cx.execute('UPDATE slurm_jobs SET state = ?, "end" = COALESCE("end", last_seen) WHERE job_key = ?', ["ENDED (not seen)", key])
             gone += 1
+    cx.execute('UPDATE slurm_jobs SET "end" = last_seen WHERE state = ? AND "end" > last_seen', ["ENDED (not seen)"])
     cx.execute("DELETE FROM slurm_nodes")
     for n in snap.get("nodes", []):
         cx.execute("INSERT INTO slurm_nodes VALUES (?,?,?,?,?,?,?,?,?,?,?)",

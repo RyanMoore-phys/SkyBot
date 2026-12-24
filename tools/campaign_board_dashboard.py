@@ -7,10 +7,11 @@ Generated, not hand-edited: change this file and run it.
 Rules the owner set (2026-11-04), and where each is kept:
   only true tasks          every panel reads the history DB the driver's own records fill; the calendar's future windows are
                            laid out from the driver's order and estimates by the merge (ASS-013 section 20.2), never by hand.
-  no calendar overlap      the runs are serial (tools/campaign_board.py enforces and flags it); the calendar draws them as is.
+  no calendar overlap      the campaign's runs are serial (tools/campaign_board.py enforces and flags it); the calendar draws them
+                           as is. Slurm jobs run side by side, and are drawn so (2026-12-24).
   unavailable = empty      AVAILABLE (below) is true only while the driver reported the campaign live AND the last update is
-                           under 15 minutes old (Grafana's own clock). Otherwise the calendar and "running now" are empty and
-                           a banner says why; the counts and queue time stay at their last known values.
+                           under 15 minutes old (Grafana's own clock). Otherwise "running now" and the calendar's running and
+                           planned campaign tasks are empty (what finished stays, and so do the Slurm jobs) and a banner says why; the counts and queue time stay at their last known values.
   readable                 plain descriptions; durations as text (36 s, 2 h 30 min), never 0.0100.
   Start / Pause / Stop     three buttons (Business Forms panel 5.1.0) that POST to scripts/campaign_control.py on main, which runs
                            the campaign's own campaign_ctl.sh. Each asks for confirmation. The control address and token are
@@ -28,7 +29,11 @@ STALE_S = 900
 AVAILABLE = (f"(SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) "
              f"< {STALE_S} FROM meta)")
 OUTCOME_COLORS = {"done": "green", "failed": "red", "running": "blue", "stopped by owner": "orange", "host went down": "purple",
-                  "no end recorded": "#8f8f8f", "planned": "#C4A000"}
+                  "no end recorded": "#8f8f8f", "planned": "#C4A000", "cancelled": "orange", "paused": "light-blue"}
+# Slurm's states in the calendar's words; anything else that ended (TIMEOUT, OUT_OF_MEMORY, NODE_FAIL, ...) failed
+SLURM_OUTCOME = ("CASE state WHEN 'COMPLETED' THEN 'done' WHEN 'RUNNING' THEN 'running' WHEN 'COMPLETING' THEN 'running' WHEN 'SUSPENDED' THEN 'paused' "
+                 "WHEN 'CANCELLED' THEN 'cancelled' WHEN 'ENDED (not seen)' THEN 'no end recorded' ELSE 'failed' END")
+CAL_MIN = 5                                            # minutes; shorter Slurm jobs are only in the jobs table
 _id = [0]
 
 
@@ -166,19 +171,26 @@ def build():
     P.append(stat("Status", f"SELECT CASE WHEN {AVAILABLE} AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || "
                   f"' (as of ' || generated || ' UTC).' WHEN {AVAILABLE} THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes "
                   "(last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || "
-                  "' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar stays empty until it is back.' "
+                  "' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar shows Slurm jobs and finished campaign tasks.' "
                   "ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; "
-                  "the calendar stays empty until main is back.' END AS status FROM meta", 0, 4, 24, 2, size=14,
+                  "the calendar shows Slurm jobs and finished campaign tasks.' END AS status FROM meta", 0, 4, 24, 2, size=14,
                   steps=[{"color": "transparent", "value": None}]))
     cal_sql = ("SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, "
-               f"details FROM calendar WHERE {AVAILABLE} ORDER BY start")
-    cal = panel("marcusolsson-calendar-panel", "Calendar: what ran, what runs now, and every queued task's allotted window (click one)", cal_sql, 0, 6, 24, 18, ["start", "end"],
+               f"details FROM calendar WHERE '$system' = 'main' AND ({AVAILABLE} OR outcome NOT IN ('running', 'planned')) "
+               f"UNION ALL SELECT name || ' (' || jobid || ')', start, COALESCE(\"end\", last_seen), {SLURM_OUTCOME}, 'Slurm', "
+               "'Slurm job ' || jobid || ': ' || state || ', ran ' || COALESCE(elapsed, '?') || ', ' || cpus || ' CPUs, memory ' || COALESCE(mem, '?') "
+               "|| COALESCE(', ' || gres, '') FROM slurm_jobs WHERE node = '$system' AND start > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-180 days') "
+               f"AND (state IN ('RUNNING', 'SUSPENDED') OR julianday(COALESCE(\"end\", last_seen)) - julianday(start) >= {CAL_MIN} / 1440.0) ORDER BY start")
+    cal = panel("marcusolsson-calendar-panel", "Calendar of $system: what ran and what runs now (click one)", cal_sql, 0, 6, 24, 18, ["start", "end"],
+                "Pick the machine in the System menu. Slurm jobs of 5 minutes or longer, side by side when they ran together: green done, red "
+                "failed, orange cancelled, blue running, light blue paused by gaming mode, grey no end recorded; the jobs table has every one, and "
+                "waiting jobs have no time yet, so they are in the waiting list. On main also the test campaign's tasks. "
                 "Past: real runs from the driver's own log (green done, red failed, orange stopped by the owner, purple ended by a host "
                 "shutdown). Now: the running task in blue over its allotted window. Future, in gold: every task the driver will run by "
                 "itself, in its order, each allotted exactly the driver's estimate, back to back; rebuilt every 5 minutes from the "
                 "driver, so the windows shift as tasks finish early or late. A window is a plan, never a time limit: a task that "
                 "runs long keeps running and the later windows move back. Tasks waiting for a person or blocked are not placed. Tasks that ran back to back within 15 minutes are one block (the details list each), so nothing overlaps. "
-                "Empty while the system is unavailable. Times in your browser's time zone.",
+                "While the campaign is not running, its running and planned tasks are left out. Times in your browser's time zone.",
                 options={"textField": "task", "descriptionField": "details", "timeField": "start", "endTimeField": "end", "colorField": "outcome",
                          "colors": "thresholds", "labelFields": ["category"], "views": ["day", "week", "month"], "defaultView": "week",
                          "showEventTooltip": True, "displayFields": ["description", "labels", "time", "text"], "quickLinks": False,
@@ -270,12 +282,14 @@ def build():
                   desc="CPUs Slurm has given to jobs on this machine, of its total."))
     P.append(stat("Free memory", f"SELECT free_mem_mb AS mb {node}", 8, y0, 4, unit="decmbytes",
                   desc="Memory free on the machine as Slurm last read it (everything on it, not only Slurm jobs)."))
-    P.append(stat("Slurm jobs running here", "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'", 12, y0, 4))
+    P.append(stat("Slurm jobs running here", "SELECT COALESCE(SUM(state = 'RUNNING'), 0) || CASE WHEN SUM(state = 'SUSPENDED') > 0 "
+                  "THEN ' + ' || SUM(state = 'SUSPENDED') || ' paused' ELSE '' END AS jobs FROM slurm_jobs WHERE node = '$system'", 12, y0, 4, size=26,
+                  desc="Gaming mode pauses the jobs on main; they show as paused until it ends."))
     P.append(stat("Waiting in Slurm (any system)", "SELECT pending AS jobs FROM slurm_meta", 16, y0, 4,
                   desc="Jobs Slurm has not placed yet (waiting for room or for a job they depend on)."))
     P.append(stat("Slurm data as of (UTC)", "SELECT generated AS at FROM slurm_meta", 20, y0, 4, size=14,
                   desc="The controller's last snapshot; it is taken every 2 minutes."))
-    states = {"RUNNING": "blue", "PENDING": "text", "COMPLETED": "green", "FAILED": "red", "CANCELLED": "orange", "TIMEOUT": "red",
+    states = {"RUNNING": "blue", "SUSPENDED": "light-blue", "PENDING": "text", "COMPLETED": "green", "FAILED": "red", "CANCELLED": "orange", "TIMEOUT": "red",
               "OUT_OF_MEMORY": "red", "NODE_FAIL": "red", "ENDED (not seen)": "text", "done": "green", "failed": "red", "running": "blue"}
     P.append(table("Jobs on $system, newest first (Slurm jobs; on main also the campaign's tasks)",
                    "SELECT start, \"end\", 'Slurm' AS kind, name AS job, state, cpus, mem, elapsed, jobid FROM slurm_jobs WHERE node = '$system' "

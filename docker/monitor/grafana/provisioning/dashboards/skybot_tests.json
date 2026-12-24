@@ -583,8 +583,8 @@
      },
      "refId": "A",
      "queryType": "table",
-     "queryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || ' (as of ' || generated || ' UTC).' WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes (last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || ' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar stays empty until it is back.' ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; the calendar stays empty until main is back.' END AS status FROM meta",
-     "rawQueryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || ' (as of ' || generated || ' UTC).' WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes (last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || ' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar stays empty until it is back.' ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; the calendar stays empty until main is back.' END AS status FROM meta",
+     "queryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || ' (as of ' || generated || ' UTC).' WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes (last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || ' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar shows Slurm jobs and finished campaign tasks.' ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; the calendar shows Slurm jobs and finished campaign tasks.' END AS status FROM meta",
+     "rawQueryText": "SELECT CASE WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) AND system_state = 'pausing' THEN 'PAUSING: ' || unavailable_reason || ' (as of ' || generated || ' UTC).' WHEN (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) THEN 'Live: everything below comes from the campaign driver on main, updated every 5 minutes (last update ' || generated || ' UTC).' WHEN system_state NOT IN ('available', 'pausing') THEN 'SYSTEM UNAVAILABLE: ' || unavailable_reason || ' (as of ' || generated || ' UTC). Counts and queue time are the last known values; the calendar shows Slurm jobs and finished campaign tasks.' ELSE 'SYSTEM UNAVAILABLE: no update from main since ' || generated || ' UTC. Counts and queue time are the last known values; the calendar shows Slurm jobs and finished campaign tasks.' END AS status FROM meta",
      "timeColumns": []
     }
    ],
@@ -629,8 +629,8 @@
   {
    "id": 9,
    "type": "marcusolsson-calendar-panel",
-   "title": "Calendar: what ran, what runs now, and every queued task's allotted window (click one)",
-   "description": "Past: real runs from the driver's own log (green done, red failed, orange stopped by the owner, purple ended by a host shutdown). Now: the running task in blue over its allotted window. Future, in gold: every task the driver will run by itself, in its order, each allotted exactly the driver's estimate, back to back; rebuilt every 5 minutes from the driver, so the windows shift as tasks finish early or late. A window is a plan, never a time limit: a task that runs long keeps running and the later windows move back. Tasks waiting for a person or blocked are not placed. Tasks that ran back to back within 15 minutes are one block (the details list each), so nothing overlaps. Empty while the system is unavailable. Times in your browser's time zone.",
+   "title": "Calendar of $system: what ran and what runs now (click one)",
+   "description": "Pick the machine in the System menu. Slurm jobs of 5 minutes or longer, side by side when they ran together: green done, red failed, orange cancelled, blue running, light blue paused by gaming mode, grey no end recorded; the jobs table has every one, and waiting jobs have no time yet, so they are in the waiting list. On main also the test campaign's tasks. Past: real runs from the driver's own log (green done, red failed, orange stopped by the owner, purple ended by a host shutdown). Now: the running task in blue over its allotted window. Future, in gold: every task the driver will run by itself, in its order, each allotted exactly the driver's estimate, back to back; rebuilt every 5 minutes from the driver, so the windows shift as tasks finish early or late. A window is a plan, never a time limit: a task that runs long keeps running and the later windows move back. Tasks waiting for a person or blocked are not placed. Tasks that ran back to back within 15 minutes are one block (the details list each), so nothing overlaps. While the campaign is not running, its running and planned tasks are left out. Times in your browser's time zone.",
    "datasource": {
     "type": "frser-sqlite-datasource",
     "uid": "campaign-board"
@@ -649,8 +649,8 @@
      },
      "refId": "A",
      "queryType": "table",
-     "queryText": "SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, details FROM calendar WHERE (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) ORDER BY start",
-     "rawQueryText": "SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, details FROM calendar WHERE (SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) ORDER BY start",
+     "queryText": "SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, details FROM calendar WHERE '$system' = 'main' AND ((SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) OR outcome NOT IN ('running', 'planned')) UNION ALL SELECT name || ' (' || jobid || ')', start, COALESCE(\"end\", last_seen), CASE state WHEN 'COMPLETED' THEN 'done' WHEN 'RUNNING' THEN 'running' WHEN 'COMPLETING' THEN 'running' WHEN 'SUSPENDED' THEN 'paused' WHEN 'CANCELLED' THEN 'cancelled' WHEN 'ENDED (not seen)' THEN 'no end recorded' ELSE 'failed' END, 'Slurm', 'Slurm job ' || jobid || ': ' || state || ', ran ' || COALESCE(elapsed, '?') || ', ' || cpus || ' CPUs, memory ' || COALESCE(mem, '?') || COALESCE(', ' || gres, '') FROM slurm_jobs WHERE node = '$system' AND start > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-180 days') AND (state IN ('RUNNING', 'SUSPENDED') OR julianday(COALESCE(\"end\", last_seen)) - julianday(start) >= 5 / 1440.0) ORDER BY start",
+     "rawQueryText": "SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, details FROM calendar WHERE '$system' = 'main' AND ((SELECT system_state IN ('available', 'pausing') AND (CAST(strftime('%s','now') AS INTEGER) - CAST(strftime('%s', generated) AS INTEGER)) < 900 FROM meta) OR outcome NOT IN ('running', 'planned')) UNION ALL SELECT name || ' (' || jobid || ')', start, COALESCE(\"end\", last_seen), CASE state WHEN 'COMPLETED' THEN 'done' WHEN 'RUNNING' THEN 'running' WHEN 'COMPLETING' THEN 'running' WHEN 'SUSPENDED' THEN 'paused' WHEN 'CANCELLED' THEN 'cancelled' WHEN 'ENDED (not seen)' THEN 'no end recorded' ELSE 'failed' END, 'Slurm', 'Slurm job ' || jobid || ': ' || state || ', ran ' || COALESCE(elapsed, '?') || ', ' || cpus || ' CPUs, memory ' || COALESCE(mem, '?') || COALESCE(', ' || gres, '') FROM slurm_jobs WHERE node = '$system' AND start > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-180 days') AND (state IN ('RUNNING', 'SUSPENDED') OR julianday(COALESCE(\"end\", last_seen)) - julianday(start) >= 5 / 1440.0) ORDER BY start",
      "timeColumns": [
       "start",
       "end"
@@ -725,6 +725,14 @@
            "planned": {
             "color": "#C4A000",
             "index": 6
+           },
+           "cancelled": {
+            "color": "orange",
+            "index": 7
+           },
+           "paused": {
+            "color": "light-blue",
+            "index": 8
            }
           }
          }
@@ -1058,6 +1066,14 @@
            "planned": {
             "color": "#C4A000",
             "index": 6
+           },
+           "cancelled": {
+            "color": "orange",
+            "index": 7
+           },
+           "paused": {
+            "color": "light-blue",
+            "index": 8
            }
           }
          }
@@ -1184,6 +1200,14 @@
            "planned": {
             "color": "#C4A000",
             "index": 6
+           },
+           "cancelled": {
+            "color": "orange",
+            "index": 7
+           },
+           "paused": {
+            "color": "light-blue",
+            "index": 8
            }
           }
          }
@@ -1555,6 +1579,14 @@
            "planned": {
             "color": "#C4A000",
             "index": 6
+           },
+           "cancelled": {
+            "color": "orange",
+            "index": 7
+           },
+           "paused": {
+            "color": "light-blue",
+            "index": 8
            }
           }
          }
@@ -2451,7 +2483,7 @@
    "id": 28,
    "type": "stat",
    "title": "Slurm jobs running here",
-   "description": "",
+   "description": "Gaming mode pauses the jobs on main; they show as paused until it ends.",
    "datasource": {
     "type": "frser-sqlite-datasource",
     "uid": "campaign-board"
@@ -2470,8 +2502,8 @@
      },
      "refId": "A",
      "queryType": "table",
-     "queryText": "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'",
-     "rawQueryText": "SELECT COUNT(*) AS jobs FROM slurm_jobs WHERE node = '$system' AND state = 'RUNNING'",
+     "queryText": "SELECT COALESCE(SUM(state = 'RUNNING'), 0) || CASE WHEN SUM(state = 'SUSPENDED') > 0 THEN ' + ' || SUM(state = 'SUSPENDED') || ' paused' ELSE '' END AS jobs FROM slurm_jobs WHERE node = '$system'",
+     "rawQueryText": "SELECT COALESCE(SUM(state = 'RUNNING'), 0) || CASE WHEN SUM(state = 'SUSPENDED') > 0 THEN ' + ' || SUM(state = 'SUSPENDED') || ' paused' ELSE '' END AS jobs FROM slurm_jobs WHERE node = '$system'",
      "timeColumns": []
     }
    ],
@@ -2487,7 +2519,10 @@
     "graphMode": "none",
     "textMode": "value",
     "justifyMode": "center",
-    "wideLayout": true
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
    },
    "fieldConfig": {
     "defaults": {
@@ -2711,49 +2746,53 @@
             "color": "blue",
             "index": 0
            },
+           "SUSPENDED": {
+            "color": "light-blue",
+            "index": 1
+           },
            "PENDING": {
             "color": "text",
-            "index": 1
+            "index": 2
            },
            "COMPLETED": {
             "color": "green",
-            "index": 2
+            "index": 3
            },
            "FAILED": {
             "color": "red",
-            "index": 3
+            "index": 4
            },
            "CANCELLED": {
             "color": "orange",
-            "index": 4
+            "index": 5
            },
            "TIMEOUT": {
             "color": "red",
-            "index": 5
+            "index": 6
            },
            "OUT_OF_MEMORY": {
             "color": "red",
-            "index": 6
+            "index": 7
            },
            "NODE_FAIL": {
             "color": "red",
-            "index": 7
+            "index": 8
            },
            "ENDED (not seen)": {
             "color": "text",
-            "index": 8
+            "index": 9
            },
            "done": {
             "color": "green",
-            "index": 9
+            "index": 10
            },
            "failed": {
             "color": "red",
-            "index": 10
+            "index": 11
            },
            "running": {
             "color": "blue",
-            "index": 11
+            "index": 12
            }
           }
          }

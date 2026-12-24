@@ -10,6 +10,11 @@ section 7): tools/slurm_board_collect.py, tools/slurm_board_merge.py and the Sys
   C  THE DASHBOARD has a System menu (main, skybot, node1, node2, default main) and every panel of its section runs against a
      database built by the merge, for every choice; the jobs table shows a node's own Slurm jobs, and the campaign's runs only on
      main (FALSIFIER: on skybot the campaign rows are absent).
+  D  A PAUSED JOB HAS NO END (2026-12-24: gaming mode suspended three jobs and each was stored as ending a week later, its time
+     limit, and stayed so after it resumed). The collector drops it, the merge clears one already stored, and a job lost from view
+     ends when it was last seen.
+  E  THE CALENDAR shows each machine's Slurm jobs whether or not the campaign runs (it was empty for three weeks after the campaign
+     stopped): running, paused, done, failed; never one shorter than 5 minutes, a waiting one, or another machine's.
 
 Run:
     PYTHONPATH=. python tests/campaign/_slurm_board_smoke.py
@@ -58,6 +63,8 @@ def main() -> int:
     cx = sqlite3.connect(db)
     cx.execute('CREATE TABLE runs (stage TEXT, start TEXT, "end" TEXT, outcome TEXT, duration_text TEXT)')
     cx.execute("INSERT INTO runs VALUES ('ft_20261120_wave', '2026-11-20T22:11:11Z', NULL, 'running', '2 d')")
+    cx.execute("CREATE TABLE calendar (title TEXT, start TEXT, \"end\" TEXT, outcome TEXT, runs INTEGER, category TEXT, details TEXT)")
+    cx.execute("CREATE TABLE meta (system_state TEXT, generated TEXT)")
     s1 = {"generated": "2026-11-22T12:10:00Z", "controller": "skybot", "jobs": jobs, "nodes": nodes}
     m1 = SM.merge(s1, cx)
     done = dict(r, state="COMPLETED", end="2026-11-22T15:00:00Z", elapsed="3:00:00")
@@ -89,6 +96,32 @@ def main() -> int:
           and var["current"]["value"] == "main" and len(sec) >= 8 and not errs and camp.get("main") == 1 and camp.get("skybot") == 0,
           f"menu {[o['value'] for o in var['options']] if var else None}; {len(sec)} panels run for every machine, errors {errs[:2]}; "
           f"campaign rows on main {camp.get('main')}, on skybot {camp.get('skybot')}")
+    paused = SC.parse_squeue(SQ.replace("|RUNNING|", "|SUSPENDED|"))[0]
+    snap = lambda t, js: {"generated": t, "controller": "skybot", "jobs": js, "nodes": nodes}
+    get = lambda i: cx.execute('SELECT state, "end" FROM slurm_jobs WHERE jobid = ?', [i]).fetchone()
+    j = lambda i, st, start, end=None, node="node1": dict(r, jobid=i, name="run" + i, state=st, start=start, end=end, node=node)
+    limit = "2026-11-29T12:00:00Z"                     # what the old collector stored for a paused job
+    SM.merge(snap("2026-11-22T16:00:00Z", [j("50", "SUSPENDED", "2026-11-22T15:30:00Z"), j("51", "RUNNING", "2026-11-22T15:30:00Z")]), cx)
+    cx.execute('UPDATE slurm_jobs SET "end" = ? WHERE jobid IN (?, ?)', [limit, "50", "51"])
+    SM.merge(snap("2026-11-22T16:02:00Z", [j("50", "RUNNING", "2026-11-22T15:30:00Z")]), cx)
+    check("D", paused["state"] == "SUSPENDED" and paused["end"] is None and get("50") == ("RUNNING", None)
+          and get("51") == ("ENDED (not seen)", "2026-11-22T16:00:00Z") and get("40")[1] == "2026-11-22T15:00:00Z",
+          f"paused: end {paused['end']}; resumed: {get('50')}; lost from view: {get('51')}; a finished job keeps its end {get('40')[1]}")
+
+    now = time.time()
+    at = lambda m: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60 * m))
+    SM.merge(snap(at(0), [j("60", "RUNNING", at(90)), j("61", "SUSPENDED", at(80)), j("62", "COMPLETED", at(70), at(30)), j("63", "OUT_OF_MEMORY", at(60), at(50)),
+                          j("64", "COMPLETED", at(40), at(38)), j("65", "RUNNING", at(2)), j("66", "COMPLETED", at(40), at(10), "skybot"),
+                          dict(p, jobid="67")]), cx)
+    cx.execute("INSERT INTO calendar VALUES ('old', ?, ?, 'done', 1, 'c', 'd'), ('claim', ?, NULL, 'running', 1, 'c', 'd'), ('plan', ?, ?, 'planned', 1, 'c', 'd')",
+               [at(900), at(800), at(20), at(-10), at(-60)])
+    cx.execute("INSERT INTO meta VALUES ('unavailable', ?)", [at(0)])
+    cal = next(p_ for p_ in d["panels"] if p_["type"] == "marcusolsson-calendar-panel")["targets"][0]["queryText"]
+    show = lambda h: {row[0]: (row[3], row[2]) for row in cx.execute(cal.replace("$system", h)) if row[1] > at(1000)}
+    n1, sk, mn = show("node1"), show("skybot"), show("main")
+    check("E", {k: v[0] for k, v in n1.items()} == {"run60 (60)": "running", "run61 (61)": "paused", "run62 (62)": "done", "run63 (63)": "failed", "run65 (65)": "running"}
+          and n1["run60 (60)"][1] == at(0) and list(sk) == ["run66 (66)"] and mn == {"old": ("done", at(800))},
+          f"node1 {[(k, v[0]) for k, v in n1.items()]}; skybot {list(sk)}; main with the campaign stopped {list(mn)}")
     print(f"[slurm-board] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")
     return 1 if FAILS else 0
 

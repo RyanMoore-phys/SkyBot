@@ -15,7 +15,8 @@ The owner's rules, and the contract that holds each:
   H. Permanent history: a merge adds new runs and updates a run that ended; a run absent from a later snapshot stays; an older
      snapshot is refused; the queue is replaced.
   I. Dashboard: every query runs on the merged history DB; with a stale snapshot (or the system unavailable) the calendar
-     query returns NOTHING and "Running now" says unknown, while the queue count stays; the menu query is a string.
+     shows no running or planned campaign task (finished ones stay, 2026-12-24) and "Running now" says unknown, while the
+     queue count stays; the menu query is a string.
   J. The calendar cannot overlap. Its plugin puts two events side by side when their starts are < 15 min apart or one starts
      before the other ends (seen live: a 20 s and a 1 min task right after a 6 h one halved its width). Calendar blocks
      pass that test pairwise, including after a local midnight, and every run is listed in exactly one block.
@@ -251,17 +252,19 @@ def main():
     con.execute("UPDATE meta SET generated = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')")
     live = run_all()
     calt = next(p["title"] for p in dash["panels"] if p["type"] == "marcusolsson-calendar-panel")
-    assert len(live[calt]) > 0 and live["System"][0][0] == "AVAILABLE"
+    claims = lambda res: [r for r in res[calt] if r[3] in ("running", "planned")]     # what may only be shown while it is true
+    past = [r for r in live[calt] if r not in claims(live)]
+    assert past and claims(live) and live["System"][0][0] == "AVAILABLE"
     con.execute("UPDATE meta SET generated = '2026-01-01T00:00:00Z'")
     stale = run_all()
-    assert stale[calt] == [] and stale["System"][0][0] == "UNAVAILABLE" and stale["Running now"][0][0].startswith("unknown")
+    assert stale[calt] == past and stale["System"][0][0] == "UNAVAILABLE" and stale["Running now"][0][0].startswith("unknown")
     assert stale["Tasks in the queue"] == live["Tasks in the queue"] and stale["Queue time"] == live["Queue time"]
     con.execute("UPDATE meta SET generated = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), system_state = 'unavailable'")
-    assert run_all()[calt] == []
+    assert run_all()[calt] == past
     con.execute("UPDATE meta SET system_state = 'pausing'")
     pz = run_all()
     assert pz["System"][0][0] == "PAUSING" and len(pz[calt]) > 0 and pz["Status"][0][0].startswith("PAUSING")
-    ok(f"all {sum(1 for p in dash['panels'] if p.get('targets'))} queries run; pausing: System PAUSING, calendar still shown; stale or stopped: calendar empty, running unknown, queue count and time kept")
+    ok(f"all {sum(1 for p in dash['panels'] if p.get('targets'))} queries run; pausing: System PAUSING, calendar still shown; stale or stopped: only finished tasks on the calendar, running unknown, queue count and time kept")
 
 
 def contract_k():

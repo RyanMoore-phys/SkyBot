@@ -22,6 +22,9 @@ import time
 
 SQ_FMT = "%i|%j|%u|%T|%N|%C|%m|%V|%S|%e|%M|%l|%R|%b"
 SQ_KEYS = ["jobid", "name", "user", "state", "node", "cpus", "mem", "submit", "start", "end", "elapsed", "limit", "reason", "gres"]
+# A job in one of these states has not ended: the end squeue prints for it is start + time limit. SUSPENDED is how gaming mode
+# pauses a job (2026-12-24: three paused jobs were stored as ending a week later).
+NOT_ENDED = ("RUNNING", "SUSPENDED", "CONFIGURING", "RESIZING", "SIGNALING", "STAGE_OUT", "STOPPED", "REQUEUED")
 SI_FMT = "%N|%T|%c|%C|%m|%e|%O|%G|%E"
 SI_KEYS = ["node", "state", "cpus", "cpus_aiot", "mem_mb", "free_mem_mb", "load", "gres", "reason"]
 
@@ -49,8 +52,8 @@ def parse_squeue(text: str):
             r[k] = utc(r[k])
         if r["state"] == "PENDING":
             r["start"] = r["end"] = None
-        if r["state"] == "RUNNING":
-            r["end"] = None                            # squeue's end of a running job is start + limit: a limit, not an end
+        if r["state"] in NOT_ENDED:
+            r["end"] = None
         r["node"] = r["node"] or None
         r["cpus"] = int(r["cpus"]) if r["cpus"].isdigit() else None
         r["gres"] = None if r["gres"] in ("N/A", "(null)") else r["gres"]
