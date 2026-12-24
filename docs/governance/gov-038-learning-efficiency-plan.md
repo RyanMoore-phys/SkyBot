@@ -870,3 +870,14 @@ Six lives, all valid (24 exams read, 81,408 lessons, touches felt in each); no e
 - **Proposed, the owner's call, not queued:** run the seeing lives of seeds 2 and 4 again with the brain kept, then ask of each brain (i) can the ball's place be read from its slots, and (ii) does a touch reader trained on
   many more touches of that same brain reach? (i) no: WM2 must learn to see small things first. (i) yes, (ii) yes: more is to be learned from few touches. Diagnosis, development only; about an hour a life.
 - Memory: a whole life peaks at 2,545 MB of the card and 3,988 MB of RAM (asked: 3,700 and 5,000).
+
+#### 3.9.4 The two lives again, with their brains kept: registered 2026-12-24 before they run (owner: "Can you rerun seeds 2 and 4 and keep their brains")
+
+Development, a diagnosis; 3.9.3's verdict stands whatever they show. `reach_seen.sbatch` with `KEEP=1 ONLY_SEEN=1`, tree `seen_20261223_code`, seeds 2 and 4, every setting as in 3.9.2.
+
+- **First:** are they the same lives? The exam distances are compared with 3.9.3's, exam by exam. If they repeat exactly, these are the brains of 3.9.3. If not, each kept brain is a new draw, judged by its own distances.
+- **Then two questions of each brain,** nothing in it changed by the asking: (i) can the ball's place be read from its slots, better than from the slots of the same brain looking at a glass ball? (ii) does a touch reader
+  taught with many more of that brain's touches reach the ball? The probe's exact numbers are frozen here before it is run.
+- **What each answer means** (3.9.3): (i) no: WM2 has to learn to see small things first. (i) yes and (ii) yes: more must be learned from few touches. (i) yes and (ii) no: the fault is in the touch reader or the planning.
+- Correction to 3.9.3: a life's RAM peak is 4,173 MB (its own `time.txt`), not the 3,988 the recorder caught.
+- Two brains show what happened in them, not how often it happens.

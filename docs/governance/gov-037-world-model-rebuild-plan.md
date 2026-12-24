@@ -895,6 +895,21 @@ do not help much further. Bigger batches on the card save at most a fifth (8 cli
 - **`basic`, measured to the end (2026-12-24, jobs 1006-1008):** 3,178, 2,950 and 3,178 MB of the card and about 4,000 MB of RAM (next ones ask 3,400). Two such runs leave about 1,400 MB, so a third test on the card has to be a small one,
   or learning runs need `lean`. The tours are not measured yet: they keep 3,700.
 
+- **Correction (2026-12-24, same day): the RAM figure for `basic` above is wrong.** About 4,000 MB is what the recorder caught every 20 s; the runs' own record says a peak of 5,057, 5,020 and 5,048 thousand kB, about 4,940 MB, under
+  a limit of 5,000 that Slurm enforces by killing the job. `posctl.sbatch` now asks 6,000. **Read the peak from the run's `time.txt`, not from the recorder.**
+
+#### 5.7.3 Does SkyBot learn as well with `lean`? Registered 2026-12-24 before it runs (owner: "Could we prioritize the memory saving tests?")
+
+Tree `lean_20261224_code` (a commit's full archive). `tools/reftest/posctl.sbatch`, everything as BR-1 (GOV-039 8.11): `basic`, 32,768 decisions, seeds 1-3. BR-1's tree has no `lean`, so step 1 ties the two trees together.
+
+1. **The new tree changes nothing by itself** (`NAME=short`, `lean` off, seed 1, 3 segments): its episodes equal the first ones of `posctl_body_20261223_code_s1`, return for return. If not, the three runs of step 2 are compared with
+   nothing and a plain run of the new tree comes first.
+2. **`lean` on, seeds 1-3, whole runs.** It passes when ALL hold:
+   - at least 2 of 3 learn `basic` (last tenth above -50), the rule BR-1 used. Without `lean` 20 of 23 WM2 seeds did;
+   - the card's peak falls by at least 15 % against the same seed's plain run (3,178 / 2,950 / 3,178 MB). This is also the proof that the switch acted.
+- Reported, not judged: the episode at which each run first differs from its plain twin (the weights differ in the ninth digit on the card, so they must part at some point); when each begins to score; hours a run.
+- **What a pass allows:** `lean` in counted runs on throwaway brains, and a third test on the card where the sums allow it. It does not change the default, which is the owner's. **What it cannot show:** a small loss of learning; three seeds are too few.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".

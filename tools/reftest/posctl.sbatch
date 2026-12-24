@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=posctl
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=5000
+#SBATCH --mem=6000
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=7-00:00:00
@@ -37,6 +37,16 @@ case $ARCH in hybrid) TAG="" ;; rssm) TAG=rssm_ ;; *) echo "ARCH must be hybrid 
 #   policy.memory lstm; output runs/posctl_<TAG>lstm_<CODE>_s<seed>.
 MEMX=""
 case ${MEM:-} in "") ;; lstm) MEMX=',"memory":"lstm"'; TAG=${TAG}lstm_ ;; *) echo "MEM must be lstm"; exit 2 ;; esac
+# WM (GOV-037 5.3 E-1..E-3, 2026-12-17): unset = no world_model key in the overlay (the control exactly as before).
+#   WM=wm2 adds world_model.kind wm2; output runs/posctl_<TAG>wm2_<CODE>_s<seed>.
+WMX=""
+case ${WM:-} in "") ;; wm2) WMX=',"world_model":{"kind":"wm2"}'; TAG=${TAG}wm2_ ;; *) echo "WM must be wm2"; exit 2 ;; esac
+# LEAN (GOV-037 5.7.3, 2026-12-24): unset = the control exactly as before. LEAN=1 adds world_model.wm2.lean (the pictures' workings drawn again
+#   instead of kept); output runs/posctl_<TAG>lean_<CODE>_s<seed>. NAME=x puts x_ in front of the folder's code name, so a short check never
+#   overwrites a whole run.
+case ${LEAN:-} in "") ;; 1) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
+  WMX=',"world_model":{"wm2":{"lean":true}}'; TAG=${TAG}lean_ ;; *) echo "LEAN must be 1"; exit 2 ;; esac
+TAG=${NAME:+${NAME}_}$TAG
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/posctl_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
@@ -66,7 +76,7 @@ $CTRL
   return_log: $out/returns.jsonl
 primary: {}
 EOG
-OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}'"$MEMX"'}}'
+OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}'"$MEMX"'}'"$WMX"'}'
 echo "posctl host $(hostname) code $CODE seed $seed segs $SEGS"
 cd $W/code
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \

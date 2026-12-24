@@ -337,5 +337,17 @@ Rule: 8.2. ViZDoom `basic`, tree `body_20261223_code` with every default, 32,768
 - **The registered "nothing changed there" does not hold:** seed 2's numbers differ from the earlier tree's, so this tree does change `basic`. The runs do not say
   whether the body fix or another difference between the trees did it.
 
+### 8.12 Four times the study for the 16-moment wait: registered 2026-12-24 before it runs (owner: "prioritize ... the tests where we give SkyBot 4 times as much study")
+
+`tools/devworld/lb2_wait4.sbatch`, tree `lb2_20261223_code` (8.7's own). The three brains, their two lives in the 16-moment room, the seeds, the lessons and the reading tool are those of 8.7. **One
+difference: 80,000 study steps, not 20,000.** The first 20,000 lessons are the very same ones. `scene_token` off, then on (8.6's order). Nothing lives again; the diaries are only read.
+
+- **An arm learns the wait** when the lawful lamp's middle surprise is at most half the random lamp's in at least 2 of 3 brains. 8.9 read 0.961 to 1.045 at 20,000 steps.
+- **`off` learns it:** too little study was the cause. The positive control is met without the switch; LB-3 and LB-4 may be prepared with this much study.
+- **Only `on` learns it:** the prediction needs the scene memory AND more study. LB-3 and LB-4 then run with it on.
+- **Neither:** more study up to this amount is not the remedy. LB-3 and LB-4 go on waiting, and the way the lesson teaches a wait is looked at next.
+- Why it is worth trying: at 20,000 steps the loss was still falling (seed 2: 0.057, 0.026, 0.019 at 12,000, 16,000 and 20,000). That does not show that the wait would come.
+- The same lives are read a second time, so this answers "does more study teach the wait", not LB-2 again.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

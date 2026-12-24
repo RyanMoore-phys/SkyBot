@@ -6,7 +6,7 @@
 #SBATCH --time=7-00:00:00
 #SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/reach_seen_%j.out
 # GOV-038 3.9, counted: SkyBot sees a ball and reaches for it. Three fresh lives, and beside each the same life with a GLASS ball: there, and
-# felt when touched, but not seen. Throwaway brains ("touch it" is an exam). DRY=1: a few minutes on the CPU, to see that every line of this file runs; never a result.
+# felt when touched, but not seen. KEEP=1: the brain stays on disk; ONLY_SEEN=1: no glass twin and no score (GOV-038 3.9.4). Throwaway brains ("touch it" is an exam). DRY=1: a few minutes on the CPU, to see that every line of this file runs; never a result.
 set -uo pipefail
 T=${TREE:?set TREE to an immutable code tree}
 PY=/workspace/devai/venv_py315/bin/python
@@ -24,11 +24,11 @@ life() { # NAME SEED seen|glass
     configs/games/body/reach_seen.yaml > "$O/$1/games/reach_seen.yaml"
   grep -q "birth: 2000" "$O/$1/games/reach_seen.yaml" && grep -q "ball: $3" "$O/$1/games/reach_seen.yaml" || return 1
   PORT_GAMES_DIR=$O/$1/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$O/$1/time.txt" $PY tools/brain_portability.py tour --order reach_seen \
-    --seed "$2" --out "$O/$1/out" > "$O/$1/log.txt" 2>&1; }
+    --seed "$2" --out "$O/$1/out" ${KEEP:+--keep} > "$O/$1/log.txt" 2>&1; }
 rc=0
 for s in ${SEEDS:-2 3 4}; do
   life "seen_s$s" "$s" seen || { echo "life seen_s$s failed"; rc=1; }
-  life "glass_s$s" "$s" glass || { echo "life glass_s$s failed"; rc=1; }
+  [ -n "${ONLY_SEEN:-}" ] || life "glass_s$s" "$s" glass || { echo "life glass_s$s failed"; rc=1; }
 done
-$PY tools/devworld/reach_seen_score.py "$O" --from "$FROM" --seeds ${SEEDS:-2 3 4} || rc=1
+[ -n "${ONLY_SEEN:-}" ] || $PY tools/devworld/reach_seen_score.py "$O" --from "$FROM" --seeds ${SEEDS:-2 3 4} || rc=1
 echo "REACH_DONE rc $rc"; exit $rc
