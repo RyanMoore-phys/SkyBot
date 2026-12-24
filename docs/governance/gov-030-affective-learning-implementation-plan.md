@@ -284,6 +284,7 @@ An audit on 2026-11-26 (ASS-025 Result 1) found the numbers in section 9.0 corre
 - [ASS-038](../assurance/ass-038-reward-repair-quick-ab-protocol.md): Reward repair: quick A/B protocol
 - [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
 - [ADR-014](../decisions/adr-014-two-learning-systems.md): Two learning systems: a fast learner that acts directly, in front of the slow one
+- [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md): The care of SkyBot's permanent brain
 - [GOV-019](gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
 - [GOV-031](gov-031-lifelong-learning-fixes.md): Lifelong-learning fixes 1 to 6: balance, mix, anchor, savings, context, and emotion as reward
 - [GOV-032](gov-032-fast-learner-plan.md): The fast learner: an episodic controller that acts directly, in front of the slow learner

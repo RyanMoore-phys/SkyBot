@@ -24,6 +24,9 @@ creating a human from code. Thats what AI should be. Human Artificial intelligen
 outside (third-person camera, top-down map, replay) until it passes the mirror and mark tests in first person (GOV-035
 D4b): it must discover itself, as an infant does. Benchmark brains (GOV-034) are separate and throwaway.
 
+**The permanent brain is treated with the utmost care** (owner 2026-12-24, [ADR-018](docs/decisions/adr-018-care-of-the-permanent-brain.md)). Five signs (GOV-035 section 7: experience carries over, skills last, new skills cost less
+with age, a richer world keeps helping, self-recognition) decide when it is called the closest digital being to conscious. Never report them as proof that it feels. Its rules of care must be settled before it is born.
+
 One brain, never reset, carries through every stage. The stages, their measures and the build plan:
 [GOV-035](docs/governance/gov-035-developmental-curriculum.md). Physics is MuJoCo; infant bodies build on published work
 (MIMo). Everything is verified before use.
