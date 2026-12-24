@@ -872,6 +872,24 @@ as they are now, and the card shared out by measured need; (4) scoring, readers 
   (`/workspace/experiments/vram_20261223/use.csv`); the requests come down to the measured peaks plus a margin.
 - The card is the limit, not the processor: two learning jobs keep it 99 % busy with 8 of 32 threads.
 
+#### 5.7.2 The processor and the spare RAM (2026-12-24; owner: "can't we use the cpu memory + other threads for more jobs, even if they are learning?", then "yes go ahead")
+
+**What fills a lesson.** 4 clips x 32 moments, counted once per block of memory: 855 MB kept, of which 761 MB is drawing, 66 MB looking, 27 MB the rest; the weights are 4.3 MB. A lesson draws 348 scenes (128 to check what was seen, 124 the
+next moment, 96 further ahead) x 5 slots = 1,740 small pictures, and each keeps its half-drawn stages (about 0.45 MB) until the way back.
+
+**One lesson, measured beside two learning tests:** the card 186 to 251 ms (`record` + `lean`). The processor: 1,247 ms on 4 threads, 974 ms on 8, and 3,170 to 3,700 ms each when six run at once, about twice the work of one: more threads
+do not help much further. Bigger batches on the card save at most a fifth (8 clips 354 ms, 16 clips 856 ms), so several brains in one batch is not worth building.
+
+- **Moving weights between RAM and the card, as local language models do, is not worth building:** the weights are 4.3 MB. The scratch work is what is large, and `lean` halves it without moving anything.
+- **Learning on the processor** is about 5 to 6 times slower: fit for tests nobody waits for. A comparison stays on one kind of hardware.
+- **X-2 learns on the processor but draws on the card:** `ppo_ref.py` has no CUDA path, and its MuJoCo pictures take 729 MB of the card a run. Found by starting three at once (2026-12-24): the card stood at 6,985 MB with 812 free beside
+  two counted lives that were still growing. Two were stopped within four minutes, their started folders kept as `..._stopped_20261224`; no life was hurt. One (job 1031) goes on. The other five are resubmitted with the registered settings
+  (ASS-013 51.1) and `--gres=vram:800` (ids in `runs/x2_ids.txt`). **Lesson: "learns on the processor" is not "does not use the card": read `nvidia-smi` for graphics (G) processes too.** The recorder's own list
+  (`--query-compute-apps`) leaves them out; the total it notes includes them.
+- Slurm does not cleanly take back a `vram` request once a job has one: cancel it and submit it again.
+- **The 27.5 GB clip stream** is read once into spare RAM from outside the job when a watching test starts (a job's own reads count against its memory limit). The clips a job gets are the same.
+- **Next:** a third test on the card once a whole life's peak is known.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".
