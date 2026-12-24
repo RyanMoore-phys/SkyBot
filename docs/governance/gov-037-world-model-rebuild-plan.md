@@ -892,6 +892,8 @@ do not help much further. Bigger batches on the card save at most a fifth (8 cli
 - **Whole runs, measured (2026-12-24):** a see-it-and-reach life peaks at 2,545 MB of the card (next ones ask 2,800, not 3,700); the watching bench at 2,794 MB (asks 3,000). `basic` and the tours are not measured to the end yet: they keep 3,700.
 - **The clip stream read once into spare RAM** (166 s; bench seed 2, job 1010): 2,000 steps at 787 s and 6,000 at 2,181 s, against 2,576 s and 7,328 s for seed 1: about 3.3 times faster. Seed 1 ran on an older tree that read
   through a memory map, and beside other jobs, so the single reads and the spare RAM are not told apart.
+- **`basic`, measured to the end (2026-12-24, jobs 1006-1008):** 3,178, 2,950 and 3,178 MB of the card and about 4,000 MB of RAM (next ones ask 3,400). Two such runs leave about 1,400 MB, so a third test on the card has to be a small one,
+  or learning runs need `lean`. The tours are not measured yet: they keep 3,700.
 
 ## 6. What the change affects, and how each is re-checked
 

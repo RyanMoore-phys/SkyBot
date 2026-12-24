@@ -321,5 +321,21 @@ Rule: 8.8's rerun (`ONLY=twice`, seed 4, two wakings expected, the corrected che
 - **What it does not show:** that looking back helps SkyBot learn. That is LB-4's question, and LB-3 and LB-4 still wait for the 16-moment wait (8.9).
 - The diary stays OFF by default. The life's 4,096 moments take 12 MB on the drive.
 
+### 8.11 BR-1 read: PASSES, 3 of 3 (2026-12-24; jobs 1006-1008)
+
+Rule: 8.2. ViZDoom `basic`, tree `body_20261223_code` with every default, 32,768 decisions; learned = last tenth above -50, 2 of 3 needed.
+
+| Seed | First tenth | Last tenth | First average above zero (of 16 equal parts of the run) |
+|---|---|---|---|
+| 1 | -103.0 | **+78.7** | 7th |
+| 2 | -147.2 | **+57.0** | 15th |
+| 3 | -98.6 | **+79.4** | 7th |
+
+- **SkyBot still learns `basic` with `loop.body_at_reset` on.** It stays the default.
+- **Seed 2 learned late:** the same seed on `fixd_20261221_code` was above zero in the 8th part and ended at +77.9. It is later than every WM2 seed of 4-23 that learned
+  (the latest two, 22 and 23, crossed in the 14th). Seeds 1 and 3 are among the early ones, so there is no sign of a general slowdown; three seeds cannot exclude a small one.
+- **The registered "nothing changed there" does not hold:** seed 2's numbers differ from the earlier tree's, so this tree does change `basic`. The runs do not say
+  whether the body fix or another difference between the trees did it.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
