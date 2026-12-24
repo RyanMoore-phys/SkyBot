@@ -146,7 +146,9 @@ surprise, a learning-progress drive) replaces it.
 - **See it and reach for it** (owner 2026-12-23; GOV-038 3.9): the exam only says "touch"; SkyBot learns what a touch looks like from its own and imagines the movement that ends in one (`body_planner.touch`,
   default off; `configs/games/body/reach_seen.yaml`). The practice life reaches (0.075 m, one development seed); **counted test read: NOT met, 1 of 3**
   (2026-12-24; 3.9.3): 0.079 / 0.159 / 0.193 m against glass twins 0.182 / 0.193 / 0.162. Seeing guides the hand in some brains only; the distance falls as the touch picture (`touch_seen`) gets better. Cause open (the ball missing from
-  WM2's slots, or too few touches); no brain was kept. Proposed: rerun seeds 2 and 4 keeping the brain, and probe it (owner's call).
+  WM2's slots, or too few touches); no brain was kept. Both rerun with the brain kept (3.9.4-3.9.5).
+- **NEXT STEPS, in order** (owner 2026-12-24: "ok follow your recommended order"; GOV-038 3.10): (1) wait for the two reaching brains (1059, 1060, probes 1064, 1065; moved ahead of the extra study still waiting) and the extra
+  study (1053-1058); (2) fix reaching by what the probe says, one change, 3 fresh seeds; (3) a richer play world; (4) hidden objects by acting (P5). First sign (3.10.1): of nine existing WM2s four draw the ball and five hardly do.
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;

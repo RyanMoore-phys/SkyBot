@@ -1,6 +1,6 @@
 # Looking back: how SkyBot learns causes that are further away than its lesson
 
-> **Document control:** [GOV-039](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-23); LB-1 built, its counted run not queued yet · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-039](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-23); LB-1 and LB-2 passed (8.9, 8.10); LB-3 and LB-4 wait until WM2 learns a 16-moment wait (8.12, running) · **Custodian:** Repository maintainer · Revision history: Git.
 
 Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2; this is how its C-7, events and memory, is carried out),
 [GOV-038](gov-038-learning-efficiency-plan.md) (goals and planning), [GOV-025](gov-025-human-like-long-term-memory-plan.md)

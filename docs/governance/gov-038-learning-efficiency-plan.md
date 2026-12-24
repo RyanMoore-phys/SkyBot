@@ -1,6 +1,6 @@
 # Learning without a mountain of experience: planning, early infancy, hierarchy, novelty and hidden objects
 
-> **Document control:** [GOV-038](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-20); P-A and P-B registered and queued · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-038](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-20); reaching by imagining MET (3.8.3); P-A, P-B, P-C, P-D, P-E, P-G and seeing-and-reaching (3.9) read, not met; next steps in 3.10 · **Custodian:** Repository maintainer · Revision history: Git.
 
 Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2, the body track) and [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md).
 
@@ -936,3 +936,41 @@ its glass exam used a reader taught on balls it could see; its verdict ignored i
 - **Seed 2 is also the check of the tool:** that brain reached (0.079 m), so if the place reads "not there" in it while it still reaches, the tool is at fault, not the brain.
 - **Tried on a brain that had hardly studied** (every line, full size, 14 minutes beside three other jobs): the picture network finds a ball it never met to 0.016 m, so the ball is there to be seen and 1,600 are enough; the brain's own slots
   give neither ball nor hand, and the tool says so (`place_valid` false). Eight worlds at once: forty crashed the card's driver in the tool's own process; the running jobs were not touched.
+
+### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
+
+Four tests of this week did not pass. What each would change, one difference at a time:
+
+| Not met | What to try | Why |
+|---|---|---|
+| See it and reach (3.9.3: 1 of 3) | By 3.9.5's answer: **ball not in the slots:** a bigger ball first, shrunk as it learns, or replaying more often what it predicted badly. **Too few touches:** balls placed nearer first. **Neither:** how it imagines a movement | 3.10.1 |
+| Hidden objects (3.2.2: 0 of 6; 3.3.1: 1 of 3) | SkyBot covers and uncovers things itself, very short hides first | watching, forgetting a hidden thing costs little; looking for it, much |
+| A 16-moment wait (GOV-039 8.9: 0 of 3) | four times the study (running, GOV-039 8.12); if that fails, short waits first, then longer | more study, or smaller steps |
+| Its own goals beat random ones (3.5.4, 3.5.5) | a richer play world: easy, hard and impossible things to learn | in today's world random play finds everything worth learning |
+
+**The order:**
+1. **Wait for the two answers that decide it:** the reaching brains (1059, 1060, then 1064, 1065) and the extra study (1053-1058). The reaching jobs were moved ahead of the four extra-study jobs not yet started; running jobs are untouched.
+2. **Reaching.** One fix, chosen by 3.9.5's table, on fresh seeds beside the same lives without it. SkyBot needs it before it can uncover anything.
+3. **The richer play world** (this plan's P-E question again).
+4. **Hidden objects by acting** (GOV-037 5.1's P5).
+
+**Rules for each step:** registered with its numbers before it runs; at least 3 fresh seeds, since brains differ widely; behind a default-off switch; no default changes without the owner. Starting easy and getting harder is the caregiver
+arranging the world (GOV-037 5.4): it pays nothing and tells SkyBot nothing. Not planned: more of the same watching (3.2.2).
+
+#### 3.10.1 Whether a brain draws the ball differs from brain to brain (2026-12-24; development, nine models that already existed)
+
+`tools/devworld/reach_ball_drawn.py`, on P-A's nine WM2s (3.1; all studied 20,000 steps). The same 100 movements are shown with the ball and with a glass ball; `drawn` is the share of the difference that is in WM2's own drawing.
+
+| Babbling | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| 10,000 | **0.74** | 0.21 | **0.79** |
+| 50,000 | 0.05 | **0.92** | 0.12 |
+| 200,000 | 0.18 | **0.92** | 0.15 |
+
+- **Four brains draw the ball, five hardly do** (0.05 to 0.21), and more babbling does not settle it. Shown a glass ball every model reads -0.002 to 0.05, so the measure does not see a ball that is not there.
+- **What is drawn is kept when imagining:** 8 moments on, 0.71 to 0.90 in the four.
+- **The idea this was to test was half wrong.** I had told the owner that a tiny ball costs WM2 almost nothing. It covers about 12 of 1,024 points, yet leaving it out costs 0.0020 where those five models lose 0.0022 to 0.0025 in all: it is most of what they
+  still get wrong. So the lesson does ask for the ball; in these brains 20,000 steps had not found it. That speaks for making it easier to find at first (a bigger ball) rather than for a heavier price. Not tested.
+- **Not the same as knowing where it is.** The 200,000 model of seed 1 draws only 0.18 of the ball and still reached to 0.080 m told only "touch" (3.9, feasibility). A faint trace can be enough, so 3.9.5's own question (can the place be READ from the
+  slots) decides, not this one; its marks are unchanged.
+- **Limits:** these are P-A's models, taught on recorded babbling, not the brains of 3.9; one look at each.

@@ -1,6 +1,6 @@
 # The developmental curriculum: from a physical world to games and robots
 
-> **Document control:** [GOV-035](../README.md#governance) · Governance / plan · **State:** Adopted 2026-12-06 (ADR-015); stage 0 in progress; MuJoCo installed and verified; D0 next to build · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-035](../README.md#governance) · Governance / plan · **State:** Adopted 2026-12-06 (ADR-015); S0's reliability item closed (GOV-036 7.1); D0 read (ASS-044 to ASS-046); now the body first (section 6; GOV-037 5.4), with reaching under way (GOV-038 3.8 to 3.10) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Date:** 2026-12-06. **Authority:** [ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md),
 the owner, 2026-12-06: "We should honestly build worlds on how infants learn (not as a recommended from me but as the

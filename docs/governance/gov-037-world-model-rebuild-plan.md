@@ -227,6 +227,7 @@ watching alone at this scale (ASS-046 8.3, 8.5, 9.2). Permanence therefore moves
 - **No further watching-only permanence variants** run without the owner.
 - What P2 builds is chosen by the amended gate on fresh seeds (ASS-046 9.3): the re-read of seeds already seen is
   post hoc, so it proposes a design but does not pick it.
+- **2026-12-24:** three times the study on four times the clips taught no permanence either (GOV-038 3.2.2). P5's hidden objects come after reaching and a richer play world (order: GOV-038 3.10).
 
 ### 5.2 Status against the timeline (2026-12-17)
 
