@@ -1098,6 +1098,27 @@ reviewer (the same run alone repeats exactly; beside two others it does not; wit
 - The reader's store of recent moments is not in a saved brain. It is filled first, without teaching, or the shortest rest would learn from a handful of clips.
 - **The answer is a starting size, good to about one step (a factor of four).** Here WM2 is finished and every ball of the life is there; in a life a rest comes earlier, WM2 goes on changing after it, and the gain may fade. The life test registers when the rests come and how long after one the exam is.
 
+#### 3.9.14 Read (2026-12-25): a rest does not help; a fresh touch reader does
+
+Jobs 1076 (seed 2) and 1077 (seed 4), by 3.9.13's rule; `rest.json` in each brain's folder. Mean final distance in metres (tries within 0.10 of 120), and the gain over `lived` with two standard errors:
+
+| Arm | Seed 2 | Gain | Seed 4 | Gain |
+|---|---|---|---|---|
+| `lived` | 0.111 (64) | | 0.138 (53) | |
+| `rest_320` | 0.117 (68) | -0.006 +- 0.012 | 0.149 (34) | -0.011 +- 0.014 |
+| `rest_1280` | 0.126 (63) | -0.015 +- 0.013 | 0.146 (35) | -0.008 +- 0.013 |
+| `rest_5120` | 0.125 (60) | -0.014 +- 0.013 | 0.144 (39) | -0.006 +- 0.014 |
+| `rest_20352` | 0.117 (57) | -0.006 +- 0.016 | 0.123 (45) | +0.015 +- 0.014 |
+| **`newborn_5120`** | **0.055 (105)** | **+0.056 +- 0.014** | **0.100 (64)** | **+0.038 +- 0.015** |
+| `newborn_20352` | 0.067 (95) | +0.044 +- 0.013 | 0.108 (56) | +0.030 +- 0.016 |
+
+- **No rest counts in either brain** (0.03 m needed): the best gives nothing in seed 2, and 0.015 m after a whole life of lessons in seed 4. **By the rule the fix is a fresh start for the reader, not a rest.** `newborn_5120` has it in both, in every one of the three runs of lessons.
+- **3.9.11's words were too strong.** Its `lesson` arm had a finished WM2 AND a newborn reader, and the gain was put down to the first. The rule named the fault "taught while WM2 was still changing"; what is shown is that the reader that lived through it does not recover by more lessons.
+- **The full-length newborn repeats 3.9.11 on other balls in seed 2 and just misses in seed 4** (0.0297 against 0.03). It is behind the short one in both brains; that pair was not tested.
+- **Seed 4 only reaches the edge** (0.0997, bar 0.10). Its ball is imagined poorly too (3.9.8); this fix alone may not carry such a brain.
+- **Not shown:** why the old reader is stuck (its weights, its optimizer's state or what it settled on first), and whether a fresh start works in a life, where WM2 changes during and after it.
+- **Proposed fix, not built, the owner's call,** since it replaces a small part of a brain that is never reset: a young touch reader learns beside the old one from the same lived clips and takes over only when it reads SkyBot's own newest touches better, before learning from them. Nothing else changes: WM2, posture reader, memories and felt postures stay.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
