@@ -1054,6 +1054,37 @@ reader reads the replayed life within 0.12 rad. An arm's "no" does not count if 
 - **If the two brains name different arms,** no fix is chosen by rule: both are told to the owner. A fix that needs no more experience (the first three) goes before one that does.
 - It shows what a touch reader can be taught from, not that a fix works in a life; the counted test does that.
 
+#### 3.9.11 What was too little: read (2026-12-25; jobs 1070, 1071). Both brains name `lesson`
+
+Rule: 3.9.10. Both brains count (`all` gains 0.053 and 0.066 m; posture read within 0.030 and 0.034 rad); no arm is overlearned. Mean distance over 3 readers x 40 balls, and balls within 0.10 m of 120:
+
+| Arm | Seed 2 | Seed 4 | Gives it (2 / 4) |
+|---|---|---|---|
+| `lived` (as in its life) | 0.106 (60) | 0.150 (29) | |
+| **`lesson`** (the life's own lesson and clips, WM2 finished) | **0.062 (101)** | **0.103 (67)** | **yes / yes** |
+| `own` (a better recipe, same clips) | 0.047 (109) | 0.111 (63) | yes / yes |
+| `own_half` (half of it touches) | 0.057 (106) | 0.103 (62) | yes / yes |
+| `random` (400 balls, about as many touches) | 0.053 (112) | 0.087 (74) | yes / yes |
+| `helped` (400 balls, 323 touched) | 0.080 (95) | 0.109 (57) | yes / yes |
+| `random_4x` (1,600 balls) | 0.042 (117) | 0.080 (82) | yes / yes |
+| `all` (3,200 balls) | 0.054 (107) | 0.084 (73) | |
+
+- **By the rule the fault is that the touch reader was taught while WM2 was still changing.** Standing still wins back 0.044 of 0.053 m and 0.047 of 0.066 m (each more than 3 standard errors). The fix to test: a stretch in which the reader learns and WM2 rests.
+- **It may not be enough by itself.** Seed 4 ends at 0.103, just outside the 0.10 m a life has to reach. There more balls gave more (0.087, 0.080), and its best teaching reaches only 0.084: that brain also imagines the ball poorly (3.9.8).
+- **Every arm but `lived` has a finished WM2,** so all their gains include this one. `random` against `lesson` is what other balls add on top: 0.009 and 0.016 m, not tested as a pair.
+- **`helped` is no better than `lesson`** although it has five to nine times the touches: more touches as such are not the lever.
+- **Not shown:** that a rest works inside a life, how long it must be, or that it holds while WM2 goes on learning afterwards.
+
+#### 3.9.12 How long must the rest be? Registered 2026-12-25 before it runs (development: it sizes the fix, it does not test it)
+
+`lesson` repeated a whole life of lessons (20,352) with a newborn reader. A life cannot stop that long. `tools/devworld/reach_seen_rest.py` (+ `.sbatch`), on the same two kept brains, nothing in them changed: the reader the brain **really has** goes on
+learning on its own clips while WM2 stands still, and is examined after 320, 1,280, 5,120 and 20,352 lessons. Beside it `lived` (no rest) and a newborn reader after 5,120. Three runs of lessons, 40 balls each that were in no earlier exam (seed 20), the same for every arm.
+
+- **The length:** the shortest rest that gives at least 0.75 of the longest one's gain over `lived`, and more than two standard errors. A brain counts when the longest gains at least 0.03 m and two standard errors. The two brains differ: the longer one is taken.
+- **Only the longest is enough in either:** a rest costs as much as the life's own lessons; the owner is told before a fix is built.
+- **The longest gains less than 0.03 m in a brain:** 3.9.11's gain needed a newborn reader. If `newborn_5120` has it, the fix is a fresh start for the reader, not a rest.
+- **Then the fix** (default off), registered on its own: fresh seeds, three kinds of life side by side: as now; with rests; and with as many extra lessons but WM2 NOT resting. Without the third nobody could say whether the rest helped or the extra lessons did.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:

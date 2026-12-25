@@ -7,6 +7,8 @@
   D  plain teaching is reach_seen_probe's own, weight for weight.
   E  the reading names the first arm that gives at least half of what there is to gain, and refuses to when it may not.
   F  the lesson of a life runs on the replayed clips.
+  G  a rest (reach_seen_rest, 3.9.12): the brain's own reader goes on from where it is, WM2 is not there to change, and the shortest rest that is enough
+     is named. FALSIFIERS: a newborn's reader is another one; nothing to gain names none.
 Run: PYTHONPATH=. python tests/devworld/_reach_seen_few_smoke.py
 """
 import os
@@ -20,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools", "devworld")]
 import reach_seen_few as F  # noqa: E402
 import reach_seen_probe as P  # noqa: E402
+import reach_seen_rest as RR  # noqa: E402
 
 
 def main() -> int:
@@ -106,6 +109,19 @@ def main() -> int:
     assert set(sd) == set(one.state_dict()) and all(torch.isfinite(v).all() for v in sd.values())
     assert not all(torch.equal(v, w) for v, w in zip(sd.values(), F.life_lesson((wm.rssm.D, cz, cb, 6, 80, 0)).values()))
     print("  F ok: a life's own lesson teaches a reader of the same shape")
+    from developmental_ai.policy.body_planner import BodyPlanner
+    b = BodyPlanner(2, 1, "cpu", slot_dim=wm.rssm.D, touch=6, seed=9)
+    [b.lesson(cz[i:i + 4], cb[i:i + 4]) for i in range(30)]
+    mine = RR.on_cpu(b.state_dict())
+    start = {k: v.clone() for k, v in b.skin.state_dict().items()}
+    one, two = RR.rest((wm.rssm.D, cz, cb, 6, (1, 30), 0, mine)), RR.rest((wm.rssm.D, cz, cb, 6, (30,), 0, None))
+    far = lambda p, q: float(sum((p[k] - q[k]).abs().sum() for k in p))
+    assert len(one) == 2 and 0 < far(one[0], start) < far(one[1], start) < 0.5 * far(two[0], start), [far(x, start) for x in (*one, *two)]
+    assert all(torch.equal(v, start[k]) for k, v in b.skin.state_dict().items()), "the brain itself was taught"
+    give = lambda *g: {"lived": {"each": base}, **{f"rest_{k}": {"each": base - x + rng.normal(0, 0.02, 120)} for k, x in zip(RR.RESTS, g)}}
+    assert RR.judge(give(0.0, 0.05, 0.05, 0.05))["shortest"] == "rest_1280" and RR.judge(give(0.0, 0.01, 0.02, 0.05))["shortest"] == "rest_20352"
+    assert RR.judge(give(0.0, 0.0, 0.0, 0.0))["shortest"] is None
+    print("  G ok: a rest teaches the brain's own reader on, the brain itself is untouched, and the shortest rest that is enough is named")
     print("[reach_seen_few] ALL PASS")
     return 0
 
