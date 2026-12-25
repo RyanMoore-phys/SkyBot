@@ -371,5 +371,16 @@ Rule: 8.12. Two of three brains are enough, so `off` is met whatever seed 4 (job
 Seed 4: the lawful lamp surprises it 0.003 times as much as the random one (bar 0.5; 20,000 steps: 0.961 to 1.045 over the three brains, 8.9). The random lamp surprises it about 300 times as much as the lawful one. All its open questions are about the
 lawful lamp, as in seed 3. 3 h 26 min, 3,026 MB of RAM. 8.13's reading is unchanged.
 
+### 8.15 The `on` arm: learned too, 3 of 3, and `scene_token` adds nothing here (read 2026-12-25; jobs 1056-1058)
+
+| Seed | Lawful lamp's surprise over the random lamp's at 80,000 steps: `off` / `on` (bar 0.5) | Open questions about the lawful lamp, `on` |
+|---|---|---|
+| 2 | 0.003 / 0.020 | 1.000 |
+| 3 | 0.005 / 0.062 | 0.983 |
+| 4 | 0.003 / 0.002 | 0.990 |
+
+- **Both arms learn the wait in every brain.** The study was what was missing, not the scene memory in the prediction. `on` is further from zero in two of three; no rule was set for comparing the arms, so that is seen, not judged.
+- `scene_token` stays off. LB-3 and LB-4 are prepared with 80,000 study steps and the switch off, as 8.13 says. The extra-study test is complete.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

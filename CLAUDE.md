@@ -168,7 +168,7 @@ surprise, a learning-progress drive) replaces it.
   read** (8.6): 98 % of its open questions are the real lamp, none the random one; but WM2 did not learn a 0.8 s wait INSIDE a lesson: **its prediction reads only the
   slots, never its scene memory `h`**. `world_model.wm2.scene_token` (default OFF) connects them: the wait is learned (one seed, 8.6.1). Counted test of both, 3 seeds:
   `tools/devworld/lb2_noise.sbatch` (8.7; id in `runs/lb2_submit.txt`). **Read** (2026-12-24; 8.9): scene memory NOT met, 0 of 3 (the pilot did not repeat; `scene_token` stays off); LB-2 passes 3 of 3; the positive
-  control fails at 20,000 study steps. **With 80,000 the wait IS learned** (2026-12-25; 8.13-8.14: 0.003 / 0.005 / 0.003 against a bar of 0.5, switch off, 3 of 3): LB-3 and LB-4 may be prepared with that much study. Diaries of retired brains are deleted only from a list the owner agrees to.
+  control fails at 20,000 study steps. **With 80,000 the wait IS learned** (2026-12-25; 8.13-8.15: 0.003 / 0.005 / 0.003 against a bar of 0.5, switch off, 3 of 3; switch on 0.020 / 0.062 / 0.002, adds nothing): LB-3 and LB-4 may be prepared with that much study. Diaries of retired brains are deleted only from a list the owner agrees to.
 - **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
   uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
