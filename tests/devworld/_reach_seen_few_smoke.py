@@ -8,9 +8,11 @@
   E  the reading names the first arm that gives at least half of what there is to gain, and refuses to when it may not.
   F  the lesson of a life runs on the replayed clips.
   G  a rest (reach_seen_rest, 3.9.12): the brain's own reader goes on from where it is, WM2 is not there to change, and the shortest rest that is enough
-     is named. FALSIFIERS: a newborn's reader is another one; nothing to gain names none.
+     is named, also when the longest is not the best. Runs side by side are the runs alone (2026-12-25: they shared Adam's memory and wrote over each other).
+     FALSIFIERS: a newborn's reader is another one; nothing to gain names none; handed the state itself instead of a copy, the brain's own is changed.
 Run: PYTHONPATH=. python tests/devworld/_reach_seen_few_smoke.py
 """
+import multiprocessing as mp
 import os
 import sys
 import tempfile
@@ -118,10 +120,26 @@ def main() -> int:
     far = lambda p, q: float(sum((p[k] - q[k]).abs().sum() for k in p))
     assert len(one) == 2 and 0 < far(one[0], start) < far(one[1], start) < 0.5 * far(two[0], start), [far(x, start) for x in (*one, *two)]
     assert all(torch.equal(v, start[k]) for k, v in b.skin.state_dict().items()), "the brain itself was taught"
-    give = lambda *g: {"lived": {"each": base}, **{f"rest_{k}": {"each": base - x + rng.normal(0, 0.02, 120)} for k, x in zip(RR.RESTS, g)}}
-    assert RR.judge(give(0.0, 0.05, 0.05, 0.05))["shortest"] == "rest_1280" and RR.judge(give(0.0, 0.01, 0.02, 0.05))["shortest"] == "rest_20352"
-    assert RR.judge(give(0.0, 0.0, 0.0, 0.0))["shortest"] is None
-    print("  G ok: a rest teaches the brain's own reader on, the brain itself is untouched, and the shortest rest that is enough is named")
+    flat = lambda x: torch.cat([v.flatten().double() for v in (x.values() if isinstance(x, dict) else x) for v in ([v] if torch.is_tensor(v) else [flat(v)] if isinstance(v, (dict, list)) else [])] or [torch.zeros(0)])
+    held = flat(mine["skin_opt"]["state"]).clone()
+    jobs = [(wm.rssm.D, cz, cb, 6, (60,), k, mine) for k in range(3)]
+    alone = [RR.rest(j)[0] for j in jobs]
+    with mp.get_context("spawn").Pool(3) as pool:
+        beside = pool.map(RR.rest, jobs)
+    assert all(far(x, y[0]) == 0 for x, y in zip(alone, beside)) and far(alone[0], alone[1]) > 0, "runs side by side disturb each other"
+    assert len(held) and torch.equal(held, flat(mine["skin_opt"]["state"])), "a rest changed the state it was handed"
+    keep, RR.copy.deepcopy = RR.copy.deepcopy, lambda x: x
+    RR.rest(jobs[0])
+    RR.copy.deepcopy = keep
+    assert not torch.equal(held, flat(mine["skin_opt"]["state"])), "the falsifier no longer bites"
+    give = lambda *g, new=(0.0, 0.0): {"lived": {"each": base}, **{n: {"each": base - x + rng.normal(0, 0.02, 120)} for n, x in
+                                       zip([f"rest_{k}" for k in RR.RESTS] + [f"newborn_{k}" for k in RR.NEWBORN], (*g, *new))}}
+    pick = lambda *g, **k: RR.judge(give(*g, **k))["shortest"]
+    assert pick(0.0, 0.05, 0.05, 0.05) == "rest_1280" and pick(0.0, 0.01, 0.02, 0.05) == "rest_20352"
+    assert pick(0.05, 0.05, 0.05, 0.01) == "rest_320" and pick(0.03, 0.06, 0.06, 0.035) == "rest_1280", "the longest is not always the best"
+    j = RR.judge(give(0.0, 0.0, 0.0, 0.0, new=(0.0, 0.05)))
+    assert j["shortest"] is None and not j["counts"] and j["newborn_has_it"] == ["newborn_20352"], j
+    print("  G ok: a rest teaches the brain's own reader on, side by side as alone, the brain itself is untouched, and the shortest rest that is enough is named")
     print("[reach_seen_few] ALL PASS")
     return 0
 

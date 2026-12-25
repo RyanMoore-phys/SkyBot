@@ -1085,6 +1085,19 @@ learning on its own clips while WM2 stands still, and is examined after 320, 1,2
 - **The longest gains less than 0.03 m in a brain:** 3.9.11's gain needed a newborn reader. If `newborn_5120` has it, the fix is a fresh start for the reader, not a rest.
 - **Then the fix** (default off), registered on its own: fresh seeds, three kinds of life side by side: as now; with rests; and with as many extra lessons but WM2 NOT resting. Without the third nobody could say whether the rest helped or the extra lessons did.
 
+#### 3.9.13 A fault in 3.9.12's tool, and its reading amended (2026-12-25), after a cold review and before any result
+
+**The fault, mine.** The three `rest` runs of a brain were handed the same saved optimizer state. PyTorch puts it in memory the worker processes share, and Adam takes it over without a copy: the three runs wrote over each other's learning state. Reproduced by the
+reviewer (the same run alone repeats exactly; beside two others it does not; with a copy for each it does again). Contract G compared only the readers' weights and passed. The real runs had just been queued (jobs 1073, 1074): both were cancelled, no result was read.
+3.9.11 is untouched: its lessons load no saved state.
+
+**Replaces 3.9.12's reading:**
+- **What there is to gain** is the BEST rest's gain over `lived`, not the longest one's: a reader taught twice as long at a constant rate can end lower. A brain counts when that is at least 0.03 m and two standard errors.
+- **The length:** the shortest rest with at least 0.75 of it, more than two standard errors, and a gain in each of its three runs. The longer one of the two brains; if only one counts, that brain's, and it is said.
+- **A newborn reader after 5,120 AND after 20,352 lessons.** The second repeats 3.9.11 on other balls. **No rest gains in a brain:** the newborn that gains at least 0.03 m and two standard errors names the fix, a fresh start for the reader. No arm gains at all: 3.9.11 does not repeat, and nothing is built on it.
+- The reader's store of recent moments is not in a saved brain. It is filled first, without teaching, or the shortest rest would learn from a handful of clips.
+- **The answer is a starting size, good to about one step (a factor of four).** Here WM2 is finished and every ball of the life is there; in a life a rest comes earlier, WM2 goes on changing after it, and the gain may fade. The life test registers when the rests come and how long after one the exam is.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
