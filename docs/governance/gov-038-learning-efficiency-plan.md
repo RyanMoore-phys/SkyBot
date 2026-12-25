@@ -1,6 +1,6 @@
 # Learning without a mountain of experience: planning, early infancy, hierarchy, novelty and hidden objects
 
-> **Document control:** [GOV-038](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-20); reaching by imagining MET (3.8.3); P-A, P-B, P-C, P-D, P-E, P-G and seeing-and-reaching (3.9) read, not met; next steps in 3.10 · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-038](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-20); reaching by imagining MET (3.8.3); P-A, P-B, P-C, P-D, P-E, P-G and seeing-and-reaching (3.9) read, not met (the ball is seen, too few touches: 3.9.8); next steps in 3.10 · **Custodian:** Repository maintainer · Revision history: Git.
 
 Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2, the body track) and [ADR-016](../decisions/adr-016-no-llm-written-weights-in-skybot.md).
 
@@ -974,6 +974,59 @@ It does not get nearer as it lives, and its touch picture is again poor. So the 
 (the development seed, 3.9.3's three, these two) two did.
 
 The probe's own `SAME_LIFE` line says the lives part at line 2 (seed 2) and line 0 (seed 4). That is the two arms' records written in swapped order, not a difference. Matched by arm and episode, they part at the 8th and the 7th line.
+
+#### 3.9.8 The questions answered (read 2026-12-25; jobs 1064, 1065): both brains SEE where the ball is, and a better-taught touch reader reaches
+
+Marks: 3.9.5, unchanged. Every control passes in both brains, so both reads count.
+
+| | Seed 2 | Seed 4 | Mark |
+|---|---|---|---|
+| Ball's place read from the slots (m wrong) | 0.017 | 0.052 | at most 0.06 |
+| ... beside a glass ball | 0.147 | 0.147 | place at most half of this |
+| **Read** | **there** | **there** | |
+| Controls: the hand from the slots / the ball from the pictures (m) | 0.025 / 0.002 | 0.023 / 0.014 | 0.06 |
+| Ball's place in slots imagined 8 moments on (m) | 0.032 | 0.096 | reported |
+| Touches: the life's / the new reader's | 456 / 10,844 | 259 / 10,844 | at least 5 times |
+| Exam, 40 fresh balls: its own touch reader (m; within 0.10) | 0.114; 19 | 0.140; 16 | |
+| **... the new touch reader** | **0.055; 37** | **0.099; 24** | 0.10, and 0.05 nearer than glass |
+| ... the new reader's glass twin | 0.220; 7 | 0.188; 8 | |
+| ... told the right posture | 0.017; 40 | 0.032; 40 | 0.10 |
+| `touch_seen`: own / new / glass | 0.88 / 0.98 / 0.81 | 0.79 / 0.94 / 0.81 | reported |
+
+- **By 3.9.5's table: there, and more touches reach: the brain had too few touches.** WM2 is not blind to the ball in these two, and arm and planner are good enough. So the bigger ball and the backup plan (3.10.2) are not the next step.
+- **Seed 4 passes by a hair** (0.099 against 0.10) and imagines the ball's place poorly (0.096 m, against 0.146 for always naming one spot). In it, what it imagines is a second weakness.
+- **What "too few touches" does not yet separate.** The new reader had 24 and 42 times the touches, but also 3,200 different balls where a life meets 204, a touch in 15 % of its moments where the lives had 5 % and 3 %, and a brain that had
+  finished learning. Which of these matters decides the fix. Asked next (3.9.9), before any fix is built.
+- Two brains: this says what was wrong in them, not how often.
+
+#### 3.9.9 What was too little? Registered 2026-12-25 before it runs
+
+Development, a diagnosis on the same two kept brains, which nothing here changes: it chooses the fix of 3.10's step 2. `tools/devworld/reach_seen_few.py` and `.sbatch`; test `tests/devworld/_reach_seen_few_smoke.py`. The same touch reader is
+taught in the same way (4,000 steps) on different experience, and each is examined on the same 80 balls (new ones, not 3.9.8's 40). A life met 204 balls and touched 71 (seed 2) and 69 (seed 4) of them.
+
+| Arm | Taught on |
+|---|---|
+| `lived` | the touch reader the brain made for itself |
+| `own` | the brain's whole own life again, through its finished WM2 |
+| `own_half` | the same, and half of every batch are touches |
+| `random` | 400 balls, random movements: as many moments as a life |
+| `helped` | 400 balls, half of the movements steered to the ball by the evaluator: as many moments, many more touches |
+| `random_4x` | 1,600 balls, random movements |
+| `all` | 3.9.8's: 1,600 random and 1,600 helped |
+
+**An arm reaches** at a mean final distance of at most 0.10 m (no glass arm ever came below 0.16). **A brain counts** if `all` reaches again and the brain's posture reader reads its replayed life within 0.12 rad (the replay is right).
+
+| First line that holds | What was wrong | The fix to test |
+|---|---|---|
+| `own` reaches | the lesson: a life holds enough, but the reader keeps only the last batches | teach it from the whole life |
+| `own_half` reaches | touches are drowned by the other moments | half of its lesson are touches |
+| `helped` reaches | too few touches in a life of this length | the caregiver places balls nearer first |
+| `random_4x` reaches | too few balls and moments | a longer life |
+| none | only everything together is enough | a longer life with nearer balls first; the owner's call |
+
+- If the two brains name different lines, the lower line of the two is tested, as it helps both. If one brain does not count, the other decides alone and that is said.
+- The first two fixes cost no more experience and hold for every game, so they come first. The third is the caregiver arranging the world (GOV-037 5.4): it pays nothing and tells SkyBot nothing.
+- What it cannot show: that the fix works in a life. A better reader early on also changes what the brain goes on to touch. That is what the counted test is for.
 
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
