@@ -937,6 +937,27 @@ its glass exam used a reader taught on balls it could see; its verdict ignored i
 - **Tried on a brain that had hardly studied** (every line, full size, 14 minutes beside three other jobs): the picture network finds a ball it never met to 0.016 m, so the ball is there to be seen and 1,600 are enough; the brain's own slots
   give neither ball nor hand, and the tool says so (`place_valid` false). Eight worlds at once: forty crashed the card's driver in the tool's own process; the running jobs were not touched.
 
+#### 3.9.6 Seed 2 again, read (2026-12-25; job 1059): NOT the same life, and it reached less well
+
+Written before the probe (1064) has read this brain. The run is clean (exit 0, 24 exams, 81,408 lessons) and the brain is kept.
+
+| Seed 2, seeing life | First run (3.9.3) | This run |
+|---|---|---|
+| Mean final distance (m), exams from episode 80 on | 0.079 | 0.143 |
+| By thirds of those exams | 0.132, 0.065, 0.040 | 0.208, 0.115, 0.106 |
+| Within 0.10 m, of 24 | 18 | 10 |
+| `touch_seen` | 0.93 | 0.92 |
+| Moments with a touch | 719 | 456 |
+| Posture reader's error on unseen clips (rad) | 0.036 | 0.044 |
+
+- **The two part at the 8th of 204 episodes.** Same tree, settings and seed. So by 3.9.4 this brain is a new draw, judged by its own distances. Why it does not repeat is not established.
+- **One seed gives 0.079 and 0.143 m.** A single life is a noisy measure of a brain that can or cannot reach: 3.9.3's differences between seeds may partly be this. Its verdict (NOT met) stands.
+- **3.9.3's pattern does not hold here:** `touch_seen` 0.92 went with 0.079 before and goes with 0.143 now. A good touch picture is not enough to reach well.
+- **The check of the tool is weaker than planned.** 3.9.5 counted on seed 2 as a brain that reached; this one does not meet 0.10 m. If the ball's place reads "not there" in it, that no longer shows a fault in the tool by itself. What is left:
+  3.9.5's own controls (the hand, the pictures) and its line "place not there, yet more touches reach". The pass marks are unchanged.
+- **For the reaching fix (3.10, step 2):** the same life without the fix must run beside it, and 3 seeds may be too few against a spread this wide. Settle the number of seeds before registering it.
+- It took 1 h 52 min beside two other jobs; the first run took 1 h 11 min between its first and last episode.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
