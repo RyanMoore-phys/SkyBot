@@ -1,6 +1,6 @@
 # Looking back: how SkyBot learns causes that are further away than its lesson
 
-> **Document control:** [GOV-039](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-23); LB-1 and LB-2 passed (8.9, 8.10); LB-3 and LB-4 wait until WM2 learns a 16-moment wait (8.12, running) · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [GOV-039](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-23); LB-1 and LB-2 passed (8.9, 8.10); WM2 learns a 16-moment wait with four times the study (8.13), so LB-3 and LB-4 may be prepared · **Custodian:** Repository maintainer · Revision history: Git.
 
 Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2; this is how its C-7, events and memory, is carried out),
 [GOV-038](gov-038-learning-efficiency-plan.md) (goals and planning), [GOV-025](gov-025-human-like-long-term-memory-plan.md)
@@ -350,6 +350,21 @@ difference: 80,000 study steps, not 20,000.** The first 20,000 lessons are the v
 - **Neither:** more study up to this amount is not the remedy. LB-3 and LB-4 go on waiting, and the way the lesson teaches a wait is looked at next.
 - Why it is worth trying: at 20,000 steps the loss was still falling (seed 2: 0.057, 0.026, 0.019 at 12,000, 16,000 and 20,000). That does not show that the wait would come.
 - The same lives are read a second time, so this answers "does more study teach the wait", not LB-2 again.
+
+### 8.13 Four times the study, `off` arm: MET in the first two brains (read 2026-12-25; jobs 1053, 1054; seed 4 and the `on` arm still to come)
+
+Rule: 8.12. Two of three brains are enough, so `off` is met whatever seed 4 (job 1055, running) shows.
+
+| Seed | Lawful lamp's surprise over the random lamp's: 20,000 steps (8.9) / 80,000 steps (bar 0.5) | What looking back asked about at 80,000 |
+|---|---|---|
+| 2 | 0.961 / **0.003** | button 0.523, lawful lamp 0.473, decoy 0.005, random lamp 0 |
+| 3 | 0.962 / **0.005** | lawful lamp 1.000 |
+
+- **WM2 learns a 16-moment wait inside a lesson, without any new switch.** At 20,000 steps it had simply studied too little. By 8.12 the positive control is met and LB-3 and LB-4 may be prepared with this much study.
+- **It is not memorising the life.** A brain that had learned its diary by heart would expect the random lamp too; that lamp surprises it 200 to 330 times as much as the lawful one.
+- **The price:** 4 h 39 min a brain, with two to three jobs sharing the card. 40,000 steps were not tried; whether less is enough is open.
+- **Seen, not judged:** in seed 2 half of the open questions are about the button. In seed 3 the lawful lamp is still asked about although its wait is now learned. LB-2 is not read again here (8.12).
+- `scene_token` stays off. The `on` arm (1056-1058) can no longer decide whether LB-3 waits; it only shows whether the switch adds anything.
 
 <!-- backlinks:start -->
 <!-- backlinks:end -->
