@@ -944,6 +944,20 @@ Rule: 5.7.3 as amended.
   pause. What `lean` costs by itself was not isolated (5.7.3: 42.3 min against 38.1, beside other jobs in both).
 - **For planning:** a third test that fits in the card's memory is not free. Beside two studying tests `basic` ran about 2.4 times as slowly as beside two `basic` runs. Put tests that study all the time beside each other only when nobody waits.
 
+#### 5.7.5 `lean` is the DEFAULT (2026-12-25; owner: "Can we turn on the memory saver by default? Does the memory saver influence results?")
+
+`configs/universal.yaml`: `world_model.wm2: {lean: true}`. It takes effect from the first code tree built after this change; jobs already running or queued use older trees and are not touched. `LEAN=0` in `posctl.sbatch` is now the plain control.
+
+- **Does it influence results? Not in anything measured.** On the processor the lesson is the same to the last bit; contract O of `_wm2_smoke.py` now also shows it with SkyBot's 13 body feelings, and beside `scene_token`, the inverse lesson and hidden
+  frames. On the card the losses are equal and the weights differ in the ninth digit (5.7). A whole `basic` run was the same, episode for episode (5.7.4).
+- **Not shown:** a whole BODY life. 5.7.4 asked that one first repeat a known life; that cannot be done, because a body life does not repeat itself even without `lean` (GOV-038 3.9.6). The lesson-level evidence stands in for it.
+- **The rule that follows:** both sides of a comparison use the same setting. A new result is not set against an old plain body life as if only the thing under test differed.
+- **Its price is time,** 602 ms a lesson against 568 on a busy card (5.7); what a whole run pays was not isolated. A job that has the card to itself may turn it off.
+- **Before the first wave of a tree with this default:** its positive control (R-1), which should repeat the known `basic` run.
+- **Tools that build WM2 themselves** (`play_goals.py`, `reach_plan.py`, the bench) do not read this config and stay plain.
+- **Checked:** the 55 suites that read the shipped configs. 50 pass (`_replay_mix_smoke` only when given more than seven minutes). Five fail, and fail alike without the change: `_reward_fixes_rf0_smoke`, `_config_keys_smoke` (`body_planner` and
+  `diary` are not declared optional), `_fast_learner_smoke`, `_hybrid_policy_smoke` (G) and `_ta_grpo_smoke`. They are older faults, to be repaired on their own.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".

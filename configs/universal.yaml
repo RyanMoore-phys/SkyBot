@@ -556,6 +556,9 @@ world_model:
   # GOV-037 P2 step 4 (2026-12-18; ADR-017, owner 2026-12-16/17): WM2, the object-slot world model, is the DEFAULT;
   # rssm_v1 (the RSSM) is kept as the control only. Gate passed: E-1 exact, E-2/E-2b, E-3 basic 3 of 3 (GOV-037 5.3).
   kind: wm2               # wm2 | rssm_v1
+  # Owner 2026-12-25 ("Can we turn on the memory saver by default?"; GOV-037 5.7.5): half-drawn pictures are drawn again instead of kept.
+  # The same lesson, about a fifth less of the graphics card; a whole `basic` run was equal episode for episode (5.7.4).
+  wm2: {lean: true}
   # GOV-020 / ASS-025: exactly one isolated RSSM experiment; no default change.
   experimental: null
   recon_reduction: sum

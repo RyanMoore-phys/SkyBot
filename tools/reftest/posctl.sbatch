@@ -44,8 +44,10 @@ case ${WM:-} in "") ;; wm2) WMX=',"world_model":{"kind":"wm2"}'; TAG=${TAG}wm2_ 
 # LEAN (GOV-037 5.7.3, 2026-12-24): unset = the control exactly as before. LEAN=1 adds world_model.wm2.lean (the pictures' workings drawn again
 #   instead of kept); output runs/posctl_<TAG>lean_<CODE>_s<seed>. NAME=x puts x_ in front of the folder's code name, so a short check never
 #   overwrites a whole run.
-case ${LEAN:-} in "") ;; 1) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
-  WMX=',"world_model":{"wm2":{"lean":true}}'; TAG=${TAG}lean_ ;; *) echo "LEAN must be 1"; exit 2 ;; esac
+# Since 2026-12-25 `lean` is the DEFAULT (configs/universal.yaml): on a tree from then on, unset = lean, and LEAN=0 is the plain control (.._plain_..).
+case ${LEAN:-} in "") ;; 0) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
+  WMX=',"world_model":{"wm2":{"lean":false}}'; TAG=${TAG}plain_ ;; 1) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
+  WMX=',"world_model":{"wm2":{"lean":true}}'; TAG=${TAG}lean_ ;; *) echo "LEAN must be 0 or 1"; exit 2 ;; esac
 TAG=${NAME:+${NAME}_}$TAG
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/posctl_XXXX)

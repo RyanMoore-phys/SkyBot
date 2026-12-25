@@ -395,23 +395,27 @@ def main() -> int:
     print("[N] inverse-dynamics lesson: off = as before; on = one added term; sight is never told the action (falsifier: tracked "
           "slots are); imagination teaches the dynamics only; nothing across a reset: PASS")
     # O: wm2.lean (GOV-037 5.7) draws the pictures again instead of keeping them: the SAME lesson to the last bit, and off = never.
-    def taught(lean):
+    def taught(lean, feel=0, **more):
         torch.manual_seed(3)
         np.random.seed(3)
-        w = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, proprio_dim=0, lean=lean)
+        w = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, proprio_dim=feel, lean=lean, **more)
         g, n, real = torch.Generator().manual_seed(4), [0], w.rssm.decode
         w.rssm.decode = lambda z: (n.__setitem__(0, n[0] + len(z)), real(z))[1]
         x = (torch.rand(2, 12, 3 * 64 * 64, generator=g), torch.rand(2, 12, 2, generator=g), torch.zeros(2, 12), torch.ones(2, 12))
+        body = {"proprio": torch.rand(2, 12, feel, generator=g)} if feel else {}
         kept, size = [], lambda t: (kept.append(t.numel()), t)[1]
         with torch.autograd.graph.saved_tensors_hooks(size, lambda t: t):
-            loss = w.compute_loss(*x)["total"]
+            loss = w.compute_loss(*x, **body)["total"]
         for _ in range(2):
-            w.train_step(*x)
+            w.train_step(*x, **body)
         return w, float(loss.detach()), n[0], sum(kept)
     (w0, l0, n0, k0), (w1, l1, n1, k1) = taught(False), taught(True)
     assert l0 == l1 and all(torch.equal(p, q) for p, q in zip(w0.parameters(), w1.parameters())), "a different lesson"
     assert n1 > n0 and k1 < 0.7 * k0 and WM2WorldModel(obs_dim=12288, action_dim=2, image_size=64).lean is False, (n0, n1, k0, k1)
-    print(f"[O] lean: the same loss and weights to the last bit; pictures drawn {n0} -> {n1}, numbers kept for the way back {k0} -> {k1}: PASS")
+    for more in ({}, {"scene_token": True}, {"inverse_weight": 0.1}, {"occlusion_p": 0.5}):      # SkyBot's body (13 feelings), and the switches tests combine it with
+        (b0, m0, _, _), (b1, m1, _, _) = taught(False, 13, **more), taught(True, 13, **more)
+        assert m0 == m1 and m0 != l0 and all(torch.equal(p, q) for p, q in zip(b0.parameters(), b1.parameters())), ("a different lesson", more)
+    print(f"[O] lean: the same loss and weights to the last bit, in the body too; pictures drawn {n0} -> {n1}, numbers kept for the way back {k0} -> {k1}: PASS")
     print("[wm2] ALL PASS")
     return 0
 
