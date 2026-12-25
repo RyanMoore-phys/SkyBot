@@ -735,6 +735,8 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
     (and on my archived results file, whose name matched its search). The script now passes the option only when it is not 0;
     the archives are renamed (`archive_wmbd_reread82_without_s9_20261220.json`; two `wmbd_slots_s9_requeued_*` folders).
     Requeued unchanged: bench 996, re-read 997.
+  - **Seed 9 read (2026-12-25; 996, 997): it meets the amended gate too:** support 0.95, gravity 1.00, untrained 0.00 with a real surprise scale (0.053). So Q4 is 6 of 6, and `slots` meets
+    support + gravity in 9 of 9 readable fresh seeds (4-12). Permanence 0 of 6 (rel -0.10 in seed 9): watching does not teach it; it stays with P5. Q4 is closed.
 - **Dream distillation OFF under WM2** (owner 2026-12-21; ASS-013 51.3). The plan above replaced the RSSM's trust gate with
   "the slot prediction error if dreams stay on"; dreams stayed on and the replacement was never built. Until it is,
   `dream_training.distill_measure_only: True` under `kind: wm2` measures the copying and never applies it.

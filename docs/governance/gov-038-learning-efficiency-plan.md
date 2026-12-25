@@ -1119,6 +1119,26 @@ Jobs 1076 (seed 2) and 1077 (seed 4), by 3.9.13's rule; `rest.json` in each brai
 - **Not shown:** why the old reader is stuck (its weights, its optimizer's state or what it settled on first), and whether a fresh start works in a life, where WM2 changes during and after it.
 - **Proposed fix, not built, the owner's call,** since it replaces a small part of a brain that is never reset: a young touch reader learns beside the old one from the same lived clips and takes over only when it reads SkyBot's own newest touches better, before learning from them. Nothing else changes: WM2, posture reader, memories and felt postures stay.
 
+#### 3.9.15 The young touch reader: built, default off, and its test registered before any run (2026-12-25; owner: "yes go ahead and build the young touch reader")
+
+**What it does** (`body_planner.touch_young`, in lessons; 0 = off; `policy/body_planner.py`). A young touch reader learns beside the old one, from the same lived clips. At that age the two are compared on the newest moments, each read before anybody learned
+from it. The better one stays and the other goes; then another young one is born. So a young one that loses never grows old waiting, and the guard cannot become a latch. Too few touches (under 20): it goes on learning until there are enough.
+Moments whose movement the touch reader chose itself do not count: its own mistakes pile up there, which would favour the young one. WM2, the posture reader, the memories and the felt postures are not touched.
+
+**Can that comparison see a stuck reader?** From 3.9.11's records, 400 balls neither had met: `touch_seen` 0.898 for seed 2's own reader against 0.941 to 0.950 for the three `lesson` ones; seed 4 0.831 against 0.883 to 0.893. Yes, on 400 balls. A life has
+about 45 for it, so that is asked first: `tools/devworld/reach_seen_young.py proof`, on the two kept brains. **Mark:** over 1,000 draws of 45 balls the young reader (5,120 lessons) wins at least 0.8 of them in both brains. If not, the age or the evidence is changed before any life.
+
+**The lives** (throwaway brains, a new tree, whose positive control comes first because it is the first with `lean` on): seeds 5 to 8 with `touch_young: 5120`, and the same seeds without it. With the test-only `touch_elder` the replaced FIRST reader goes on learning
+the same clips to the end, exactly as if it had stayed; it never acts. So the comparison is made inside each brain: same WM2, same life, the same 120 new balls (`reach_seen_young.py read`). Two lives differ too much for a comparison between them (3.9.6).
+
+- **It helps** if the acting reader ends at least 0.03 m nearer than the first one, and by more than two standard errors, in at least 3 of 4 brains, and in none is it that much further. A brain in which the young one never took over counts as no gain.
+- **SkyBot reaches** if the acting reader ends at most 0.10 m away in at least 3 of 4 brains. The two are read apart: 3.9.14 warns that a brain that imagines the ball poorly may gain and still not reach.
+- The lives without it are told beside them, not judged. What differs in them besides the reader (what the hand goes on to touch) is not separated by this test.
+- **Limits:** the last possible takeover is at three quarters of a life; WM2 goes on changing for the last quarter.
+
+**Checked so far** (contract G, `_body_planner_smoke.py`): off, the planner is the old one to the last bit; a stuck reader is replaced; a young one taught other moments' touches never wins; a healthy old reader kept its place in 9 of 9 comparisons in the stand-in world; the replaced one
+goes on as in a life without a young one, to the last bit; all of it is saved. Three faults on the way, all in the test and none in the reader. Still to do before anything runs: a cold review, the reading tool's own contract, a dry run.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
