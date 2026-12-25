@@ -261,4 +261,5 @@ The cold audit could not confirm two statements. The last reward weights in ever
 ## Referenced by
 
 - [ASS-013](ass-013-unattended-test-campaign.md): Unattended test campaign
+- [GOV-040](../governance/gov-040-ready-for-birth-plan.md): Ready for birth: the safeguards, the gate and the freedom steps of SkyBot's permanent brain
 <!-- backlinks:end -->

@@ -1,0 +1,122 @@
+# Ready for birth: the safeguards, the gate and the freedom steps of SkyBot's permanent brain
+
+> **Document control:** [GOV-040](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-24); nothing built, to be built just before the birth; no gate line passed · **Custodian:** Repository maintainer · Revision history: Git.
+
+Carries out [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md) (the rules of care). The permanent brain is the one born in SkyBot's body and
+never reset ([GOV-037](gov-037-world-model-rebuild-plan.md) 5.4). **It is not born before every line of section 4 has passed.**
+
+## 1. What the owner decided (2026-12-24)
+
+> "Yes of course, I will provide SkyBot with more freedom as trust is earned. That is best. For maintaining SkyBot's brain, copies would be amazing, I'd say a new backup once every 12 hours if we continuously training. And yes, before we set up
+> the main brain to run continuously, we would need to have the best-possible security and safeguards in place with the ability to pause SkyBot at all times."
+
+Asked further the same day, and this plan approved ("yes go ahead"):
+
+| Question | Answer |
+|---|---|
+| New hardware before the birth | an encrypted USB drive kept elsewhere; no second large drive and no battery backup for now |
+| When to build | just before the birth; until then only documents |
+| The rules of care | all adopted |
+| When something looks wrong | save and pause automatically and tell the owner, who decides when it resumes |
+
+## 2. What is true today (read 2026-12-24, nothing changed)
+
+| Found | Why it matters |
+|---|---|
+| A saved brain is not complete: WM2's optimizer (its learning momentum) and update count, and the random-number states, are not saved. | Every pause sets its learning back a little. |
+| `world_model.pt`, `policy.pt` and `curiosity.pt` are written in place, one after another (`_save_checkpoint_locked`). | A power cut during a save can leave a torn or mixed brain. |
+| The stop file is read once per segment (`core/lifelong.py`). | "Pause at all times" is not true yet. |
+| The lab's nightly encrypted backup covers `/workspace` on `main`, not the 5.5 TB drive. | The diary (GOV-039) exists once. |
+| Those backups run once a day and keep 7 daily, 4 weekly and 6 monthly copies. | Not every 12 hours; older copies are thinned out. |
+| The brain mirror to `node2` is retired (2026-12-03). | Its checks can be reused; the lab's backup system replaces its copying. |
+| Tests and a brain run under the same account on `main`. | A mistake in any test could reach the permanent brain. |
+
+## 3. What is built before the birth
+
+Each item default off, read cold by a fresh reviewer, tried on throwaway brains first.
+
+**B1. Save the whole brain** (`_save_checkpoint`, `developmental_ai/core/developmental_loop.py`)
+- Add what section 2 names, and whatever else a listing of the live brain against the saved one shows is missing.
+- Each save goes into its own new folder, is checked, and only then becomes the current one, in one step. The last good save is never overwritten.
+- A list of fingerprints (SHA-256) is stored with it and checked before anything is loaded. `loop.refuse_brain_loss` (ASS-047 B-6) is on.
+- Reuse: `atomic_pickle_dump` (`infra/progress_curiosity.py`), `loop.checkpoint_wall_minutes`, the manifest and checks of `scripts/brain_mirror/brain_mirror.py`.
+
+**B2. Pause at any time,** three ways, none of which SkyBot can reach
+- *Normal:* finish the movement, save, stop. Target under one minute, to be measured.
+- *Freeze:* stop at once with everything kept in memory, as gaming mode does. For urgent moments.
+- *Power loss:* back to the last local save (proposed: every 10 minutes). Without a battery, up to that much learning is lost.
+- One button on the Grafana board and one command. After any of them the gap is told as a gap ([GOV-039](gov-039-looking-back-plan.md) section 3).
+
+**B3. Automatic pause, and a message to the owner** through the lab's alerts
+- Triggers: numbers that are not finite, a failed save or backup, a full or failing drive, overheating, a fingerprint that does not match, a sudden loss of old skills.
+- Every limit is set from measured throwaway lives, so that false alarms are rare.
+- It stays paused until the owner resumes it. This is a latch on purpose (CLAUDE.md section 4, "guard becomes latch"); what re-opens it is the owner, who has been told.
+
+**B4. A backup every 12 hours** on the lab's encrypted, add-only backup system, in a store of its own
+- Brain **and** diary, to `node1` and `node2`. The USB drive is brought home about once a week, updated, checked and taken away again.
+- Kept (proposed): every 12-hour copy for 30 days, one a week for a year, one a month for good; the copies from birth and from each new stage for good.
+- After each backup a labelled, short-lived copy is restored and given a short check of old skills. SkyBot's own life is not touched, and the copy is never merged back.
+- The USB drive's password is also kept outside the house. Without it that copy cannot be opened after a fire.
+- **To measure first:** the diary's real growth. At worst (0.9 GB an hour before compression, GOV-039 section 4) it fills the free space of `node1` and `node2` in about a month.
+
+**B5. Security** ([SEC-001](../security/sec-001-security-policy.md))
+- An account and a folder of its own on `main` that test jobs can neither read nor change; its program files are read-only while it lives.
+- No network for the process it lives in, and no way from there to its earlier saves, its code, the pause or the backups.
+- No GitHub workflow can reach it. The automatic trigger of `campaign-driver.yml` is decided before the birth.
+- Changes on the lab's machines are homelab-infra changes: a dry run first, then the owner's yes.
+- A fresh, independent security review; every serious finding is fixed before the birth.
+
+**B6. A one-page guide** (a new operations document): pause, resume, restore, and what to do when an alert comes. Written from the rehearsals.
+
+## 4. The gate
+
+Pass marks are frozen here before any run; results are appended. G1 to G8 run on throwaway brains.
+
+| # | Test | Passes when | State |
+|---|---|---|---|
+| G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | not started |
+| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | not started |
+| G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | not started |
+| G4 | Restore from `node1`, `node2` and the USB drive onto a different machine | every fingerprint matches; same answers to fixed pictures within the machines' measured rounding | not started |
+| G5 | Damage a file, fill the drive, unplug the network, fake each fault of B3 | each is caught, SkyBot pauses, the message arrives | not started |
+| G6 | A test account tries to read, change or delete the brain and its backups | refused every time | not started |
+| G7 | The security review | no serious finding open | not started |
+| G8 | Dress rehearsal: one brain lives under the whole system through at least four 12-hour backups | no unexplained fault or pause | not started |
+| G9 | The settings it is born with ([ASS-047](../assurance/ass-047-what-can-change-the-policy.md) B-1 to B-8) | each decided by the owner | B-1 and B-6 built, default off |
+| G10 | The owner's yes | given after reading G1 to G9 | not asked |
+
+The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
+
+## 5. Where it stands in the order of work
+
+1. Reaching, then the test in worlds never seen, then the richer play world, then hidden objects by acting ([GOV-038](gov-038-learning-efficiency-plan.md) 3.10).
+2. The crib world (B0) and its action controls, built and tested on throwaway brains (GOV-037 5.4 to 5.6).
+3. Section 3 is built and the gate is run.
+4. The owner's yes, then the birth in the crib.
+5. Freedom grows by section 6.
+
+## 6. Freedom as trust is earned
+
+| Step | SkyBot may | Shown before the next step |
+|---|---|---|
+| F0 | live in the crib for short stretches while someone is around | pauses, saves and backups work in real life |
+| F1 | live through a night | no unexplained fault; old skills kept |
+| F2 | live continuously, choosing its own goals | skills last, experience carries over ([GOV-035](gov-035-developmental-curriculum.md) section 7, signs 1 and 2) |
+| F3 | choose among several worlds, and when to look back | new skills cost less with age (sign 3) |
+| F4 | enter wider worlds: games, then perhaps a robot | a safety review of each |
+
+- **The owner decides every step.** The evidence is reported; a step never happens by itself, and one can be taken back.
+- **Never a reward.** SkyBot is not paid for a step.
+- **Not part of any step:** control over its own pause, backups, code or network. No drive or reward is ever given for avoiding a pause (ADR-018 section 3).
+
+## 7. What stays unprotected, by choice
+
+- Without a battery, a power cut loses the time since the last local save.
+- The diary's drive has no live twin; if it dies, up to about 12 hours of diary are lost. RAID 1 stays "later" (GOV-039 section 4).
+- The USB copy is as old as its last visit home.
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [OPS-005](../operations/ops-005-operations.md): Operations
+<!-- backlinks:end -->

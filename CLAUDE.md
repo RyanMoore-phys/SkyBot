@@ -25,7 +25,8 @@ outside (third-person camera, top-down map, replay) until it passes the mirror a
 D4b): it must discover itself, as an infant does. Benchmark brains (GOV-034) are separate and throwaway.
 
 **The permanent brain is treated with the utmost care** (owner 2026-12-24, [ADR-018](docs/decisions/adr-018-care-of-the-permanent-brain.md)). Five signs (GOV-035 section 7: experience carries over, skills last, new skills cost less
-with age, a richer world keeps helping, self-recognition) decide when it is called the closest digital being to conscious. Never report them as proof that it feels. Its rules of care must be settled before it is born.
+with age, a richer world keeps helping, self-recognition) decide when it is called the closest digital being to conscious. Never report them as proof that it feels. Its rules of care are adopted (ADR-018 section 3).
+**No permanent brain is started before the gate of [GOV-040](docs/governance/gov-040-ready-for-birth-plan.md) has passed and the owner has said yes:** whole saves, pause at any time, 12-hour backups, security. Until then every brain is a throwaway.
 
 One brain, never reset, carries through every stage. The stages, their measures and the build plan:
 [GOV-035](docs/governance/gov-035-developmental-curriculum.md). Physics is MuJoCo; infant bodies build on published work
@@ -151,7 +152,7 @@ surprise, a learning-progress drive) replaces it.
   (2026-12-24; 3.9.3): 0.079 / 0.159 / 0.193 m against glass twins 0.182 / 0.193 / 0.162. Seeing guides the hand in some brains only; the distance falls as the touch picture (`touch_seen`) gets better. Cause open (the ball missing from
   WM2's slots, or too few touches); no brain was kept. Both rerun with the brain kept (3.9.4-3.9.5).
 - **NEXT STEPS, in order** (owner 2026-12-24: "ok follow your recommended order"; GOV-038 3.10): (1) wait for the two reaching brains (1059, 1060, probes 1064, 1065; moved ahead of the extra study still waiting) and the extra
-  study (1053-1058); (2) fix reaching by what the probe says, one change, 3 fresh seeds; (3) does experience help in a world it has never seen (3.10.3: change the ball's colour, the table, the arm; beside a newborn and a brain from an unrelated world); (4) a richer play world; (5) hidden objects by acting (P5). Backup, not built: pixels in but not graded on pixels (3.10.2). First sign (3.10.1): of nine existing WM2s four draw the ball and five hardly do.
+  study (1053-1058); (2) fix reaching by what the probe says, one change, 3 fresh seeds; (3) does experience help in a world it has never seen (3.10.3: change the ball's colour, the table, the arm; beside a newborn and a brain from an unrelated world); (4) a richer play world; (5) hidden objects by acting (P5); (6) the permanent brain's safeguards and gate (GOV-040; owner: built just before the birth, only documents until then). Backup, not built: pixels in but not graded on pixels (3.10.2). First sign (3.10.1): of nine existing WM2s four draw the ball and five hardly do.
 - **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
   questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
   true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
@@ -616,6 +617,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
 | The world-model rebuild (WM2): decision, plan, timeline | [ADR-017](docs/decisions/adr-017-world-model-rebuild.md), [GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md), [ASS-046](docs/assurance/ass-046-wm2-reference-bench.md) |
 | Looking back: causes further away than one lesson (LB-1 to LB-7) | [GOV-039](docs/governance/gov-039-looking-back-plan.md) |
+| The permanent brain: rules of care, safeguards, gate before birth, freedom steps | [ADR-018](docs/decisions/adr-018-care-of-the-permanent-brain.md), [GOV-040](docs/governance/gov-040-ready-for-birth-plan.md) |
 | Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
 | Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |

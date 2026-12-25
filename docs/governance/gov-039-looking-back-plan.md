@@ -63,6 +63,8 @@ all along. Permanence is still not learned today (GOV-038 3.3.1: 1 of 3).
   size and last use. It is deleted after the owner agrees to that list. The continuing brain's diary is never on it.
 - **One copy only, for now** (owner, 2026-12-23: "keep the diary only there for right now, I will buy another drive at a certain point to do a simple
   raid 1 system with 2 drives"). A failed drive loses it. RAID 1 guards against a dead drive, not against a deletion or a bad write.
+- **The permanent brain's diary is backed up from its first day** (owner, 2026-12-24): with the brain, every 12 hours, to `node1` and `node2`, and to a USB drive kept elsewhere ([GOV-040](gov-040-ready-for-birth-plan.md) B4). The lab's nightly
+  backup does not cover this drive today. Its real growth is measured before the birth. Diaries of throwaway brains stay on the one drive; RAID 1 stays "later".
 
 ## 5. The tests, in order
 

@@ -26,6 +26,22 @@ the local network or tailnet as described in
 operational assumptions and must be rechecked when workflows or deployments
 change.
 
+*Correction, 2026-12-24.* The repository has been public since 2026-12-03, so
+"restricted to the private repository" above and "do not attach a self-hosted
+runner to a public repository" below no longer describe what is done. The
+runner still serves this repository. What protects it: pull request code runs
+on GitHub-hosted runners, workflows from forks need the owner's approval, and
+jobs on the runner start by a manual dispatch, which needs write access, or, for
+`campaign-driver.yml` only, after a successful CI run whose code comes from this repository, not a
+fork. Whether that is enough beside a permanent brain is decided in the
+security review of [GOV-040](../governance/gov-040-ready-for-birth-plan.md).
+
+**The permanent brain and its diary** will be the asset to protect most: they
+cannot be made again ([ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md)).
+Neither exists yet. GOV-040 B5 lists what must be in place first: an account of
+its own, no network, no path from any workflow or test job, add-only backups,
+and an independent review.
+
 ## Required handling
 
 - Never commit passwords, tokens, private keys, tailnet credentials, RCON

@@ -953,6 +953,7 @@ Four tests of this week did not pass. What each would change, one difference at 
 2. **Reaching.** One fix, chosen by 3.9.5's table, on fresh seeds beside the same lives without it. SkyBot needs it before it can uncover anything.
 3. **The richer play world** (this plan's P-E question again). *Amended the same day (owner): 3.10.3's test of new worlds comes between 2 and 3.*
 4. **Hidden objects by acting** (GOV-037 5.1's P5).
+5. *Added the same day (owner):* **the safeguards of the permanent brain and their gate** ([GOV-040](gov-040-ready-for-birth-plan.md)), built just before its birth. Steps 1 to 4 run on throwaway brains.
 
 **Rules for each step:** registered with its numbers before it runs; at least 3 fresh seeds, since brains differ widely; behind a default-off switch; no default changes without the owner. Starting easy and getting harder is the caregiver
 arranging the world (GOV-037 5.4): it pays nothing and tells SkyBot nothing. Not planned: more of the same watching (3.2.2).

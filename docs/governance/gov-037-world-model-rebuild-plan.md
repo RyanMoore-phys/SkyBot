@@ -437,6 +437,10 @@ Then games and robots, the same brain (GOV-035 D5 onward).
 **Order from here:** P2 (WM2 in SkyBot, ViZDoom `basic` positive control) -> the action interface and B0's world, each
 with its reference -> B0 with the continuing brain; the benchmark P3/P4 in parallel.
 
+*Amended 2026-12-24 (owner):* between B0's world and "B0 with the continuing brain" stands the gate of
+[GOV-040](gov-040-ready-for-birth-plan.md): whole saves, pause at any time, 12-hour backups, security, a dress rehearsal and
+the owner's yes. Until it has passed, every brain in the crib is a throwaway.
+
 ### 5.5 Owner decisions on the body (2026-12-17)
 
 Owner: "Don't call it MIMo's body, call it what it is, SkyBot's body, and before B0, don't include any reflexes like
