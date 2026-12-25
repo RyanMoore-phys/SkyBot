@@ -958,6 +958,23 @@ Written before the probe (1064) has read this brain. The run is clean (exit 0, 2
 - **For the reaching fix (3.10, step 2):** the same life without the fix must run beside it, and 3 seeds may be too few against a spread this wide. Settle the number of seeds before registering it.
 - It took 1 h 52 min beside two other jobs; the first run took 1 h 11 min between its first and last episode.
 
+#### 3.9.7 Seed 4 again, read (2026-12-25; job 1060): not the same life either, and again no reaching
+
+Written before either probe has ended. Clean run (exit 0, 24 exams, 81,408 lessons), brain kept. It parts from 3.9.3's seed 4 at the 7th of 204 episodes: a new draw.
+
+| Seed 4, seeing life | First run (3.9.3) | This run |
+|---|---|---|
+| Mean final distance (m) | 0.193 | 0.177 |
+| By thirds | 0.186, 0.235, 0.158 | 0.168, 0.188, 0.175 |
+| Within 0.10 m, of 24 | 6 | 4 |
+| `touch_seen` | 0.67 | 0.62 |
+| Moments with a touch | 270 | 259 |
+
+It does not get nearer as it lives, and its touch picture is again poor. So the two kept brains are one that half learned to reach (seed 2, 0.143) and one that did not (seed 4, 0.177). Neither meets 0.10 m. Of the six seeing lives so far
+(the development seed, 3.9.3's three, these two) two did.
+
+The probe's own `SAME_LIFE` line says the lives part at line 2 (seed 2) and line 0 (seed 4). That is the two arms' records written in swapped order, not a difference. Matched by arm and episode, they part at the 8th and the 7th line.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:

@@ -366,5 +366,10 @@ Rule: 8.12. Two of three brains are enough, so `off` is met whatever seed 4 (job
 - **Seen, not judged:** in seed 2 half of the open questions are about the button. In seed 3 the lawful lamp is still asked about although its wait is now learned. LB-2 is not read again here (8.12).
 - `scene_token` stays off. The `on` arm (1056-1058) can no longer decide whether LB-3 waits; it only shows whether the switch adds anything.
 
+### 8.14 The third brain of the `off` arm: learned too, 3 of 3 (read 2026-12-25; job 1055)
+
+Seed 4: the lawful lamp surprises it 0.003 times as much as the random one (bar 0.5; 20,000 steps: 0.961 to 1.045 over the three brains, 8.9). The random lamp surprises it about 300 times as much as the lawful one. All its open questions are about the
+lawful lamp, as in seed 3. 3 h 26 min, 3,026 MB of RAM. 8.13's reading is unchanged.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

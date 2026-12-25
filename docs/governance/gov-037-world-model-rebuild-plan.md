@@ -926,6 +926,24 @@ Tree `lean_20261224_code` (a commit's full archive). `tools/reftest/posctl.sbatc
 - If seed 1 repeats BR-1's seed 1 return for return to its end, `lean` changes nothing SkyBot does. Then it passes on that and on step 2's memory bar, and seeds 2 and 3 are not run: they would repeat known runs.
 - If it parts from its twin anywhere, seeds 2 and 3 run and step 2's rule is read as first written.
 
+#### 5.7.4 `lean` on a whole run: PASSES (read 2026-12-25; job 1061)
+
+Rule: 5.7.3 as amended.
+
+| `basic`, seed 1, 32,768 decisions | Plain (BR-1) | `lean` |
+|---|---|---|
+| Episodes | 6,687 | 6,687, the same ones: every return and length equal, stream by stream, to the end |
+| Last tenth | +78.72 | +78.72 |
+| Peak of the card (MB) | 3,178 | 2,484 (21.8 % less; bar 15 %) |
+| Peak of RAM (MB, `time.txt`) | 4,939 | 4,894 |
+| Hours | 2.7 | 6.4 |
+
+- **`lean` changes nothing SkyBot does in this run.** Seeds 2 and 3 (1062, 1063) are not run and were cancelled before they started.
+- **What it allows:** `lean` in counted runs on throwaway brains, asking 2,700 MB. The default is unchanged and the owner's. Shown for `basic` only: a body run with `lean` first repeats a known one.
+- **The hours are not a price of `lean` as such.** Job 1050, the same switch, tree and seed, took 42.3 min to decision 8,000; this run took 103 min to 8,192. What differed is what shared the card: here two tests that study without
+  pause. What `lean` costs by itself was not isolated (5.7.3: 42.3 min against 38.1, beside other jobs in both).
+- **For planning:** a third test that fits in the card's memory is not free. Beside two studying tests `basic` ran about 2.4 times as slowly as beside two `basic` runs. Put tests that study all the time beside each other only when nobody waits.
+
 ## 6. What the change affects, and how each is re-checked
 
 Owner: "if everything needs to be rebuilt and rechecked then that must be so (in very short verification tests)".
