@@ -5,6 +5,8 @@
   B  a touch belongs to its own moment; the first moments of a ball are left out; every ball of every stream is there once.
   C  `half`: half of every batch are touches. FALSIFIER: the plain draw gives about their share of the life.
   D  plain teaching is reach_seen_probe's own, weight for weight.
+  E  the reading names the first arm that gives at least half of what there is to gain, and refuses to when it may not.
+  F  the lesson of a life runs on the replayed clips.
 Run: PYTHONPATH=. python tests/devworld/_reach_seen_few_smoke.py
 """
 import os
@@ -37,9 +39,12 @@ def main() -> int:
             n = balls * T
             a = dict(observations=rng.integers(0, 256, (n, 3 * 64 * 64), np.uint8), actions=rng.uniform(-1, 1, (n, 2)).astype(np.float32),
                      dones=(np.arange(n) % T == T - 1).astype(np.float32), proprio=rng.random((n, 9)).astype(np.float32))
+            q = rng.uniform(-3, 3, (n, 2))
+            a["proprio"][:, :4] = np.concatenate([np.cos(q), np.sin(q)], 1)              # a lesson refuses a body that is no posture
             [np.save(os.path.join(d, k + ".npy"), v) for k, v in a.items()]
             lived.append(a)
-        z, t, feel = F.own_life(wm, life, "cpu", 6)
+        (z, body), (cz, cb) = F.own_life(wm, life, "cpu")
+        z, t, feel = z[:, P.WARM:], body[:, P.WARM:, 6] > 0.5, body[:, P.WARM:, :4]
 
     def step_by_step(a, e, shift):
         st, rows, r = wm.rssm.initial_state(1, "cpu"), [], slice(e * T, (e + 1) * T)
@@ -58,7 +63,13 @@ def main() -> int:
     for s in range(2):
         want = lived[s]["proprio"].reshape(balls, T, 9)[:, P.WARM:]
         assert np.array_equal(t[2 * s:2 * s + 2].numpy(), want[..., 6] > 0.5) and np.array_equal(feel[2 * s:2 * s + 2].numpy(), want[..., :4])
-    print("  B ok: touches and feeling sit at their own moments")
+    starts = F.MOMENTS - F.WINDOW + 1
+    assert cz.shape[:2] == (4 * starts, F.WINDOW) and starts == 19
+    k = 2 * 5 + 1                                                # stream 0, start 5, ball 1
+    a = {n: v[T + 5:T + 5 + F.WINDOW] for n, v in lived[0].items()}
+    alone = wm.observe_sequence(*(torch.as_tensor(a[n])[None].float() / d for n, d in (("observations", 255.0), ("actions", 1), ("proprio", 1))))[0]["z"]
+    assert (cz[k].flatten() - alone.detach().flatten()).abs().max() < 1e-3 and np.array_equal(cb[k].numpy(), a["proprio"][:, :7])
+    print("  B ok: touches and feeling sit at their own moments; a lesson's clips are the 19 of each ball, seen from their own first moment")
 
     Y, g = (torch.arange(2000) % 25 == 0).float(), torch.Generator().manual_seed(0)
     half, plain = (np.mean([float(Y[F.draw(Y, h, g)].mean()) for _ in range(200)]) for h in (True, False))
@@ -66,12 +77,35 @@ def main() -> int:
     print(f"  C ok: touches in a batch: half {half}, plain {plain:.3f} (life 0.04)")
 
     X, Y = torch.randn(6, 40, 5, wm.rssm.D), torch.rand(6, 40) > 0.9
-    one = F.teach_touch(wm.rssm.D, X, Y, "cpu", steps=20)
-    two = P.teach(lambda: SlotReader(wm.rssm.D, 1), X, Y, "cpu", touch=True, steps=20)
-    assert all(torch.equal(p, q) for p, q in zip(one.state_dict().values(), two.state_dict().values()))
-    other = F.teach_touch(wm.rssm.D, X, Y, "cpu", half=True, steps=20)
-    assert not all(torch.equal(p, q) for p, q in zip(one.state_dict().values(), other.state_dict().values()))
-    print("  D ok: plain teaching is the probe's, `half` is not")
+    same = lambda a, b: all(torch.equal(p, q) for p, q in zip(a.state_dict().values(), b.state_dict().values()))
+    one, two = F.teach_touch(wm.rssm.D, X, Y, "cpu", steps=20)[0], P.teach(lambda: SlotReader(wm.rssm.D, 1), X, Y, "cpu", touch=True, steps=20)
+    assert same(one, two) and not same(one, F.teach_touch(wm.rssm.D, X, Y, "cpu", half=True, steps=20)[0])
+    assert not same(one, F.teach_touch(wm.rssm.D, X, Y, "cpu", steps=20, seed=1)[0])
+    print("  D ok: plain teaching is the probe's; `half` and another seed are not")
+
+    rng = np.random.default_rng(1)
+    base = np.clip(rng.normal(0.14, 0.08, 120), 0, None)
+
+    def arms(**gain):
+        r = {n: {"each": base - gain.get(n, 0.0) + rng.normal(0, 0.02, 120)} for n in ("all", *F.ORDER)}
+        return {"lived": {"each": base}, **r}
+    j = F.judge(arms(all=0.07, helped=0.06, random_4x=0.06), 0.03)
+    assert j["counts"] and j["clear"] and j["first"] == "helped", j
+    j = F.judge(arms(all=0.07, lesson=0.06, own=0.06, helped=0.06), 0.03)
+    assert j["first"] == "lesson", j
+    assert F.judge(arms(all=0.07), 0.03)["first"] is None
+    assert not F.judge(arms(all=0.01, own=0.01), 0.03)["counts"], "a brain with nothing to gain cannot choose"
+    assert not F.judge(arms(all=0.07, own=0.06), 0.3)["counts"], "a life that is not replayed right cannot choose"
+    a = arms(all=0.07, helped=0.06)
+    a["own_half"]["touch_seen_by_steps"] = [[0.9, 0.85, 0.8]]
+    j = F.judge(a, 0.03)
+    assert j["overlearned"] == ["own_half"] and not j["clear"] and j["first"] == "helped", j
+    print("  E ok: the first arm that gives half of what there is to gain is named; FALSIFIERS: nothing to gain, a bad replay, a no that overlearned")
+
+    sd = F.life_lesson((wm.rssm.D, cz, cb, 6, 40, 0))
+    assert set(sd) == set(one.state_dict()) and all(torch.isfinite(v).all() for v in sd.values())
+    assert not all(torch.equal(v, w) for v, w in zip(sd.values(), F.life_lesson((wm.rssm.D, cz, cb, 6, 80, 0)).values()))
+    print("  F ok: a life's own lesson teaches a reader of the same shape")
     print("[reach_seen_few] ALL PASS")
     return 0
 

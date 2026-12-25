@@ -200,7 +200,7 @@ def exam(wm, life, reader, dev, seed, glass=False, posture=False, balls=40, mome
     near = np.concatenate(near, 1)                                # [moments, balls]
     d = near[-1]
     return {"start_m": round(float(np.mean(start)), 4), "final_m": round(float(d.mean()), 4), "within_0.10": int((d <= 0.10).sum()), "of": len(d),
-            "closest_m": round(float(near.min(0).mean()), 4)}
+            "closest_m": round(float(near.min(0).mean()), 4), "each": [round(float(x), 4) for x in d]}
 
 
 def main() -> int:

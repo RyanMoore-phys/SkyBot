@@ -1028,6 +1028,32 @@ taught in the same way (4,000 steps) on different experience, and each is examin
 - The first two fixes cost no more experience and hold for every game, so they come first. The third is the caregiver arranging the world (GOV-037 5.4): it pays nothing and tells SkyBot nothing.
 - What it cannot show: that the fix works in a life. A better reader early on also changes what the brain goes on to touch. That is what the counted test is for.
 
+#### 3.9.10 The question amended before any run (2026-12-25), after a cold review
+
+Only a dry run on 8 balls had been made. The review found no fault in how the life is replayed, and four in how the answers would have been read. **This replaces 3.9.9's arms, marks and table.**
+
+- **A statement of mine was wrong:** 3.9.9 says the reader "keeps only the last batches". `BodyPlanner.lesson` keeps the last 4,096 rows, about 35 batches, but each batch is drawn from the WHOLE life so far. It does not forget old touches.
+- **`own` differed from a life's lesson in several things at once.** New arm **`lesson`**: the real `BodyPlanner.lesson`, as often as in the life (20,352 calls), on the same clips, but through the finished WM2. Only WM2 stands still.
+- **`random` was run but had no line.** It has about a life's touches on twice the balls.
+- **A cut at 0.10 m on one reader could be luck** (seed 4 stood at 0.099). Now three readers an arm, 40 balls each, the same balls for every arm, compared ball by ball.
+- **"The lower line helps both brains" was false** and is withdrawn. `helped` shows that more touches help; it does not show that nearer balls bring them.
+
+**An arm gives it** when it wins back at least half of the distance between `lived` and `all`, and its gain over `lived` is more than two standard errors. **A brain counts** when `all` gains at least 0.03 m and two standard errors, and the posture
+reader reads the replayed life within 0.12 rad. An arm's "no" does not count if its `touch_seen` on 400 other balls fell by more than 0.02 from its best while it was taught (overlearning).
+
+| First arm that gives it | What was wrong | What to test in a life |
+|---|---|---|
+| `lesson` | the reader was taught while WM2 was still changing | a stretch in which the reader learns and WM2 rests |
+| `own` | the lesson's recipe (its constant rate, its small store) | that recipe |
+| `own_half` | touches drowned by other moments | half of the reader's lesson are touches |
+| `random` | too few different balls | shorter turns: more balls in the same life |
+| `helped` | too few touches | the caregiver arranges more touches, for example nearer balls first |
+| `random_4x` | too short a life | a longer one |
+| none | only all of it together | the owner's call |
+
+- **If the two brains name different arms,** no fix is chosen by rule: both are told to the owner. A fix that needs no more experience (the first three) goes before one that does.
+- It shows what a touch reader can be taught from, not that a fix works in a life; the counted test does that.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
