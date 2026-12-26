@@ -407,5 +407,20 @@ Tools: `tools/devworld/look_back.py` (`find`, `learn`, `foresee`), `tools/devwor
 - **A gate first:** a pilot on seed 2's saved brain, `right` and `wrong`. Below a `link` of 0.25 in `right`, or less than 0.1 above `wrong`, the counted LB-4 is held and the lesson is looked at again. LB-3 does not wait for it.
 - **If 4a fails with a working gate:** by section 5, LB-5 to LB-7 are not built.
 
+### 8.17 LB-3 read: PASSES, 3 of 3 (2026-12-26; jobs 1127, 1131, 1135 and their studies 1128, 1132, 1136). LB-4's pilot opens its gate
+
+Rule: 8.16. The true press is 600 moments (30 s) before the lamp. How often the FIRST suspect is the true press:
+
+| Seed | Cases | Looking back | The newest candidate | The most surprising | A random one |
+|---|---|---|---|---|---|
+| 5 | 52 | **0.942** | 0.019 | 0.000 | 0.025 |
+| 6 | 51 | **0.882** | 0.059 | 0.020 | 0.025 |
+| 7 | 55 | **0.945** | 0.000 | 0.018 | 0.023 |
+
+- **From its own surprises alone, SkyBot's record names the cause of something that happened 30 seconds later,** about 19 times as far back as one lesson reaches.
+- A case the brain did not notice counts as a miss. "Among the newest five" would have scored 0.615 to 0.909: judging the first suspect, as 8.16 chose, is what tells them apart.
+- **Not shown:** that studying the pair teaches WM2 the link (LB-4), or that it works where many things have several causes. The relation is counted by a fixed method over what SkyBot noticed; the noticing is learned, the counting is not.
+- **LB-4's pilot** (seed 2, development; jobs 1104, 1105): `link` 0.837 after `right`, 0.105 after `wrong`. By 8.16's gate the counted LB-4 runs.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

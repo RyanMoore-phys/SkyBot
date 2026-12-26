@@ -74,9 +74,9 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 
 | # | Test | Passes when | State |
 |---|---|---|---|
-| G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | registered below, queued |
-| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | registered below, queued |
-| G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | registered below, queued |
+| G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | **software part passes** (below) |
+| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | 20 of 20 saved, none lost; **none of them fell during a save, so that half is still open** (below) |
+| G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | **software part passes** (below) |
 | G4 | Restore from `node1`, `node2` and the USB drive onto a different machine | every fingerprint matches; same answers to fixed pictures within the machines' measured rounding | not started |
 | G5 | Damage a file, fill the drive, unplug the network, fake each fault of B3 | each is caught, SkyBot pauses, the message arrives | not started |
 | G6 | A test account tries to read, change or delete the brain and its backups | refused every time | not started |
@@ -97,6 +97,12 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
   rewards are the same; the ordinary restart is unchanged. G1 then passed; two pauses took 2.3 and 3.3 seconds.
 - **Not covered yet:** the skill bank and the files a game keeps outside the brain's folder; the diary (GOV-039); a policy head's unfinished rollout; the background trainer (refused with this switch); the card (G1 is run on the processor). The freeze, the button on the board, B3 to B6 and G4 to G8
   touch the lab's machines or need the USB drive: a dry run and the owner's yes first.
+
+**Read (2026-12-26; jobs 1124, 1125, 1126, tree `eight_20261226_code`; `runs/ready_gate/`):**
+- **G1 passes:** the woken brain differs from its twin in nothing compared. The ordinary save differs in ten things (the reward predictor, the learning momentum, the lesson count, and with them its lessons and movements), so the test can see a loss.
+- **G2 passes its registered rule:** 20 of 20 saved and gone, nothing lost, 10.4 to 39.3 seconds. **But no pause happened to fall while a save was being written,** which the table above asks for. That needs a run that aims at it.
+- **G3 passes:** 20 of 20 woke from a whole save, 10 of them killed while one was being written; 8 to 126 decisions lost (256 allowed). Every half-made save was left without a name and never woken from.
+- The pauses took about ten times as long as in the development tries (2.3 and 3.3 s). There the brain lay on `main`'s own drive, here on the shared network drive; the likely cause, not isolated.
 
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 

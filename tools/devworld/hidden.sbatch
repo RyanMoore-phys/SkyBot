@@ -31,7 +31,7 @@ OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT
   PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":true,"scene_token":false}}}' \
   PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY tools/brain_portability.py tour --order reach_seen \
   --seed "$((s + 3000))" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
-grep -q "body planner resumed" "$L/log.txt" || { echo "the raised brain did not carry over"; exit 1; }
+grep -q "body planner resumed" "$L/out/run.log" || { echo "the raised brain did not carry over"; exit 1; }
 [ "$w" = table ] || grep -q '"lifted": "' "$L/returns.jsonl" || { echo "no lid was ever lifted in this life"; exit 1; }
 exam after 0; exam after_wait10 10
 rm -rf "$L/out/brain/logs/checkpoints/replay_buffer"

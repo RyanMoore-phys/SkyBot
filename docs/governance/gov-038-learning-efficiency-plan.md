@@ -1169,6 +1169,22 @@ Rule: 3.9.16. How often a life's 20 balls name the better touch reader, over 1,0
 
 It holds from half its age, so nothing changes and the gate (1083) let the eight lives start waiting for the card. WM2 stands still in `proof` and not in a life, so this can still flatter. The lives decide.
 
+#### 3.9.18 The young touch reader in a life: it does NOT help (read 2026-12-26; jobs 1084-1091)
+
+Rule: 3.9.15, 3.9.16. The gain is measured inside each brain, acting reader against the first one, on the same 120 new balls; metres, with two standard errors:
+
+| Seed | Took over (first / second comparison) | Gain | Ends at, with it | The same seed without it |
+|---|---|---|---|---|
+| 5 | no / yes | -0.018 +- 0.020 | 0.112 | 0.052 |
+| 6 | yes / yes | +0.005 +- 0.009 | 0.101 | 0.147 |
+| 7 | yes / yes | +0.003 +- 0.013 | 0.078 | 0.073 |
+| 8 | no / no | 0 | 0.069 | 0.059 |
+
+- **It helps: NOT met, 0 of 4** (3 needed, 0.03 m each). **SkyBot reaches: NOT met, 2 of 4** (3 needed). `body_planner.touch_young` stays off.
+- **It worked as built and still gave nothing.** It took over in 3 of 4 lives because it read the newest touches better, by little (0.01 to 0.08), and reading them better did not bring the hand nearer. 3.9.14's gain (0.056 and 0.038 m) came with a finished WM2; which difference matters is not established.
+- **Without it 3 of 4 lives reach** (mean 0.083 m; 0.090 with it). Told, not judged. 3.9.3 had 1 of 3 on an older tree; lives vary too much for "better" to be claimed.
+- **For the tests that wait on reaching** (3.12, 3.13; seeds 5 to 7): two plain brains reach and one young one does, so by the registered gate the plain ones are used. Seed 6 (0.147) does not reach; it goes along as registered.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
@@ -1251,15 +1267,22 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 
 | # | Test | State | Where |
 |---|---|---|---|
-| | Eight lives, seeds 5-8, with and without the young touch reader | queued (1084-1091); `proof` passed | 3.9.15 to 3.9.17 |
-| | X-4, the ten tours maze, `basic`, maze | seeds 6 to 9 read, six waiting | ASS-013 51 |
-| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | registered, queued; LB-4 behind its pilot | GOV-039 8.16 |
-| 2 | Skills kept when a reward setting or the game changes | queued (1092-1096) behind its own check | ASS-047 5.2 |
-| 3 | Curiosity that chooses goals by real learning progress: with, random, control | registered, queued | ASS-047 5.3 |
-| 4 | Does experience help in a world it has never seen | registered, queued behind reaching | 3.12 |
-| 5 | A richer play world, and P-E's question again | registered, queued behind 3 | 3.11 |
-| 6 | Hidden objects, by covering and uncovering | registered, queued behind reaching | 3.13 |
-| 8 | The safeguards' gate, G1 to G3 | registered, queued on the processor | GOV-040 4 |
+| | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
+| | X-4, the ten tours maze, `basic`, maze | seeds 6 to 9 read, 10 and 11 running, four waiting | ASS-013 51 |
+| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3**; LB-4 queued, its pilot opened the gate | GOV-039 8.16, 8.17 |
+| 2 | Skills kept when a reward setting or the game changes | check passed (1287), tours queued (1288-1290) | ASS-047 5.2 |
+| 3 | Curiosity that chooses goals by real learning progress: with, random, control | queued again | ASS-047 5.3 |
+| 4 | Does experience help in a world it has never seen | queued again; the reach gate is open (plain brains) | 3.12 |
+| 5 | A richer play world, and P-E's question again | queued again behind 3 | 3.11 |
+| 6 | Hidden objects, by covering and uncovering | queued again; the reach gate is open (plain brains) | 3.13 |
+| 8 | The safeguards' gate, G1 to G3 | **G1 and G3 pass; G2 passes but for pauses during a save** | GOV-040 4 |
+
+**The first queue lost about 70 of its 100 jobs, by my faults** (2026-12-26; none in SkyBot, no counted run was read wrongly; queued again the same day, `rw/queue_eight_b.sh`, ids `runs/q_20261226_eight_b_ids.txt`):
+- Tests 3 to 6 waited for the tree's learning check, whose own verdict must be "fail" at that length. The check itself is good: all 400 episodes equal the known run's. It is no longer a condition.
+- LB-4's gate was given a folder relative to the wrong place.
+- Two job scripts looked for "the brain carried over" in a log that never holds that line, and so refused brains that had. They now count it in the life's own `out/run.log`, exactly.
+- Test 2's check asked for two kept changes; a tour has three (X-4 threw the policy away at the same three). All three were kept, nothing was thrown away. The number was corrected after reading it, which is why it is said here.
+- **Lesson:** a gate is run once on real output, open and closed, before anything waits for it.
 
 **Not queued**
 
@@ -1272,7 +1295,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 
 | Fault | What is known | Next |
 |---|---|---|
-| Reaching is not reliable (1 of 3) | the touch reader gets stuck (3.9.14) | the young reader's test, above |
+| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | tests 4 and 6 first; then ask why seed 6 misses |
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
 | Skills fade between games | the maze starts at 0.25, -0.01 and 0.54 when it returns; saved skill copies then make 43 to 62 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |

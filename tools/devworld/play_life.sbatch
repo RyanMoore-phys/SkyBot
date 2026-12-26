@@ -29,5 +29,5 @@ OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 room
 OMP_NUM_THREADS=2 $PY tools/devworld/play_life.py read "$L" --toys "$k" --seed "$s" --out "$L/play.json" || exit 1
-grep -h "wm_progress\|Maximum resident" "$L/log.txt" "$L/time.txt" | tail -n 2; nvidia-smi --query-gpu=memory.used --format=csv,noheader
+grep "wm_progress" "$L/out/run.log" | tail -n 1; grep "Maximum resident" "$L/time.txt"; nvidia-smi --query-gpu=memory.used --format=csv,noheader
 echo PLAY_DONE

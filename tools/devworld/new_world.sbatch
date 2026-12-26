@@ -38,7 +38,7 @@ exam() { room; OMP_NUM_THREADS=2 $PY tools/devworld/new_world.py exam "$L" --cha
 if [ "$w" = grow ]; then live 1; echo NEWW_DONE; exit 0; fi
 [ -n "$from" ] && exam 0
 live 1; exam 1; live 2; exam 2
-[ -n "$from" ] && ! grep -q "body planner resumed" "$L/log_1.txt" && { echo "the raised brain did not carry over"; exit 1; }
-grep -q "body planner resumed" "$L/log_2.txt" || { echo "the brain did not carry over between stretches"; exit 1; }
+need=1; [ -n "$from" ] && need=2      # both stretches write to the one run.log: a raised brain wakes twice, a newborn once
+n=$(grep -c "body planner resumed" "$L/out/run.log"); [ "$n" = "$need" ] || { echo "the brain woke with its planner $n times, not $need"; exit 1; }
 rm -rf "$L/out/brain/logs/checkpoints/replay_buffer"
 echo NEWW_DONE
