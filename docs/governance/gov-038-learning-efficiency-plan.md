@@ -1268,7 +1268,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | # | Test | State | Where |
 |---|---|---|---|
 | | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
-| | X-4, the ten tours maze, `basic`, maze | seeds 6 to 9 read, 10 and 11 running, four waiting | ASS-013 51 |
+| | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
 | 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3**; LB-4 queued, its pilot opened the gate | GOV-039 8.16, 8.17 |
 | 2 | Skills kept when a reward setting or the game changes | check passed (1287), tours queued (1288-1290) | ASS-047 5.2 |
 | 3 | Curiosity that chooses goals by real learning progress: with, random, control | queued again | ASS-047 5.3 |
