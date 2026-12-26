@@ -38,18 +38,22 @@ def load(life: str, dev):
     wm = WM2WorldModel(**{**kw, "record": False}).to(dev)
     wm.load_state_dict(torch.load(os.path.join(ck, "world_model.pt"), map_location=dev, weights_only=False))
     d = torch.load(os.path.join(ck, "body_planner.pt"), map_location=dev, weights_only=False)
-    p = BodyPlanner(2, 1, dev, slot_dim=wm.rssm.D, touch=int(d["touch"]))
+    p = BodyPlanner(2, 1, dev, slot_dim=wm.rssm.D, touch=int(d.get("touch", -1)))
     p.load_state_dict(d)
     return wm.eval(), p
 
 
-def worlds(life: str, n: int, seed: int, glass: bool, exam: bool = False):
+def worlds(life: str, n: int, seed: int, glass: bool, exam: bool = False, world=None, place=None):
     os.environ["PORT_GAMES_DIR"] = os.path.abspath(os.path.join(life, "games"))
     import brain_portability as BP
     from developmental_ai.environments.wrappers import make_env
     cfg = BP.runnable("reach_seen", "/nonexistent", seed=seed)
     game = {k: v for k, v in cfg["parallel_envs"]["streams"][0]["game_cfg"].items() if k != "return_log"}
     game.update(ball="glass" if glass else "seen", exam_every=0)
+    if world is not None:                                        # asked in another world than the one it lives in (GOV-038 3.12)
+        game.update(world=world, place="table")
+    if place is not None:                                        # GOV-038 3.13: the table with two lids
+        game.update(place)
     return [make_env(env_name=game["env_name"], normalize=True, curriculum=False, pixel_obs=True, image_size=64, stream_index=i, seed=seed, game_cfg=game,
                      sensors_cfg=cfg.get("sensors") or None, lifelong=True, universal=cfg["universal"])[0] for i in range(n)]
 
@@ -110,7 +114,7 @@ def live(job):
             if left <= 0:
                 a, left = rng.uniform(-1, 1, 2), int(rng.integers(3, 13))
                 if helped and rng.random() < 0.5:
-                    a = np.clip((R.ik(w.target()) - lo) / (hi - lo) * 2 - 1 + rng.normal(0, 0.1, 2), -1, 1)
+                    a = np.clip((R.ik(w.target(), w.forearm) - lo) / (hi - lo) * 2 - 1 + rng.normal(0, 0.1, 2), -1, 1)
             left -= 1
             r = e.step(a.astype(np.float32))
             note(r[0], r[-1], a)
@@ -175,16 +179,16 @@ def miss(net, X, Y, dev):
     return round(float((told(net, X, dev) / 10 - Y.flatten(0, 1)).norm(dim=-1).mean()), 4)
 
 
-def exam(wm, life, reader, dev, seed, glass=False, posture=False, balls=40, moments=50, n=WORLDS):
+def exam(wm, life, reader, dev, seed, glass=False, posture=False, balls=40, moments=50, n=WORLDS, world=None):
     from developmental_ai.policy.body_planner import TouchCost, plan_held
     from tools.devworld import reach_world as R
-    v, rng, start, near = Watch(wm, worlds(life, n, seed, glass), dev), np.random.default_rng(seed), [], []
+    v, rng, start, near = Watch(wm, worlds(life, n, seed, glass, world=world), dev), np.random.default_rng(seed), [], []
     for _ in range(balls // n):
         v.reset()
         v.state = wm.rssm.initial_state(n, dev)                   # as in life: a new life's first picture never reaches the acting state,
         mu = np.zeros((n, 2))                                     # and its first movement is SkyBot's own
         if posture:
-            q = np.stack([R.ik(w.target()) for w in v.w])
+            q = np.stack([R.ik(w.target(), w.forearm) for w in v.w])
             goal, cost = np.concatenate([np.cos(q), np.sin(q)], -1), reader
         else:
             goal, cost = np.zeros((n, 1)), TouchCost(reader)

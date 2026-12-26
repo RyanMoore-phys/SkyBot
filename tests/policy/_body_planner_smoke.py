@@ -19,6 +19,7 @@ Run: PYTHONPATH=. python tests/policy/_body_planner_smoke.py [posture|touch|youn
 """
 import copy
 import multiprocessing as mp
+import os
 import sys
 import types
 
@@ -278,6 +279,61 @@ def young() -> int:
     return 0
 
 
+def paid_life(goals, steps=6000, seed=0, sign=1.0, lucky=False, every=0.0):
+    """A stand-in life in which the pay is real on ONE side only (the first joint above 0.3) and pure luck, as large, on the other. Share of its aims there."""
+    core, p = Core(), BodyPlanner(2, 2, "cpu", slot_dim=D, seed=seed, birth=1500, candidates=8, learn_steps=1, goals=goals)
+    p.search.update(horizon=2, iters=1)
+    rng, q = np.random.default_rng(seed), np.zeros((2, 2))
+    for t in range(steps // 2):
+        p.act(core, {"q": torch.as_tensor(q, dtype=torch.float32), "z": core.z(q)})
+        for i in range(2):                                       # the arm simply goes where it wants to be: choosing is what is asked here
+            to = np.arctan2(p.goal[i, 2:], p.goal[i, :2]) if p.kind[i] == "own" else 2 * p.hold_a[i]
+            q[i] += 0.4 * (to - q[i])
+        good, luck = (q[:, 0] > 0.3) & (not lucky), q[:, 0] < -0.3
+        pay = torch.as_tensor(np.where(good, 0.05 * sign, 0.0) + every + np.where(luck, 1.0, 0.2) * rng.normal(0, 0.3, 2))
+        f = np.concatenate([feel_of(q), np.zeros((2, 9), np.float32)], 1)
+        end = t % 50 == 49
+        p.observe(core, {"q": torch.as_tensor(q, dtype=torch.float32), "z": core.z(q)}, torch.as_tensor(f), [end] * 2, None, pay=pay)
+        if end:
+            q = np.zeros((2, 2))
+    late = [np.arctan2(a[1][2], a[1][0]) > 0.3 for a in p.aims if a[0] > steps // 2]
+    return float(np.mean(late)), p
+
+
+def _share(kw):
+    torch.set_num_threads(1)
+    return paid_life(**kw)[0]
+
+
+def pay() -> int:
+    """[H] goals by learning progress (ASS-047 5.3)."""
+    from concurrent.futures import ProcessPoolExecutor
+    kinds = [dict(goals="random"), dict(goals="progress"), dict(goals="level"), dict(goals="progress", sign=-1.0), dict(goals="progress", lucky=True),
+             dict(goals="progress", lucky=True, every=0.05), dict(goals="level", lucky=True, every=0.05), dict(goals="shuffled")]
+    with ProcessPoolExecutor(min(15, max(2, (os.cpu_count() or 2) // 2))) as pool:
+        share = np.array(list(pool.map(_share, [dict(k, seed=s) for k in kinds for s in range(3)]))).reshape(8, 3).mean(1)
+    got, (turned, luck) = dict(zip(("random", "progress", "level"), share[:3].tolist())), share[3:5].tolist()
+    assert got["progress"] > got["random"] + 0.15 and got["progress"] > got["level"] + 0.15, got
+    shy, shy_level = share[5:7].tolist()                          # the same pay everywhere, only less certain on one side: nothing to aim at (it chose the quiet side 0.84 of the time before the review of 2026-12-26)
+    assert abs(shy - got["random"]) < 0.2 and abs(shy_level - got["random"]) < 0.2, ("it shuns uncertainty instead of seeking what it learns", shy, shy_level)
+    assert turned < got["random"] and abs(luck - got["random"]) < 0.2, (turned, luck, got)
+    _, p = paid_life("progress", steps=3000)
+    assert p.stats()["goals_by_pay"] > 0 and p.count["random"] > 0
+    q = BodyPlanner(2, 2, "cpu", slot_dim=D, goals="progress")
+    q.load_state_dict(p.state_dict())
+    assert q.aims == p.aims and len(q.paid) == len(p.paid) and all(np.allclose(a[0], b[0]) and a[1:] == b[1:] for a, b in zip(q.paid, p.paid))
+    a, b = paid_life("random", steps=2000)[1], paid_life("random", steps=2000)[1]
+    assert a.aims == b.aims and not a.paid
+    try:
+        paid_life("greedy", steps=2)
+        raise AssertionError("an unknown way of choosing was accepted")
+    except ValueError:
+        pass
+    print(f"[H] aims where it learns: progress {got['progress']:.2f}, random {got['random']:.2f}, levelled pay {got['level']:.2f}, shuffled {share[7]:.2f}; the same pay everywhere but noisier on one side: {shy:.2f}, levelled {shy_level:.2f}; falsifiers: pay turned round {turned:.2f}, "
+          f"only luck to be had {luck:.2f}; survives a save: PASS")
+    return 0
+
+
 def main() -> int:
     torch.manual_seed(1)
     want = torch.rand(3)
@@ -338,6 +394,13 @@ def main() -> int:
     on = {"body_planner": {"enabled": True}}
     ok = dict(wm=wm, wm_kind="wm2", discrete=False, options=False, action_dim=2, n=2, device="cpu")
     assert from_config({}, **ok) is None and from_config(on, **ok) is not None
+    paid = {"body_planner": {"enabled": True, "goals": "progress"}}
+    try:
+        from_config(paid, **ok)
+        raise AssertionError("goals by pay were accepted without the drive that pays")
+    except ValueError:
+        pass
+    assert from_config(dict(paid, curiosity={"wm_progress": {"enabled": True}}), **ok).goals == "progress"
     for bad in (dict(wm_kind="rssm_v1"), dict(discrete=True), dict(options=True), dict(wm=types.SimpleNamespace(proprio_dim=0, rssm=wm.rssm)),
                 dict(background=True)):
         try:
@@ -353,6 +416,6 @@ def main() -> int:
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     torch.set_num_threads(2)
-    rc = (main() if what in ("all", "posture") else 0) or (touch() if what in ("all", "touch") else 0) or (young() if what in ("all", "young") else 0)
+    rc = (main() if what in ("all", "posture") else 0) or (touch() if what in ("all", "touch") else 0) or (young() if what in ("all", "young") else 0) or (pay() if what in ("all", "pay") else 0)
     print(f"[body_planner] {what.upper()} PASS")
     sys.exit(rc)

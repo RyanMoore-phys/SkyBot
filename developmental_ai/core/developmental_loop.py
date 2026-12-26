@@ -3048,10 +3048,19 @@ class DevelopmentalAI:
         # 0.02 -> 0.14 -> 0.38 -> 0.53 was re-run from zero after every deploy.
         _rc = [str(x) for x in (self.config.get("loop", {}).get(
             "resume_components") or [])]
+        self._whole = self._whole_save_cfg()                      # GOV-040 B1/B2 (loop.whole_save; default off: None, nothing below runs)
+        if self._whole:
+            from developmental_ai.infra.whole_save import wake
+            wake(self._whole["saves"], self._whole["ckpt"])
         if _rc:
             self._resume_components(
                 self.config.get("loop", {}).get(
                     "log_dir", "./logs") + "/checkpoints", _rc)
+        if self._whole and os.path.exists(os.path.join(self._whole["ckpt"], "whole.pt")):
+            if "world_model" not in (getattr(self, "_resumed_ok", None) or []):
+                raise BrainLossRefused("loop.whole_save: this brain has a whole save, but its world model was not restored from it; nothing was written")
+            from developmental_ai.infra.whole_save import give_back
+            give_back(self, os.path.join(self._whole["ckpt"], "whole.pt"))
 
     @property
     def lifetime_timesteps(self) -> int:
@@ -7371,6 +7380,9 @@ class DevelopmentalAI:
         self._standby_end()
         self._body_plan(n)                        # GOV-038 3.8: built, or refused, before the first decision (default off: None)
         self._open_diary(n)                       # GOV-039 LB-1 (default off: nothing is opened)
+        if self.__dict__.get("_whole_random"):    # GOV-040 B1: the random numbers go on where they stopped (default off: never set)
+            from developmental_ai.infra.whole_save import set_random
+            set_random(self.__dict__.pop("_whole_random"))
         envs = self._parallel_envs
         rssm_state = self._ll.rssm_state          # carried; observe_step mutates
         obs_list = self._stream_obs               # carried between segments
@@ -7387,6 +7399,8 @@ class DevelopmentalAI:
         primary_pol = None
 
         for _seg_i in range(segment_len):
+            if _seg_i and getattr(self, "_whole", None) and self._ll_ctrl.should_stop():
+                break                              # GOV-040 B2: a pause waits for this movement, not for the segment (default off)
             _pt = time.perf_counter()          # phase clock (see _phase_mark)
             obs_t = torch.from_numpy(np.stack(obs_list)).to(self.device)
 
@@ -7905,7 +7919,7 @@ class DevelopmentalAI:
                 self._fl_obs = (next_obs_t, encoded_next)   # GOV-032 FT-2: the fast learner's frame key (references only)
                 if getattr(self, "_planner", None) is not None:      # GOV-038 3.8: what it sees now, what it feels now
                     self._planner.observe(self.world_model.rssm, rssm_state, self._wm_proprio_batch(step_infos, n), dones,
-                                          [(i or {}).get("told_goal") for i in step_infos])
+                                          [(i or {}).get("told_goal") for i in step_infos], pay=getattr(self, "_wmp_paid", None))
                 self._rt_check_h(rssm_state, step_infos)
             # LIFELONG carry fix: observe_step RETURNS A NEW dict, so the local
             # rssm_state diverges from self._ll.rssm_state (which otherwise stays
@@ -11297,6 +11311,10 @@ class DevelopmentalAI:
                 self._lifelong_memory.save()
             except Exception as _le:
                 logger.warning("lifelong memory: index save failed (%s); the next open rebuilds it from the chunk files", _le)
+        if getattr(self, "_whole", None):          # GOV-040 B1 (default off): the rest of the brain, then the whole folder sealed in one step
+            from developmental_ai.infra.whole_save import next_name, rest_of, seal
+            torch.save(rest_of(self), os.path.join(self._whole["ckpt"], "whole.pt"))
+            logger.info("whole save: sealed %s", seal(self._whole["ckpt"], self._whole["saves"], next_name(self._whole["saves"]), self._whole["keep"]))
 
     def _replay_persist_cfg(self):
         """(enabled, path, max_transitions_per_stream) or (False, ..) if off."""
@@ -12553,6 +12571,7 @@ class DevelopmentalAI:
         wmp = getattr(self, "_wmp", None)
         if wmp is None:
             return base
+        self._wmp_paid = torch.full_like(base, float("nan"))      # what the planner's goals read (body_planner.goals): not a number = the drive cannot say
         if err_now is None:
             wmp.reset()
             return torch.zeros_like(base)
@@ -12562,7 +12581,9 @@ class DevelopmentalAI:
         with self._wm_param_lock:
             learner = self._wm_train if self._wm_train is not None else self.world_model     # the copy whose optimizer steps
             wmp.sync(self.world_model.rssm, learner.updates)
-            return wmp.pay(self.world_model, err_now, action_t, next_obs_t, valid).to(base.dtype)
+            paid = wmp.pay(self.world_model, err_now, action_t, next_obs_t, valid).to(base.dtype)
+            self._wmp_paid = torch.where(wmp.last_scored, paid, self._wmp_paid)
+            return paid
 
     def _curiosity_train(self, obs_t, action_t, next_obs_t) -> Dict[str, float]:
         """One curiosity gradient step, optionally BATCHED across env steps.
@@ -14885,6 +14906,16 @@ class DevelopmentalAI:
             s.diary_tap = (self._diary, i)
         logger.info("DIARY ON: %s", self._diary.line())
 
+    def _whole_save_cfg(self):
+        """`loop.whole_save: {enabled, keep}` (GOV-040 B1/B2; infra/whole_save.py): None when off."""
+        c = (self.config.get("loop") or {}).get("whole_save") or {}
+        if not bool(c.get("enabled", False)):
+            return None
+        if self._wm_kind != "wm2" or self._use_async_wm:
+            raise ValueError("loop.whole_save needs world_model.kind wm2 studying in step with acting (async_wm off): anything else was never shown to be saved whole")
+        root = (self.config.get("loop") or {}).get("log_dir", "./logs")
+        return {"keep": max(2, int(c.get("keep", 3))), "ckpt": os.path.join(root, "checkpoints"), "saves": os.path.join(root, "saves")}
+
     def _planner_lesson(self, wm, batch) -> None:
         """GOV-038 3.8: the planner's reader learns from the batch WM2 just replayed (default off: no planner, nothing runs)."""
         p = getattr(self, "_planner", None)
@@ -14906,6 +14937,11 @@ class DevelopmentalAI:
                 if p:
                     self._planner.load_state_dict(torch.load(p, map_location=self.device))
                     logger.info("body planner resumed: %s", self._planner.lines()[0])
+                whole = self.__dict__.pop("_whole_planner", None)
+                if whole is not None:                             # GOV-040 B1: the very same one, its memory's order and its random numbers too
+                    from developmental_ai.infra.whole_save import same_settings
+                    same_settings(whole, self._planner)
+                    self._planner = whole
         return self._planner
 
     def _is_move_action(self, action_idx: int) -> bool:

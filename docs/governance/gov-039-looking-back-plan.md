@@ -382,5 +382,30 @@ lawful lamp, as in seed 3. 3 h 26 min, 3,026 MB of RAM. 8.13's reading is unchan
 - **Both arms learn the wait in every brain.** The study was what was missing, not the scene memory in the prediction. `on` is further from zero in two of three; no rule was set for comparing the arms, so that is seen, not judged.
 - `scene_token` stays off. LB-3 and LB-4 are prepared with 80,000 study steps and the switch off, as 8.13 says. The extra-study test is complete.
 
+### 8.16 LB-3 and LB-4: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
+
+Tools: `tools/devworld/look_back.py` (`find`, `learn`, `foresee`), `tools/devworld/lb34.sbatch`, contracts `tests/devworld/_look_back_smoke.py`. Throwaway brains, the button-and-lamps room, nothing told to SkyBot that it did not live.
+
+**What a development pilot and a cold review changed first.** Neither is evidence.
+- **Pilot of finding,** on 8.7's saved brains (seeds 2, 3, 4; delay 100): the first suspect is the true press in 0.667, 0.657 and 0.681 of the cases, but the newest five moments of its kind hold it in 0.924, 0.836 and 0.884. **At that delay section 5's rule ("among its first 5
+  suspects") cannot be told from "whatever came last".** So the first suspect is judged, and the room is the 600-moment one (30 s), where other events come in between.
+- **The gap was told too coarsely to be of use:** one moment more or less moved the code by 0.001, and a reader asked for the moment did no better than chance (0.077). It now also carries 16 clock hands; the same reader finds the moment every time (1.0). `wm2.gap_token` stays off by
+  default and no saved brain has ever used it.
+- **The first design could have been passed by a brain that learned only "a gap, then a lamp".** Half of all stitched lessons are now QUIET ones: a true memory without a press, the same gap, and the lamp rightly stays dark. What counts is the difference, `link`: how much of the lamp is
+  foreseen after a memory of the press, less how much after a quiet memory. The review's five broken brains score 0.0, a knowing one 1.0.
+- All arms are now born with the same new weights; a lesson is 12 moments of memory and 20 of now, not 16 and 16 (section 2).
+
+**LB-3, finding.** Fresh seeds 5, 6, 7. Each lives twice, 60,000 moments each, in its own room with a wait of 600; WM2 studies the first life for 20,000 steps and `find` reads the second. The relation is learned from the first half of what it noticed and asked about on the second.
+- **Passes** when in at least 2 of 3 brains the FIRST suspect is the true press in at least half of the cases, and in at least 0.2 more of them than for each of: the newest candidate, the most surprising one, a random one.
+- 20,000 steps and not 80,000: finding needs a brain that notices the button and the lamp, not one that already knows the wait (the pilot's brains had 20,000).
+
+**LB-4, learning.** The same three seeds, a wait of 100 moments: longer than any lesson (32), so no ordinary lesson can show it. Two lives of 20,000 moments. One brain a seed studies the first life for 20,000 steps; four copies then study 20,000 more:
+`ordinary` (the same life as before), `right` (half the lessons stitched to the press that caused the lamp, handed over: 4a), `wrong` (the same, but the press of another lamp), `own` (the memory SkyBot finds by itself: 4b). All four are then asked about the second life, never studied.
+- **4a passes** when in at least 2 of 3 seeds `right` has a `link` of at least 0.5 and is at least 0.25 above both `wrong` and `ordinary`. **4b** is the same for `own`. 4b decides whether SkyBot can do this alone; 4a whether the lesson works at all.
+- `wrong` differs from `right` in its gaps too (they do not match the law), so it tests a matched memory against an unmatched one. `ordinary` has never met a gap; it says what the question itself gives away.
+- About 140 pairs a brain are used again and again; the second life is what shows it learned the rule and not the pairs.
+- **A gate first:** a pilot on seed 2's saved brain, `right` and `wrong`. Below a `link` of 0.25 in `right`, or less than 0.1 above `wrong`, the counted LB-4 is held and the lesson is looked at again. LB-3 does not wait for it.
+- **If 4a fails with a working gate:** by section 5, LB-5 to LB-7 are not built.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

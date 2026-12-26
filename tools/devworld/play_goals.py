@@ -140,9 +140,9 @@ def live(wm, head, envs, seeds, goals, rng, dev, drive=None, candidates=128):
 
 
 # ---------------------------------------------------------------------------------------------- learning
-def babble(n_ep: int, seed: int, side: int):
+def babble(n_ep: int, seed: int, side: int, **toys):
     """reach_plan.babble in the play world, with each moment's zone."""
-    rng, env = np.random.default_rng(seed), W.PlayWorld(seed=seed, lawful_side=side)
+    rng, env = np.random.default_rng(seed), W.PlayWorld(seed=seed, lawful_side=side, **toys)
     F, A = np.zeros((n_ep, R.T + 1, R.SIZE, R.SIZE, 3), np.uint8), np.zeros((n_ep, R.T, 2), np.float32)
     P, Z = np.zeros((n_ep, R.T + 1, RP.P_DIM), np.float32), np.full((n_ep, R.T + 1), "between", object)
     for e in range(n_ep):

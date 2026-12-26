@@ -1158,6 +1158,17 @@ what a life gives, and the owner is asked. WM2 stands still in `proof`; in a lif
 
 **The lives and their marks stay as 3.9.15 has them,** with `tools/devworld/reach_seen_young.sbatch`: one job a life, then its exam. Order: positive control and dry run of the new tree, `proof`, the eight lives.
 
+#### 3.9.17 `proof`: PASSES in both brains (read 2026-12-26; jobs 1080, 1081)
+
+Rule: 3.9.16. How often a life's 20 balls name the better touch reader, over 1,000 draws and three young readers (bar 0.8):
+
+| Brain | Evidence from half its age | From a quarter |
+|---|---|---|
+| seed 2 | **0.992** | 0.997 |
+| seed 4 | **0.967** | 0.983 |
+
+It holds from half its age, so nothing changes and the gate (1083) let the eight lives start waiting for the card. WM2 stands still in `proof` and not in a life, so this can still flatter. The lives decide.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
@@ -1236,27 +1247,26 @@ Amendment 9) and stage D4 asks for it ("success on new arrangements"), but nothi
 
 One list for the whole program, in the order of 3.10. A line leaves it when its result or repair is recorded where the last column points. Nothing here is a registration: each test gets its rule, numbers and seeds before it runs.
 
-**Queued or running**
+**Queued or running** (owner 2026-12-26: "Can you make and queue the 8 other tests in order"; job numbers in `runs/q_20261226_eight_ids.txt`)
 
-| Test | State on 2026-12-26 | Where |
-|---|---|---|
-| `proof`: can a life's 20 balls tell the better touch reader | seed 2 running (1080), seed 4 next (1081) | 3.9.16 |
-| Positive control of tree `young_20261226_code` (first with `lean` on) | queued (1082), 8,192 decisions; its episodes must equal the known `basic` run's as far as it goes | GOV-037 5.7.5 |
-| Eight lives, seeds 5-8, with and without the young touch reader | queued (1084-1091) behind a gate (1083) that opens only if `proof` passes in both brains | 3.9.15, 3.9.16 |
-| X-4, the ten tours maze, `basic`, maze | 3 read, seed 9 running (985), six waiting (986-991) | ASS-013 51 |
+| # | Test | State | Where |
+|---|---|---|---|
+| | Eight lives, seeds 5-8, with and without the young touch reader | queued (1084-1091); `proof` passed | 3.9.15 to 3.9.17 |
+| | X-4, the ten tours maze, `basic`, maze | seeds 6 to 8 read, 9 finished, six waiting | ASS-013 51 |
+| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | registered, queued; LB-4 behind its pilot | GOV-039 8.16 |
+| 2 | Skills kept when a reward setting or the game changes | queued (1092-1096) behind its own check | ASS-047 5.2 |
+| 3 | Curiosity that chooses goals by real learning progress: with, random, control | registered, queued | ASS-047 5.3 |
+| 4 | Does experience help in a world it has never seen | registered, queued behind reaching | 3.12 |
+| 5 | A richer play world, and P-E's question again | registered, queued behind 3 | 3.11 |
+| 6 | Hidden objects, by covering and uncovering | registered, queued behind reaching | 3.13 |
+| 8 | The safeguards' gate, G1 to G3 | registered, queued on the processor | GOV-040 4 |
 
-**Not queued yet, in order**
+**Not queued**
 
 | # | Test | What it waits for | Where |
 |---|---|---|---|
-| 1 | LB-3 and LB-4: does looking back find the true cause, and does studying the pair teach the link | nothing but the work: rules, then tools, with 80,000 study steps | GOV-039 5, 8.15 |
-| 2 | Skills kept when a reward setting or the game changes (`loop.keep_policy_on_reward_change`) | room on the card: the X-4 tour with the switch on, seeds 6-8; registered, and X-4's own 6-8 are read | ASS-047 5.2 |
-| 3 | Curiosity paid for real learning progress (`curiosity.wm_progress`), in the reach world: with, without, shuffled | a registration | ASS-047 5.1 |
-| 4 | Does experience help in a world it has never seen | reaching that works | 3.10.3 |
-| 5 | A richer play world, and P-E's question again | 4 | 3.5.5 |
-| 6 | Hidden objects, by covering and uncovering | reaching that works, and 5 | GOV-037 5.1 |
-| 7 | LB-5 to LB-7 | LB-4 | GOV-039 5 |
-| 8 | The safeguards' gate G1 to G10, before any birth | 1 to 6; the owner's yes | GOV-040 |
+| 7 | LB-5 to LB-7 | LB-4: by its own rule they are not built if it fails | GOV-039 5 |
+| 8 | G4 to G10 | the USB drive, changes to the lab's machines (a dry run and the owner's yes first), and the owner's yes at the end | GOV-040 |
 
 **To fix**
 
@@ -1266,9 +1276,35 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
 | Skills fade between games | the maze starts at 0.25, -0.01 and 0.54 when it returns; saved skill copies then make 43 to 62 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
-| A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | found 2026-12-24; harmless for throwaway brains | just before the birth, as the owner decided: GOV-040 |
+| A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26; also found: every ordinary restart gives WM2 a newborn reward predictor | G1 to G3, then the rest of GOV-040 |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
-**Repaired lately:** nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
+**Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
 
 **Waiting for the owner, none urgent:** the rest of the birth settings (ASS-047 B-2 to B-5, B-7, B-8); `wm2.record` and the larger study as defaults; the automatic trigger in `campaign-driver.yml` (GOV-040 B5).
+
+### 3.11 A richer play world: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
+
+3.5.5 found that the drive aims well but that random play teaches the lawful lamp as well: two lamps are too easy. `toys: rich`: ten directions, one lawful, four that flicker, five dark. Everything else, the three ways of choosing and the seeds 11, 12, 13 are ASS-047 5.3's.
+- **Passes** when `steers` holds as in ASS-047 5.3 AND the lawful lamp is foreseen better after `progress` than after both others in 3 of 3 seeds (`pays_off`).
+- **Runs only if ASS-047 5.3's `steers` holds:** a drive that does not aim in the easy world has nothing to show in a harder one.
+- **It is too easy again** if the random lives already foresee 0.9 of the lawful lamp; then neither answer counts. The exam has fewer lawful moments here (63 to 76 against about 300), so it is the noisier one.
+
+### 3.12 Does experience help in a world it has never seen? Registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
+
+3.10.3's design. Tools `tools/devworld/new_world.py`, `rail_world.py` (the unrelated world: two discs on rails, the same controls and senses), `new_world.sbatch`.
+- **One thing changed at a time:** the ball is blue; the table is another colour; the forearm is 0.26 m, not 0.20.
+- **Three ways to have grown up:** `raised` (the kept brains of 3.9.15, 10,240 decisions in the reach world), `elsewhere` (as many in the unrelated world), `newborn`. Seeds 5, 6, 7. Each lives 5,120 decisions in the changed world with the same balls and the same lessons.
+- **Only new moments are studied:** the old replay of `raised` and `elsewhere` is left behind. A review found that otherwise 67 to 80 % of their lessons would still be about the old world, against none of a newborn's. What they keep is what they have become.
+- **Asked** at 0, 2,560 and 5,120 decisions, 40 fresh balls, told only "touch". A change is `helped` when `raised` ends nearer than BOTH others in 3 of 3 seeds, over the two later exams. **Passes** when at least 2 of 3 changes are helped (0.004 by chance).
+  Better than the newborn only: any experience helps, reported as that.
+- **Runs only if reaching works:** 3.9.15's rule for the young reader decides which brains (`young` or `plain`) are taken. If neither kind reaches 0.10 m in 2 of the 3 seeds, it is held: a brain that cannot reach has no skill to carry over.
+
+### 3.13 Hidden, not gone (P5's first test): registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
+
+GOV-037 5.1 moved permanence to acting. Tools `tools/devworld/lid_world.py`, `hidden.py`, `hidden.sbatch`.
+- **The world:** SkyBot sees the ball for 10 to 20 moments. Then two equal lids come down, one over it, one over the empty place mirrored on the other side. The hand lifts a lid by meeting it; the ball never moves. Not one pixel tells the lids apart, and the side is a coin.
+- **Two lives a brain:** the kept brains of 3.12's kind, seeds 5, 6, 7, live 10,240 decisions more, `lids` (every second ball gets covered) or `table` (the world they know).
+- **The question,** 120 fresh balls, asked the moment the lids are down: which lid does the hand come to first? Cases where it was already beside one are left out. Beside it: the same balls of glass, never seen (`unseen`, what luck and any bias give), and lids not drawn (`open`).
+- **Passes** when in at least 2 of 3 `lids` brains a lid is chosen in at least half of the cases, the right one in at least 0.65 of those, and at least 0.10 above `unseen`. Coin throws pass a brain 0.002 of the time. Also asked, not judged: with 10 moments of waiting; and whether `lids` beats `table`.
+- **Runs only if reaching works,** as 3.12. If it fails with `open` near 1, it can reach but does not keep the hidden ball in mind.

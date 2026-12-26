@@ -71,7 +71,7 @@ def slots_of_babble(wm, F, A, dev, chunk: int = 50):
             f, a = F[i:i + chunk], torch.as_tensor(A[i:i + chunk], device=dev)
             st, prev, out = wm.rssm.initial_state(len(f), dev), torch.zeros(len(f), 2, device=dev), []
             for t in range(f.shape[1]):
-                st, _ = wm.rssm.observe_step(st, prev, wm.embed(RP.to_rows(f[:, t]).to(dev), torch.zeros(len(f), RP.P_DIM, device=dev)))
+                st, _ = wm.rssm.observe_step(st, prev, wm.embed(RP.to_rows(f[:, t]).to(dev), torch.zeros(len(f), wm.proprio_dim, device=dev)))
                 out.append(wm.rssm.slots_of(st))
                 prev = a[:, min(t, a.shape[1] - 1)]
             tr.append(torch.stack(out, 1))

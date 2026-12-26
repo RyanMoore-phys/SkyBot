@@ -59,17 +59,17 @@ def to_ctrl(action) -> np.ndarray:
     return lo + (a + 1.0) * 0.5 * (hi - lo)
 
 
-def ik(target_xy):
+def ik(target_xy, l2: float = L2):
     """Joint angles that put the hand on (x, y) inside the joint ranges (either elbow posture), or None if neither fits;
     for the CONTRACTS and target placement only (reachability), never a learner's skill (learned, not declared)."""
     x, y = float(target_xy[0]), float(target_xy[1])
     r2 = x * x + y * y
-    c2 = (r2 - L1 * L1 - L2 * L2) / (2 * L1 * L2)
+    c2 = (r2 - L1 * L1 - l2 * l2) / (2 * L1 * l2)
     if abs(c2) > 1.0:
         return None
     phi = np.arctan2(-x, y)                 # angles from +y, positive towards -x (a hinge about +z)
     for q2 in (np.arccos(c2), -np.arccos(c2)):
-        q1 = phi - np.arctan2(L2 * np.sin(q2), L1 + L2 * np.cos(q2))
+        q1 = phi - np.arctan2(l2 * np.sin(q2), L1 + l2 * np.cos(q2))
         if J1[0] + 0.05 <= q1 <= J1[1] - 0.05 and J2[0] + 0.05 <= q2 <= J2[1] - 0.05:
             return np.array([q1, q2])
     return None
@@ -81,10 +81,11 @@ class ReachWorld:
     action_dim = 2
 
     def __init__(self, seed: int = 0, render: bool = True, obs: str = "pixels", size: int = SIZE,
-                 action_mode: str = "target"):
+                 action_mode: str = "target", forearm: float = L2, ball_rgb=None, table_rgb=None):
         """obs "pixels" (the rung: first-person frames) | "state" (a DIAGNOSTIC only, A1b scrutiny 2026-12-18: joint
         cos/sin, joint speeds and the target's x, y as numbers, to tell a vision limit from a control limit; never a
-        SkyBot input, ADR-006). size: the frame's side (64 the rung; 128 the resolution diagnostic)."""
+        SkyBot input, ADR-006). size: the frame's side (64 the rung; 128 the resolution diagnostic). forearm (m), ball_rgb,
+        table_rgb: a world that differs in one thing (GOV-038 3.12); the defaults are the world as it always was."""
         import mujoco
         self._mj = mujoco
         if obs not in ("pixels", "state") or action_mode not in ("target", "delta"):
@@ -95,7 +96,17 @@ class ReachWorld:
         self.obs_mode, self.size = obs, int(size)
         xml = XML if self.size == SIZE else XML.replace(f'offwidth="{SIZE}" offheight="{SIZE}"',
                                                          f'offwidth="{self.size}" offheight="{self.size}"')
+        self.forearm = float(forearm)
+        if not 0.1 <= self.forearm <= 0.3:
+            raise ValueError(f"forearm {forearm} m: 0.1 to 0.3")
+        if self.forearm != L2:
+            cut = xml.index('<body name="fore"')              # the forearm's own bone and hand, nothing before it
+            rest = xml[cut:].replace(f'fromto="0 0 0 0 {L2} 0"', f'fromto="0 0 0 0 {self.forearm} 0"').replace(f'pos="0 {L2} 0" size="0.03"', f'pos="0 {self.forearm} 0" size="0.03"')
+            xml = xml[:cut] + rest
         self.model = mujoco.MjModel.from_xml_string(xml)
+        for name, rgb in (("ball", ball_rgb), ("table", table_rgb)):
+            if rgb is not None:
+                self.model.geom(name).rgba[:3] = rgb
         self.data = mujoco.MjData(self.model)
         self.rng = np.random.default_rng(seed)
         self.renderer = mujoco.Renderer(self.model, self.size, self.size) if (render and obs == "pixels") else None
@@ -149,7 +160,7 @@ class ReachWorld:
         while True:                                  # a target the arm can truly reach (inside its joint ranges)
             r, a = self.rng.uniform(R_MIN, R_MAX), self.rng.uniform(*ANGLE)
             xy = np.array([-r * np.sin(a), r * np.cos(a)])
-            if ik(xy) is not None:
+            if ik(xy, self.forearm) is not None:
                 break
         d.mocap_pos[0] = [xy[0], xy[1], TABLE_Z]
         self._mj.mj_forward(m, d)

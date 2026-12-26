@@ -74,9 +74,9 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 
 | # | Test | Passes when | State |
 |---|---|---|---|
-| G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | not started |
-| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | not started |
-| G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | not started |
+| G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | registered below, queued |
+| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | registered below, queued |
+| G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | registered below, queued |
 | G4 | Restore from `node1`, `node2` and the USB drive onto a different machine | every fingerprint matches; same answers to fixed pictures within the machines' measured rounding | not started |
 | G5 | Damage a file, fill the drive, unplug the network, fake each fault of B3 | each is caught, SkyBot pauses, the message arrives | not started |
 | G6 | A test account tries to read, change or delete the brain and its backups | refused every time | not started |
@@ -84,6 +84,19 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 | G8 | Dress rehearsal: one brain lives under the whole system through at least four 12-hour backups | no unexplained fault or pause | not started |
 | G9 | The settings it is born with ([ASS-047](../assurance/ass-047-what-can-change-the-policy.md) B-1 to B-8) | each decided by the owner | B-1 and B-6 built, default off |
 | G10 | The owner's yes | given after reading G1 to G9 | not asked |
+
+**G1 to G3 in software, registered 2026-12-26 before any counted run** (owner: "Can you make and queue the 8 other tests in order"). Everything is behind `loop.whole_save` (default off); no machine was changed and nothing here starts a permanent brain.
+- **Built (B1, and B2's normal pause):** `developmental_ai/infra/whole_save.py`. A save holds what the old one left out: WM2's learning momentum and lesson count, the planner and the learning-progress drive whole, the random numbers. It is copied to a folder of its own, written through to
+  the drive, fingerprinted, and only then named, in one step. Waking takes the newest save whose every fingerprint holds; a damaged one is named and kept for a person. With the switch on, a pause waits for the movement, not for the segment.
+- **Tool:** `tools/ready_gate.py`, on `main`'s processor, a throwaway body life (`reach_seen`, two streams, a save every 128 decisions), seed 1. Contracts: `tests/infra/_whole_save_smoke.py`.
+- **G1 passes** when a brain woken in a new process has the same weights, momentum and planner as its twin that went on, draws the same moments from memory, and after 6 lessons and 24 movements is still the same in every number; and the ordinary save, asked the same, is not (falsifier).
+  Known and listed: the world starts a new episode after any pause, and the episode it fell in is closed.
+- **G2 passes** when 20 of 20 pauses at random moments are saved and gone within 60 seconds, with the last movement in the save. **G3 passes** when after 20 of 20 kills, at least 10 of them while a save was being written, the newest named save is whole, the brain wakes from it, and
+  at most two save intervals are lost.
+- **Development tries, not evidence:** G1 first failed and showed something not known before: **every ordinary restart gives WM2 a newborn reward predictor** (dropped on purpose in case the rewards changed, but dropped also when they did not). A whole save brings it back when the
+  rewards are the same; the ordinary restart is unchanged. G1 then passed; two pauses took 2.3 and 3.3 seconds.
+- **Not covered yet:** the skill bank and the files a game keeps outside the brain's folder; the diary (GOV-039); a policy head's unfinished rollout; the background trainer (refused with this switch); the card (G1 is run on the processor). The freeze, the button on the board, B3 to B6 and G4 to G8
+  touch the lab's machines or need the USB drive: a dry run and the owner's yes first.
 
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 

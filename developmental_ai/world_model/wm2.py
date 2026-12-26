@@ -44,6 +44,17 @@ def _enc() -> nn.Sequential:
                          nn.Conv2d(64, 64, 4, 2, 1), nn.SiLU(), nn.Conv2d(64, 64, 3, 1, 1))
 
 
+GAP_CODE = 33
+
+
+def gap_code(gap: torch.Tensor) -> torch.Tensor:
+    """How long was skipped, told so that both 84 from 90 moments and a minute from an hour can be told apart: its logarithm, and 16 clock hands that go round once in
+    2, 4, 8 ... 65,536 moments. The logarithm alone (GOV-039 8.3) moved by 0.001 a moment at 90: nothing could learn a time from it (8.16)."""
+    g = gap.to(torch.float64).clamp(min=0)
+    turn = g[:, None] * (2 * math.pi / 2.0 ** torch.arange(1, 17, device=g.device, dtype=torch.float64))
+    return torch.cat([torch.log1p(g)[:, None] / 10.0, torch.sin(turn), torch.cos(turn)], -1).float()
+
+
 class WM2Core(nn.Module):
     """The slot machinery (parameter names as the bench SlotModel, so a bench state_dict loads into it) plus the action
     token, the scene GRU and the RSSM-shaped state interface the brain calls."""
@@ -124,7 +135,7 @@ class WM2Core(nn.Module):
             return sl + self.dyn_out(self.dyn(sl))
         tok = self.act_tok(action.to(sl.dtype))[:, None]
         if gap is not None:
-            far = self.gap_tok(torch.log1p(gap.to(sl.dtype).clamp(min=0))[:, None] / 10.0)[:, None]
+            far = self.gap_tok(gap_code(gap).to(sl.dtype))[:, None]
             tok = torch.where((gap > 0)[:, None, None], far, tok)
         toks = [sl, tok] if self.scene_tok is None else [sl, tok, self.scene_tok(h)[:, None]]
         out = self.dyn(torch.cat(toks, 1))[:, :self.K]
@@ -318,7 +329,7 @@ class WM2WorldModel(nn.Module):
         if self.gap_token:
             if not action_token:
                 raise ValueError("wm2.gap_token needs the action token")
-            self.rssm.gap_tok = nn.Linear(1, slot_dim)
+            self.rssm.gap_tok = nn.Linear(GAP_CODE, slot_dim)
         # GOV-039 8.6 (default OFF: no weight more, training exactly as before). The prediction of the next moment reads the slots and the
         # action only; the scene memory h never reaches it, and only the reward and continue heads teach h. With this switch h is one more
         # token the slots attend to, in the walk, in the looks ahead and in imagination, so what happened a while ago can foretell what comes.

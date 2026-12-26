@@ -9,6 +9,10 @@
   D  Imagined movements are what the body would receive: inside [-1, 1], and spread as the head's own spread says.
   E  Touch (GOV-038 3.9): the skin says 1 exactly when hand and ball meet; the exam only says "touch"; a glass ball is felt but not seen, and
      nothing else in the picture changes. Without the switches the body vector is as before. FALSIFIER: asking for touch without a skin is refused.
+  F  Lamps (GOV-038 3.5, 3.11): both streams live in the same play world, the zone of every moment is logged and never told; in the rich one the law holds in a
+     tenth of the directions and the other lamp flickers. Without `game.toys` nothing changes (E's red pixels).
+  G  A changed world (GOV-038 3.12): another ball, another table or another forearm, and nothing else: the unchanged world's picture is as it was, a colour changes only its
+     own pixels, a longer forearm puts the hand where its own geometry says. FALSIFIER: solved with the old arm's length the hand misses the ball.
   life (slow, about 2 minutes on a laptop): the REAL loop (tools/brain_portability.py tour), 2 streams, joints throughout: finishes,
      every action inside the range, the world model trained on them, no traceback anywhere at DEBUG level.
 
@@ -135,6 +139,50 @@ def quick():
     check("E", all(skins) and 20 < hits < 200 and told == {"touch"} and first[0] >= 8 and first[1] == 0 and first[2] == first[0] and max(where) == 0 and refused,
           f"the skin is right in {sum(skins)} of {len(skins)} moments ({hits} touches); told {told}; red pixels: seen {first[0]}, glass {first[1]}; refused without a skin {refused}")
     [x.close() for x in (e, glass, plain)]
+
+    base, same, blue, dark = (W.ReachWorld(seed=3, **k) for k in ({}, dict(forearm=0.2), dict(ball_rgb=(0.1, 0.2, 0.9)), dict(table_rgb=(0.35, 0.4, 0.5))))
+    f0, f1, f2, f3 = (x.reset(seed=8)[0].astype(int) for x in (base, same, blue, dark))
+    moved = {n: np.abs(f - f0).max(-1) > 8 for n, f in (("ball", f2), ("table", f3))}
+    ball = (f0[..., 0] > 115) & (f0[..., 1] < 77)
+    long, off = W.ReachWorld(seed=3, render=False, forearm=0.26), {}
+    for how in ("own", "old"):
+        miss = []
+        for k in range(20):
+            long.reset(seed=k)
+            q = W.ik(long.target(), 0.26 if how == "own" else W.L2)
+            if q is not None:
+                long.data.qpos[:2] = q
+                long._mj.mj_forward(long.model, long.data)
+                miss.append(long.distance())
+        off[how] = float(np.mean(miss))
+    check("G", np.abs(f0 - f1).max() <= 1 and moved["ball"].sum() < 40 and moved["ball"][ball].all() and moved["table"].mean() > 0.5 and moved["table"][ball].mean() < 0.34 and off["own"] < 1e-3
+          and off["old"] > 0.03, f"unchanged {np.array_equal(f0, f1)}; pixels changed: ball {int(moved['ball'].sum())}, table {float(moved['table'].mean()):.2f} (of the ball's own, its rim: {float(moved['table'][ball].mean()):.2f}); the longer arm misses by {off}")
+    [x.close() for x in (base, same, blue, dark, long)]
+
+    from tools.devworld import play_world as V
+    from tools.devworld.reach_body import world_of
+    with tempfile.TemporaryDirectory() as d:
+        two = [make(i, body_sense=True, toys="rich", world_seed=7, return_log=os.path.join(d, "r.jsonl")) for i in range(2)]
+        infos = []
+        for x in two:
+            x.reset(seed=5)
+            for _ in range(50):
+                infos.append(x.step(g.uniform(-1, 1, 2))[4])
+        rows = [json.loads(r) for r in open(os.path.join(d, "r.jsonl"))]
+        same = two[0].unwrapped.world.sectors == two[1].unwrapped.world.sectors == V.rich_zones(world_of("rich", 7)["lawful_sector"])
+        w, seen = two[0].unwrapped.world, {}
+        for z in V.ZONES:
+            hand = next(h for h in (0.3 * np.array([np.sin(a), np.cos(a)]) for a in np.linspace(-1.5, 1.5, 200)) if w.zone(h) == z)
+            w.hand, cols = (lambda h=hand: h), []
+            for _ in range(5):
+                w._set_lamps()
+                cols.append(np.concatenate([w.model.geom_rgba[w.lamp[s], :3] for s in (-1, 1)]))
+            seen[z] = (float(np.std(cols, 0).max()), float(np.max(cols)))
+            del w.hand
+        [x.close() for x in two]
+    check("F", same and len(rows) == 2 and all(sum(r["zones"].values()) == 50 for r in rows) and not any("zone" in str(sorted(i)) for i in infos)
+          and [V.rich_zones(3).count(z) for z in V.ZONES] == [1, 4, 5] and seen["lawful"][0] < 1e-6 and seen["lawful"][1] > 0.5 and seen["noisy"][0] > 0.05
+          and seen["between"] == (0.0, 0.25), f"zones an episode {rows[0]['zones'] if rows else None}; colour (spread, brightest) by zone {seen}")
 
 
 def life():

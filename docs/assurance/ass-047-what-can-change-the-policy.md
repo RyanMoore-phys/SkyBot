@@ -244,6 +244,16 @@ pay for learning a MOTION is untested. The drive stays off. Next is behaviour: w
 seeds 6-8. The risk is that a policy settled on the maze cannot leave it for `basic`, which is why the head used to be
 thrown away. It passes if `basic` after the maze is learned in at least as many seeds as in X-4, less one.
 
+### 5.3 Does the drive choose well? Registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
+
+SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.sbatch`, `configs/games/body/reach_play.yaml`): 10,240 decisions a life, no reward, nothing told.
+**The body is moved by the planner, not by the policy head, so `curiosity.wm_progress` cannot steer by being paid to the head.** `body_planner.goals` (default: off) lets it choose the planner's goals instead. That is what this tests; whether it can train a policy head stays open.
+- **Ways:** `progress` (aims at postures round which WM2 has lately got better at foreseeing), `random`, and `level`, the control: the same pay with every place's own mean made equal and its luck left where it was. Seeds 11, 12, 13, the two-lamp world of GOV-038 3.5. After decision 4,000.
+- **`steers`:** the share of its goals at the lawful lamp is above both others in 3 of 3 seeds, by at least 0.10 on average over `level`. **`pays_off`,** reported and not judged here: the lawful lamp is foreseen better than after both.
+- **Held against it:** a drive can look right only because it shuns places where it is uncertain. A cold review showed that my first control (the pay slid to other moments) misses this: with the same pay everywhere but more luck on one side, the drive chose the quiet side 0.84 of the
+  time. Two changes: a place now counts only when it pays more than the AVERAGE moment, both uncertainties counted, and `level` replaces the slid pay. The same stand-in now gives 0.28 to 0.44 where nothing is to be found (random 0.42), and 1.00 where there is (level 0.47).
+- Moments for which the drive has no reading yet (a fresh episode, a fresh older copy) are left out; they used to count as "nothing learned here".
+
 ## 6. Reproduce
 
 - Ledgers: `rw/ledger_sum.py`, `rw/ledger_pool.py`, `rw/s7_sources.py` on the cluster (read only).

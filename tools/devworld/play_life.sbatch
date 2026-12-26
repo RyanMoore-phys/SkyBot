@@ -1,0 +1,33 @@
+#!/bin/bash
+#SBATCH --job-name=play
+#SBATCH --nodelist=main
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=6000
+#SBATCH --gres=vram:2400
+#SBATCH --time=7-00:00:00
+#SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/play_%x_%j.out
+# ASS-047 5.3 (TOYS=lamps) and GOV-038 3.11 (TOYS=rich): one life of 10,240 decisions in the play world, choosing its goals by WAY, then read. Throwaway brains.
+#   TREE=<code tree> TOYS=lamps|rich WAY=progress|random|level SEED=11        DRY=1: a few minutes, to see that every line runs; never a result
+set -uo pipefail
+T=${TREE:?}; k=${TOYS:?}; w=${WAY:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python
+O=${OUT:-/srv/openmc/skybot/reftest_20261123/runs/play_${k}${DRY:+_dry}}; L=$O/${w}_s$s
+cd "$T" || exit 1
+export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
+room
+[ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+mkdir -p "$L/games"
+SEGS=20 STUDY=128 BIRTH=2000 LAG=500; [ -n "${DRY:-}" ] && SEGS=4 STUDY=16 BIRTH=600 LAG=40
+sed "s#^game:#game:\n  return_log: $L/returns.jsonl\n  world_seed: $s#; s#^  toys: lamps#  toys: $k#; s#wm_progress: {enabled: true}#wm_progress: {enabled: true, lag: $LAG}#; s#goals: progress}#goals: $w, birth: $BIRTH}#" \
+  configs/games/body/reach_play.yaml > "$L/games/reach_seen.yaml"      # the readers look for a game of this name
+sed -i 's/name: reach_play/name: reach_seen/' "$L/games/reach_seen.yaml"
+grep -qF "goals: $w, birth: $BIRTH}" "$L/games/reach_seen.yaml" && grep -q "^  toys: $k$" "$L/games/reach_seen.yaml" && grep -q "lag: $LAG" "$L/games/reach_seen.yaml" \
+  || { echo "the switches are not in the life's own config"; exit 1; }
+OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
+  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_play"},"world_model":{"batch_size":4,"wm2":{"record":true,"scene_token":false}}}' \
+  PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY tools/brain_portability.py tour --order reach_seen \
+  --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
+room
+OMP_NUM_THREADS=2 $PY tools/devworld/play_life.py read "$L" --toys "$k" --seed "$s" --out "$L/play.json" || exit 1
+grep -h "wm_progress\|Maximum resident" "$L/log.txt" "$L/time.txt" | tail -n 2; nvidia-smi --query-gpu=memory.used --format=csv,noheader
+echo PLAY_DONE

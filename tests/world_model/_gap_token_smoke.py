@@ -99,6 +99,14 @@ def main() -> int:
         print(f"[E] recorded and plain walk agree on a stitched lesson (gradients {d:.0e} apart): PASS")
     else:
         print("[E] skipped: no CUDA")
+    from developmental_ai.world_model.wm2 import gap_code
+    g = torch.arange(0, 5000).float()
+    code = gap_code(g)
+    near = (code[1:] - code[:-1]).norm(dim=1).min()
+    old = (torch.log1p(torch.tensor(90.0)) - torch.log1p(torch.tensor(89.0))) / 10
+    assert code.shape == (5000, 33) and float(near) > 1.0 and float(old) < 0.002 and torch.isfinite(gap_code(torch.tensor([1e6]))).all()
+    assert len(torch.unique(torch.round(code * 1e4), dim=0)) == 5000
+    print(f"[gap code] one moment more or less moves it by at least {float(near):.2f} (the logarithm alone: {float(old):.4f} at 90); 5,000 gaps, 5,000 codes: PASS")
     print("[gap_token] ALL PASS")
     return 0
 

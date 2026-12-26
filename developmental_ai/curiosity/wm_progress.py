@@ -48,6 +48,7 @@ class WMProgress:
         self._state: Optional[Dict[str, torch.Tensor]] = None
         self._age: Optional[torch.Tensor] = None  # frames the older copy has seen of this row's current world
         self.last_rel: Optional[torch.Tensor] = None
+        self.last_scored: Optional[torch.Tensor] = None
         self.stats = {"scored": 0, "paid_up": 0, "paid_down": 0, "sum_pay": 0.0, "swaps": 0, "warming": 0}
 
     @staticmethod
@@ -108,7 +109,7 @@ class WMProgress:
         self._age = self._age + 1
         same = self._old is self._mid                             # no snapshot of a DIFFERENT age yet: nothing to compare
         out = torch.where(ready & torch.isfinite(rel), rel, torch.zeros_like(rel)) * (0.0 if same else 1.0)
-        self.last_rel = out
+        self.last_rel, self.last_scored = out, ready & (not same)     # which of these zeros are readings and which are "cannot say"
         s = self.stats
         s["scored"] += int(ready.sum()) * int(not same)
         s["warming"] += int((~ready).sum())

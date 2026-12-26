@@ -24,6 +24,12 @@ choose itself. The young one takes over if it tells touches better; if not it is
 touches enough to be compared is let go too, so none grows old waiting. Nothing else in the brain changes.
 `touch_elder` (default false, tests only): the FIRST touch reader goes on learning after it was replaced, exactly as if it had not been; it never acts.
 
+`body_planner.goals` (default "random" = step 3 as above; ASS-047 5.3): "progress" aims at postures round which WM2 has lately got BETTER at foreseeing what
+happens (curiosity/wm_progress.py, the approved learnable-surprise drive, whose pay the loop hands over with every moment). The pay is averaged over
+neighbouring postures and a place counts only when that average is above the average of all by more than luck explains, counted over goals pursued, not moments
+(GOV-038 3.5). Nothing paying more: a random goal, as before; and one in five stays random movement for good. The controls: "level", the same pay with every
+place's own mean made equal and its luck left where it was; "shuffled", the same pay slid to other moments.
+
 The policy head does not act while this does, so its rows are not stored: PPO may only learn from what it chose itself.
 """
 from __future__ import annotations
@@ -34,6 +40,8 @@ from torch import nn
 
 HOLD = (3, 12)                            # a random movement is held this many decisions (P-A's babbling)
 SETTLE = 3                                # first moments of an episode the reader does not learn from
+GOALS = ("random", "progress", "shuffled", "level")
+LATELY, MENU, NEAR, BEST, DOUBT = 2048, 256, 100, 0.2, 2.0      # moments whose pay counts; postures considered; neighbours averaged; share of them counted as best; standard errors
 PROOF, FROM, WAIT = 20, 0.5, 4            # to compare two touch readers: moments with a touch; from which share of the young one's age; ages it may wait for them
 
 
@@ -107,11 +115,37 @@ def rank_score(score, hit):
     return float((rank[hit].sum() - p * (p + 1) / 2) / (p * n))
 
 
+def worth(at, feel, pay, tries, near: int = NEAR, doubt: float = DOUBT):
+    """How much more than the average moment the `near` lived moments closest to each posture in `at` paid, less `doubt` standard errors of that difference (the
+    average has one too). Against zero instead, a drive that pays the same everywhere shuns the places where it is less certain (review, 2026-12-26). Moments of one goal pursued
+    rise and fall together, so the error is counted over goals (`tries`), and a place known from fewer than 3 of them is worth -inf (play_goals.smooth)."""
+    near = min(near, len(feel))
+    ix = np.argpartition(((at[:, None] - feel[None]) ** 2).sum(-1), near - 1, axis=1)[:, :near]
+    def known(p, t):                                              # (mean, its error squared, goals)
+        _, g = np.unique(t, return_inverse=True)
+        n, mean = g.max() + 1, p.mean()
+        return mean, (np.bincount(g, p - mean) ** 2).sum() * n / max(1, n - 1) / len(p) ** 2, n
+    out, (every, unsure, _) = np.full(len(at), -np.inf), known(pay, tries)
+    for i, row in enumerate(ix):
+        mean, e, n = known(pay[row], tries[row])
+        if n >= 3:
+            out[i] = mean - every - doubt * np.sqrt(e + unsure)
+    return out
+
+
+def levelled(feel, pay, near: int = NEAR):
+    """The same pay with every place's own mean taken out and the mean of all put in: each moment keeps its luck where it happened, and no place pays more than another.
+    A drive that only shuns places where the pay is uncertain steers by this as well as by the true pay."""
+    near, f = min(near, len(feel)), np.asarray(feel, np.float32)
+    ix = np.argpartition(((f[:, None] - f[None]) ** 2).sum(-1), near - 1, axis=1)[:, :near]
+    return pay - pay[ix].mean(1) + pay.mean()
+
+
 class BodyPlanner:
     def __init__(self, action_dim: int, n: int, device, slot_dim: int = 64, seed: int = 0, feel: int = 4, birth: int = 2000,
                  goal_steps: int = 25, explore: float = 0.2, candidates: int = 128, iters: int = 3, horizon: int = 8,
                  memory: int = 16384, recent: int = 4096, learn_steps: int = 4, lr: float = 1e-3, touch: int = -1, touch_young: int = 0, touch_elder: bool = False,
-                 enabled: bool = True):
+                 goals: str = None, enabled: bool = True):
         if feel < 2 or feel % 2:
             raise ValueError("body_planner.feel counts cos and sin of every joint: an even number")
         self.A, self.n, self.dev, self.feel = int(action_dim), int(n), device, int(feel)
@@ -140,6 +174,11 @@ class BodyPlanner:
         self.size, self.at, self.full = int(memory), 0, False
         self.Y = np.zeros((self.size, self.feel), np.float32)     # postures it has felt while following its own aims: its goals
         self.recent, self.Z, self.F = int(recent), None, None     # the last few training batches: slots and what was felt then
+        if goals is not None and goals not in GOALS:
+            raise ValueError(f"body_planner.goals must be one of {GOALS}, got {goals!r}")
+        self.by_pay = goals not in (None, "random")
+        self.goals, self.paid, self.aims = goals, [], []          # paid: (posture, pay, which goal was pursued), lately; aims: (when, posture chosen, was it the pay's choice)
+        self.pursuit, self.pursuits = np.zeros(self.n, int), 0
         self.lived = 0
         self.count = dict(planned=0, random=0, told=0, goals=0, learned=0)
         self.gaps = {"own": [], "told": []}                       # posture against goal when a goal's time is up (rad)
@@ -191,14 +230,34 @@ class BodyPlanner:
     def _pairs(self) -> int:
         return self.size if self.full else self.at
 
+    def _paying(self):
+        """A posture round which it has lately learned, or None when nothing pays."""
+        if len(self.paid) < NEAR:
+            return None
+        feel, pay, tries = (np.array(x) for x in zip(*self.paid))
+        if self.goals == "shuffled":                              # the same pay in the same order, at other moments
+            pay = np.roll(pay, int(self.rng.integers(len(pay) // 10, len(pay) - len(pay) // 10)))
+        elif self.goals == "level":
+            pay = levelled(feel, pay)
+        menu = self.Y[self.rng.integers(self._pairs(), size=MENU)]
+        v = worth(menu, feel, pay, tries)
+        best = np.argsort(-v, kind="stable")[:int(BEST * MENU)]
+        best = best[v[best] > 0]
+        return menu[best[int(self.rng.integers(len(best)))]].copy() if len(best) else None
+
     def _choose(self, i: int):
         self.left[i], self.mu[i], self.hold[i] = self.goal_steps, 0.0, 0
+        self.pursuits += 1
+        self.pursuit[i] = self.pursuits
         if self.lived < self.birth or self._pairs() < 256 or self.rng.random() < self.explore:
             self.kind[i] = "random"
             return
         self.kind[i], self.want[i] = "own", "posture"
-        self.goal[i] = self.Y[int(self.rng.integers(self._pairs()))]
+        aim = self._paying() if self.by_pay else None
+        self.goal[i] = self.Y[int(self.rng.integers(self._pairs()))] if aim is None else aim
         self.count["goals"] += 1
+        if self.goals is not None:
+            self.aims.append((int(self.lived), self.goal[i].tolist(), aim is not None))
         self.start_gaps["own"].append(float(angle_gap(self.felt[i], self.goal[i])))
 
     def _close(self, i: int):
@@ -234,9 +293,13 @@ class BodyPlanner:
         return out
 
     # ---------------------------------------------------------------------------------------------- living
-    def observe(self, core, state, body: torch.Tensor, ended, told=None) -> None:
-        """After every step: what it sees now (WM2's state), what it feels now ([n, >= feel]), which episodes just ended, and a told
-        goal per stream (None = none; a posture, or the word "touch")."""
+    def observe(self, core, state, body: torch.Tensor, ended, told=None, pay=None) -> None:
+        """After every step: what it sees now (WM2's state), what it feels now ([n, >= feel]), which episodes just ended, a told
+        goal per stream (None = none; a posture, or the word "touch"), and how much better WM2 foresaw this moment than it used to ([n])."""
+        if self.by_pay:
+            if pay is None:
+                raise ValueError(f"body_planner.goals {self.goals} needs the pay of every moment (curiosity.wm_progress)")
+            pay = pay.float().cpu().numpy()
         feel = body[:, :self.feel].float()
         real = self._real(feel)                                   # a crashed step has no body reading: zeros are not a posture
         self.age += 1
@@ -258,11 +321,13 @@ class BodyPlanner:
                     if fresh is not None and not (self.kind[i] == "told" and self.want[i] == "touch"):      # where a reader steers, its own mistakes
                         self.trial.append((float(looks[i]), float(fresh[i]), bool(hand[i])))                # pile up: that would favour the young one
                 if self.kind[i] != "told":                        # where the evaluator sent it never becomes an aim of its own
+                    if self.by_pay and np.isfinite(pay[i]):       # not a number = the drive could not say (a fresh episode, a fresh copy), which is not zero
+                        self.paid.append((felt[i].copy(), float(pay[i]), int(self.pursuit[i])))
                     self.Y[self.at] = felt[i]
                     self.at += 1
                     if self.at == self.size:
                         self.at, self.full = 0, True
-        del self.errors[:-2000]
+        del self.errors[:-2000], self.paid[:-LATELY]
         if hand is not None:
             del self.seen[:-4000], self.trial[:-4000]
         for i in range(self.n):
@@ -346,6 +411,8 @@ class BodyPlanner:
         if self.young_age:                                        # comparisons made, how many the young one won, and how the last one stood
             t = self.trials[-1] if self.trials else {}
             out.update(young_tried=len(self.trials), young_took=sum(x["took"] for x in self.trials), last_old=t.get("old"), last_young=t.get("young"))
+        if self.by_pay:                                # how many of its own goals the pay chose
+            out.update(goals_by_pay=sum(a[2] for a in self.aims), pay_mean=None if not self.paid else round(float(np.mean([x[1] for x in self.paid])), 5))
         return out
 
     def lines(self):
@@ -354,7 +421,9 @@ class BodyPlanner:
     def state_dict(self) -> dict:
         y = np.concatenate([self.Y[self.at:], self.Y[:self.at]]) if self.full else self.Y[:self.at]         # oldest first
         d = {"reader": self.reader.state_dict(), "opt": self.opt.state_dict(), "lived": self.lived, "count": dict(self.count),
-             "Y": torch.as_tensor(y.copy()), "feel": self.feel, **self.kept}
+             "Y": torch.as_tensor(y.copy()), "feel": self.feel, **({} if self.goals is None else {"aims": list(self.aims)}), **self.kept}
+        if self.by_pay:
+            d["paid"], d["pursuits"] = [(x[0].tolist(), x[1], x[2]) for x in self.paid], self.pursuits
         if self.skin is not None:
             d.update(touch=self.touch, skin=self.skin.state_dict(), skin_opt=self.skin_opt.state_dict(), touched=self.touched)
         if self.young_age:
@@ -392,7 +461,9 @@ class BodyPlanner:
             self.kept["raising"] = w
         self.reader.load_state_dict(d["reader"])
         self.opt.load_state_dict(d["opt"])
-        self.lived, self.count = int(d["lived"]), dict(self.count, **d["count"])
+        self.lived, self.count, self.aims = int(d["lived"]), dict(self.count, **d["count"]), [tuple(a) for a in d.get("aims", [])]
+        if self.by_pay and "paid" in d:
+            self.paid, self.pursuits = [(np.array(f, np.float32), p, t) for f, p, t in d["paid"]], int(d["pursuits"])
         y = d["Y"].cpu().numpy()[-self.size:]                     # the newest that fit
         self.Y[:len(y)] = y
         self.full, self.at = len(y) == self.size, len(y) % self.size
@@ -406,6 +477,8 @@ def from_config(cfg: dict, wm, wm_kind: str, discrete: bool, options: bool, acti
         return None
     for bad, why in ((wm_kind != "wm2", "needs world_model.kind wm2"), (discrete, "needs a body with joints (game.body)"),
                      (options, "needs skills_as_options off"), (background, "needs async_wm off: its reader learns beside WM2"),
+                     (c.get("goals") not in (None, "random") and not (((cfg or {}).get("curiosity") or {}).get("wm_progress") or {}).get("enabled", False),
+                      "goals by pay need curiosity.wm_progress"),
                      (wm.proprio_dim < max(int(c.get("feel", 4)), int(c.get("touch", -1)) + 1), "needs the body sense (world_model.proprio)")):
         if bad:
             raise ValueError(f"body_planner {why}")
