@@ -17,6 +17,13 @@ brains: it says how well SkyBot reaches when asked, and never exists in the cont
 reader learns, from the same clips, what a touch LOOKS like, and an exam can then ask for "touch" instead of a posture: nobody says where
 the thing is; SkyBot has to see it, and it imagines which held movement would end in the feeling of touching.
 
+`body_planner.touch_young` (default 0 = off; GOV-038 3.9.14-3.9.15): a touch reader that learned while WM2's eyes were still changing stays poor however long
+it goes on learning; a newborn one does not. So after this many lessons a young one is born and learns beside it, from the same clips. After as many
+again the two are compared on the newest moments, each read before anybody learned from it, and only those whose movement the touch reader did not
+choose itself. The young one takes over if it tells touches better; if not it is let go. Either way another one is born, and one that never meets
+touches enough to be compared is let go too, so none grows old waiting. Nothing else in the brain changes.
+`touch_elder` (default false, tests only): the FIRST touch reader goes on learning after it was replaced, exactly as if it had not been; it never acts.
+
 The policy head does not act while this does, so its rows are not stored: PPO may only learn from what it chose itself.
 """
 from __future__ import annotations
@@ -27,6 +34,13 @@ from torch import nn
 
 HOLD = (3, 12)                            # a random movement is held this many decisions (P-A's babbling)
 SETTLE = 3                                # first moments of an episode the reader does not learn from
+PROOF, FROM, WAIT = 20, 0.5, 4            # to compare two touch readers: moments with a touch; from which share of the young one's age; ages it may wait for them
+
+
+def _own_draws(device):
+    """A birth seeds every generator: what the brain draws next, on the processor and on its card, must not be moved by it."""
+    d = torch.device(device)
+    return torch.random.fork_rng(devices=[torch.cuda.current_device() if d.index is None else d.index] if d.type == "cuda" else [])
 
 
 class SlotReader(nn.Module):
@@ -96,7 +110,8 @@ def rank_score(score, hit):
 class BodyPlanner:
     def __init__(self, action_dim: int, n: int, device, slot_dim: int = 64, seed: int = 0, feel: int = 4, birth: int = 2000,
                  goal_steps: int = 25, explore: float = 0.2, candidates: int = 128, iters: int = 3, horizon: int = 8,
-                 memory: int = 16384, recent: int = 4096, learn_steps: int = 4, lr: float = 1e-3, touch: int = -1, enabled: bool = True):
+                 memory: int = 16384, recent: int = 4096, learn_steps: int = 4, lr: float = 1e-3, touch: int = -1, touch_young: int = 0, touch_elder: bool = False,
+                 enabled: bool = True):
         if feel < 2 or feel % 2:
             raise ValueError("body_planner.feel counts cos and sin of every joint: an even number")
         self.A, self.n, self.dev, self.feel = int(action_dim), int(n), device, int(feel)
@@ -104,7 +119,7 @@ class BodyPlanner:
         self.search = dict(candidates=int(candidates), elite=max(2, int(candidates) // 8), iters=int(iters), horizon=int(horizon))
         self.learn_steps = int(learn_steps)                       # reader updates for every WM2 update
         self.rng = np.random.default_rng([int(seed), 77])
-        with torch.random.fork_rng(devices=[]):                   # its birth must not shift the brain's own random numbers
+        with _own_draws(device):                                  # its birth must not shift the brain's own random numbers
             torch.manual_seed(int(seed) + 77)
             self.reader = SlotReader(slot_dim, self.feel).to(device)
         self.opt = torch.optim.Adam(self.reader.parameters(), lr)
@@ -112,11 +127,16 @@ class BodyPlanner:
         if self.touch >= 0:
             if self.touch < self.feel:
                 raise ValueError(f"body_planner.touch {self.touch} is one of the {self.feel} posture columns")
-            with torch.random.fork_rng(devices=[]):
+            with _own_draws(device):
                 torch.manual_seed(int(seed) + 78)
                 self.skin = SlotReader(slot_dim, 1).to(device)
             self.skin_opt, self.skin_rng = torch.optim.Adam(self.skin.parameters(), lr), np.random.default_rng([int(seed), 78])
             self.seen, self.touched = [], 0                       # (how touch-like it looked, was it one), before learning from it
+        self.young_age, self.young, self.elder, self.seed, self.lr, self.slot_dim = int(touch_young), None, None, int(seed), float(lr), int(slot_dim)
+        self.keep_elder, self.born, self.trial, self.trials = bool(touch_elder), 0, [], []      # trial: (old, young, was it a touch); trials: how each ended
+        if self.young_age < 0 or (self.young_age and self.skin is None) or (self.keep_elder and not self.young_age):
+            raise ValueError("body_planner.touch_young counts lessons and needs body_planner.touch; touch_elder needs touch_young")
+        self.alone = 0                                            # lessons before the first young one: born together, the two would be the same age
         self.size, self.at, self.full = int(memory), 0, False
         self.Y = np.zeros((self.size, self.feel), np.float32)     # postures it has felt while following its own aims: its goals
         self.recent, self.Z, self.F = int(recent), None, None     # the last few training batches: slots and what was felt then
@@ -139,6 +159,34 @@ class BodyPlanner:
         for i in streams:
             self.left[i] = self.hold[i] = self.age[i] = 0
             self.mu[i] = 0.0
+
+    # ---------------------------------------------------------------------------------------------- the young touch reader
+    def _bear(self):
+        """A newborn touch reader, with random numbers of its own: nothing else in the brain is moved by its birth."""
+        self.born += 1
+        with _own_draws(self.dev):
+            torch.manual_seed(self.seed + 78 + 1000 * self.born)
+            net = SlotReader(self.slot_dim, 1).to(self.dev)
+        self.young = {"net": net, "opt": torch.optim.Adam(net.parameters(), self.lr), "rng": np.random.default_rng([self.seed, 78, self.born]), "age": 0}
+        self.trial = []
+
+    def _compare(self):
+        """Old enough, and touches enough to tell: the better reader of the newest touches stays, the other goes."""
+        if self.young["age"] < self.young_age:
+            return
+        old, young, hit = zip(*self.trial) if self.trial else ((), (), ())
+        a, b = rank_score(old, hit), rank_score(young, hit)
+        if a is None or sum(hit) < PROOF:
+            if self.young["age"] >= WAIT * self.young_age:        # it has grown old waiting for touches
+                self._bear()
+            return
+        self.trials.append({"at": self.count["learned"] // self.learn_steps, "old": round(a, 4), "young": round(b, 4), "touches": int(sum(hit)),
+                            "moments": len(hit), "took": bool(b > a)})
+        if b > a:
+            if self.keep_elder and self.elder is None:
+                self.elder = {"net": self.skin, "opt": self.skin_opt, "rng": self.skin_rng}
+            self.skin, self.skin_opt, self.skin_rng = (self.young[k] for k in ("net", "opt", "rng"))
+        self._bear()
 
     def _pairs(self) -> int:
         return self.size if self.full else self.at
@@ -196,6 +244,7 @@ class BodyPlanner:
             slots = core.slots_of(state).float()
             read = self.reader(slots)
             looks = None if self.skin is None else self.skin(slots)[:, 0].cpu().numpy()
+            fresh = self.young["net"](slots)[:, 0].cpu().numpy() if self.young and self.young["age"] >= FROM * self.young_age else None
         hand = None if self.skin is None else body[:, self.touch].float().cpu().numpy() > 0.5
         read, felt, real = read.cpu().numpy(), feel.cpu().numpy(), real.cpu().numpy()
         self.felt = np.where(real[:, None], felt, self.felt)
@@ -206,6 +255,8 @@ class BodyPlanner:
                 if hand is not None:
                     self.seen.append((float(looks[i]), bool(hand[i])))
                     self.touched += int(hand[i])
+                    if fresh is not None and not (self.kind[i] == "told" and self.want[i] == "touch"):      # where a reader steers, its own mistakes
+                        self.trial.append((float(looks[i]), float(fresh[i]), bool(hand[i])))                # pile up: that would favour the young one
                 if self.kind[i] != "told":                        # where the evaluator sent it never becomes an aim of its own
                     self.Y[self.at] = felt[i]
                     self.at += 1
@@ -213,7 +264,7 @@ class BodyPlanner:
                         self.at, self.full = 0, True
         del self.errors[:-2000]
         if hand is not None:
-            del self.seen[:-4000]
+            del self.seen[:-4000], self.trial[:-4000]
         for i in range(self.n):
             self._close(i)
             t = None if told is None else told[i]
@@ -261,13 +312,27 @@ class BodyPlanner:
                 self.opt.zero_grad(set_to_none=True)
                 loss.backward()
                 self.opt.step()
-            for _ in range(self.learn_steps if self.skin is not None else 0):
-                j = torch.as_tensor(self.skin_rng.integers(0, len(self.Z), 256), device=self.dev)
-                loss = nn.functional.binary_cross_entropy_with_logits(self.skin(self.Z[j])[:, 0], self.S[j])
-                self.skin_opt.zero_grad(set_to_none=True)
-                loss.backward()
-                self.skin_opt.step()
+            if self.skin is not None:
+                self._touch_steps(self.skin, self.skin_opt, self.skin_rng)
+            for x in (self.young, self.elder):
+                if x:
+                    self._touch_steps(x["net"], x["opt"], x["rng"])
         self.count["learned"] += self.learn_steps
+        if self.young:
+            self.young["age"] += 1
+            self._compare()
+        elif self.young_age:
+            self.alone += 1
+            if self.alone >= self.young_age:
+                self._bear()
+
+    def _touch_steps(self, net, opt, rng):
+        for _ in range(self.learn_steps):
+            j = torch.as_tensor(rng.integers(0, len(self.Z), 256), device=self.dev)
+            loss = nn.functional.binary_cross_entropy_with_logits(net(self.Z[j])[:, 0], self.S[j])
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
 
     # ---------------------------------------------------------------------------------------------- the record, and the brain's save
     def stats(self, last: int = 40) -> dict:
@@ -278,6 +343,9 @@ class BodyPlanner:
         if self.skin is not None:                                 # moments its hand touched something; does a touch look like one (rank_score)
             a = rank_score(*zip(*self.seen)) if self.seen else None
             out.update(touched=self.touched, touch_seen=None if a is None else round(a, 4))
+        if self.young_age:                                        # comparisons made, how many the young one won, and how the last one stood
+            t = self.trials[-1] if self.trials else {}
+            out.update(young_tried=len(self.trials), young_took=sum(x["took"] for x in self.trials), last_old=t.get("old"), last_young=t.get("young"))
         return out
 
     def lines(self):
@@ -289,6 +357,9 @@ class BodyPlanner:
              "Y": torch.as_tensor(y.copy()), "feel": self.feel, **self.kept}
         if self.skin is not None:
             d.update(touch=self.touch, skin=self.skin.state_dict(), skin_opt=self.skin_opt.state_dict(), touched=self.touched)
+        if self.young_age:
+            pack = lambda x: x and {"net": x["net"].state_dict(), "opt": x["opt"].state_dict(), "age": x.get("age", 0)}
+            d["raising"] = {"young": pack(self.young), "elder": pack(self.elder), "born": self.born, "alone": self.alone, "trial": list(self.trial), "trials": list(self.trials)}
         return d
 
     def load_state_dict(self, d: dict) -> None:
@@ -302,6 +373,23 @@ class BodyPlanner:
             self.touched = int(d["touched"])
         elif "skin" in d:                                         # lived without the sense for a while: what it had learned is kept for later
             self.kept = {k: d[k] for k in ("touch", "skin", "skin_opt", "touched")}
+        w = d.get("raising")
+        if w and self.young_age:
+            self.born, self.alone, self.young = int(w["born"]), int(w["alone"]), None
+            if w["young"]:
+                self.born -= 1                                    # the same child again: its number names its random draws
+                self._bear()
+            self.elder = w["elder"] and {"net": SlotReader(self.slot_dim, 1).to(self.dev), "rng": np.random.default_rng([self.seed, 78])}
+            if self.elder:
+                self.elder["opt"] = torch.optim.Adam(self.elder["net"].parameters(), self.lr)
+            for x, y in ((self.young, w["young"]), (self.elder, w["elder"])):
+                if x:
+                    x["net"].load_state_dict(y["net"])
+                    x["opt"].load_state_dict(y["opt"])
+                    x["age"] = int(y["age"])
+            self.trial, self.trials = [tuple(x) for x in w["trial"]], list(w["trials"])
+        elif w:
+            self.kept["raising"] = w
         self.reader.load_state_dict(d["reader"])
         self.opt.load_state_dict(d["opt"])
         self.lived, self.count = int(d["lived"]), dict(self.count, **d["count"])

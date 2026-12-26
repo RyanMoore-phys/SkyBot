@@ -1139,6 +1139,25 @@ the same clips to the end, exactly as if it had stayed; it never acts. So the co
 **Checked so far** (contract G, `_body_planner_smoke.py`): off, the planner is the old one to the last bit; a stuck reader is replaced; a young one taught other moments' touches never wins; a healthy old reader kept its place in 9 of 9 comparisons in the stand-in world; the replaced one
 goes on as in a life without a young one, to the last bit; all of it is saved. Three faults on the way, all in the test and none in the reader. Still to do before anything runs: a cold review, the reading tool's own contract, a dry run.
 
+#### 3.9.16 The young reader after a cold review: 3.9.15 amended before anything ran (2026-12-26)
+
+The review found the reader itself sound: the first reader kept beside it is exactly the one that would have existed (weights, optimizer, next draw), and off, the planner is the old one. What it found wrong, all mine:
+
+- **`proof` asked an easier question than a life does.** 3.9.15 says a life has about 45 balls for the comparison. It has about 20: 2,560 lessons are 1,280 decisions, 25.6 balls, and one in five is an exam. Touches come in clumps, so balls are what counts. And `proof` read them
+  with the young reader at its full age, where a life's evidence comes from every age between half and full.
+- **The first young reader was not young.** It was born with the old one, so the first comparison was between equals. Now it is born after 5,120 lessons. A life has two comparisons, at about 10,240 and 15,360 lessons, not three.
+- **A life whose first reader was not kept read as "no gain".** Now refused; the job checks that both switches are in the life's own config.
+- **A birth set the card's random numbers to a fixed value** (the processor's were put back, the card's not). Now both are put back, also for the two older births. Contract G checks it where there is a card.
+- **"None grows old waiting" was not true** in a world with very few touches: now a young one that waited four times its age is let go and another is born.
+- **"The last possible takeover is at three quarters" was too strong:** waiting for 20 touches can move it later. Each comparison's lesson is in the record.
+- Contract G now replaces a trained reader (0.90 against 1.00), not an untrained one; compares the saved optimizers' values; and holds that a healthy old reader keeps its place in every comparison of a run. The reading tool has its own contract (`_reach_seen_young_smoke.py`).
+
+**`proof`, amended.** A life's evidence: 20 balls of 47 moments, more only while there are under 20 touches, each read by the young reader as old as it would then be; 1,000 draws from 400 fresh balls, three young readers. It is also read with the evidence counted from a quarter of the
+young one's age (31 balls). **Rule:** the young one must win at least 0.8 of the draws on average in BOTH brains. If it does from half its age, nothing changes. If only from a quarter, `FROM` becomes 0.25 before any life. If neither, no life runs: the comparison cannot be trusted with
+what a life gives, and the owner is asked. WM2 stands still in `proof`; in a life it does not, so `proof` can still flatter.
+
+**The lives and their marks stay as 3.9.15 has them,** with `tools/devworld/reach_seen_young.sbatch`: one job a life, then its exam. Order: positive control and dry run of the new tree, `proof`, the eight lives.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:

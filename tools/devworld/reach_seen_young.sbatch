@@ -1,0 +1,38 @@
+#!/bin/bash
+#SBATCH --job-name=young
+#SBATCH --nodelist=main
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=6000
+#SBATCH --gres=vram:2400
+#SBATCH --time=7-00:00:00
+#SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/young_%x_%j.out
+# GOV-038 3.9.15: a young touch reader beside the old one. One job is one life and its exam at the end, or one `proof` on an old kept brain (--mem=12000).
+#   TREE=<code tree> WHAT=young|plain SEED=5     the life (10,240 decisions; `young`: touch_young 5120 with the first reader kept beside it), then `read`
+#   TREE=<code tree> WHAT=proof SEED=2|4         would a life's comparison pick the better reader
+# DRY=1: a few minutes, to see that every line runs; never a result. Throwaway brains ("touch it" is an exam).
+set -uo pipefail
+T=${TREE:?}; w=${WHAT:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python; B=/srv/openmc/skybot/reftest_20261123
+O=${OUT:-$B/runs/reach_young${DRY:+_dry}}; L=$O/${w}_s$s
+cd "$T" || exit 1
+export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
+room
+if [ "$w" = proof ]; then
+  K=$B/runs/reach_seen_keep_s$s/seen_s$s; mkdir -p "$O"
+  OMP_NUM_THREADS=2 /usr/bin/time -v -o "$L.time" $PY tools/devworld/reach_seen_young.py proof "$K" --out "$L.json" ${DRY:+--dry} || exit 1
+  echo YOUNG_DONE; exit 0
+fi
+case $w in young) sw=", touch_young: ${DRY:+100}"; [ -n "${DRY:-}" ] || sw=", touch_young: 5120"; sw="$sw, touch_elder: true" ;; plain) sw="" ;; *) echo "WHAT must be young, plain or proof"; exit 2 ;; esac
+[ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+mkdir -p "$L/games"
+SEGS=20 STUDY=128; [ -n "${DRY:-}" ] && SEGS=5 STUDY=16
+sed "s#^game:#game:\n  return_log: $L/returns.jsonl#; s#body_planner: {enabled: true, touch: 6}#body_planner: {enabled: true, touch: 6, birth: 2000$sw}#; s#^  exam: touch#  ball: seen\n  exam: touch#" \
+  configs/games/body/reach_seen.yaml > "$L/games/reach_seen.yaml"
+grep -qF "body_planner: {enabled: true, touch: 6, birth: 2000$sw}" "$L/games/reach_seen.yaml" && grep -q "ball: seen" "$L/games/reach_seen.yaml" || { echo "the switches are not in the life's own config"; exit 1; }
+OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
+  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":true,"scene_token":false}}}' \
+  PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY tools/brain_portability.py tour --order reach_seen \
+  --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
+room
+OMP_NUM_THREADS=2 /usr/bin/time -v -o "$L/read.time" $PY tools/devworld/reach_seen_young.py read "$L" --out "$L/young.json" ${DRY:+--dry} || exit 1
+echo YOUNG_DONE

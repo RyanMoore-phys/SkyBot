@@ -12,8 +12,13 @@ A-D use a stand-in world whose slots carry the posture and whose imagination is 
   F  touch (GOV-038 3.9): only told "touch", it finds a ball it sees, somewhere new every episode. FALSIFIERS: a ball it cannot see; a touch
      sense that belongs to other moments. Off, the planner moves and learns exactly as it did (a second reader draws nothing from it).
      Saved and loaded it keeps the sense; a posture told after a touch is a posture again.
-Run: PYTHONPATH=. python tests/policy/_body_planner_smoke.py [posture|touch]      (the two halves share nothing: run them side by side)
+  G  a young touch reader beside the old one (GOV-038 3.9.15): it takes over only if it tells the newest touches better, never on moments the touch
+     reader steered; the loser goes and another is born, so nobody waits for ever. FALSIFIER: a young one taught another moment's touches never wins.
+     Raising it moves nothing else, and the replaced first reader goes on exactly as in a life without a young one. Saved and loaded, all of it stays.
+Run: PYTHONPATH=. python tests/policy/_body_planner_smoke.py [posture|touch|young]      (the parts share nothing: run them side by side)
 """
+import copy
+import multiprocessing as mp
 import sys
 import types
 
@@ -171,6 +176,108 @@ def touch() -> int:
     return 0
 
 
+def raise_young(teach=600, age=0, elder=False, spoil=False, stuck=None, force=None, seed=0):
+    """Lessons and moments of the stand-in room, the same for every planner. `stuck`: from this lesson on the old reader learns nothing more."""
+    torch.set_num_threads(2)
+    core, rng = Room(), np.random.default_rng(seed)
+    p = BodyPlanner(2, 2, "cpu", slot_dim=D, seed=3, touch=6, touch_young=age, touch_elder=elder)
+    before = torch.get_rng_state()
+
+    def moments(n):
+        q, b = rng.uniform(-1.5, 1.5, (n, 2)), rng.uniform(-1.4, 1.4, (n, 2))
+        near = rng.random(n) < 0.3
+        q[near] = b[near] + rng.uniform(-0.3, 0.3, (int(near.sum()), 2))
+        f = np.zeros((n, 13), np.float32)
+        f[:, :4], f[:, 6] = feel_of(q), np.abs(q - b).max(1) < 0.35
+        return q, b, core.see(q, b), torch.as_tensor(f)
+    for k in range(teach):
+        q, b, z, f = moments(64)
+        if k == stuck:
+            p.skin_opt.param_groups[0]["lr"] = 0.0
+        if spoil and p.young:                                          # the young one alone is taught another moment's touches
+            p._touch_steps = lambda net, opt, g: None
+            p.lesson(z.reshape(4, 16, K, D), f.reshape(4, 16, 13))
+            del p._touch_steps
+            good = p.S
+            p._touch_steps(p.skin, p.skin_opt, p.skin_rng)
+            p.S = good[torch.as_tensor(np.random.default_rng(k).permutation(len(good)))]
+            p._touch_steps(p.young["net"], p.young["opt"], p.young["rng"])
+            p.S = good
+        else:
+            if k == force:                                        # a healthy old reader would keep its place
+                p.young["age"], p.trial = p.young_age, [(0.0, 1.0, True)] * 20 + [(1.0, 0.0, False)] * 20
+            p.lesson(z.reshape(4, 16, K, D), f.reshape(4, 16, 13))
+        q, b, z, f = moments(2)
+        p.observe(core, {"q": torch.as_tensor(q), "b": torch.as_tensor(b), "z": z}, f, [False, False], None)
+    assert torch.equal(before, torch.get_rng_state()), "raising it moved the brain's random numbers"
+    return p
+
+
+def young() -> int:
+    same = lambda a, b: all(torch.equal(x, y) for x, y in zip(a.state_dict().values(), b.state_dict().values()))
+    with mp.get_context("spawn").Pool(5) as pool:
+        plain, on, bad, e, well = [x.get() for x in [pool.apply_async(raise_young, kwds=k) for k in (
+            {}, dict(age=200, stuck=12), dict(age=100, spoil=True), dict(age=100, elder=True, force=150), dict(age=60))]]
+    assert plain.young is None and "young_tried" not in plain.stats() and "raising" not in plain.state_dict()
+    s, t = on.stats(), bad.stats()
+    assert on.trials[0]["took"] and 0.6 < on.trials[0]["old"] < on.trials[0]["young"] - 0.03 and s["touch_seen"] > 0.9, (s, on.trials)
+    assert on.trials[0]["at"] >= 400, "compared before the young one was as old as a young one is"
+    assert t["young_tried"] >= 2 and t["young_took"] == 0 and same(bad.skin, plain.skin) and bad.born == t["young_tried"] + 1, (t, bad.trials)
+    assert len(well.trials) >= 5 and not any(x["took"] for x in well.trials) and same(well.skin, plain.skin), well.trials      # a healthy old one stays
+    # the replaced first reader, and the posture reader, against a life with no young one: the same clips, the same lessons, to the last bit
+    assert e.elder is not None and e.stats()["young_took"] >= 1 and e.trials[0]["took"] and same(e.elder["net"], plain.skin) and not same(e.skin, plain.skin), e.trials
+    assert same(e.reader, plain.reader) and np.array_equal(e.Y, plain.Y) and e.rng.random() == plain.rng.random()
+    e.trial = [(0.1, 0.2, True)]
+    # steered moments are no proof; too few touches: it waits and goes on learning, and with enough of them it is settled
+    p = raise_young(teach=40, age=30)
+    assert p.born == 1 and p.young["age"] < 12, "born with the old one"
+    p.trial, p.young["age"], core, f = [], p.young_age, Room(), torch.zeros(2, 13)
+    f[:, :2], f[:, 6] = 1.0, 1.0
+    st = {"q": torch.zeros(2, 2), "b": torch.zeros(2, 2), "z": core.see(np.zeros((2, 2)), np.zeros((2, 2)))}
+    p.age[:], p.kind, p.want = 10, ["told", "own"], ["touch", "posture"]
+    p.observe(core, st, f, [False, False], ["touch", None])
+    assert len(p.trial) == 1
+    p.trial = [(0.0, 1.0, True)] * 19 + [(1.0, 0.0, False)] * 50
+    p._compare()
+    assert not p.trials and p.born == 1
+    p.trial.append((0.0, 1.0, True))
+    net = p.young["net"]
+    p._compare()
+    assert p.trials[0]["took"] and p.skin is net and p.born == 2 and p.trial == [] and p.young["age"] == 0 and p.elder is None
+    p.young["age"] = 4 * p.young_age                              # touches never came: it does not grow old waiting
+    p._compare()
+    assert p.born == 3 and p.young["age"] == 0 and len(p.trials) == 1
+    # saved and loaded; and lived for a while with the switch off
+    n = BodyPlanner(2, 2, "cpu", slot_dim=D, seed=3, touch=6, touch_young=100, touch_elder=True)
+    n.load_state_dict(copy.deepcopy(e.state_dict()))
+    off = BodyPlanner(2, 2, "cpu", slot_dim=D, seed=3, touch=6)
+    off.load_state_dict(copy.deepcopy(e.state_dict()))
+    m = BodyPlanner(2, 2, "cpu", slot_dim=D, seed=3, touch=6, touch_young=100, touch_elder=True)
+    m.load_state_dict(copy.deepcopy(off.state_dict()))
+    for x in (n, m):
+        assert same(x.skin, e.skin) and same(x.elder["net"], e.elder["net"]) and same(x.young["net"], e.young["net"])
+        assert x.young["age"] == e.young["age"] and x.trial == e.trial and x.trials == e.trials and x.born == e.born
+        for a, b in ((x.young["opt"], e.young["opt"]), (x.elder["opt"], e.elder["opt"]), (x.skin_opt, e.skin_opt)):
+            u, v = (o.state_dict()["state"] for o in (a, b))
+            assert u and all(torch.equal(u[i][k], v[i][k]) for i in v for k in v[i]), "an optimizer came back as another's"
+    assert off.young is None and off.elder is None and not same(e.young["net"], e.elder["net"])
+    if torch.cuda.is_available():                                 # on the card a birth moves no draw either
+        c = BodyPlanner(2, 2, "cuda", slot_dim=D, seed=3, touch=6, touch_young=5)
+        was = torch.cuda.get_rng_state()
+        c._bear()
+        assert torch.equal(was, torch.cuda.get_rng_state()), "a birth moved the card's random numbers"
+        print("  (on the card too)")
+    for k in (dict(touch_young=5), dict(touch=6, touch_elder=True), dict(touch=6, touch_young=-1)):
+        try:
+            BodyPlanner(2, 2, "cpu", **k)
+        except ValueError:
+            continue
+        raise AssertionError(f"not refused: {k}")
+    print(f"[G] a stuck reader is replaced ({on.trials[0]['old']:.2f} against {on.trials[0]['young']:.2f}); falsifier, a young one taught other moments' touches: "
+          f"{t['young_took']} of {t['young_tried']}; nothing else moves, the replaced one goes on to the last bit, all of it is saved: PASS")
+    return 0
+
+
 def main() -> int:
     torch.manual_seed(1)
     want = torch.rand(3)
@@ -246,6 +353,6 @@ def main() -> int:
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     torch.set_num_threads(2)
-    rc = (main() if what in ("all", "posture") else 0) or (touch() if what in ("all", "touch") else 0)
+    rc = (main() if what in ("all", "posture") else 0) or (touch() if what in ("all", "touch") else 0) or (young() if what in ("all", "young") else 0)
     print(f"[body_planner] {what.upper()} PASS")
     sys.exit(rc)
