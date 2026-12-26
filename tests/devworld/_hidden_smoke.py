@@ -27,6 +27,13 @@ def near(a, b):
     return np.abs(a.astype(int) - b).max() <= 1
 
 
+def stays(pics) -> bool:
+    """Do pictures taken in turn with the ball under one lid and the other differ in a way that STAYS? The graphics card rounds a few values up or down by 1 or 2 from one picture to
+    the next, also when nothing moved (2026-12-26: 72 rooms, 200 pictures each, the two places never more than 0.11 of a step apart on average)."""
+    x = np.asarray(pics, float)
+    return bool(np.abs(x[0::2].mean(0) - x[1::2].mean(0)).max() > 0.6 or (x.max(0) - x.min(0)).max() > 2)
+
+
 def main() -> int:
     red = lambda f: int(((f[..., 0] > 115) & (f[..., 1] < 77)).sum())
     away, lifted, felt, twins = np.array([-0.95, -0.9]), [], [], 0
@@ -41,12 +48,14 @@ def main() -> int:
         if not w.lifted:
             assert red(f[0]) == 0 and red(f[2]) >= 5 and near(f[0], f[1]), "the ball shows through its lid"
             same = []
-            for spot in w.places():                               # the ball under the OTHER lid: the picture must not change by one pixel
+            for spot in w.places() * 21:      # the ball under one lid, then the other, 21 times
                 w.data.mocap_pos[0][:2] = spot
                 w._mj.mj_forward(w.model, w.data)
                 w.renderer.update_scene(w.data, camera="eye")
                 same.append(w.renderer.render().copy())
-            assert np.array_equal(*same), "a lid looks different with the ball under it"
+            assert stays(same) is False, "a lid looks different with the ball under it"
+            same[1::2] = [np.where(np.arange(x.size).reshape(x.shape) == 500, x ^ 1, x) for x in same[1::2]]
+            assert stays(same) is True, "one value one step brighter over the ball would not be noticed"
             w.data.mocap_pos[0][:2] = ball
             twins += 1
         goal = w.places()[seed % 2]
@@ -94,6 +103,11 @@ def main() -> int:
     r = H.judge({"lids": {s: one(0.9) for s in "567"}, "table": {s: one(0.5) for s in "567"}})
     assert r["passes"] and r["lids_teach"] and not H.judge({"lids": {s: one(0.5) for s in "567"}, "table": {}})["passes"] and not H.judge({"lids": {s: one(0.9) for s in "56"}})["passes"]
     print(f"[D] coin throws pass {luck:.4f} of the time, a brain that remembers 0.85 of them {knows:.2f}: PASS")
+    far, lid = [[0.5, 0.5]] * 6, [[0.0, 0.3], [0.2, 0.3]]
+    assert H.seen_before(far, lid, 10, 0.1) is None and H.seen_before([], lid, 0, 0.1) is None      # too late to be asked: no case, and no crash (2026-12-26)
+    assert H.seen_before(far, lid, 5, 0.1) is False and H.seen_before(far, lid, 5, 0.1, was_near=True) is True
+    assert H.seen_before([[0.5, 0.5], [0.0, 0.31]] + far, lid, 3, 0.1) is True and H.seen_before(far[:4] + [[0.0, 0.3]], lid, 2, 0.1) is False      # met before the question; after it
+    print("[E] a ball never asked about is no case; a lid met before the question is left out: PASS")
     print("[hidden] ALL PASS")
     return 0
 

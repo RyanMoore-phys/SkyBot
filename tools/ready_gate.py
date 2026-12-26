@@ -4,7 +4,8 @@
       their own memory, then DECISIONS movements over the same pictures. Every weight, momentum and movement must be the same. FALSIFIER: the ordinary save, without
       whole.pt, must NOT pass. Not compared: the world itself, which starts a new episode after any pause (so the twin's own
       episode is closed at that moment too).
-  g2  20 pauses at random moments (the stop file). Each: how long until it is saved and gone, and is the last movement it made in the save.
+  g2  20 pauses at random moments (the stop file), every second one while a save is being written. Each: how long until it is saved and gone, and is the last movement it
+      made in the save.
   g3  20 kills (SIGKILL) at random moments, every second one while a save is being written. Each time it must wake from a save whose every fingerprint holds.
 
     PYTHONPATH=.:tools MUJOCO_GL=egl python tools/ready_gate.py g1|g2|g3 --home DIR [--n 20] [--seed 1]
@@ -200,7 +201,7 @@ def many(a, kill):
             time.sleep(0.2)                                       # awake, living, and one save of its own made
         time.sleep(rng.uniform(0, a.wait))
         during = False
-        if kill and i % 2:
+        if i % 2:
             t1 = time.time()
             while not during and p.poll() is None and time.time() - t1 < 300:
                 during = any(x.startswith(".new_") for x in os.listdir(saves))
@@ -225,7 +226,7 @@ def many(a, kill):
     log = open(os.path.join(a.home, "life.log")).read()
     return {"rows": rows, "good": sum(map(bool, good)), "of": a.n, "slowest_s": max(r["seconds"] for r in rows), "during_saves": sum(r["during_save"] for r in rows),
             "woke": log.count("woke from"), "tracebacks": log.count("Traceback"),
-            "passes": all(good) and "Traceback" not in log and log.count("woke from") >= a.n - 1 and (not kill or sum(r["during_save"] for r in rows) >= a.n // 2)}
+            "passes": all(good) and "Traceback" not in log and log.count("woke from") >= a.n - 1 and sum(r["during_save"] for r in rows) >= a.n // 2}
 
 
 def main() -> int:

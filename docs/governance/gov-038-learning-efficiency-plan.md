@@ -1284,6 +1284,13 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 - Test 2's check asked for two kept changes; a tour has three (X-4 threw the policy away at the same three). All three were kept, nothing was thrown away. The number was corrected after reading it, which is why it is said here.
 - **Lesson:** a gate is run once on real output, open and closed, before anything waits for it.
 
+**The rest of the queue tried out in advance** (2026-12-26, on practice lives, on the processor; no result). Every later score and gate was run with the very command that is queued:
+- **Found and fixed:** `hidden.py` stopped when the lids came down too late for its question to be asked at all, so test 6's last exam would have failed and cancelled the test. Such a ball is now no case, and is counted (`never_asked`). The exam without a wait is unchanged, number for number.
+- **Looked like a leak and is not one:** the check "the ball's lid and the empty one are the same picture" failed now and then on `main`. In 72 rooms with 200 pictures each, the hiding place never shows: the card rounds a few values by 1 or 2 of 255 steps from picture to picture, also when
+  nothing moved, and the two places are never more than 0.11 of a step apart on average. The check now asks for a difference that stays, and notices one value one step off.
+- **Sound:** test 3's drive chose 37 of 50 goals in its short life and its control none; the scores of tests 1, 3, 4, 5 and 6 run; the three kept brains load in the new code; the drives have room.
+- Test 6 is queued again from its own tree, `hid_20261226_code` (ids in `runs/q_20261226_hid_ids.txt`).
+
 **Not queued**
 
 | # | Test | What it waits for | Where |
@@ -1299,7 +1306,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
 | Skills fade between games | the maze starts at 0.25, -0.01 and 0.54 when it returns; saved skill copies then make 43 to 62 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
-| A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26; also found: every ordinary restart gives WM2 a newborn reward predictor | G1 to G3, then the rest of GOV-040 |
+| A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26 | G1 to G3, then the rest of GOV-040 |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
 **Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code

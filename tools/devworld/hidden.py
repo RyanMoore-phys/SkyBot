@@ -30,6 +30,13 @@ def choice(hands, places, reach) -> str:
     return "none" if min(first) == 1 << 30 else ("ball" if first[0] < first[1] else "empty")
 
 
+def seen_before(hands, places, wait, near, was_near=False):
+    """A ball's place in the count: None = the question was never asked (the lids came down too late), True = the hand met a lid before it was asked, False = a case."""
+    if len(hands) <= wait:
+        return None
+    return bool(was_near or np.linalg.norm(np.asarray(hands[:wait + 1])[:, None] - np.asarray(places)[None], axis=-1).min() < near)
+
+
 def shares(picks) -> dict:
     n, c = len(picks), sum(p != "none" for p in picks)
     return {"cases": n, "chosen": round(c / max(1, n), 4), "right": round(picks.count("ball") / c, 4) if c else None}
@@ -49,6 +56,7 @@ def exam(wm, life, skin, dev, seed, glass, shown, wait, balls=BALLS, moments=MOM
     n = P.WORLDS
     v = P.Watch(wm, P.worlds(life, n, seed, glass, place=dict(place="lids", lids=dict(every=1, shown=shown))), dev)
     rng, plan, picks, near = np.random.default_rng([seed, 1]), np.random.default_rng([seed, 2]), [], 0
+    late = 0
     for _ in range(balls // n):
         v.reset()
         v.state = wm.rssm.initial_state(n, dev)
@@ -73,14 +81,13 @@ def exam(wm, life, skin, dev, seed, glass, shown, wait, balls=BALLS, moments=MOM
                     since[i] += 1
                     hands[i].append(w.hand())
         for i, w in enumerate(v.w):
-            if not hands[i]:
-                continue
-            early = np.linalg.norm(np.asarray(hands[i][:wait + 1])[:, None] - np.asarray(places[i])[None], axis=-1).min() < L.NEAR      # a lid met before it was asked
-            near += bool(w.near or early)
-            if not (w.near or early):
+            early = seen_before(hands[i], places[i], wait, L.NEAR, w.near)
+            late += early is None
+            near += bool(early)
+            if early is False:
                 picks.append(choice(hands[i][wait:], places[i], R.TOUCH))
     v.close()
-    return {**shares(picks), "beside_a_lid_already": near}
+    return {**shares(picks), "beside_a_lid_already": near, "never_asked": late}
 
 
 def judge(got: dict) -> dict:

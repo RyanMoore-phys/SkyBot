@@ -104,6 +104,11 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 - **G3 passes:** 20 of 20 woke from a whole save, 10 of them killed while one was being written; 8 to 126 decisions lost (256 allowed). Every half-made save was left without a name and never woken from.
 - The pauses took about ten times as long as in the development tries (2.3 and 3.3 s). There the brain lay on `main`'s own drive, here on the shared network drive; the likely cause, not isolated.
 
+**G2 again, aimed at saves; registered 2026-12-26 before it runs.** Same rule, and now at least 10 of the 20 pauses must fall while a save is being written (`tools/ready_gate.py g2`). The brain lies on `main`'s own drive this time, where a permanent one would.
+
+**Corrected (2026-12-26):** the loss of WM2's reward predictor at an ordinary restart was called "not known before" above. It was known: [ASS-047](../assurance/ass-047-what-can-change-the-policy.md) section 3's table lists it, and `loop.portable_brain` (default off, ASS-029) already keeps it when the
+rewards are the same. No new fix is needed for throwaway brains; for the permanent one a whole save covers it.
+
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 
 ## 5. Where it stands in the order of work
