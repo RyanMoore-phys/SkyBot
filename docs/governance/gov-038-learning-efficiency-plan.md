@@ -1275,7 +1275,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | 4 | Does experience help in a world it has never seen | queued again; the reach gate is open (plain brains) | 3.12 |
 | 5 | A richer play world, and P-E's question again | queued again behind 3 | 3.11 |
 | 6 | Hidden objects, by covering and uncovering | queued again; the reach gate is open (plain brains) | 3.13 |
-| 8 | The safeguards' gate, G1 to G3 | **G1 and G3 pass; G2 passes but for pauses during a save** | GOV-040 4 |
+| 8 | The safeguards' gate, G1 to G3 | **software part passes: G1, G2, G3** | GOV-040 4 |
 
 **The first queue lost about 70 of its 100 jobs, by my faults** (2026-12-26; none in SkyBot, no counted run was read wrongly; queued again the same day, `rw/queue_eight_b.sh`, ids `runs/q_20261226_eight_b_ids.txt`):
 - Tests 3 to 6 waited for the tree's learning check, whose own verdict must be "fail" at that length. The check itself is good: all 400 episodes equal the known run's. It is no longer a condition.

@@ -75,7 +75,7 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 | # | Test | Passes when | State |
 |---|---|---|---|
 | G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | **software part passes** (below) |
-| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | 20 of 20 saved, none lost; **none of them fell during a save, so that half is still open** (below) |
+| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | **software part passes**, 10 of the 20 during a save (below) |
 | G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | **software part passes** (below) |
 | G4 | Restore from `node1`, `node2` and the USB drive onto a different machine | every fingerprint matches; same answers to fixed pictures within the machines' measured rounding | not started |
 | G5 | Damage a file, fill the drive, unplug the network, fake each fault of B3 | each is caught, SkyBot pauses, the message arrives | not started |
@@ -105,6 +105,9 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 - The pauses took about ten times as long as in the development tries (2.3 and 3.3 s). There the brain lay on `main`'s own drive, here on the shared network drive; the likely cause, not isolated.
 
 **G2 again, aimed at saves; registered 2026-12-26 before it runs.** Same rule, and now at least 10 of the 20 pauses must fall while a save is being written (`tools/ready_gate.py g2`). The brain lies on `main`'s own drive this time, where a permanent one would.
+
+**Read (2026-12-26; job 1299, tree `hid_20261226_code`): PASSES.** 20 of 20 saved and gone, nothing lost, 10 of them asked for while a save was being written; 1.6 to 15.4 seconds (10.4 to 39.3 on the shared network drive). So the software part of G1 to G3 is done, on the processor and
+with a small, young brain. Still to come before a birth: the same on the card, with a brain of real age and size, and what is listed as not covered above.
 
 **Corrected (2026-12-26):** the loss of WM2's reward predictor at an ordinary restart was called "not known before" above. It was known: [ASS-047](../assurance/ass-047-what-can-change-the-policy.md) section 3's table lists it, and `loop.portable_brain` (default off, ASS-029) already keeps it when the
 rewards are the same. No new fix is needed for throwaway brains; for the permanent one a whole save covers it.
