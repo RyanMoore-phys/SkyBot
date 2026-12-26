@@ -1757,6 +1757,8 @@ third leg's decisions, that seed's C3 is reported as "relearned with skill copie
 - **The maze is largely gone when it comes back** (first tenth 0.249 and -0.013; at the end of leg 1 0.709 and 0.780) and is then won back within three to four tenths.
 - Seed 7 learned the maze to 0.99, then lost much of it before leaving it. Skills made 65 % of the moves in the tenth after the dip began; whether they caused the dip is not established.
 - Two of ten: no verdict on X-4 yet.
+- **Third tour, seed 8 (read 2026-12-26; job 984; complete, 7 h 56):** all three pass. Maze 0.996, `basic` after it +76.4, maze again 0.542 in the first tenth and 0.994 in the last. Moves made by saved skills: 9 % / 22 % / **62 %**, so C3 is again
+  "relearned with skill copies acting". Three of ten.
 
 **X-2 read (2026-12-24; jobs 1031, 1037-1041, `fixb_20261221_code`): PASSES, 6 of 6 within 0.10 m** (rule: 2 of 3 of seeds 1-3; 3 of 3).
 Best-guess final distance, metres, the same settings and seeds before and after the fix of the time-out bootstrap (51.1):

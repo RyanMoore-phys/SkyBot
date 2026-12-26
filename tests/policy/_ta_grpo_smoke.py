@@ -237,7 +237,7 @@ def main() -> int:
     caught = []
     orig = StandaloneActorCritic._split_half_stats
 
-    def grab(self, feats_t, obs, kn, pro, msk, actions, advantages, streams_np, ov, rt):
+    def grab(self, feats_t, obs, kn, pro, msk, actions, advantages, streams_np, ov, rt, *more, **kw):
         caught.append((actions.cpu().numpy().copy(), advantages.detach().cpu().numpy().copy()))
         return {}
     StandaloneActorCritic._split_half_stats = grab

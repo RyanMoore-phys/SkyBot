@@ -54,6 +54,8 @@ CFG = os.path.join("configs", "minecraft_skybot.yaml")
 # Keys the loop reads that are DELIBERATELY absent from the live config.
 # Each needs a reason. Anything not here and not in the YAML is a typo.
 OPTIONAL = {
+    "body_planner": "acting by imagining, for a body with joints (policy/body_planner.py, GOV-038 3.8; set in configs/games/body/*.yaml); absent = off",
+    "diary": "every lived moment kept on disk (world_model/diary.py, GOV-039 LB-1; a job's own overlay sets it); absent = off, nothing is written",
     "explore": "universal-brain block (core/explore_drive.py, RES-015 IMP-41/42); absent = off, no drive, "
                "no kwarg, every PPO row weight 1",
     "life_value": "universal-brain block (core/life_value.py, RES-015 IMP-44/45); absent = off, no head, "

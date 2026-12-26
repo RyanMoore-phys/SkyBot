@@ -959,6 +959,9 @@ Rule: 5.7.3 as amended.
 - **Tools that build WM2 themselves** (`play_goals.py`, `reach_plan.py`, the bench) do not read this config and stay plain.
 - **Checked:** the 55 suites that read the shipped configs. 50 pass (`_replay_mix_smoke` only when given more than seven minutes). Five fail, and fail alike without the change: `_reward_fixes_rf0_smoke`, `_config_keys_smoke` (`body_planner` and
   `diary` are not declared optional), `_fast_learner_smoke`, `_hybrid_policy_smoke` (G) and `_ta_grpo_smoke`. They are older faults, to be repaired on their own.
+- **The older faults repaired (2026-12-26):** these five and four more old failures (`_async_wm_smoke`, `_consequence_smoke`, `_scout_reward_smoke`, `_streaming_loop_smoke`) now pass, 9 of 9. Every one was the test that had fallen behind, none a fault in
+  SkyBot: stand-ins without a newer setting (four), a default changed by the owner (one), a renamed or undeclared key (two), a check of the old form of the code (two). `_streaming_loop_smoke` is stricter than before: the state a segment starts from must
+  equal the one the last ended with, value for value. `_fast_learner_smoke` H measures speed and fails when many suites run beside it.
 
 ## 6. What the change affects, and how each is re-checked
 

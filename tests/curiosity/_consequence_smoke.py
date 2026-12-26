@@ -258,8 +258,8 @@ def test_loop_init_block_actually_runs():
     # module's own globals (this is what `_os` failed)
     import re
     for name in sorted(set(re.findall(r"\b(_[a-z]+)\.", block))):
-        if name in ("_cq_cfg", "_cqp", "_e"):
-            continue                       # locals defined inside the block
+        if re.search(rf"\b{name}\s*=[^=]|\bas {name}\b", block):
+            continue                       # a local, defined inside the block itself
         assert name in vars(dl), (
             f"init block uses `{name}.` which is not a module global — "
             f"this is the exact bug that made the subsystem inert")

@@ -116,7 +116,7 @@ surprise, a learning-progress drive) replaces it.
   (`dream_training.distill_measure_only`, set by `WM2_OFF`), until a trust gate on WM2's slot prediction error exists. From
   2026-12-18 to then WM2 runs copied dreams into the policy UNCHECKED (E-3, Q2, Q3 seed 6), a second difference from the
   RSSM beside the world model. Tree `fixd_20261221_code` is the working default (X-1 and X-3 PASS, 2026-12-22);
-  X-4 = the WM2 tours, seeds 6-15, on it: 2 of 10 read (2026-12-26; ASS-013 51): `basic` learned after the maze in both, the maze mostly forgotten and relearned, with 43-52 % of the moves made by saved skills.
+  X-4 = the WM2 tours, seeds 6-15, on it: 3 of 10 read (2026-12-26; ASS-013 51): `basic` learned after the maze in 3 of 3, the maze partly or wholly forgotten and relearned, with 43-62 % of the moves made by saved skills.
 - **Curiosity and reset fixes (owner 2026-12-22; ASS-047 5.1-5.2), built, OFF by default:** `curiosity.wm_progress` (pay = WM2 predicts
   better than an older copy of itself; offline check PASSES 3 of 3 at 3,000 updates, after two failed forms; behaviour untested),
   `loop.keep_policy_on_reward_change`, `loop.refuse_brain_loss`.
