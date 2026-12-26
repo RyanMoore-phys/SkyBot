@@ -73,7 +73,7 @@ def is_cause(cand, press):
 
 def find(s, pic, truth, delay, n, seed=0):
     at = np.array(Q.notable(s), int)
-    kind, half = Q.alike(pic, at), n // 2
+    kind, half = Q.alike(pic, at) if len(at) else at, n // 2      # a brain that noticed nothing names nothing: every case a miss
     tabs, got = {}, {k: [] for k in ("looking", "looking_first", "newest", "newest_first", "surprising", "surprising_first", "random", "random_first")}
     for t in truth["lawful"]:
         if t < half or t - delay < Q.LESSON:
@@ -148,6 +148,8 @@ def quiet(pairs, things, causes, n, rng):
 def own_pairs(s, pic, n, seed=0):
     """What SkyBot asks about, each with its first suspect: from its own surprises alone."""
     at = np.array(Q.notable(s), int)
+    if not len(at):
+        return []
     kind, out = Q.alike(pic, at), []
     for f in Q.look_back(at, kind, n, seed=seed):
         if f["asked"]:

@@ -1759,6 +1759,8 @@ third leg's decisions, that seed's C3 is reported as "relearned with skill copie
 - Two of ten: no verdict on X-4 yet.
 - **Third tour, seed 8 (read 2026-12-26; job 984; complete, 7 h 56):** all three pass. Maze 0.996, `basic` after it +76.4, maze again 0.542 in the first tenth and 0.994 in the last. Moves made by saved skills: 9 % / 22 % / **62 %**, so C3 is again
   "relearned with skill copies acting". Three of ten.
+- **Fourth tour, seed 9 (read 2026-12-26; job 985; complete):** all three pass. Maze 1.00, `basic` after it -20.0 and still rising (first tenth -225), maze again 0.917 in the first tenth and 0.983 in the last: the first tour in which the maze was
+  hardly forgotten. Moves made by saved skills: 7 % / 43 % / **81 %**, so C3 is again "relearned with skill copies acting", and how much of the 0.917 is the policy's own is not known. Four of ten: `basic` after the maze learned in 4 of 4.
 
 **X-2 read (2026-12-24; jobs 1031, 1037-1041, `fixb_20261221_code`): PASSES, 6 of 6 within 0.10 m** (rule: 2 of 3 of seeds 1-3; 3 of 3).
 Best-guess final distance, metres, the same settings and seeds before and after the fix of the time-out bootstrap (51.1):

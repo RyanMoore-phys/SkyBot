@@ -103,6 +103,9 @@ def main() -> int:
     print("[D] the ordinary half is the same lessons in every way; one gap told a stitched lesson: PASS")
 
     assert list(inspect.signature(K.own_pairs).parameters) == ["s", "pic", "n", "seed"]
+    s0, p0 = seen(on, n)
+    blind = K.find(np.zeros_like(s0), p0, on, d, n)               # a brain that notices nothing: every case a miss, not a crash
+    assert K.own_pairs(np.zeros_like(s0), p0, n) == [] and not blind["found"] and blind["cases"] > 0 and blind["looking"] == 0.0, blind
     mine = K.own_pairs(*seen(on, n), n)
     law = set(on["lawful"].tolist())
     good = [t in law and K.is_cause(p, t - d) for p, t in mine]
