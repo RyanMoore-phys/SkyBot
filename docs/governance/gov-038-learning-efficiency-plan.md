@@ -1291,6 +1291,9 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 - **Sound:** test 3's drive chose 37 of 50 goals in its short life and its control none; the scores of tests 1, 3, 4, 5 and 6 run; the three kept brains load in the new code; the drives have room.
 - Test 6 is queued again from its own tree, `hid_20261226_code` (ids in `runs/q_20261226_hid_ids.txt`).
 
+**The three practice runs passed** (2026-12-26; jobs 1212 `d_raised`, 1213 `d_newborn`, 1291 `d_lids`): each ran to its end, the raised brains carried over, a lid was lifted 5 times (3 with the ball, 2 empty), and the tests behind them are released. In the last exam of test 6, 3 of 8 balls were
+never asked about: the very case that stopped the old exam. Peaks on the card, sampled once a minute: 2,203 to 2,245 MB of the 2,400 asked; RAM 4.3 GB for the hidden-objects life. Their scores are practice (one seed, short exams) and are not read.
+
 **Not queued**
 
 | # | Test | What it waits for | Where |
