@@ -1231,3 +1231,44 @@ Amendment 9) and stage D4 asks for it ("success on new arrangements"), but nothi
   the richer world's effect can be measured against it.
 - **It also judges the backup plan** (3.10.2): grading on pixels may tie what is learned to how things look, or may not. If the backup is built, both gradings take this test, and the one that adapts sooner is preferred.
 - **Truthful:** a changed world follows its own laws throughout; nobody tells SkyBot what was changed.
+
+#### 3.10.4 The open list: tests to queue and things to fix (2026-12-26; owner: "update the docs with the tests to be queued as well as the things needing fixing")
+
+One list for the whole program, in the order of 3.10. A line leaves it when its result or repair is recorded where the last column points. Nothing here is a registration: each test gets its rule, numbers and seeds before it runs.
+
+**Queued or running**
+
+| Test | State on 2026-12-26 | Where |
+|---|---|---|
+| `proof`: can a life's 20 balls tell the better touch reader | seed 2 running (1080), seed 4 next (1081) | 3.9.16 |
+| Positive control of tree `young_20261226_code` (first with `lean` on) | queued (1082), 8,192 decisions; its episodes must equal the known `basic` run's as far as it goes | GOV-037 5.7.5 |
+| Eight lives, seeds 5-8, with and without the young touch reader | queued (1084-1091) behind a gate (1083) that opens only if `proof` passes in both brains | 3.9.15, 3.9.16 |
+| X-4, the ten tours maze, `basic`, maze | 3 read, seed 9 running (985), six waiting (986-991) | ASS-013 51 |
+
+**Not queued yet, in order**
+
+| # | Test | What it waits for | Where |
+|---|---|---|---|
+| 1 | LB-3 and LB-4: does looking back find the true cause, and does studying the pair teach the link | nothing but the work: rules, then tools, with 80,000 study steps | GOV-039 5, 8.15 |
+| 2 | Skills kept when a reward setting or the game changes (`loop.keep_policy_on_reward_change`) | room on the card: the X-4 tour with the switch on, seeds 6-8; registered, and X-4's own 6-8 are read | ASS-047 5.2 |
+| 3 | Curiosity paid for real learning progress (`curiosity.wm_progress`), in the reach world: with, without, shuffled | a registration | ASS-047 5.1 |
+| 4 | Does experience help in a world it has never seen | reaching that works | 3.10.3 |
+| 5 | A richer play world, and P-E's question again | 4 | 3.5.5 |
+| 6 | Hidden objects, by covering and uncovering | reaching that works, and 5 | GOV-037 5.1 |
+| 7 | LB-5 to LB-7 | LB-4 | GOV-039 5 |
+| 8 | The safeguards' gate G1 to G10, before any birth | 1 to 6; the owner's yes | GOV-040 |
+
+**To fix**
+
+| Fault | What is known | Next |
+|---|---|---|
+| Reaching is not reliable (1 of 3) | the touch reader gets stuck (3.9.14) | the young reader's test, above |
+| Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
+| Skills fade between games | the maze starts at 0.25, -0.01 and 0.54 when it returns; saved skill copies then make 43 to 62 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
+| The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
+| A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | found 2026-12-24; harmless for throwaway brains | just before the birth, as the owner decided: GOV-040 |
+| Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
+
+**Repaired lately:** nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
+
+**Waiting for the owner, none urgent:** the rest of the birth settings (ASS-047 B-2 to B-5, B-7, B-8); `wm2.record` and the larger study as defaults; the automatic trigger in `campaign-driver.yml` (GOV-040 B5).
