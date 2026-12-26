@@ -1746,6 +1746,18 @@ third leg's decisions, that seed's C3 is reported as "relearned with skill copie
 **X-3 read (2026-12-22; job 971): PASSES.** `basic` last tenth +77.9 over 32,767 decisions (first tenth -145.7; E-3's seed 2: +76.6);
 `distill_steps` 0, `measure_only` true. **`fixd_20261221_code` is the working default tree**, and the tours X-4 (982-991) may be read.
 
+**X-4, the first two of ten tours (read 2026-12-26; jobs 982, 983; both complete, rc 0; 9 h 01 and 7 h 57).** `fx_check.py` at 32,768; the share of moves made by saved skills from `learning.jsonl`, both streams.
+
+| Seed | Maze first (last tenth; C1) | `basic` after it (last tenth; C2) | Maze again (first / last tenth; C3) | Moves made by saved skills, leg 1 / 2 / 3 |
+|---|---|---|---|---|
+| 6 | 0.709; passes | +74.0; passes | 0.249 / 0.893; passes | 13 % / 12 % / **52 %** |
+| 7 | 0.780, after a dip to 0.476; **fails** | +27.9, still rising; passes | -0.013 / 0.937; passes | 22 % / 16 % / **43 %** |
+
+- **By the rule registered above, C3 is "relearned with skill copies acting" in both,** not the policy's own retention: skills made far more than 10 % of the third leg's moves.
+- **The maze is largely gone when it comes back** (first tenth 0.249 and -0.013; at the end of leg 1 0.709 and 0.780) and is then won back within three to four tenths.
+- Seed 7 learned the maze to 0.99, then lost much of it before leaving it. Skills made 65 % of the moves in the tenth after the dip began; whether they caused the dip is not established.
+- Two of ten: no verdict on X-4 yet.
+
 **X-2 read (2026-12-24; jobs 1031, 1037-1041, `fixb_20261221_code`): PASSES, 6 of 6 within 0.10 m** (rule: 2 of 3 of seeds 1-3; 3 of 3).
 Best-guess final distance, metres, the same settings and seeds before and after the fix of the time-out bootstrap (51.1):
 
