@@ -171,9 +171,10 @@ def main():
     i_ppo = loop.index("pm = self.policy.train_step(", i_begin)
     i_ref = loop.index("self._standby_refresh_policy()", i_ppo)
     check(i_begin < i_ppo < i_ref, "G. begin before the PPO update; refresh right after")
-    i_end = loop.index("        self._standby_end()\n        envs = self._parallel_envs\n"
-                       "        rssm_state = self._ll.rssm_state")
-    check(i_end > 0, "G. handoff happens before the segment reads its carry")
+    seg = loop[loop.index("    def _collect_segment"):]
+    seg = seg[:seg.index("\n    def ", 10)]
+    check(0 < seg.index("\n        self._standby_end()\n") < min(seg.index("self._ll.rssm_state"), seg.index("self._stream_obs  ")),
+          "G. handoff happens before the segment reads its carry")
     c0 = loop.index("    def close(self) -> None:")
     check(loop.index('_sb = getattr(self, "_standby", None)', c0) < loop.index("self._shadow.close()", c0),
           "G. close() stops the standby actor before anything else")

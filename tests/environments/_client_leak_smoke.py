@@ -173,7 +173,8 @@ def main():
     pool = ThreadPoolExecutor(max_workers=8)
     fake_self = types.SimpleNamespace(
         config={"parallel_envs": {"reset_timeout_s": 0.3}},
-        _env_pool=pool, obs_dim=4, _make_one_env=_make_one_env)
+        _env_pool=pool, obs_dim=4, _make_one_env=_make_one_env,
+        _body_at_reset=lambda i, info: None)      # GOV-039: the body of the new life; this stand-in has none
     orig, good = FakeEnv(hang=True), FakeEnv(hang=False)
     good.reset = lambda: (np.ones(4), {})
     envs = [orig, good]

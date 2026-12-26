@@ -1279,7 +1279,8 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26; also found: every ordinary restart gives WM2 a newborn reward predictor | G1 to G3, then the rest of GOV-040 |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
-**Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
+**Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code
+(`_client_leak_smoke`, `_dead_stream_smoke`, `_standby_actor_smoke`; the same failures in the parent tree, none a fault in SkyBot; `_vizdoom_smoke` and `_launchers_smoke` fail on `main` only, where a game file and a program are missing); nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
 
 **Waiting for the owner, none urgent:** the rest of the birth settings (ASS-047 B-2 to B-5, B-7, B-8); `wm2.record` and the larger study as defaults; the automatic trigger in `campaign-driver.yml` (GOV-040 B5).
 
