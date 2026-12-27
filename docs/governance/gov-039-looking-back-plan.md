@@ -424,5 +424,18 @@ Rule: 8.16. The true press is 600 moments (30 s) before the lamp. How often the 
 - **LB-4 looked at before it was complete** (2026-12-27 03:00 UTC; said here because the rule must not move after it; 8.16 stands unchanged). Seed 5: `link` 0.000 `ordinary`, 0.000 `right`, 0.000 `wrong`, 0.000 `own`. Seed 6: -0.001 `ordinary`, **0.840** `right`; `wrong` and `own` running. Seed 7 not done.
   So 4a now rests on seed 7 (and on seed 6's `wrong`), and 4b on seeds 6 and 7 together. Seed 5's `right` brain had its lessons upset partway (error 0.02, then 0.55 at step 8,000); whether that is why it learned nothing is not established.
 
+### 8.18 Upset lessons: registered 2026-12-27 before any run (owner: "please look into their reliability issue")
+
+**What is known.** In LB-4's seed 5 the one-step error rose 15-fold between lessons 4,000 and 8,000 in `right`, and ended 4.5 and 3.3 times its best in `wrong` and `own`; `ordinary` of the same seed stayed calm, and so did all five studies of seeds 6 and 7 read so far. The log holds one lesson in 4,000.
+WM2 learns with one step size to the end (Adam, 3e-4), and a lesson's push is limited at 100. In 25 lessons on the processor the pushes were 2.8 in the middle and 21 at most, so that limit may never act. A cause is not established.
+
+**The tool.** `tools/devworld/lesson_watch.py` runs LB-4's own study and writes down every lesson: its errors, its push, how far it moved the brain. It changes nothing, to the last bit (`tests/devworld/_lesson_watch_smoke.py`). An upset = the mean one-step error of 200 lessons at 5 times the best such mean before it.
+
+1. **The same upset, seen lesson by lesson** (the card; seed 5, `right`, the first 8,000 lessons). Valid only if it repeats the first run: 0.0205 / 0.000073 at lesson 4,000 and 0.5453 / 0.001091 at 8,000. Read: does it start at one lesson or creep in; how large was the push there beside the middle one (10 times or more = "one hard push"); did the limit act.
+2. **How often, and does it cost the link** (the processor; seeds 5, 6, 7, `right`, the full 20,000 lessons, then `foresee`). Another machine rounds otherwise, so these are three new draws of the same studies. Told: upsets, and `link` beside them.
+3. **A remedy** (a tighter limit, or a step size that fades) is chosen from 1 and registered here before it runs, against 2's studies as its control. WM2's defaults do not change without the owner.
+
+**LB-4 is not touched by this:** its verdict is read by 8.16 from its own twelve studies, whatever is found here.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

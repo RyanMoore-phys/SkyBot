@@ -1185,6 +1185,17 @@ Rule: 3.9.15, 3.9.16. The gain is measured inside each brain, acting reader agai
 - **Without it 3 of 4 lives reach** (mean 0.083 m; 0.090 with it). Told, not judged. 3.9.3 had 1 of 3 on an older tree; lives vary too much for "better" to be claimed.
 - **For the tests that wait on reaching** (3.12, 3.13; seeds 5 to 7): two plain brains reach and one young one does, so by the registered gate the plain ones are used. Seed 6 (0.147) does not reach; it goes along as registered.
 
+#### 3.9.19 Why one brain in four misses: registered 2026-12-27 before any answer (owner: "yes start the reaching diagnosis", "schedule processor + ram tests, if there is room")
+
+The eight kept brains of 3.9.18 are asked 3.9.4's questions, tool, marks and seed unchanged (`reach_seen_probe.py`, tree `eight_20261226_code`, `reach_why.sbatch`), all on the processor, one after another. Five reach (lived miss 0.052 to 0.078 m), three do not (`plain` 6: 0.147, `young` 5: 0.112, `young` 6: 0.101).
+The reader asked about is the one that acts. Nothing in a brain is changed.
+
+1. **Each brain by itself, `plain` 6 first.** Told the right posture it misses by more than 0.10 m: the fault is in the arm's planning or in what WM2 knows of the arm. Else the ball's place is "not there": it does not see the ball. Else the new touch reader reaches: its own touch reader is the fault, as in 3.9.8.
+   Else: seeing, arm and reader are each good and the fault is in what it imagines of the ball (`slots_imagined`).
+2. **All eight together.** The lived miss (120 balls, 3.9.18) is set beside five numbers by rank: touches lived, `touch_seen` of its own reader, the ball's place in the slots, the same 8 imagined moments on, the miss when told the posture. With eight brains and five numbers only a rank correlation of at least 0.88 is called a lead,
+   and a lead is tried on new lives before it is called a cause. The eight are four pairs with one seed each, so they are fewer than eight independent brains.
+3. The probe's own exam has 40 balls. If it puts a brain on the other side of 0.10 m than its life's exam did, that is said beside the read.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
@@ -1269,7 +1280,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 |---|---|---|---|
 | | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
-| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3**; LB-4 running (seven of twelve parts done or nearly, 2026-12-27) | GOV-039 8.16, 8.17 |
+| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3**; LB-4 running | GOV-039 8.16, 8.17 |
 | 2 | Skills kept when a reward setting or the game changes | check passed (1287), tours queued (1288-1290) | ASS-047 5.2 |
 | 3 | Curiosity that chooses goals by real learning progress: with, random, control | queued again | ASS-047 5.3 |
 | 4 | Does experience help in a world it has never seen | queued again; the reach gate is open (plain brains) | 3.12 |
@@ -1305,12 +1316,12 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 
 | Fault | What is known | Next |
 |---|---|---|
-| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | tests 4 and 6 first; then ask why seed 6 misses |
+| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | **being asked now**, on the processor: 3.9.19 |
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
 | Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
 | A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26 | G1 to G3, then the rest of GOV-040 |
-| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | after LB-4's verdict: log the error of every lesson, then ask whether a gentler or longer study avoids it |
+| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | **being asked now**: GOV-039 8.18 |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
 **Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code

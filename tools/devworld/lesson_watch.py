@@ -1,0 +1,109 @@
+"""Watch every lesson of a WM2 study (GOV-039 8.18): the very same `look_back.py learn`, with each lesson's error and step written down.
+
+In LB-4's seed 5 the error rose 15-fold partway and that brain learned nothing; the study's own log holds one lesson in 4,000. Nothing in the study is
+changed here: the recorder stands around `WM2WorldModel.train_step`. On `main`'s card a study repeats exactly, so its log lines must equal the first run's.
+
+    python tools/devworld/lesson_watch.py --log FILE.npz [--clip C] [--lr X] [--eps E] [--fade] [--stop N] -- learn ...look_back.py's own words...
+
+  --clip, --lr, --eps   another limit on a lesson's push, another step size, another floor under Adam's own scaling (left out: as the study has it)
+  --fade                the step size falls in a straight line to a tenth of itself over the study
+  --stop N              ends after N lessons; no brain is written
+"""
+import argparse
+import os
+import sys
+import time
+
+import numpy as np
+import torch
+
+KEEP = ("total", "reconstruction", "kl", "horizon")
+JUMP, BACK = 5.0, 200                                             # an upset: the mean one-step error of BACK lessons, JUMP times the best such mean before it
+
+
+class Stop(Exception):
+    pass
+
+
+def upsets(kl, back=BACK, jump=JUMP):
+    """[(first lesson of the rise, how many times the best so far at its worst)], one entry a rise; a rise ends below half of `jump`."""
+    kl = np.asarray(kl, float)
+    n = len(kl) // back
+    m = kl[:n * back].reshape(n, back).mean(1)
+    out, best, up = [], np.inf, False
+    for i, v in enumerate(m):
+        if v >= jump * best:
+            if not up:
+                out.append([i * back, 0.0])
+            up = True
+            out[-1][1] = max(out[-1][1], float(v / best))
+        elif v < jump * best / 2:
+            up = False
+        best = min(best, v)
+    return [tuple(x) for x in out]
+
+
+def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0):
+    """Stand around WM2's lesson. Returns (rows, undo)."""
+    from developmental_ai.world_model.wm2 import WM2WorldModel
+    first, rows, base = WM2WorldModel.train_step, [], {}
+
+    def save():
+        np.savez_compressed(log, **{k: np.array([r[j] for r in rows], np.float32) for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))})
+
+    def lesson(wm, *a, **k):
+        g = wm.optimizer.param_groups[0]
+        if not rows:
+            wm.grad_clip = wm.grad_clip if clip is None else clip
+            g["lr"], g["eps"] = g["lr"] if lr is None else lr, g["eps"] if eps is None else eps
+            base["lr"], base["t"] = g["lr"], time.time()
+        if fade:
+            g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))
+        look = len(rows) % 10 == 0                                # how far a lesson moves the brain, every tenth one
+        old = [p.detach().clone() for p in wm.parameters()] if look else None
+        m = first(wm, *a, **k)
+        moved = float(torch.stack([(p.detach() - q).norm() for p, q in zip(wm.parameters(), old)]).norm()) if look else np.nan
+        rows.append([m[x] for x in KEEP] + [wm.last_step_stats["grad_norm"], g["lr"], moved, time.time() - base["t"]])
+        if len(rows) % 500 == 0:
+            save()
+        if stop and len(rows) >= stop:
+            save()
+            raise Stop
+        return m
+
+    WM2WorldModel.train_step = lesson
+    return rows, save, lambda: setattr(WM2WorldModel, "train_step", first)
+
+
+def look_back_limit(clip):
+    return 100.0 if clip is None else clip                       # WM2's own `grad_clip`
+
+
+def main() -> int:
+    cut = sys.argv.index("--")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--log", required=True)
+    for n in ("clip", "lr", "eps"):
+        ap.add_argument("--" + n, type=float)
+    ap.add_argument("--fade", action="store_true")
+    ap.add_argument("--stop", type=int, default=0)
+    a, words = ap.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
+    sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+    import look_back
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, int(words[words.index("--steps") + 1]))
+    sys.argv = ["look_back.py"] + words
+    rc = 0
+    try:
+        rc = look_back.main() or 0
+    except Stop:
+        pass
+    save()
+    r = np.array(rows, float)
+    print("WATCHED", {"lessons": len(r), "upsets": [(i, round(x, 1)) for i, x in upsets(r[:, 2])], "push_middle": round(float(np.median(r[:, 4])), 4),
+                      "push_99": round(float(np.quantile(r[:, 4], .99)), 4), "push_most": round(float(r[:, 4].max()), 3),
+                      "over_limit": int((r[:, 4] > (look_back_limit(a.clip))).sum()), "seconds_a_lesson": round(float((r[-1, 7] - r[0, 7]) / max(1, len(r) - 1)), 3)}, flush=True)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,69 @@
+"""Contracts of the lesson recorder (GOV-039 8.18; tools/devworld/lesson_watch.py).
+
+  A  it changes nothing: a study with the recorder ends in the very weights it ends in without, and draws the same luck. FALSIFIER: with a smaller step it does not.
+  B  its switches do what they say: the limit bites, the step size fades to a tenth, `stop` stops.
+  C  an upset is found where it is, once, with its size; a calm study and a slowly falling one have none. FALSIFIER: a single bad lesson is no upset.
+"""
+import os
+import sys
+import tempfile
+
+import numpy as np
+import torch
+
+sys.path[:0] = [".", "tools/devworld"]
+import lesson_watch as L  # noqa: E402
+from developmental_ai.world_model.wm2 import WM2WorldModel  # noqa: E402
+
+
+def study(n=12, **kw):
+    """(weights, one number of luck after it, the recorder's rows)"""
+    torch.manual_seed(3), np.random.seed(3)
+    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16)
+    rng, rows, undo = np.random.default_rng(0), [], None
+    with tempfile.TemporaryDirectory() as td:
+        if kw.pop("on", True):
+            rows, save, undo = L.watch(os.path.join(td, "w.npz"), steps=n, **kw)
+        try:
+            for _ in range(n):
+                wm.train_step(torch.as_tensor(rng.random((2, 6, 3 * 64 * 64)), dtype=torch.float32), torch.as_tensor(rng.random((2, 6, 2)), dtype=torch.float32),
+                              torch.zeros(2, 6), torch.ones(2, 6))
+        except L.Stop:
+            pass
+        finally:
+            if undo:
+                save(), undo()
+                assert len(np.load(os.path.join(td, "w.npz"))["kl"]) == len(rows)
+    return torch.cat([p.detach().flatten() for p in wm.parameters()]), np.random.rand(), rows
+
+
+def main() -> int:
+    torch.set_num_threads(2)
+    plain, luck, _ = study(on=False)
+    seen, luck2, rows = study()
+    assert torch.equal(plain, seen) and luck == luck2 and len(rows) == 12, "the recorder changed the study"
+    assert not torch.equal(plain, study(lr=1e-4)[0]), "a smaller step would not be noticed"
+    print("[A] the recorder changes nothing, to the last bit: PASS")
+    push = np.array(rows)[:, 4]
+    assert not torch.equal(plain, study(clip=float(push.min()) / 10)[0]), "the limit does not bite"
+    r = np.array(study(fade=True)[2])
+    assert abs(r[0, 5] - 3e-4) < 1e-9 and 3e-5 < r[-1, 5] < 6e-5 and (np.diff(r[:, 5]) < 0).all(), r[:, 5]
+    assert len(study(stop=5)[2]) == 5
+    print("[B] limit, fade and stop do what they say: PASS")
+    rng = np.random.default_rng(0)
+    calm = 5e-5 * np.linspace(3, 1, 8000) * rng.uniform(0.5, 1.5, 8000)
+    assert L.upsets(calm) == []
+    one = calm.copy()
+    one[4100] *= 50
+    assert L.upsets(one) == [], "one bad lesson was called an upset"
+    bad = calm.copy()
+    bad[5000:6000] *= 12
+    (at, size), = L.upsets(bad)
+    assert at == 5000 and 9 < size < 15, (at, size)
+    print("[C] an upset is found where it is, and one bad lesson is none: PASS")
+    print("[lesson_watch] ALL PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
