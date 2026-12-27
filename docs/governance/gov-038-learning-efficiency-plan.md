@@ -1269,7 +1269,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 |---|---|---|---|
 | | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
-| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3**; LB-4 queued, its pilot opened the gate | GOV-039 8.16, 8.17 |
+| 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3**; LB-4 running (seven of twelve parts done or nearly, 2026-12-27) | GOV-039 8.16, 8.17 |
 | 2 | Skills kept when a reward setting or the game changes | check passed (1287), tours queued (1288-1290) | ASS-047 5.2 |
 | 3 | Curiosity that chooses goals by real learning progress: with, random, control | queued again | ASS-047 5.3 |
 | 4 | Does experience help in a world it has never seen | queued again; the reach gate is open (plain brains) | 3.12 |
@@ -1307,9 +1307,10 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 |---|---|---|
 | Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | tests 4 and 6 first; then ask why seed 6 misses |
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
-| Skills fade between games | the maze starts at 0.25, -0.01 and 0.54 when it returns; saved skill copies then make 43 to 62 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
+| Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
 | A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26 | G1 to G3, then the rest of GOV-040 |
+| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | after LB-4's verdict: log the error of every lesson, then ask whether a gentler or longer study avoids it |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
 **Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code

@@ -421,6 +421,8 @@ Rule: 8.16. The true press is 600 moments (30 s) before the lamp. How often the 
 - A case the brain did not notice counts as a miss. "Among the newest five" would have scored 0.615 to 0.909: judging the first suspect, as 8.16 chose, is what tells them apart.
 - **Not shown:** that studying the pair teaches WM2 the link (LB-4), or that it works where many things have several causes. The relation is counted by a fixed method over what SkyBot noticed; the noticing is learned, the counting is not.
 - **LB-4's pilot** (seed 2, development; jobs 1104, 1105): `link` 0.837 after `right`, 0.105 after `wrong`. By 8.16's gate the counted LB-4 runs.
+- **LB-4 looked at before it was complete** (2026-12-27 03:00 UTC; said here because the rule must not move after it; 8.16 stands unchanged). Seed 5: `link` 0.000 `ordinary`, 0.000 `right`, 0.000 `wrong`, 0.000 `own`. Seed 6: -0.001 `ordinary`, **0.840** `right`; `wrong` and `own` running. Seed 7 not done.
+  So 4a now rests on seed 7 (and on seed 6's `wrong`), and 4b on seeds 6 and 7 together. Seed 5's `right` brain had its lessons upset partway (error 0.02, then 0.55 at step 8,000); whether that is why it learned nothing is not established.
 
 <!-- backlinks:start -->
 <!-- backlinks:end -->
