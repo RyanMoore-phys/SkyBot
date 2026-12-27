@@ -1196,6 +1196,32 @@ The reader asked about is the one that acts. Nothing in a brain is changed.
    and a lead is tried on new lives before it is called a cause. The eight are four pairs with one seed each, so they are fewer than eight independent brains.
 3. The probe's own exam has 40 balls. If it puts a brain on the other side of 0.10 m than its life's exam did, that is said beside the read.
 
+#### 3.9.20 The first answer: `plain` 6 is BLIND to the ball (read 2026-12-27; job 1300)
+
+By 3.9.19's question 1: **"not there"**. Every control passes, so the read counts.
+
+| `plain` 6 | | Mark |
+|---|---|---|
+| The ball's place read from the slots / beside a glass ball (m wrong) | 0.150 / 0.150 | at most 0.06 |
+| Controls: the hand from the slots / the ball from the pictures (m) | 0.026 / 0.002 | 0.06 |
+| Exam: its own reader / a new one with 29 times the touches / told the posture (m) | 0.162 / 0.202 / 0.028 | 0.10 |
+
+Its arm, its planning and its touches are not the fault, and more touches cannot help: with a ball and with a glass one the new readers score the same to the last digit written.
+
+**Followed through the eye, all eight brains** (`tools/devworld/blind.py`; NOT registered: looked at because of the first answer, so a lead). The same movements beside a ball and beside a glass one:
+
+| Brain | Lived miss (m) | How far the ball moves what the eye gives | ... what WM2 holds | Wrong where the ball is (0.313 = draws none) |
+|---|---|---|---|---|
+| `plain` 5 / 7 / 8 | 0.052 / 0.073 / 0.059 | 1.90 / 3.52 / 4.44 | 2.10 / 1.82 / 1.53 | 0.121 / 0.105 / 0.172 |
+| **`plain` 6** | **0.147** | **0.003** | **0.00006** | **0.294** |
+| `young` 7 / 8 | 0.078 / 0.069 | 3.50 / 4.71 | 2.15 / 1.59 | 0.108 / 0.126 |
+| **`young` 6** | 0.101 | 1.75 | 0.30 | **0.288** |
+| `young` 5 | 0.112 | 2.61 | 1.31 | 0.167 |
+
+- Both lives of seed 6 hardly see the ball; the ball is 10 of the 1,024 points WM2 is graded on, one in a hundred. Whether seed 6 never saw it or lost it is not known: a life keeps only its last brain.
+- `young` 5 sees the ball and still misses, so blindness is not the whole answer. The other seven brains are being asked (3.9.19).
+- The same fault stands behind LB-4's upset seed: GOV-039 8.19.
+
 ### 3.10 What the unmet tests say to try next, and in what order (owner 2026-12-24: "ok follow your recommended order")
 
 Four tests of this week did not pass. What each would change, one difference at a time:
@@ -1316,12 +1342,12 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 
 | Fault | What is known | Next |
 |---|---|---|
-| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | **being asked now**, on the processor: 3.9.19 |
+| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | the brain that missed most is blind to the ball: 3.9.20; the others are being asked |
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
 | Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | read all ten tours, then decide B-8 (skill copies) with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
 | A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26 | G1 to G3, then the rest of GOV-040 |
-| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | **being asked now**: GOV-039 8.18 |
+| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | the upset brains went blind to the lamp: GOV-039 8.19; cause and remedy: 8.18 |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
 **Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code

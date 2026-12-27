@@ -437,5 +437,19 @@ WM2 learns with one step size to the end (Adam, 3e-4), and a lesson's push is li
 
 **LB-4 is not touched by this:** its verdict is read by 8.16 from its own twelve studies, whatever is found here.
 
+### 8.19 What the upset did: those brains went BLIND to the lamp (2026-12-27; not registered, a look at saved brains, so a lead)
+
+Asked of LB-4's saved brains (`tools/devworld/blind.py lamp`): once the lamp IS lit, how much of its light is in the brain's own drawing? 40 lightings of the second life; 1 = sees it, 0 = blind.
+
+| Seed | The brain all four start from | `ordinary` | `right` | `wrong` | `own` |
+|---|---|---|---|---|---|
+| 5 | 0.985 | 0.993 | **0.000** | **0.004** | **0.001** |
+| 6 | 0.945 | 0.985 | 0.974 | 0.991 | 0.859 |
+
+- **The three upset brains lost a sight they had.** In `wrong` one slot now holds the whole picture. A brain that cannot see the lamp cannot foresee it, so seed 5's `link` of 0 says nothing about looking back, for or against. 8.16's rule counts it as a miss all the same, and stays as it is.
+- Seed 6 came through all four studies with its sight.
+- A see-it-and-reach life can end blind to its ball as well (GOV-038 3.9.20). Two tests, one fault: **WM2 can lose, or never win, the sight of something small.** What sets it off is asked in 8.18.
+- From here on every WM2 study is asked whether it still sees, before its result is read as an answer about learning.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
