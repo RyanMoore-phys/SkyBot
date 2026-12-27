@@ -244,6 +244,18 @@ pay for learning a MOTION is untested. The drive stays off. Next is behaviour: w
 seeds 6-8. The risk is that a policy settled on the maze cannot leave it for `basic`, which is why the head used to be
 thrown away. It passes if `basic` after the maze is learned in at least as many seeds as in X-4, less one.
 
+**Two of three tours read (2026-12-27; jobs 1288, 1289; seeds 6 and 7).** Each is the exact twin of X-4's tour up to the first change of game: the first leg's ten numbers are the same.
+
+| Seed | | `basic` after the maze | Maze again, first tenth | Maze again, last tenth | Moves by saved skills, last leg |
+|---|---|---|---|---|---|
+| 6 | X-4 / kept | +74.0 / +62.7 | 0.249 / **0.775** | 0.893 / 0.980 | 52 % / **4 %** |
+| 7 | X-4 / kept | +27.9 / +71.8 | -0.013 / **0.811** | 0.937 / 0.986 | 43 % / **5 %** |
+
+- **The screen PASSES already:** X-4 learned `basic` in 3 of 3, so 2 of 3 are needed, and both have it. The feared cost, a policy that cannot leave the maze, did not show.
+- **More than was asked:** the maze is still there when SkyBot comes back, and its own policy plays it, not saved copies. The forgetting seen in X-4 was, in these two, mostly the head being thrown away at each change of game. Not a registered measure: a lead until seed 8 and then fresh seeds.
+- Seed 7 fails C1 in both, by the same dip in its first leg, before the switch can act.
+- The default is the owner's. By the claim rule it needs five seeds first; seed 8 is running (1290).
+
 ### 5.3 Does the drive choose well? Registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 
 SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.sbatch`, `configs/games/body/reach_play.yaml`): 10,240 decisions a life, no reward, nothing told.

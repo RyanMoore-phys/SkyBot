@@ -451,5 +451,35 @@ Asked of LB-4's saved brains (`tools/devworld/blind.py lamp`): once the lamp IS 
 - A see-it-and-reach life can end blind to its ball as well (GOV-038 3.9.20). Two tests, one fault: **WM2 can lose, or never win, the sight of something small.** What sets it off is asked in 8.18.
 - From here on every WM2 study is asked whether it still sees, before its result is read as an answer about learning.
 
+### 8.20 LB-4 read (2026-12-27; jobs 1216-1228): studying the pair TEACHES the link (4a passes, 2 of 3); finding it alone does not yet (4b, 1 of 3)
+
+Rule: 8.16, unchanged. The wait is 100 moments; a lesson shows 32. `link` on a second life, never studied:
+
+| Seed | `ordinary` | `right` (the true cause handed over) | `wrong` | `own` (the cause it finds itself) | True causes among its own pairs |
+|---|---|---|---|---|---|
+| 5 | 0.000 | 0.000 | 0.000 | 0.000 | 0.42 |
+| 6 | -0.001 | **0.840** | 0.133 | -0.000 | 0.32 |
+| 7 | -0.001 | **0.803** | 0.118 | **0.645** | 0.68 |
+
+- **4a PASSES:** 2 of 3 (needed 2). A cause further away than any lesson can be learned from a stitched one, and ordinary study learns nothing of it.
+- **4b FAILS:** 1 of 3. Seed 7 did it all by itself, for the first time. Seed 6 sees the lamp (0.86) but two in three of its own pairs were untrue; seed 7 had one in three untrue. So the weak part is the guess, after 20,000 lessons and at this wait. Three brains: a lead, not a law.
+- **Seed 5's misses are blindness, not looking back** (8.19). They count as misses.
+- **LB-5 to LB-7 may be built** (8.16 stops them only if 4a fails). First the sight (8.21), or their brains can be lost the same way.
+
+### 8.21 How a brain goes blind (8.18 part 1, read 2026-12-27; job 1311), and a remedy registered before it runs
+
+- **Part 1 is NOT valid as a replay:** lesson 4,000 reads 0.0185 / 0.000055, not 0.0205 / 0.000073. A study on the card does not repeat exactly; 8.18 and the tool's text were wrong to say so. It is one more draw of the same study, and it was upset too, so what follows is a lead.
+- **It takes three lessons.** The push is 0.58 in the middle. At lesson 4,771 it is 6.6, then 17, 51, 60; the drawing's error rises from 0.000024 to 0.0043 and settles at eight times its old value for good. One of those lessons moved the brain by 0.36, against 0.03 before. After it the pushes are small (0.44): it does not try to get back.
+- **The limit of 100 acted twice, 40 lessons too late.**
+- **The registered counter called this "no upset"** (the mean of 200 lessons rose 4-fold, not 5). The counter was badly set. From here on sight is asked directly (`blind.py lamp`).
+- **On the card seed 5's stitched studies were upset 4 times of 4;** seeds 6 and 7, 0 of 6. On the processor all three seeds are calm after 11,000 of 20,000 lessons, seed 5 too. So there are two suspects: the step, and `wm2.record`, which only the card uses.
+
+**Registered (the card, one at a time; seed 5 `right` unless said, the full 20,000 lessons, `lesson_watch.sbatch`):**
+1. **A limit of 2 instead of 100,** three draws (2 is near the 99th hundredth of calm pushes: 1.6 to 3.4). **It keeps the sight** if `lamp_seen` is at least 0.8 in all three (without it 0 of 3 saved brains). **It does no harm** if seeds 6 and 7, `right`, with the same limit, still have a `link` of at least 0.5.
+2. **Without the recorded walk,** two draws, the limit at 100. If both keep their sight, `wm2.record` is suspected and is checked lesson against lesson before anything else is read. If either goes blind, it is not the cause.
+3. Part 2's studies on the processor go on as registered.
+
+If 1 passes, the limit is tried on lives, where the blind ball was found, before any default is proposed. The default is the owner's.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

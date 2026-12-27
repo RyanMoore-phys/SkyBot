@@ -1,12 +1,13 @@
 """Watch every lesson of a WM2 study (GOV-039 8.18): the very same `look_back.py learn`, with each lesson's error and step written down.
 
 In LB-4's seed 5 the error rose 15-fold partway and that brain learned nothing; the study's own log holds one lesson in 4,000. Nothing in the study is
-changed here: the recorder stands around `WM2WorldModel.train_step`. On `main`'s card a study repeats exactly, so its log lines must equal the first run's.
+changed here: the recorder stands around `WM2WorldModel.train_step`. A study on the card does not repeat exactly (GOV-039 8.21): each run is a new draw.
 
-    python tools/devworld/lesson_watch.py --log FILE.npz [--clip C] [--lr X] [--eps E] [--fade] [--stop N] -- learn ...look_back.py's own words...
+    python tools/devworld/lesson_watch.py --log FILE.npz [--clip C] [--lr X] [--eps E] [--fade] [--plain] [--stop N] -- learn ...look_back.py's own words...
 
   --clip, --lr, --eps   another limit on a lesson's push, another step size, another floor under Adam's own scaling (left out: as the study has it)
   --fade                the step size falls in a straight line to a tenth of itself over the study
+  --plain               without `wm2.record`, the card's recorded walk: the same lesson sent piece by piece, about three times as slow
   --stop N              ends after N lessons; no brain is written
 """
 import argparse
@@ -86,10 +87,14 @@ def main() -> int:
     for n in ("clip", "lr", "eps"):
         ap.add_argument("--" + n, type=float)
     ap.add_argument("--fade", action="store_true")
+    ap.add_argument("--plain", action="store_true")
     ap.add_argument("--stop", type=int, default=0)
     a, words = ap.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
     import look_back
+    if a.plain:
+        born = look_back.brain
+        look_back.brain = lambda path, dev, **k: born(path, dev, **{**k, "record": False})
     rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, int(words[words.index("--steps") + 1]))
     sys.argv = ["look_back.py"] + words
     rc = 0
