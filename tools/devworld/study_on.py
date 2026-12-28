@@ -1,6 +1,6 @@
 """Stuck, or only slow? A finished life's WM2 goes on studying the moments that life kept (GOV-038 3.10.7). A copy: nothing in the life is changed.
 
-    python tools/devworld/study_on.py LIFE --into DIR [--from LIFE/snaps/snap_10000.pt] [--lessons 20000] [--every 1000] [--seed 1]
+    python tools/devworld/study_on.py LIFE --into DIR [--from LIFE/snaps/snap_10000.pt] [--lessons 20000] [--every 1000] [--seed 1] [--harder 8]
 
 Each lesson is what a life's lesson is: 4 windows of 32 moments in a row, none across a ball's end, picture, movement and body sense as they were lived.
 Two things differ from the life: windows are drawn evenly (a life prefers those it told worst), and no new moments come in. `--from` starts at a kept lesson, its Adam included; without it the finished brain
@@ -54,13 +54,14 @@ def main() -> int:
     ap.add_argument("--lessons", type=int, default=20000)
     ap.add_argument("--every", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--harder", type=float, default=0.0, help="wm2.look_harder for this study (GOV-038 3.15); 0 = as the brain lived")
     a = ap.parse_args()
     from developmental_ai.world_model.wm2 import WM2WorldModel
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     ck = os.path.join(a.life, "out", "brain", "logs", "checkpoints")
     kw = {k: v for k, v in json.load(open(os.path.join(ck, "world_model_arch.json"))).items() if k != "kind"}
     torch.manual_seed(a.seed), np.random.seed(a.seed)
-    wm, first = WM2WorldModel(**{**kw, "record": bool(kw.get("record")) and dev == "cuda"}).to(dev), 0
+    wm, first = WM2WorldModel(**{**kw, "record": bool(kw.get("record")) and dev == "cuda", **({"look_harder": a.harder} if a.harder else {})}).to(dev), 0
     if a.start:
         d = torch.load(a.start, map_location=dev, weights_only=False)
         wm.load_state_dict(d["wm"]), wm.optimizer.load_state_dict(d["adam"])
@@ -73,16 +74,16 @@ def main() -> int:
 
     def keep(n):
         torch.save({"lesson": first + n, "wm": wm.state_dict(), "adam": wm.optimizer.state_dict()}, os.path.join(a.into, f"snap_{first + n}.pt"))
-        np.savez_compressed(os.path.join(a.into, "lessons.npz"), **{k: np.array([r[j] for r in rows], np.float32) for j, k in enumerate(("total", "reconstruction", "kl", "push"))})
+        np.savez_compressed(os.path.join(a.into, "lessons.npz"), harder=a.harder, **{k: np.array([r[j] for r in rows], np.float32) for j, k in enumerate(("total", "reconstruction", "kl", "push", "look"))})
     keep(0)
     for n in range(1, a.lessons + 1):
         m = wm.train_step(**batch(streams, where, rng, dev))
-        rows.append([m["total"], m["reconstruction"], m["kl"], wm.last_step_stats["grad_norm"]])
+        rows.append([m["total"], m["reconstruction"], m["kl"], wm.last_step_stats["grad_norm"], m.get("look", m["reconstruction"])])
         if n % a.every == 0:
             keep(n)
     r = np.array(rows)
     print("STUDIED", json.dumps({"life": a.life, "from": first, "lessons": len(r), "windows": len(where), "drawing_error_first_500": round(float(np.median(r[:500, 1])), 5),
-                                 "last_500": round(float(np.median(r[-500:, 1])), 5), "push_most": round(float(r[:, 3].max()), 2), "seconds_a_lesson": round((time.time() - t0) / max(1, len(r)), 3),
+                                 "last_500": round(float(np.median(r[-500:, 1])), 5), "push_most": round(float(r[:, 3].max()), 2), "harder": a.harder, "look_over_drawing": round(float(np.median(r[:, 4] / r[:, 1])), 3), "seconds_a_lesson": round((time.time() - t0) / max(1, len(r)), 3),
                                  "card_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20) if dev == "cuda" else 0}), flush=True)
     return 0
 

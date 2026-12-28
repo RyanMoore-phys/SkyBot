@@ -89,11 +89,21 @@ As of December 2026, written plainly:
 - **The learner's instability was found and fixed** (December). Too many large update steps per sample flipped
   learned choices; calmer settings (minibatch 256, 4 epochs) hold what is learned, confirmed in 5 of 5 seeds over a
   maze, then `basic`, then the maze again ([RES-019](docs/research/res-019-ppo-code-audit-2026-12.md) section 8).
-- **Memory is the current question.** On a maze where a cue shows only at the start, SkyBot's world model stores
-  the cue, but its policy does not use it ([ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md) sections
-  7-8). A standard recurrent learner (an LSTM trained by reward) solves the same maze in 3 of 3 seeds (section 9),
-  so SkyBot is being given such a working memory, `policy.memory: lstm`: built and tested, off by default, and
-  being tested step by step before it is turned on ([GOV-036](docs/governance/gov-036-working-memory-plan.md)).
+- **SkyBot can remember what it no longer sees.** With a working memory trained through time (`policy.memory: lstm`,
+  the default since 15 December) it solves a maze whose cue shows only at the start in 4 of 5 seeds; without it, none
+  ([GOV-036](docs/governance/gov-036-working-memory-plan.md)). Longer delays are not solved yet.
+- **A new world model, WM2, is the default** (18 December). It sees the world as a few things that persist, and learns
+  only by predicting. It learned that things fall and that things need support. It has not learned that a hidden thing
+  is still there; that is now to be learned by acting ([GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md)).
+- **SkyBot moves a body by imagining first.** In a simple two-joint arm it learned, with no reward, to reach a posture it
+  was told (3 of 3 seeds). Reaching for a ball it sees works in some brains only
+  ([GOV-038](docs/governance/gov-038-learning-efficiency-plan.md) sections 3.8 to 3.9).
+- **Looking back finds causes.** A diary of what it lived lets it find the true cause of an event 30 seconds earlier in
+  3 of 3 seeds. Learning the link from its own guesses works in 1 of 3 ([GOV-039](docs/governance/gov-039-looking-back-plan.md)).
+- **The current problem is sight.** About one brain in three never comes to see something small, such as the ball, and
+  very long studies sometimes collapse. These are two separate faults, both under test (GOV-038 sections 3.10.6 to 3.15).
+- **No permanent brain exists yet.** Every brain so far is a throwaway. The first one that is kept waits for its
+  safeguards: whole saves, a pause at any time, backups and security ([GOV-040](docs/governance/gov-040-ready-for-birth-plan.md)).
 - **No outside knowledge in the brain:** weights written by a language model or any other outside model are never
   used in a SkyBot brain ([ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)).
 - **Firm findings so far:**
@@ -144,7 +154,7 @@ are used only for evaluation: the agent is never handed a label it did not earn.
 flowchart LR
   ENV["Game<br/>pixels · sound · buttons"]
   SENS["Senses + spatial memory<br/><i>report, never classify</i>"]
-  WM["RSSM world model<br/>DreamerV3-style"]
+  WM["WM2 world model<br/>things that persist, several steps ahead"]
   RB["Replay memory"]
   DRV["Intrinsic drives<br/>curiosity · learning progress · appraisal"]
   REW["Reward assembly<br/>channel-gated"]
@@ -163,9 +173,10 @@ One loop, `developmental_ai/core/developmental_loop.py`, owns stepping, reward a
 
 | piece | where | role |
 |---|---|---|
-| RSSM world model | `world_model/rssm.py` | predicts the next latent; its two cores are selectable ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md)) |
+| WM2 world model | `world_model/wm2.py` | predicts what its slots, the picture and the body do next ([ADR-017](docs/decisions/adr-017-world-model-rebuild.md)); the older RSSM (`world_model/rssm.py`) is kept as the control |
 | Replay memory | `world_model/`, `memory/` | what the world model trains from |
-| PPO actor-critic | `policy/` | chooses actions; default `policy.arch: hybrid` (own CNN beside the detached latent); working memory `policy.memory: lstm` built, off by default ([GOV-036](docs/governance/gov-036-working-memory-plan.md)) |
+| PPO actor-critic | `policy/` | chooses actions; default `policy.arch: hybrid` (own CNN beside the detached latent); working memory `policy.memory: lstm`, on by default ([GOV-036](docs/governance/gov-036-working-memory-plan.md)) |
+| Body planner | `policy/body_planner.py` | moves the body by imagining first; off by default |
 | Curiosity and learning progress | `curiosity/` | intrinsic drives |
 | Affect | `affect/` | learned appraisal of events ([ADR-012](docs/decisions/adr-012-affective-memory-principles.md)) |
 | Senses and spatial memory | `sensors/`, `spatial/` | transducers that report, never classify |
@@ -180,7 +191,9 @@ Paths are relative to `developmental_ai/`.
 
 - Every new behaviour sits behind a switch that is off by default. Each change makes one difference.
 - **A dry run first.** It checks that the switch had its effect, using a counter, not just that it was configured.
-- **A positive control.** Before a wave is read, a control run on the same code tree must still learn.
+- **A positive control.** Before a wave that teaches the policy is read, a control run on the same code must still learn.
+- **Every job must be able to tell something new.** Gates and controls are tried on existing records before anything waits
+  for them.
 - **A three-seed screen.** Arms that don't lean favourably stop for futility. Seeds 4 and 5 run only for an arm
   that does.
 - **An A/A twin.** The same arm on other seeds measures how much runs differ by chance.
@@ -194,6 +207,7 @@ Paths are relative to `developmental_ai/`.
 
 | environment | where | used for |
 |---|---|---|
+| Small physical worlds in MuJoCo: a reaching arm, a play world, a room of buttons and lamps | `tools/devworld/` | the developmental path: body, curiosity, looking back |
 | ViZDoom scenarios: `basic`, `defend_the_center`, `my_way_home` | `tools/reftest/vizdoom_scenario_env.py` | the reference ladder, run against a stable-baselines3 reference learner |
 | Cue T-maze | `tools/reftest/cue_tmaze_env.py` | the memory question |
 | Gym games shown as pixels: CartPole, FrozenLake, CliffWalking, Taxi and others | `configs/games/gym/` | memory and replay findings |
@@ -249,11 +263,11 @@ Training and the reference tests do not run on a laptop. See
 
 All of this runs on a small home lab:
 
-- **One training host:** an 8 GB GPU and 16 GB of RAM. It runs the GPU work and real-time Doom.
+- **One training host:** an 8 GB GPU, 32 threads and 40 GB of RAM. It runs the GPU work and real-time Doom.
 - **A Slurm cluster:** four machines, the training host included, that run CPU work and the reference-test waves
   ([OPS-012](docs/operations/ops-012-slurm-cluster.md)).
 
-Memory, not the GPU, limits how many runs fit at once (about 3.5 to 5 GB each), and runs are sized to where
+The GPU's 8 GB limits how many runs fit at once (about 1.5 to 3.7 GB each), and runs are sized to where
 learning shows rather than run long by default. When a change needs more compute, the order is: shrink the model,
 then the number of streams, then the stepping rate
 ([ADR-005](docs/decisions/adr-005-compute-pressure-order.md)).
@@ -288,7 +302,7 @@ and why each rule exists. Its full history to 30 November 2026 is kept in
 ```
 developmental_ai/     the agent
   core/               the loop that owns everything
-  world_model/        RSSM and replay
+  world_model/        WM2, the RSSM (control) and replay
   policy/             PPO actor-critic
   curiosity/ affect/  intrinsic drives and appraisal
   sensors/ spatial/   senses and spatial memory

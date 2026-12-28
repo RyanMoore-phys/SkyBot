@@ -72,23 +72,43 @@ with tempfile.TemporaryDirectory() as td:
     assert C.vision(root)["diagnosis"] == "mixed"
     study("blind_w6", .5)
     assert C.vision(root)["diagnosis"] == "slow"
+    def twin(name, sees_at, look=1.4, drawing=1.0, last=.8):
+        path, first = C.SOURCES[name]
+        d = root / "study_on" / ("hard_" + name)
+        history(d, 20000, False)
+        with np.load(d / "lessons.npz") as log:
+            np.savez(d / "lessons.npz", **{**log, "look": np.full(20000, look * drawing), "reconstruction": np.full(20000, drawing)})
+        series(d, root / path, first, .1)
+        for i in range(sees_at, 20001, 1000):
+            write(d / f"snap_{first + i}.json", [dict(sight(root / path, last if i == 20000 else .8), lesson=first + i)])
+    for name in C.SOURCES:                                        # the untouched studies: only the control comes to see
+        study(name, .5 if name == "control_p9" else .1)
+        twin(name, 6000)
+    assert C.harder(root)["helps"] and C.harder(root)["studies"]["blind_s4"]["harder"]["sees_after"] == 6000
+    twin("blind_s4", 21000); assert C.harder(root)["helps"]       # 2 of 3 are enough
+    twin("blind_y6", 21000); assert not C.harder(root)["helps"]
+    twin("blind_y6", 6000, last=.4); assert not C.harder(root)["helps"]      # it saw, and lost it again
+    twin("blind_y6", 6000); twin("control_p9", 6000, drawing=1.11); assert not C.harder(root)["helps"]
+    twin("control_p9", 6000, drawing=1.10); assert C.harder(root)["helps"]
+    study("blind_y6", .5); assert not C.harder(root)["helps"]     # its untouched twin sees at once: nothing gained
+    twin("control_p9", 6000, look=1.0)
+    with np.testing.assert_raises_regex(ValueError, "no effect"):
+        C.harder(root)
+    print("B2 looking harder: sooner than its own twin in 2 of 3, kept to the end, no worse drawing, and the switch must have worked")
     (root / "study_on/blind_w6/snap_39000.json").unlink()
     with np.testing.assert_raises(FileNotFoundError):
         C.vision(root)
     print("B  initial sight cannot pass the control, boundaries, missing later checkpoint")
-    easy = dict(version=2, toys="lamps", valid=True, seeds=["11", "12", "13"], void={}, ceiling=[], steers=False, pays_off=False, disposition="fail")
-    lamps = root / "play_lamps3/score.json"
-    write(lamps, easy)
-    assert C.curiosity(root)["open"]
-    write(lamps, dict(easy, steers=True, disposition="pass"))
+    bad = dict(version=3, toys="rich", valid=True, seeds=["11", "12", "13"], void={}, ceiling=[], steers=False, pays_off=False, disposition="fail")
+    rich = root / "play_rich4/score.json"
     with np.testing.assert_raises(FileNotFoundError):
         C.curiosity(root)
-    rich = root / "play_rich3/score.json"
-    write(rich, dict(easy, toys="rich", ceiling=["11"]))
-    with np.testing.assert_raises(ValueError):
-        C.curiosity(root)
-    write(rich, dict(easy, toys="rich", steers=True))
-    assert C.curiosity(root)["results"]["rich"] == "fail"
+    for wrong in (dict(ceiling=["11"]), dict(version=2), dict(toys="lamps"), dict(steers=True, pays_off=True)):
+        write(rich, dict(bad, **wrong))
+        with np.testing.assert_raises(ValueError):
+            C.curiosity(root)
+    write(rich, dict(bad, steers=True))
+    assert C.curiosity(root) == {"open": True, "results": {"rich": "fail"}}
     print("C  valid negative, absent result and inconclusive ceiling differ")
     for seed in (5, 6, 7):
         for arm in ("plain", "cap"):

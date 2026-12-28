@@ -8,10 +8,11 @@
 #SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/play_%x_%j.out
 # ASS-047 5.3 (TOYS=lamps) and GOV-038 3.11 (TOYS=rich): one life of 10,240 decisions in the play world, choosing its goals by WAY, then read. Throwaway brains.
 #   LIMIT=2|100 RECORD=true|false = how WM2 studies, the same in every arm (GOV-039 8.21)
-#   TREE=<code tree> TOYS=lamps|rich WAY=progress|random|level SEED=11        DRY=1: a few minutes, to see that every line runs; never a result
+#   TREE=<code tree> TOYS=lamps|rich WAY=progress|random SEED=11        DRY=1: a few minutes, to see that every line runs; never a result
 set -uo pipefail
 T=${TREE:?}; k=${TOYS:?}; w=${WAY:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python; B=/srv/openmc/skybot/reftest_20261123
 O=${OUT:-/srv/openmc/skybot/reftest_20261123/runs/play_${k}${DRY:+_dry}}; L=$O/${w}_s$s
+case $w in progress|random) ;; *) echo "WAY must be progress or random (GOV-038 3.15)"; exit 2 ;; esac
 cd "$T" || exit 1
 export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }

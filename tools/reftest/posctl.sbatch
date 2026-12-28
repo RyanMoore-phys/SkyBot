@@ -27,7 +27,7 @@
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE to a tree under /srv/openmc/skybot/code}
-seed=${SEED:-1}; SEGS=${SEGS:-32}; SCEN=basic; NB=3
+seed=${SEED:-1}; SEGS=${SEGS:-128}; SCEN=basic; NB=3      # 32,768 decisions since 2026-12-28 (GOV-038 3.15): the calm learner of 2026-12-07 fails at 8,192 when it is healthy (RES-019 8.1)
 # ARCH (GOV-036 section 6.1; owner 2026-12-10: "yes, queue the rssm check after the LSTM reference"): the policy arch
 #   under test. Unset = hybrid, the control exactly as before (same overlay, same output folder). ARCH=rssm: the
 #   latent-only default; output runs/posctl_rssm_<CODE>_s<seed>.

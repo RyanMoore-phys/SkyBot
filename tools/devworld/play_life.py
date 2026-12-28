@@ -4,9 +4,10 @@
   aims        where the hand is in the postures it chose as goals after its birth and the drive's first copies (`body_planner.goals`)
   hand        where the hand really was in that time (the return log)
   foreseen    how much of each lamp's colour its WM2 foresees 4 moments ahead, on random movements it never lived (play_goals.knows_lamps)
-`score` the lives of three ways of choosing: progress, random, level (the same pay with every place's mean made equal: its luck stays where it was). The bars are in the documents, frozen before the lives.
+`score` the lives of two ways of choosing: progress, random. The bars are in the documents, frozen before the lives.
 
     MUJOCO_GL=egl PYTHONPATH=.:tools python tools/devworld/play_life.py read LIFE_DIR --toys lamps --seed 11 --out FILE
+    python tools/devworld/play_life.py ceiling RUNS --toys rich      # after the `random` lives: exit 3 when the world is too easy to tell anything
     python tools/devworld/play_life.py score RUNS --seeds 11 12 13
 """
 from fractions import Fraction
@@ -23,10 +24,11 @@ import numpy as np
 import torch
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."), os.path.dirname(os.path.abspath(__file__))]
-WAYS = ("progress", "random", "level")
+WAYS = ("progress", "random")                                    # no `level` lives since GOV-038 3.15: on kept records its pay chose 0 to 1.5 % of the goals, so they were `random` lives
 FROM = 4000                                                      # decisions: 2,000 of birth, then two copies of the drive (WMProgress.lag) for the pay to begin
 TEST, EPISODES = 960_000, 60
-LEAD = Fraction(1, 10)                                                      # of its goals, on average over `level`
+LEAD = Fraction(1, 10)                                           # of its goals, on average over `random`
+EASY = 0.90                                                      # a random life that foresees this much leaves nothing to show
 
 
 def aims_of(aims, zone, since: int = FROM) -> dict:
@@ -37,7 +39,7 @@ def aims_of(aims, zone, since: int = FROM) -> dict:
     for _, f, _ in late:
         q1, q2 = np.arctan2(f[2], f[0]), np.arctan2(f[3], f[1])
         where.append(zone((-R.L1 * np.sin(q1) - R.L2 * np.sin(q1 + q2), R.L1 * np.cos(q1) + R.L2 * np.cos(q1 + q2))))
-    return {"n": len(late), "lawful_count": where.count("lawful"), "by_pay": sum(bool(a[2]) for a in late), **{z: where.count(z) / max(1, len(where)) for z in ("lawful", "noisy", "between")}}
+    return {"n": len(late), "lawful_count": where.count("lawful"), "dark_count": where.count("between"), "by_pay": sum(bool(a[2]) for a in late), **{z: where.count(z) / max(1, len(where)) for z in ("lawful", "noisy", "between")}}
 
 
 def identity(folder):
@@ -93,8 +95,8 @@ def upset(folder: str):
 
 def problem(x, way):
     a = x["aims"]
-    n, count, paid = a["n"], a["lawful_count"], a["by_pay"]
-    if x["decisions"] != 10240 or not all(type(i) is int for i in (n, count, paid)) or not (0 <= count <= n and 0 <= paid <= n and n):
+    n, count, paid, dark = a["n"], a["lawful_count"], a["by_pay"], a["dark_count"]
+    if x["decisions"] != 10240 or not all(type(i) is int for i in (n, count, paid, dark)) or not (min(count, dark) >= 0 and count + dark <= n and 0 <= paid <= n and n):
         return "invalid budget or goal counts"
     if (paid > 0) != (way != "random"):
         return f"unexpected paid choices ({paid} of {n})"
@@ -106,18 +108,20 @@ def judge(lives, toys="lamps"):
     seeds = sorted(set.intersection(*(set(lives[w]) for w in WAYS)))
     issues = {f"{w}_s{s}": why for w in WAYS for s in seeds if (why := problem(lives[w][s], w))}
     def at(what, w, s):
-        part = lives[w][s][what]
+        part = lives[w][s]["aims" if what == "quiet" else what]
+        if what == "quiet":                                       # of its goals away from the flicker. A drive that only shuns what is uncertain likes the dark as well as the lawful lamp
+            return Fraction(part["lawful_count"], max(1, part["lawful_count"] + part["dark_count"]))
         return Fraction(part["lawful_count"], max(1, part["n"])) if what == "aims" else part["lawful"]
 
-    wins = {k: [at(k, "progress", s) > max(at(k, "random", s), at(k, "level", s)) for s in seeds] for k in ("aims", "foreseen")}
-    lead = sum(at("aims", "progress", s) - at("aims", "level", s) for s in seeds) / len(seeds) if seeds else Fraction()
-    ceiling = [s for s in seeds if toys == "rich" and at("foreseen", "random", s) >= 0.90]
+    wins = {k: [at(k, "progress", s) > at(k, "random", s) for s in seeds] for k in ("aims", "quiet", "foreseen")}
+    lead = sum(at("aims", "progress", s) - at("aims", "random", s) for s in seeds) / len(seeds) if seeds else Fraction()
+    ceiling = [s for s in seeds if toys == "rich" and at("foreseen", "random", s) >= EASY]
     ok = seeds == ["11", "12", "13"] and not issues and not ceiling
-    steers = ok and all(wins["aims"]) and lead >= LEAD
+    steers = ok and all(wins["aims"]) and all(wins["quiet"]) and lead >= LEAD
     pays = ok and all(wins["foreseen"])
-    return {"version": 2, "toys": toys, "seeds": seeds, "issues": issues, "ceiling": ceiling, "valid": ok,
-            "steers": steers, "lead_over_level": float(lead), "pays_off": pays, "wins": wins,
-            "table": {k: {w: [float(at(k, w, s)) for s in seeds] for w in WAYS} for k in ("aims", "hand", "foreseen")},
+    return {"version": 3, "toys": toys, "seeds": seeds, "issues": issues, "ceiling": ceiling, "valid": ok,
+            "steers": steers, "lead_over_random": float(lead), "pays_off": pays, "wins": wins,
+            "table": {k: {w: [float(at(k, w, s)) for s in seeds] for w in WAYS} for k in ("aims", "quiet", "hand", "foreseen")},
             "noisy_aims": {w: [lives[w][s]["aims"]["noisy"] for s in seeds] for w in WAYS}}
 
 
@@ -148,7 +152,7 @@ def sight_of(folder):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("read", "score"))
+    ap.add_argument("what", choices=("read", "ceiling", "score"))
     ap.add_argument("path")
     ap.add_argument("--toys", choices=("lamps", "rich"), default="lamps")
     ap.add_argument("--seed", type=int, default=0)
@@ -156,6 +160,22 @@ def main() -> int:
     ap.add_argument("--out")
     ap.add_argument("--settings", type=json.loads, help="what the life was lived under, as JSON; lives are compared only under the same")
     a = ap.parse_args()
+    if a.what == "ceiling":                                       # asked before the `progress` lives are lived: they could not count
+        got = {}
+        for s in ("11", "12", "13"):
+            f = f"{a.path}/random_s{s}"
+            try:
+                x = json.loads((Path(f) / "play.json").read_text())
+                why = upset(f) or problem(x, "random") or (None if identity(f) == dict(way="random", seed=int(s), toys=a.toys) else "wrong seed, arm or world")
+            except BAD_RECORD as exc:
+                why = f"unreadable record ({exc})"
+            if why:
+                print("CEILING cannot be asked", s, why)
+                return 2
+            got[s] = x["foreseen"]["lawful"]
+        easy = [s for s, v in got.items() if v >= EASY]
+        print("CEILING", json.dumps({"random_foresees": got, "too_easy": easy}))
+        return 3 if easy else 0
     if a.what == "score":
         if sorted(a.seeds) != ["11", "12", "13"]:
             ap.error("expected seeds 11 12 13 exactly once")
@@ -181,7 +201,7 @@ def main() -> int:
         how = sorted({json.dumps(x.get("settings"), sort_keys=True) for v in lives.values() for x in v.values()})
         out = {**judge({w: {s: v for s, v in x.items() if s not in void} for w, x in lives.items()}, a.toys), "void": void, "settings": [json.loads(h) for h in how],
                "lamps_seen": {w: {s: sight_of(at[w, s]) for s in a.seeds} for w in WAYS},
-               "chosen_by_pay": {w: {s: f"{x['aims']['by_pay']} of {x['aims'].get('n')}" for s, x in lives[w].items()} for w in WAYS},      # a `level` life whose pay never chose is only another `random`
+               "chosen_by_pay": {w: {s: f"{x['aims']['by_pay']} of {x['aims'].get('n')}" for s, x in lives[w].items()} for w in WAYS},
                "set_aside": {os.path.basename(f): archived(f) for w, s in at for f in sorted(glob.glob(at[w, s] + "_requeued_*"))}}      # lives of these seeds that were lived again
         if len(how) != 1 or how[0] == "null":                    # lives lived under different settings, or nobody knows under which, are not compared
             out.update(valid=False, steers=False, pays_off=False)

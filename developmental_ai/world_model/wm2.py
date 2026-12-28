@@ -281,7 +281,7 @@ class WM2WorldModel(nn.Module):
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
-                 scene_token: bool = False, lean: bool = False, **ignored):
+                 scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -294,7 +294,7 @@ class WM2WorldModel(nn.Module):
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
-                                scene_token=scene_token, lean=lean)
+                                scene_token=scene_token, lean=lean, look_harder=look_harder)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -348,6 +348,13 @@ class WM2WorldModel(nn.Module):
         # draws about a thousand pictures (every slot of every moment) and keeps every half-drawn one until the end, only to learn from it: most of
         # a run's graphics memory. `lean` lets them go and draws them once more when they are needed: the same lesson, less memory, some time.
         self.lean = bool(lean)
+        # Small things, default OFF (0.0 = the lesson exactly as before; GOV-038 3.15). A brain that never draws the ball leaves over half of its
+        # drawing error on about 1 % of the picture, and there it stays. With N > 0 a point of the picture counts as many times as it is drawn worse
+        # than the picture's average, at least once and at most N times. Nothing names what matters: only WM2's own error does. It weighs the drawing
+        # of what is SEEN now, never a prediction (but for frames `occlusion_p` hides), so luck that nobody can foresee (a flickering lamp) draws no more study to itself.
+        self.look_harder = float(look_harder)
+        if self.look_harder and not self.look_harder >= 1:
+            raise ValueError("wm2.look_harder is 0 (off) or at least 1")
         self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
@@ -608,7 +615,8 @@ class WM2WorldModel(nn.Module):
         tgt, post, pred = u["tgt"], u["post"], u["pred"]
         if self.training:
             self.last_posts = post.detach()
-        rec_bt = ((dec(post.flatten(0, 1)) - tgt.flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T)
+        miss = (dec(post.flatten(0, 1)) - tgt.flatten(0, 1)) ** 2
+        rec_bt = miss.mean((1, 2, 3)).view(B, T)
         p1_bt = ((dec(pred[:, 1:].flatten(0, 1)) - tgt[:, 1:].flatten(0, 1)) ** 2).mean((1, 2, 3)).view(B, T - 1)
         if gap is not None:                                       # the mean over the moments that could be foreseen
             fair = (gap[:, 1:] <= 0).to(p1_bt.dtype)
@@ -650,7 +658,13 @@ class WM2WorldModel(nn.Module):
             rew_l, cont_l = (rew.mean(1) * w).mean(), (cont.mean(1) * w).mean()
         else:
             rec, p1, rew_l, cont_l = rec_bt.mean(), p1_bt.mean(), rew.mean(), cont.mean()
-        total = 100.0 * (rec + p1 + ol) + rew_l + cont_l
+        look = rec                                                # what the drawing teaches; `reconstruction` stays the plain error
+        if self.look_harder:
+            at = miss.mean(1)                                     # [B x T, 32, 32], the error of each point
+            times = (at.detach() / at.detach().mean((1, 2), keepdim=True).clamp(min=1e-12)).clamp(1.0, self.look_harder)
+            look = (times * at).mean((1, 2)).view(B, T).mean(1)
+            look = look.mean() if importance_weights is None else (look * w).mean()
+        total = 100.0 * (look + p1 + ol) + rew_l + cont_l
         inv = self._inverse_loss(u, is_first, gap) if self.action_reader is not None and T > 1 else total.new_zeros(())
         total = total + self.inverse_weight * inv
         m = u["mass"]
@@ -658,6 +672,8 @@ class WM2WorldModel(nn.Module):
                "inverse": inv, "flow": total.new_zeros(()), "flow_mask": total.new_zeros(()),
                "slot": total.new_zeros(()), "slots_used": (m.mean((0, 1)) > 0.02).sum().float(),
                "gate_tau": self.rssm.tau.exp()}
+        if self.look_harder:
+            out["look"] = look                                    # above `reconstruction` by as much as the worst points count more
         if per_sample:
             out["_per_sample"] = per_seq
         return out

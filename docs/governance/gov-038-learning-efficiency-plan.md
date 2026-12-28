@@ -1327,10 +1327,12 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
 | 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3. LB-4: handed the true cause it learns the link (2 of 3, passes); by itself 1 of 3 (fails)** | GOV-039 8.17, 8.20 |
-| 2 | Skills kept when a reward setting or the game changes | **passes its screen**; the maze is kept in 3 of 3, but seed 8 did not learn `basic`; seeds 9 and 10 queued | ASS-047 5.2 |
-| 3 | Curiosity that chooses goals by real learning progress: with, random, control | guard amended and built; nine new lives queued behind 3.10.7 (`runs/q_20261228_play_ids.txt`) | ASS-047 5.3 |
+| 2 | Skills kept when a reward setting or the game changes | **not the default:** the maze is kept in 4 of 4, but seeds 8 and 9 did not learn `basic`; seed 10 is ending; a longer exploration is queued last (jobs 1434-1436) | ASS-047 5.2 |
+| 3 | Curiosity that chooses goals by real learning progress: with, random, control | folded into test 5: the easy world has nothing left to show | 3.15 |
 | 4 | Does experience help in a world it has never seen | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.12 |
-| 5 | A richer play world, and P-E's question again | queued behind 3's gate, same guard | 3.11 |
+| 5 | Does choosing help? The rich play world, two ways of choosing, six lives | queued; the three `random` lives first | 3.15 |
+| | Is a blind brain stuck or slow, and does looking harder help it see | queued, first in line | 3.10.7, 3.15 |
+| | Holding the step in long studies | queued | GOV-039 8.22 |
 | 6 | Hidden objects, by covering and uncovering | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.13 |
 | 8 | The safeguards' gate, G1 to G3 | **software part passes: G1, G2, G3** | GOV-040 4 |
 
@@ -1362,9 +1364,9 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 
 | Fault | What is known | Next |
 |---|---|---|
-| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | **sight first:** the brain that missed most is blind to the ball; arm and planning are good in 8 of 8 (3.9.21) |
+| Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | **sight first** (`look_harder`, 3.15): the brain that missed most is blind to the ball; arm and planning are good in 8 of 8 (3.9.21) |
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
-| Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | `loop.keep_policy_on_reward_change` keeps the maze in 3 of 3 but cost `basic` in seed 8 (ASS-047 5.2): seeds 9 and 10, then the default with the owner |
+| Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | `loop.keep_policy_on_reward_change` keeps the maze in 4 of 4 but cost `basic` in 2 of 4 (ASS-047 5.2): exploration raised for longer, on those two seeds first |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
 | A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26 | G1 to G3, then the rest of GOV-040 |
 | WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | the upset brains went blind to the lamp, within three lessons; a tighter limit does not hold and the recorded walk is not the cause; the push explodes, and holding the STEP is tried next: GOV-039 8.22 |
@@ -1499,3 +1501,41 @@ Stage lint excluded the reader itself from its search for producers. The five re
 The [queue receipt](../../experiments/ordered_20261228/queue_receipt_v1.json) distinguishes five reused jobs from fifteen new jobs. The earlier play receipt is historical. The queue was checked before and after release. At verification two existing tour jobs occupied the GPU and the full experiments were pending. No learning outcome has been inferred from scheduling.
 
 **Reproduction.** Use the repository interpreter with `PYTHONPATH=.` to run [the learning checks](../../tests/devworld/_learning_checks_smoke.py) and [recorder contracts](../../tests/devworld/_lesson_watch_smoke.py). The independent review findings above are covered by the amended reader and tests. The preflight and retained checks are recorded in [ASS-013 §53](../assurance/ass-013-unattended-test-campaign.md).
+
+### 3.15 The queue cut to what can still tell us something, and a repair for the blindness (registered 2026-12-28 before any of it runs)
+
+Owner, 2026-12-28: "yes go ahead ... make sure we are not queuing tests that give unnecessary results or prove something that we already know ... look into fixing up our priority for the tests". This replaces the order of §3.14. Its readers, records and stricter checks stay.
+
+**What was taken out of the queue** (36 jobs, all waiting, none had started; the list before is `runs/q_20261228_before_repair.txt`, the script `rw/q_20261228_repair.sh`):
+
+| Jobs | Why they could tell us nothing |
+|---|---|
+| 1380, 1404, 1405: the learning check at 8,192 decisions | It fails there when the learner is healthy (RES-019 8.1), and everything else waited for it. The same fault as on 2026-12-26 (3.10.4). It is also already answered: `eight_20261226_code`, whose `developmental_ai/` and `configs/` are those of the four newest trees, plays its 400 episodes exactly as the full run of `lean_20261224_code` that learned `basic` (+78.7) played its first 400, stream by stream, in order. No new check is needed. The script's default is now 32,768. |
+| 1381-1401, 1408: eighteen play lives in three ways of choosing | The `level` lives would have voided every seed. `level` had to choose at least one goal by its pay; replayed on four kept records it chose 0, 0, 0 and 1.5 % of the time. By its own rule (a place must pay more than the average moment, doubt counted) that is what it should do: such lives are `random` lives. The easy world is also too easy: a `random` life already foresees the lawful lamp at 0.88. |
+| 1409-1418: reaching lives with and without the cap | None of the four watched lives collapsed (3.10.6), so the cap has nothing to repair there. And all six brains had to see: with about 1 life in 3 blind, that is about 1 chance in 11. |
+
+**The sight studies no longer wait for the cap.** 3.10.6 showed two different faults: blind lives never saw and never collapsed; the collapse belongs to long studies. The order is now: 3.10.7's four studies, the four below, the five cap studies (GOV-039 8.22), the play lives.
+
+**1. Looking harder at what is drawn worst** (`world_model.wm2.look_harder`, default 0 = off; `tests/world_model/_look_harder_smoke.py`). A blind brain leaves over half of its remaining drawing error on the ball, about 1 % of the picture (3.10.6), and stays there. With the switch at 8, a point of the picture counts as many times as it is drawn worse than the picture's average, at least once and at most 8 times.
+- **Learned, not declared:** nothing says "ball" or "small". Only WM2's own error decides, in every world alike.
+- **Only the drawing of what is seen now** is weighed, never a prediction. Otherwise luck that nobody can foresee (the flickering lamp) would draw all the study to itself.
+- **The test:** the four studies of 3.10.7 again, the same brains, windows and random draws, with the switch at 8 (`hard_*`). Each is read beside its own untouched twin.
+- **It helps** when in at least 2 of the 3 blind brains `seen` reaches 0.5 at least 5,000 lessons before the untouched twin does (or the twin never does) and is still 0.5 at the end; the control brain also ends at 0.5; no study collapses; and no plain drawing error (middle of the last 500 lessons) ends more than 10 % above its twin's. Reader: `learning_checks.py harder`.
+- **What follows:** if it helps, lives with and without it, then the default is the owner's. If the untouched brains see as soon, they were only slow and more study is the repair. If neither helps, how the slots pick up a small thing is looked at next.
+- **Known limit** (cold review): counting some points more also makes drawing weigh more against foreseeing. If it helps, a study with all points counted more alike comes before any proposal of a default. If it does not help, that study is not needed.
+
+**2. Does choosing help? The rich world alone** (replaces the lives of ASS-047 5.3 and 3.11; `runs/play_rich4`). Two ways, `progress` and `random`, seeds 11, 12, 13, 10,240 decisions: 6 lives where there were 18.
+- **The easy world is not lived again:** that the drive aims at what can be learned is known from P-E's rerun (3 of 3, 3.5.5), two whole lives (0.89 and 0.95 of the goals, `random` 0.34) and the lab's pay test.
+- **The control is now in the world itself.** `level` was there to catch a drive that only shuns uncertain places. The rich world has five dark places, as certain as the lawful one. Such a drive gains dark goals about as readily as lawful ones. So `steers` now needs, in 3 of 3 seeds, more of its goals at the lawful lamp than `random`, by 0.10 on average, AND a larger lawful share among the goals that are not at a flickering lamp (`quiet`).
+- **`pays_off`:** the lawful lamp is foreseen better than after `random` in 3 of 3 seeds. **Passes** with both.
+- **The three `random` lives come first.** If one of them already foresees 0.90, the world is too easy, and the `progress` lives are cancelled unlived (`play_life.py ceiling`).
+- The void rules of ASS-047 5.3 and ASS-048 stay. Score version 3.
+- **Jobs:** 1419 trial on the card, 1420-1423 and reader 1424 (`runs/ordered_20261228/harder.json`), 1425 short play life, 1426-1428 `random`, 1429 ceiling gate, 1430-1432 `progress`, 1433 score. Tree `look_20261228_code`.
+- **Tried and thrown away before any run:** a "luck" number read from each life's own record. On made-up records with a strong true signal it fired every time, so it would have voided good lives.
+- **How often it would pass by luck** (cold review, simulated with the real choosing rule and made-up pay, so a guide only): `steers` in 3 of 3 seeds with nothing to learn 1.5 %, and 6.3 % with a flicker five times as noisy; with something to learn 92 %. The dark places alone add little (2.1 % and 7.0 % without them): three seeds of three and the lead of 0.10 do most of it. `pays_off` must hold as well. It is a screen, not a claim.
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ASS-047](../assurance/ass-047-what-can-change-the-policy.md): What can change SkyBot's policy or rewards: the list before the permanent brain is born
+<!-- backlinks:end -->

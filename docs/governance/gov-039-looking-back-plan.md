@@ -561,5 +561,7 @@ Only a passing cap screen authorizes the next stage. On a measured failure the n
 
 Retained-data job 1403 found 43 cap-bound matches in the 1,500-lesson CPU replay starting at 15,500. It also verified the links on the five earlier limit studies. This verifies the measurement only. No new full treatment result was available at queue verification.
 
+**Order changed, 2026-12-28.** The five cap studies, their criteria and the reader (job 1406) are unchanged. They no longer wait for a learning check, and the sight studies no longer wait for them: lives that ended blind never collapsed, so these are two faults. The reaching lives with the cap were cancelled unlived. Reasons in [GOV-038 §3.15](gov-038-learning-efficiency-plan.md). A cap life is worth living once lives see reliably.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

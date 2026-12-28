@@ -1,4 +1,4 @@
-"""Registered Slurm readers, GOV-039 8.23 and GOV-038 3.14. Read-only except for the requested report.
+"""Registered Slurm readers, GOV-039 8.23 and GOV-038 3.14, 3.15. Read-only except for the requested report.
 Run with PYTHONPATH=.:tools python tools/devworld/learning_checks.py STAGE RUNS --out REPORT.
 A closed prerequisite exits 1. A missing or corrupt record exits 2. A valid negative is still a result.
 """
@@ -114,18 +114,35 @@ def vision(root):
     return {"open": usable, "diagnosis": verdict if usable else "inconclusive", "studies": rows}
 
 
+def harder(root):
+    """GOV-038 3.15: the same four studies again, window for window, with wm2.look_harder. Each beside its own untouched twin."""
+    rows = {}
+    for name, (source, first) in SOURCES.items():
+        pair = {}
+        for arm, folder in (("plain", name), ("harder", "hard_" + name)):
+            d = root / "study_on" / folder
+            seen = [x for x, _ in series(d, root / source, first, first + 20000)]
+            with np.load(d / "lessons.npz") as log:
+                drawing = float(np.median(log["reconstruction"][-500:]))
+                ratio = float(np.median(log["look"] / log["reconstruction"])) if "look" in log else 1.0
+            require((ratio > 1.0) == (arm == "harder"), f"{d}: the switch had no effect, or was on in the untouched study")
+            pair[arm] = dict(history(d, 20000, study=True), sees_after=next((i * 1000 for i, x in enumerate(seen) if i and x >= .5), None),
+                             final=seen[-1], drawing=drawing, look_over_drawing=ratio)
+        a, b = pair["plain"], pair["harder"]
+        sooner = b["sees_after"] is not None and (a["sees_after"] is None or a["sees_after"] - b["sees_after"] >= 5000)
+        rows[name] = dict(pair, sooner=sooner, sound=b["finite"] and b["collapse"] is None and b["drawing"] <= 1.10 * a["drawing"])
+    blind = [k for k in SOURCES if k != "control_p9"]
+    helps = sum(rows[k]["sooner"] and rows[k]["harder"]["final"] >= .5 for k in blind) >= 2 and all(x["sound"] for x in rows.values()) and rows["control_p9"]["harder"]["final"] >= .5
+    return {"open": True, "helps": helps, "studies": rows}
+
+
 def curiosity(root):
-    results = {}
-    for world in ("lamps", "rich"):
-        x = read(root / f"play_{world}3/score.json")
-        require(x["version"] == 2 and x["toys"] == world and x["seeds"] == ["11", "12", "13"]
-                and x["valid"] is True and not x["ceiling"] and not x["void"], f"{world}: inconclusive")
-        passed = x["steers"] and (world == "lamps" or x["pays_off"])
-        require(x["disposition"] == ("pass" if passed else "fail"), f"{world}: inconsistent result")
-        results[world] = x["disposition"]
-        if not passed:
-            break
-    return {"open": True, "results": results}
+    """The rich world alone (GOV-038 3.15): the easy one can no longer teach us anything."""
+    x = read(root / "play_rich4/score.json")
+    require(x["version"] == 3 and x["toys"] == "rich" and x["seeds"] == ["11", "12", "13"]
+            and x["valid"] is True and not x["ceiling"] and not x["void"], "rich: inconclusive")
+    require(x["disposition"] == ("pass" if x["steers"] and x["pays_off"] else "fail"), "rich: inconsistent result")
+    return {"open": True, "results": {"rich": x["disposition"]}}
 
 
 def reach_life(d, capped, seed, dry):
@@ -181,7 +198,7 @@ def reach(root, dry=False):
 
 
 def main():
-    stages = dict(stability=stability, vision=vision, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stability=stability, vision=vision, harder=harder, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

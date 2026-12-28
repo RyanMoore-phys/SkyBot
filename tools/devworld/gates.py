@@ -56,7 +56,7 @@ def main() -> int:
             open(a.out, "w").write(k + "\n")
     else:
         said = get(a.path)
-        ok = bool(said.get("version") == 2 and said.get("toys") == "lamps" and said["valid"] and said["steers"])
+        ok = bool(said.get("version") == 3 and said.get("toys") == "lamps" and said["valid"] and said["steers"])
     print("GATE " + a.what + " " + ("OPEN " if ok else "CLOSED ") + json.dumps(said))
     return 0 if ok else 1
 
