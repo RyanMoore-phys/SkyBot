@@ -843,6 +843,13 @@ Six lives, all valid (24 told goals read in each; 81,408 lessons in each studied
 
 **Proposed next, the owner's call:** the same life with the goal SEEN (a target in view) instead of felt, which is what reaching for an object needs, before the crib (B0).
 
+#### 3.8.4 One life recorded for the README (owner 2026-12-28: "make the first-person clip too"), written before it runs
+
+Not a test and not counted with 3.8.3. The counted lives kept scores but no pictures, so one more life is lived with 3.8.2's studied settings and its diary on:
+seed 11, tree `look_20261228_code`, jobs 1437 (dry run, clean) and 1438, `tools/devworld/film_reach.sbatch`. The tree is later than 3.8.3's: the memory saver and the body-feeling
+fix are now defaults. `tools/devworld/readme_media.py clip` shows its FIRST four told reaches beside its LAST four, whatever they look like, and checks each end distance against the
+diary's own pictures. If this life does not reach (over 0.10 m from episode 80 on), that is recorded here and reported, not replaced quietly by another.
+
 ### 3.9 See it and reach for it (owner 2026-12-23: "yes go ahead and build the see it and reach test")
 
 Until now the exam handed SkyBot the posture to reach (3.8). Now it only says "touch it": where the ball is, SkyBot has to see.
