@@ -67,11 +67,7 @@ def main() -> int:
     assert set(g["void"]) == {"2", "3", "4", "5", "6"} and g["born_blind"] == {"1": ["y"], "5": ["x"]}, g
     print("[C] who is void and who is only told: PASS")
 
-    life = lambda v: {"decisions": 10240, "aims": {"by_pay": 5, "lawful": v, "noisy": 0.1}, "hand": {"lawful": v}, "foreseen": {"lawful": v}}
-    play = {f"{w}_s{s}/play.json": life(v) for w, v in (("progress", 0.9), ("random", 0.3), ("level", 0.3)) for s in "123"}
-    ask = {f"{w}_s{s}/sight.json": SEES for w in ("progress", "random", "level") for s in "123"}
-    ok, unasked, lost = score("play_life", {**play, **ask}), score("play_life", play), score("play_life", {**play, **ask, "random_s2/sight.json": BLIND})
-    assert ok["steers"] and not unasked["valid"] and not lost["valid"] and lost["seeds"] == ["1", "3"], (ok, unasked, lost)
+    # the play world's lives are no longer judged by their sight (GOV-038 3.10.6): _play_life_smoke.py
     nw = {f"{w}_{c}_s{s}/exam_{k}.json": {"final_m": m} for w, m in (("raised", 0.05), ("newborn", 0.2), ("elsewhere", 0.2)) for c in ("ball", "table", "arm") for s in "123" for k in range(3)}
     ask = {f"{w}_{c}_s{s}/{f}.json": SEES for w in ("raised", "newborn", "elsewhere") for c in ("ball", "table", "arm") for s in "123" for f in ("sight", "sight_0", "sight_old")}
     ok, lost = score("new_world", {**nw, **ask}), score("new_world", {**nw, **ask, "raised_ball_s2/sight_old.json": BLIND, "raised_ball_s2/sight.json": BLIND, "raised_table_s1/sight_old.json": BLIND, "newborn_arm_s1/sight.json": BLIND})

@@ -54,6 +54,23 @@ def read(life: str, toys: str, seed: int, dev) -> dict:
             "foreseen": {k: round(v, 4) for k, v in G.knows_lamps(wm, test, G.lamp_mask(side), dev).items()}}
 
 
+def upset(folder: str):
+    """Why this life must not decide anything (GOV-038 3.10.6), or None. Its WM2 collapsed, or its lessons were not all written down, so nobody can tell. Blindness to the lamps is told
+    and voids nothing: a brain knows the lawful lamp from the feel of its hand without looking at it."""
+    import lesson_watch as L
+    f, done = os.path.join(folder, "lessons.npz"), os.path.join(folder, "play.json")
+    push = np.load(f)["push"] if os.path.exists(f) else None
+    at = None if push is None else L.collapsed(push)
+    if at is not None:
+        return f"collapsed at lesson {at}"
+    if not os.path.exists(done):
+        return "the life did not end"
+    had = json.load(open(done))["lessons"]
+    if push is None or not had or len(push) != had:
+        return f"{0 if push is None else len(push)} of its {had} lessons were written down"
+    return None
+
+
 def judge(lives: dict) -> dict:
     """lives[way][seed]: `steers` = aims at the lawful lamp above both controls in every seed, by LEAD on average over `level`; `pays_off` = foresees it better than after both, in every seed."""
     seeds = sorted(set.intersection(*(set(lives[w]) for w in WAYS)))
@@ -74,17 +91,26 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--seeds", nargs="+", default=[])
     ap.add_argument("--out")
+    ap.add_argument("--settings", type=json.loads, help="what the life was lived under, as JSON; lives are compared only under the same")
     a = ap.parse_args()
     if a.what == "score":
         lives = {w: {s: json.load(open(f)) for s in a.seeds if os.path.exists(f := f"{a.path}/{w}_s{s}/play.json")} for w in WAYS}
+        import glob
         import sight as S
-        seen = S.guard({s: {w: (None, S.told(f"{a.path}/{w}_s{s}"), "born", "must see") for w in WAYS} for s in a.seeds})
-        out = {**judge({w: {s: v for s, v in x.items() if s not in seen["void"]} for w, x in lives.items()}), "sight": seen}
+        at = {(w, s): f"{a.path}/{w}_s{s}" for w in WAYS for s in a.seeds}
+        void = {s: why for s in a.seeds if (why := [f"{w}: {u}" for w in WAYS if (u := upset(at[w, s]))])}      # in every way of choosing
+        how = sorted({json.dumps(x.get("settings"), sort_keys=True) for v in lives.values() for x in v.values()})
+        out = {**judge({w: {s: v for s, v in x.items() if s not in void} for w, x in lives.items()}), "void": void, "settings": [json.loads(h) for h in how],
+               "lamps_seen": {w: {s: (S.told(at[w, s]) or {}).get("seen") for s in a.seeds} for w in WAYS},
+               "chosen_by_pay": {w: {s: f"{x['aims']['by_pay']} of {x['aims'].get('n')}" for s, x in lives[w].items()} for w in WAYS},      # a `level` life whose pay never chose is only another `random`
+               "set_aside": {os.path.basename(f): upset(f) or "whole" for w, s in at for f in sorted(glob.glob(at[w, s] + "_requeued_*"))}}      # lives of these seeds that were lived again
+        if len(how) != 1 or how[0] == "null":                    # lives lived under different settings, or nobody knows under which, are not compared
+            out.update(valid=False, steers=False, pays_off=False)
         json.dump(out, open(os.path.join(a.path, "score.json"), "w"), indent=1)
         print("PLAY " + json.dumps(out))
         return 0
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    out = {"life": a.path, "toys": a.toys, "seed": a.seed, **read(a.path, a.toys, a.seed, dev)}
+    out = {"life": a.path, "toys": a.toys, "seed": a.seed, "settings": a.settings, **read(a.path, a.toys, a.seed, dev)}
     json.dump(out, open(a.out, "w"), indent=1)
     print("LIFE " + json.dumps(out))
     return 0

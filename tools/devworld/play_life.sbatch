@@ -15,9 +15,9 @@ O=${OUT:-/srv/openmc/skybot/reftest_20261123/runs/play_${k}${DRY:+_dry}}; L=$O/$
 cd "$T" || exit 1
 export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
-must=--not-blind; [ -n "${DRY:-}" ] && must=
 look() { CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONPATH=.:tools:tools/devworld $PY tools/devworld/sight.py "$2" --world-of "$3" --out "$L/$1.json" ${4:-} || { echo "this brain does not see, or could not be asked"; exit 1; }; }      # GOV-038 3.10.5
 limit() { grep -q "\"grad_clip\": ${LIMIT}[,.}]" "$L/out/brain/logs/checkpoints/world_model_arch.json" || { echo "the limit did not reach WM2"; exit 1; }; }
+live() {
 room
 [ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
 mkdir -p "$L/games"
@@ -27,15 +27,20 @@ sed "s#^game:#game:\n  return_log: $L/returns.jsonl\n  world_seed: $s#; s#^  toy
 sed -i 's/name: reach_play/name: reach_seen/' "$L/games/reach_seen.yaml"
 grep -qF "goals: $w, birth: $BIRTH}" "$L/games/reach_seen.yaml" && grep -q "^  toys: $k$" "$L/games/reach_seen.yaml" && grep -q "lag: $LAG" "$L/games/reach_seen.yaml" \
   || { echo "the switches are not in the life's own config"; exit 1; }
-RUN="tools/brain_portability.py"      # SNAP=1000: every lesson is written down and the brain kept every 1,000 lessons; its sight is then asked at each (GOV-038 3.10.6)
-[ -n "${SNAP:-}" ] && { mkdir -p "$L/snaps"; RUN="$B/rw/lesson_watch.py --log $L/lessons.npz --snap $SNAP --into $L/snaps ${CAP:+--cap $CAP} --life -- "; }
+SNAP=${SNAP:-5000}; mkdir -p "$L/snaps"      # every lesson is written down (the score needs it: GOV-038 3.10.6) and the brain kept every SNAP lessons; its sight is asked at each
+RUN="tools/devworld/lesson_watch.py --log $L/lessons.npz --snap $SNAP --into $L/snaps ${CAP:+--cap $CAP} --life -- "
 OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
   PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_play"},"world_model":{"batch_size":4,"wm2":{"record":'"${RECORD:?}"',"grad_clip":'"${LIMIT:?}"',"scene_token":false}}}' \
   PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY $RUN tour --order reach_seen \
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 room
-OMP_NUM_THREADS=2 $PY tools/devworld/play_life.py read "$L" --toys "$k" --seed "$s" --out "$L/play.json" || exit 1
-limit; look sight "$L" "$L"
+limit
+OMP_NUM_THREADS=2 $PY tools/devworld/play_life.py read "$L" --toys "$k" --seed "$s" --out "$L/play.json" \
+  --settings "{\"limit\": $LIMIT, \"record\": $RECORD, \"cap\": ${CAP:-null}, \"tree\": \"$(basename "$T")\"}" || exit 1
+}
+# a life that ended is never lived again because its job was requeued: lives do not repeat, and nobody would see that one was replaced
+if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -s "$L/play.json" ]; then echo "this life ended before the requeue: only its sight is asked"; else live; fi
+look sight "$L" "$L"
 grep "wm_progress" "$L/out/run.log" | tail -n 1; grep "Maximum resident" "$L/time.txt"; nvidia-smi --query-gpu=memory.used --format=csv,noheader
-[ -n "${SNAP:-}" ] && { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY tools/devworld/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
+{ ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY tools/devworld/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
 echo PLAY_DONE

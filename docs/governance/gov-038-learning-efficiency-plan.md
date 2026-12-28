@@ -1328,9 +1328,9 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
 | 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3. LB-4: handed the true cause it learns the link (2 of 3, passes); by itself 1 of 3 (fails)** | GOV-039 8.17, 8.20 |
 | 2 | Skills kept when a reward setting or the game changes | **passes its screen**; the maze is kept in 3 of 3, but seed 8 did not learn `basic`; seeds 9 and 10 queued | ASS-047 5.2 |
-| 3 | Curiosity that chooses goals by real learning progress: with, random, control | on hold; its guard is amended (3.10.6) and must be built first | ASS-047 5.3 |
+| 3 | Curiosity that chooses goals by real learning progress: with, random, control | guard amended and built; nine new lives queued behind 3.10.7 (`runs/q_20261228_play_ids.txt`) | ASS-047 5.3 |
 | 4 | Does experience help in a world it has never seen | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.12 |
-| 5 | A richer play world, and P-E's question again | on hold for the sight (3.10.5), behind 3 | 3.11 |
+| 5 | A richer play world, and P-E's question again | queued behind 3's gate, same guard | 3.11 |
 | 6 | Hidden objects, by covering and uncovering | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.13 |
 | 8 | The safeguards' gate, G1 to G3 | **software part passes: G1, G2, G3** | GOV-040 4 |
 

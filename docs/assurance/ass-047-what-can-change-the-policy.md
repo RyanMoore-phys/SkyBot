@@ -278,6 +278,15 @@ SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.s
 
 **A brain blind to the lamps voids its seed in every way of choosing** (registered 2026-12-27, before any life was read: GOV-038 3.10.5). The first life ended blind and is not counted; the others are held until the sight is fixed.
 
+**That rule is replaced, before any counted life was read** (2026-12-28; owner: "yes go ahead"; why: GOV-038 3.10.6). Play brains know the lawful lamp from the feel of the hand without looking, so blindness to the lamps is told and voids nothing.
+- **Void now, in all three ways of choosing:** a seed one of whose lives collapsed (20 lessons in a row whose push is above 5 times the middle of the 300 before: `lesson_watch.collapsed`), or whose lessons were not all written down. Fewer than three seeds left decide nothing; a void seed is lived again in all three ways.
+- **The rule was tried on what exists:** it names all 10 recorded studies known to have collapsed, each at its lesson, and none of the 8 calm records, the four watched lives among them.
+- **Nine new lives.** Life 1229 and the two of GOV-038 3.10.6 have been read and do not count. The bars above are unchanged. All with the limit of 100 and the recorded walk, no cap: what a life has today.
+- **Known beforehand, so said:** in those lives `progress` had 0.89 and 0.95 of its goals at the lawful lamp and `random` 0.34 (seed 11 only). `level`, the control that matters, has never been lived.
+- **A cold review before queueing** found no fault in how the lives are lived, and four ways the score could mislead without a word; all are closed. A life that failed the check of its limit was still scored; a finished life could be lived again after a requeue and the first draw lost from sight; a push that is no number within
+  the first 300 lessons was missed (now 20 of those in a row void a life anywhere); a collapse could be told as missing records. The score now also refuses lives lived under different settings, lists every life that was set aside, and says how often the pay chose a goal: a `level` life whose pay never chose is only another `random`.
+- **Said, not judged:** a hard but finite push within a life's first 300 lessons is a newborn's and voids nothing. If one way of choosing causes most of the voids, no claim is made (GOV-038 3.10.5, point 5).
+
 ## 6. Reproduce
 
 - Ledgers: `rw/ledger_sum.py`, `rw/ledger_pool.py`, `rw/s7_sources.py` on the cluster (read only).

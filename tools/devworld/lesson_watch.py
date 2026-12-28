@@ -48,6 +48,19 @@ def upsets(kl, back=BACK, jump=JUMP):
     return [tuple(x) for x in out]
 
 
+def collapsed(push, row=20, times=5.0, before=300):
+    """The lesson where the push exploded (GOV-039 8.22): the first of `row` in a row above `times` the middle of the `before` before it. None = never.
+    A push that is no number counts as an endless one, and `row` of those in a row are a collapse anywhere. Otherwise the first `before` lessons are a newborn's and are not judged."""
+    raw = np.asarray(push, float).ravel()
+    g, n = np.nan_to_num(raw, nan=1e30, posinf=1e30), len(raw) - row + 1
+    for i in range(n):
+        if not np.isfinite(raw[i:i + row]).any():
+            return i
+        if i >= before and g[i] > times * (m := np.median(g[i - before:i])) and (g[i:i + row] > times * m).all():
+            return i
+    return None
+
+
 def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=None, snap=0, into=None, start=None):
     """Stand around WM2's lesson. Returns (rows, undo)."""
     from developmental_ai.world_model.wm2 import WM2WorldModel
