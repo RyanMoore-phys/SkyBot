@@ -1328,7 +1328,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
 | 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3. LB-4: handed the true cause it learns the link (2 of 3, passes); by itself 1 of 3 (fails)** | GOV-039 8.17, 8.20 |
 | 2 | Skills kept when a reward setting or the game changes | **passes its screen**; the maze is kept in 3 of 3, but seed 8 did not learn `basic`; seeds 9 and 10 queued | ASS-047 5.2 |
-| 3 | Curiosity that chooses goals by real learning progress: with, random, control | on hold for the sight (3.10.5) | ASS-047 5.3 |
+| 3 | Curiosity that chooses goals by real learning progress: with, random, control | on hold; its guard is amended (3.10.6) and must be built first | ASS-047 5.3 |
 | 4 | Does experience help in a world it has never seen | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.12 |
 | 5 | A richer play world, and P-E's question again | on hold for the sight (3.10.5), behind 3 | 3.11 |
 | 6 | Hidden objects, by covering and uncovering | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.13 |
@@ -1409,6 +1409,26 @@ A life's sight has only been asked at its end, so nobody knows whether a blind b
 - **Named beforehand,** for a brain blind at the end (`seen` below 0.25): it **lost** its sight if `seen` was 0.5 or more at an earlier point; it **never had** it if it never reached 0.25; anything else is said as it is. It **collapsed** if the drawing's error rose as in GOV-039 8.22 (20 lessons in a row above 5 times the middle of the 300 before).
 - **What follows:** lost, with a collapse = holding the step (GOV-039 8.22) is the repair for lives too. Never had it = the step is not the cause, and what the lesson weighs is looked at next: the ball is about 10 of the 1,024 points of the drawing, so missing it costs almost nothing.
 - If no brain ends blind, the four say only how sight comes, and more lives are watched.
+
+**Read** (2026-12-28; jobs 1324-1327; four lives of 20,352 lessons, `seen` asked every 1,000):
+
+| Life | `seen` over its life | at the end | what it did |
+|---|---|---|---|
+| `plain` 6 (reach) | 0.00 at all 21 | **never had it** | hand 0.161 m from the ball |
+| `plain` 9 (reach) | 0.00 to lesson 10,000; 0.12 at 12,000; 0.58 at 15,000 | 0.74, sees | 0.078 m |
+| `progress` 11 (play) | at most 0.02 | never had it | foresees the lawful lamp at 0.86 |
+| `random` 11 (play) | at most 0.01 | never had it | foresees the lawful lamp at 0.88 |
+
+- **Never had it, 3 of 3 blind brains. None collapsed, none lost a sight it had.** The collapse of GOV-039 8.22 was not seen in these lives, so holding the step is not the repair for lives. It stays the question for long studies.
+- **"Missing it costs almost nothing" (above) was wrong.** The ball is 10.5 of the 1,024 points, but over half of all the error a blind brain's drawing has left (0.53 and 0.56 for `plain` 6 at lessons 10,000 and 20,000; 0.49 for `plain` 9 at 10,000, before it saw; 0.16 after). Its drawing error stood nearly still (0.0026 to 0.0023 over the last 10,000 lessons) while `plain` 9's halved (0.0025 to 0.0011). So there is much to gain and the brain does not find the way to it: it is stuck, or slow. Which of the two is not known.
+- **In the play world `seen` does not mean what the guard takes it to mean.** NOT registered, looked at because blind brains foresaw a lamp: with the lawful lamp made dark, both brains (and life 1229's) still draw it lit, in the right colour (0.87 to 0.89 of its colour, against 0.89 to 0.91 with the lamp on). They tell the colour from the feel of the hand and do not look. The noisy lamp, which no feeling tells, they do not draw at all (0.00).
+  So they are blind to the lamps and yet know the lawful one. A void by 3.10.5's rule would have thrown away good lives of tests 3 and 5, life 1229 among them.
+- **A lead, not a result:** in these lives the body tells SkyBot where its arm is, and the eye is needed only for what the body cannot tell (a ball, a noisy lamp). That is what comes late or never.
+- **Defect:** the play lives' question at each kept lesson crashed (`KeyError: 'touch'`): the script asked with an old copy of `reach_seen_probe.py` beside it, not the tree's own. The lives and their final answers were not touched. Asked again with the tree's tool; the script now uses it.
+
+**3.10.5 amended before any counted life of tests 3 or 5 is read:** in the play world `seen` is told and voids nothing. What voids a play seed is a collapse (20 lessons in a row above 5 times the middle of the 300 before), read from the life's own `lessons.npz`, in every arm. For the ball, the discs and the lids the rule stays: the body does not tell where these are. To be built into `play_life.py` before the held jobs are replaced.
+
+**Next:** is `plain` 6 stuck, or only slow? It goes on studying its own kept moments, asked every 1,000 lessons. Registered with its bar before it runs.
 
 ### 3.11 A richer play world: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 

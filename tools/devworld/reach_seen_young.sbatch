@@ -37,5 +37,5 @@ OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 room
 OMP_NUM_THREADS=2 /usr/bin/time -v -o "$L/read.time" $PY tools/devworld/reach_seen_young.py read "$L" --out "$L/young.json" ${DRY:+--dry} || exit 1
-[ -n "${SNAP:-}" ] && { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY $B/rw/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
+[ -n "${SNAP:-}" ] && { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY tools/devworld/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
 echo YOUNG_DONE

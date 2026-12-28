@@ -37,5 +37,5 @@ room
 OMP_NUM_THREADS=2 $PY tools/devworld/play_life.py read "$L" --toys "$k" --seed "$s" --out "$L/play.json" || exit 1
 limit; look sight "$L" "$L"
 grep "wm_progress" "$L/out/run.log" | tail -n 1; grep "Maximum resident" "$L/time.txt"; nvidia-smi --query-gpu=memory.used --format=csv,noheader
-[ -n "${SNAP:-}" ] && { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY $B/rw/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
+[ -n "${SNAP:-}" ] && { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY tools/devworld/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
 echo PLAY_DONE
