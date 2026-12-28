@@ -485,7 +485,7 @@ surprise, a learning-progress drive) replaces it.
   FL-3b's suites and FL-3b's dry run, which failed its own check (no event records written) and blocked 14 FL-3b stages;
   the driver then stopped with nothing runnable (ASS-013 section 43). Leave them blocked: FL-3b predates the working
   learner. The board shows campaign stages only; reference-test waves submitted straight to Slurm do not appear on it.
-- **Version control:** branch `Adjustments`. The repository is PUBLIC as `RyanMoore-phys/SkyBot` (owner, 2026-12-03).
+- **Version control:** branch `Adjustments`. The repository `RyanMoore-phys/SkyBot` is PRIVATE since 2026-12-28 (owner; public from 2026-12-03 until then). On the free plan that switches off the branch rules and GitHub's secret scanning (OPS-001), so the scan before every push is the only one.
   Its history was rewritten that day (owner-approved one-off force-push of all four branches: noreply emails, no LAN or
   tailnet addresses, no home paths), so every commit ID before 2026-12-03 changed: the catch-up commit `6ac672e` is now
   `a069ae0`; OPS-001's dated note maps the other IDs the docs cite. Fork pull-request workflows need the owner's approval;
@@ -550,7 +550,7 @@ surprise, a learning-progress drive) replaces it.
 - **When a change needs more compute:** shrink the model, then streams, then stepping rate (ADR-005).
 - **Git (owner, 2026-11-30):** commit and push to the working branch (deploy key, host `github-skybot`); never force-push,
   never push to the default branch (pull requests only, merged by the owner). Scan every push for addresses, logins, keys,
-  tokens: the repo is public. Never wipe `skill_bank_mc_curiosity/` on a host.
+  tokens, also while the repo is private (it was public, and may be again). Never wipe `skill_bank_mc_curiosity/` on a host.
 - **Privacy:** no IPs, logins or tokens in tracked files; real values are only in the untracked `CLAUDE.local.md`, the
   runner `.env`, `observer/*.env`. Host access: [OPS-008](docs/operations/ops-008-host-access.md).
 

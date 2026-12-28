@@ -85,10 +85,12 @@ def guard(lives: dict) -> dict:
     return {"void": void, "born_blind": born}
 
 
-def sight(life: str, seed: int = 900, moments: int = MOMENTS, world_of: str = "") -> dict:
+def sight(life: str, seed: int = 900, moments: int = MOMENTS, world_of: str = "", state=None) -> dict:
     import torch
     import reach_seen_probe as P
     wm, _ = P.load(life, "cpu")
+    if state is not None:                                          # this brain as it was earlier in its life
+        wm.load_state_dict(state)
     pair = [P.Watch(wm, P.worlds(world_of or life, 1, seed, False), "cpu") for _ in range(2)]
     thing = without(pair[1].w[0])
     rng, got, shown, held = np.random.default_rng(seed), 0.0, 0.0, []
@@ -118,10 +120,20 @@ def main() -> int:
     ap.add_argument("life")
     ap.add_argument("--out")
     ap.add_argument("--world-of", default="", help="ask in the world of another life (its games/): one the brain already knows")
+    ap.add_argument("--at", nargs="+", default=[], help="snap_<lesson>.pt files of lesson_watch.py --snap: the same life's brain at those lessons, one line each")
     ap.add_argument("--not-blind", action="store_true")
     a = ap.parse_args()
     import torch
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", 2)))
+    if a.at:
+        out = []
+        for f in a.at:
+            d = torch.load(f, map_location="cpu", weights_only=False)
+            out.append({"lesson": d["lesson"], **sight(a.life, world_of=a.world_of, state=d["wm"])})
+            print("SIGHT_AT " + json.dumps(out[-1]), flush=True)
+        if a.out:
+            json.dump(sorted(out, key=lambda r: r["lesson"]), open(a.out, "w"), indent=1)
+        return 0
     r = sight(a.life, world_of=a.world_of)
     if a.out:
         json.dump(r, open(a.out, "w"), indent=1)

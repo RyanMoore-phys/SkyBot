@@ -36,6 +36,10 @@ jobs on the runner start by a manual dispatch, which needs write access, or, for
 fork. Whether that is enough beside a permanent brain is decided in the
 security review of [GOV-040](../governance/gov-040-ready-for-birth-plan.md).
 
+*Update, 2026-12-28.* The repository is private again (owner), so the runner no
+longer serves a public one. GitHub's branch rules and secret scanning are off
+with it ([OPS-001](../operations/ops-001-ci-setup.md), note of that day).
+
 **The permanent brain and its diary** will be the asset to protect most: they
 cannot be made again ([ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md)).
 Neither exists yet. GOV-040 B5 lists what must be in place first: an account of

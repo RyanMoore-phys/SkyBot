@@ -45,6 +45,12 @@ def main() -> int:
     assert torch.equal(plain, seen) and luck == luck2 and len(rows) == 12, "the recorder changed the study"
     assert not torch.equal(plain, study(lr=1e-4)[0]), "a smaller step would not be noticed"
     print("[A] the recorder changes nothing, to the last bit: PASS")
+    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16)
+    with tempfile.TemporaryDirectory() as td:
+        got, _, undo = L.watch(os.path.join(td, "w.npz"))
+        m, each = wm.train_step(torch.rand(2, 6, 3 * 64 * 64), torch.rand(2, 6, 2), torch.zeros(2, 6), torch.ones(2, 6), return_per_sample=True)     # as the main loop asks
+        undo()
+    assert len(each) == 2 and got[0][0] == m["total"], "the main loop's lesson is not handed through"
     push = np.array(rows)[:, 4]
     assert not torch.equal(plain, study(clip=float(push.min()) / 10)[0]), "the limit does not bite"
     r = np.array(study(fade=True)[2])

@@ -11,6 +11,7 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
   --snap N --into DIR   the whole study is kept every N lessons: DIR/snap_<lesson>.pt
   --from FILE           goes on from such a file: the lessons before it are drawn and not studied, so the rest are the very same lessons
+  --life                watches a whole life instead: what follows -- is for tools/brain_portability.py
   --stop N              ends after N lessons; no brain is written
 """
 import argparse
@@ -81,7 +82,8 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
             g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))
         look = len(rows) % 10 == 0                                # how far a lesson moves the brain, every tenth one
         old = [p.detach().clone() for p in wm.parameters()] if look or cap or snap else None
-        m = first(wm, *a, **k)
+        got = first(wm, *a, **k)
+        m = got[0] if isinstance(got, tuple) else got            # the main loop also asks for each window's error
         moved = float(torch.stack([(p.detach() - q).norm() for p, q in zip(wm.parameters(), old)]).norm()) if old else np.nan
         if cap and len(moves) >= 50 and moved > cap * (most := float(np.median(moves[-200:]))):
             with torch.no_grad():
@@ -97,7 +99,7 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         if stop and len(rows) >= stop:
             save()
             raise Stop
-        return m
+        return got
 
     WM2WorldModel.train_step = lesson
     return rows, save, lambda: setattr(WM2WorldModel, "train_step", first)
@@ -119,14 +121,18 @@ def main() -> int:
     ap.add_argument("--snap", type=int, default=0)
     ap.add_argument("--into")
     ap.add_argument("--from", dest="start")
+    ap.add_argument("--life", action="store_true")
     a, words = ap.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
-    import look_back
+    if a.life:
+        import brain_portability as look_back
+    else:
+        import look_back
     if a.plain:
         born = look_back.brain
         look_back.brain = lambda path, dev, **k: born(path, dev, **{**k, "record": False})
-    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, int(words[words.index("--steps") + 1]), a.cap, a.snap, a.into, a.start)
-    sys.argv = ["look_back.py"] + words
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else int(words[words.index("--steps") + 1]), a.cap, a.snap, a.into, a.start)
+    sys.argv = [look_back.__name__] + words
     rc = 0
     try:
         rc = look_back.main() or 0

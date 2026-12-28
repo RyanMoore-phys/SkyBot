@@ -1402,6 +1402,14 @@ difference between the pictures is in the difference between its own drawings: 1
 
 **Held:** the waiting lives of tests 3 to 6 (jobs 1230-1237, 1249-1298) until a remedy holds (GOV-039 8.22). They then run from a new tree with the guard, every arm with the same settings of WM2's study.
 
+#### 3.10.6 Lost its sight, or never had it? (registered 2026-12-28 before it runs; owner: "Please pursue the fixes in order")
+
+A life's sight has only been asked at its end, so nobody knows whether a blind brain lost the ball or never drew it. The two would need different repairs. `SNAP=1000` in the two life scripts writes down every lesson (error, push, step) and keeps the brain every 1,000 lessons; `sight.py --at` asks each of them.
+- **Four lives,** as they would have been in the tests, nothing repaired: two in the reach world (`plain`, seeds 6 and 9) and two in the play world (`progress` and `random`, seed 11). A life on the card does not repeat, so a seed here is one more draw, not the same life.
+- **Named beforehand,** for a brain blind at the end (`seen` below 0.25): it **lost** its sight if `seen` was 0.5 or more at an earlier point; it **never had** it if it never reached 0.25; anything else is said as it is. It **collapsed** if the drawing's error rose as in GOV-039 8.22 (20 lessons in a row above 5 times the middle of the 300 before).
+- **What follows:** lost, with a collapse = holding the step (GOV-039 8.22) is the repair for lives too. Never had it = the step is not the cause, and what the lesson weighs is looked at next: the ball is about 10 of the 1,024 points of the drawing, so missing it costs almost nothing.
+- If no brain ends blind, the four say only how sight comes, and more lives are watched.
+
 ### 3.11 A richer play world: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 
 3.5.5 found that the drive aims well but that random play teaches the lawful lamp as well: two lamps are too easy. `toys: rich`: ten directions, one lawful, four that flicker, five dark. Everything else, the three ways of choosing and the seeds 11, 12, 13 are ASS-047 5.3's.

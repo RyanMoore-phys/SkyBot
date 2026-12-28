@@ -46,6 +46,12 @@ ever goes public, deregister the runner first.
 
 **Dated note, 2026-10-28.** The repository is currently public (owner), which breaks this precondition on paper. Mitigations in place today: the `ci` workflow runs on GitHub-hosted runners (`ubuntu-latest`) and is the only workflow that triggers on `pull_request`; every workflow that runs on the self-hosted runner (`deploy`, `host`, `doom`, `minecraft`) is `workflow_dispatch` only, which needs write access to the repository. Automatic deploy after `ci` was turned off on the same date. Still required while public: in the repository's Actions settings, set fork pull-request workflows to require approval for all outside collaborators, never add a `pull_request`, `pull_request_target` or `workflow_run` trigger to a job that uses `runs-on: self-hosted`, and keep secrets and host values out of logs (Actions logs are public). Making the repository private removes this class of risk and is the simpler fix; the owner's decision is recorded here when taken.
 
+**Dated note, 2026-12-28: the repository is PRIVATE again** (owner: "I've made the repository private again"; read back through the API). The precondition above holds once more. What else changed on GitHub's free plan, as the API reports it:
+- **Off:** the branch rules (pull request, signatures, linear history on every branch) and secret scanning. They need a paid plan on a private repository. Only people with write access can push, and that is the owner.
+- **So kept by hand:** `main` still changes only by a pull request the owner merges, nothing is force-pushed, and every push is scanned for addresses, logins, keys and tokens before it goes.
+- **Counted now:** GitHub-hosted CI minutes, which are free only for public repositories. The CI took 13 minutes for the push of 2026-12-27, 14:33 UTC.
+- Anything copied while it was public stays copied. No credential was ever found in it (note of 2026-12-03).
+
 **Dated note, 2026-12-03: the owner's decision is to keep the repository PUBLIC, renamed `RyanMoore-phys/SkyBot`, with the self-hosted runner kept.** Before it was made public again, the following was done and checked (the owner asked: "Could we make this repo public again? Is anything exposed…"):
 - **History rewritten** (`git filter-repo`, all four branches, force-pushed with the owner's consent):
   - commit author and committer emails now use the owner's GitHub noreply address (a personal email address was on 69 commits);
