@@ -282,6 +282,18 @@ thrown away. It passes if `basic` after the maze is learned in at least as many 
 - If both pass, seeds 6, 7 and 10 follow under the first rule (4 of 5 in both). The seeds were chosen because they failed, so two passes alone prove little.
 - It waits behind the tests of sight: a tour takes 8 to 10 hours of the card.
 
+**Seed 10 read (2026-12-28; job 1320): `basic` is learned, the maze is not there on return. The five seeds are complete.**
+
+| Seed | | `basic` after the maze | Maze again, first tenth | Maze again, last tenth | Moves by saved skills, last leg (kept) |
+|---|---|---|---|---|---|
+| 10 | X-4 / kept | +47.0 / +59.9 | 0.699 / 0.692 | 0.978 / 0.989 | 5 % |
+
+- **The rule over five seeds:** `basic` learned in 3 of 5 (X-4: 5 of 5; at least 4 needed), the maze higher on return than in X-4 in 4 of 5 (at least 4 needed). **Not met, so not the default**, as already said after seed 9.
+- **Seed 10 kept nothing that shows:** the maze began at 0.692 on return and at 0.683 when it was new.
+- **Seed 9's return was not the policy's own either:** saved skills made 85 % of its moves in the last leg. So a policy that kept the maze by itself is shown in seeds 6, 7 and 8, not in 9 or 10.
+- **The lead above is weaker than it looked:** seed 10 left the maze as certain as any (entropy 0.55) and began `basic` exploring less than its twin (1.17 against 1.63), and still learned it. Being too certain does not explain the losses by itself.
+- The gentler way stays as registered: last in the queue, seed 8 first, stopped if that fails. It is now less likely to help.
+
 ### 5.3 Does the drive choose well? Registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 
 SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.sbatch`, `configs/games/body/reach_play.yaml`): 10,240 decisions a life, no reward, nothing told.
