@@ -170,7 +170,7 @@ def main() -> int:
         pass
     save()
     r = np.array(rows, float)
-    with np.load(a.log) as record:
+    with np.load(a.log) as record:  # lint: plain-log-ok — own compressed NPZ, just written by save()
         resume = int(record["resume"])
         print("HISTORY", {"resume": resume, "collapse": collapsed(record["push"])}, flush=True)
     r = r[resume:]  # A real NaN is evidence. Only the skipped prefix is padding.
