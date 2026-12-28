@@ -34,6 +34,9 @@ def study(n=12, **kw):
         finally:
             if undo:
                 save(), undo()
+                if kw.get("cap") == .2:
+                    with np.load(os.path.join(td, "w.npz")) as saved:
+                        assert saved["cap"] == .2 and 0 < saved["shortened"] <= n - 50
                 if kw.get("start"):
                     with np.load(os.path.join(td, "w.npz")) as saved:
                         assert int(saved["resume"]) == 5 and str(saved["parent"]) == os.path.abspath(kw["start"])

@@ -86,13 +86,16 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         return {"lesson": len(rows), "push_history": pushes(), "wm": wm.state_dict(), "adam": wm.optimizer.state_dict(), "moves": moves[-200:], "luck": (torch.get_rng_state(), np.random.get_state(),
                 torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [])}
 
+    shortened = 0
+
     def save():
         data = {k: np.asarray([r[j] for r in rows], np.float32)
                 for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))}
         # Only push has a full history. Other series start at resume, with NaN padding.
-        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent)
+        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent, cap=cap or 0, shortened=shortened)
 
     def lesson(wm, *a, **k):
+        nonlocal shortened
         if start and len(rows) < start["lesson"]:                 # drawn, not studied
             rows.append([np.nan] * 8)
             return dict.fromkeys(KEEP, float("nan"))
@@ -120,6 +123,7 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
                 for p, q in zip(wm.parameters(), old):
                     p.copy_(q + (p - q) * (cap * most / moved))
             moved = cap * most
+            shortened += 1
         if old:
             moves.append(moved)
             del moves[:-200]

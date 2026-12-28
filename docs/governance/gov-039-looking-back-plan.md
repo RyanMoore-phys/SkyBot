@@ -551,5 +551,11 @@ Twelve trials on the processor, jobs 1328-1339 (`runs/q_20261228_remedy_ids.txt`
 
 [ASS-048 §6](../assurance/ass-048-skybot-audit-2026-12-28.md) records the recorder repair. In job 1377, restoring the actual parent pushes through index 15,499 and writing the saved tails reproduced 15,734 untreated and 16,787 for epsilon. No onset was detected for cap or smaller learning rate. This is a file reconstruction check on existing trials. It contributes zero new starts. The push vector covers parent and child. Slice the other metrics at the stored resume index. Use the new tree's lesson script for future studies.
 
+### 8.23 Full stability decision and transfer to lives (registered 2026-12-28)
+
+Owner request, “go ahead with those four recommendations in order, starting with stabilizing the world model.” The five full cap studies in §8.22 were pending at registration. Preserve their seeds, treatment and exact criteria. Check all 20,000 pushes, step lengths and exam outputs per draw. Report collapse onset and seed 5 links separately. Estimate the number shortened by comparing the recorded move to three times the median of up to 200 preceding moves after 50 warm-up lessons. A boundary match at float32 precision is an estimate. A step exceeding the bound beyond rounding tolerance invalidates the treatment. An incomplete record cannot pass.
+
+Only a passing cap screen authorizes the next stage. On a measured failure the next candidate is 1e-4 on the same five starts, not epsilon. On a recording failure repair the record first. The result is a development screen only. Keep WM2 defaults unchanged. The subsequent order is in [GOV-038 §3.14](gov-038-learning-efficiency-plan.md).
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

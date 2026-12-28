@@ -30,11 +30,23 @@ sed "s#^game:#game:\n  return_log: $L/returns.jsonl#; s#body_planner: {enabled: 
   configs/games/body/reach_seen.yaml > "$L/games/reach_seen.yaml"
 grep -qF "body_planner: {enabled: true, touch: 6, birth: 2000$sw}" "$L/games/reach_seen.yaml" && grep -q "ball: seen" "$L/games/reach_seen.yaml" || { echo "the switches are not in the life's own config"; exit 1; }
 RUN="tools/brain_portability.py"      # SNAP=1000: every lesson is written down and the brain kept every 1,000 lessons; its sight is then asked at each (GOV-038 3.10.6)
-[ -n "${SNAP:-}" ] && { mkdir -p "$L/snaps"; RUN="$B/rw/lesson_watch.py --log $L/lessons.npz --snap $SNAP --into $L/snaps ${CAP:+--cap $CAP} --life -- "; }
+[ -n "${SNAP:-}" ] && { mkdir -p "$L/snaps"; RUN="tools/devworld/lesson_watch.py --log $L/lessons.npz --snap $SNAP --into $L/snaps ${CAP:+--cap $CAP} --life -- "; }
 OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
   PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":true,"scene_token":false}}}' \
   PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY $RUN tour --order reach_seen \
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
+if [ -n "${CHECK_TRANSFER:-}" ]; then
+  [ "$w" = plain ] && [ -n "${SNAP:-}" ] || exit 1
+  CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 $PY tools/devworld/sight.py "$L" --out "$L/sight.json" || exit 1
+  "$PY" - "$L" "$s" "${CAP:-0}" "${DRY:-}" <<'PYMETA' || exit 1
+import json, sys, torch
+from pathlib import Path
+folder, seed, cap, dry = sys.argv[1:]
+path = Path(folder)
+state = torch.load(path / "out/brain/logs/checkpoints/body_planner.pt", map_location="cpu", weights_only=False)
+(path / "treatment.json").write_text(json.dumps(dict(seed=int(seed), cap=float(cap), dry=bool(dry), decisions=int(state["lived"]))))
+PYMETA
+fi
 room
 OMP_NUM_THREADS=2 /usr/bin/time -v -o "$L/read.time" $PY tools/devworld/reach_seen_young.py read "$L" --out "$L/young.json" ${DRY:+--dry} || exit 1
 [ -n "${SNAP:-}" ] && { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY tools/devworld/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }

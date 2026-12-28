@@ -1,0 +1,200 @@
+"""Registered Slurm readers, GOV-039 8.23 and GOV-038 3.14. Read-only except for the requested report.
+Run with PYTHONPATH=.:tools python tools/devworld/learning_checks.py STAGE RUNS --out REPORT.
+A closed prerequisite exits 1. A missing or corrupt record exits 2. A valid negative is still a result.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+import zipfile
+
+import numpy as np
+
+from lesson_watch import collapsed
+from play_life import save
+
+ERRORS = (OSError, KeyError, TypeError, ValueError, EOFError, zipfile.BadZipFile)
+CAP = ("capA_s5", "capB_s5", "capC_s5", "cap_s6", "cap_s7")
+SOURCES = {
+    "control_p9": ("watched_reach/plain_s9", 10000),
+    "blind_w6": ("watched_reach/plain_s6", 20000),
+    "blind_y6": ("reach_young/plain_s6", 0),
+    "blind_s4": ("reach_seen_keep_s4/seen_s4", 0),
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def metric(x):
+    require(type(x) in (int, float) and math.isfinite(x), "missing or nonfinite metric")
+    return x
+
+
+def history(folder, n, capped=False, study=False):
+    with np.load(folder / "lessons.npz") as log:
+        require(not int(log.get("resume", 0)), f"{folder}: resumed")
+        g = log["push"]
+        require(g.shape == (n,), f"{folder}: expected {n} lessons")
+        out = {"lessons": n, "collapse": collapsed(g), "finite": bool(np.isfinite(g).all())}
+        fields = ("total", "reconstruction", "kl") + (() if study else ("horizon", "step_size", "clock"))
+        for field in fields:
+            values = log[field]
+            require(values.shape == g.shape, f"{folder}: truncated {field}")
+            out["finite"] &= bool(np.isfinite(values).all())
+        if study:
+            return out
+        moves = log["moved"].astype(float)
+        require(moves.shape == g.shape and np.isfinite(moves).all() and (moves >= 0).all(), f"{folder}: invalid moves")
+        if "cap" in log:
+            require(float(log["cap"]) == (3 if capped else 0), f"{folder}: wrong treatment")
+        if capped:
+            # The original trials saved float32 post-cap lengths, without a hit counter.
+            early = [np.median(moves[:i]) for i in range(50, min(200, n))]
+            late = np.median(np.lib.stride_tricks.sliding_window_view(moves[:-1], 200), axis=1)
+            bound = 3 * np.r_[early, late]
+            require((moves[50:] <= bound * (1 + 1e-6)).all(), f"{folder}: step exceeded cap")
+            out["at_bound_estimate"] = int(np.isclose(moves[50:], bound, rtol=1e-6, atol=0).sum())
+        if "shortened" in log:
+            out["shortened"] = int(log["shortened"])
+            require(0 <= out["shortened"] <= out.get("at_bound_estimate", 0), f"{folder}: inconsistent cap counter")
+    return out
+
+
+def stability(root):
+    rows = {}
+    for name in CAP:
+        d = root / "lesson_watch" / name
+        lamp, exam = read(d / "sees.json"), read(d / "foresee.json")
+        require(Path(lamp["brain"]) == d / "wm.pt" and lamp["cases"] == 40, f"{name}: wrong lamp exam")
+        for field in ("right_memory", "quiet_memory", "wrong_memory"):
+            require(exam[field]["cases"] > 0, f"{name}: empty {field}")
+            for key in ("lamp_foreseen", "middle", "error"):
+                metric(exam[field][key])
+        link = round(exam["right_memory"]["lamp_foreseen"] - exam["quiet_memory"]["lamp_foreseen"], 4)
+        require(link == exam["link"], f"{name}: inconsistent link")
+        rows[name] = dict(history(d, 20000, True), lamp_seen=metric(lamp["lamp_seen"]), link=metric(exam["link"]))
+    passed = all(x["lamp_seen"] >= .8 and (k.endswith("_s5") or x["link"] >= .5) for k, x in rows.items())
+    return {"open": passed and all(x["finite"] for x in rows.values()), "meets_bars": passed, "trials": rows}
+
+
+def ball(row, life):
+    require(Path(row["life"]) == life and row["thing"] == "ball" and row["moments"] == 90, f"{life}: wrong sight exam")
+    value = metric(row["seen"])
+    require(type(row["blind"]) is bool and (value == .25 or row["blind"] == (value < .25)), "inconsistent sight")
+    return value, row["blind"]
+
+
+def series(d, life, first, last):
+    readings = []
+    for i in range(first, last + 1, 1000):
+        x, = read(d / f"snap_{i}.json")
+        require(x["lesson"] == i, f"{d}: wrong checkpoint {i}")
+        readings.append(ball(x, life))
+    return readings
+
+
+def vision(root):
+    rows = {}
+    for name, (source, first) in SOURCES.items():
+        d = root / "study_on" / name
+        seen = series(d, root / source, first, first + 20000)
+        rows[name] = dict(history(d, 20000, study=True), initial=seen[0][0], peak_later=max(x for x, _ in seen[1:]), final=seen[-1][0],
+                          always_blind=all(blind for _, blind in seen[1:]))
+    usable = rows["control_p9"]["peak_later"] >= .5 and all(x["finite"] for x in rows.values())
+    peaks = [x["peak_later"] for k, x in rows.items() if k != "control_p9"]
+    verdict = "slow" if sum(x >= .5 for x in peaks) >= 2 else "stuck" if sum(x["always_blind"] for k, x in rows.items() if k != "control_p9") >= 2 else "mixed"
+    return {"open": usable, "diagnosis": verdict if usable else "inconclusive", "studies": rows}
+
+
+def curiosity(root):
+    results = {}
+    for world in ("lamps", "rich"):
+        x = read(root / f"play_{world}3/score.json")
+        require(x["version"] == 2 and x["toys"] == world and x["seeds"] == ["11", "12", "13"]
+                and x["valid"] is True and not x["ceiling"] and not x["void"], f"{world}: inconclusive")
+        passed = x["steers"] and (world == "lamps" or x["pays_off"])
+        require(x["disposition"] == ("pass" if passed else "fail"), f"{world}: inconsistent result")
+        results[world] = x["disposition"]
+        if not passed:
+            break
+    return {"open": True, "results": results}
+
+
+def reach_life(d, capped, seed, dry):
+    exam = read(d / "young.json")
+    n = 24 if dry else 120
+    require(Path(exam["life"]) == d and exam["seed"] == 30 and exam["raised"] is False and exam["of"] == len(exam["each"]) == n,
+            f"{d}: wrong reach exam")
+    run = read(d / "treatment.json")
+    require(run == dict(seed=seed, cap=3 if capped else 0, dry=dry, decisions=2560 if dry else 10240), f"{d}: treatment mismatch")
+    lessons = exam["lessons"]
+    require(lessons == (624 if dry else 20352), f"{d}: wrong lesson count")
+    with np.load(d / "lessons.npz") as log:
+        require("shortened" in log and "cap" in log, f"{d}: missing treatment record")
+    rec = history(d, lessons, capped)
+    seen = series(d / "snaps", d, 0, lessons)
+    final = read(d / "sight.json")
+    seen.append(ball(final, d))
+    acquired = next((i for i, (_, blind) in enumerate(seen) if not blind), None)
+    lost = acquired is not None and any(blind for _, blind in seen[acquired:])
+    ok = rec["finite"] and rec["collapse"] is None and not final["blind"] and acquired is not None and not lost
+    each = [metric(x) for x in exam["each"]]
+    require(min(each) >= 0 and sum(x <= .1 for x in each) == exam["within_0.10"], f"{d}: inconsistent distances")
+    require(type(exam["touched"]) is int and 0 <= exam["touched"] <= run["decisions"], f"{d}: invalid touches")
+    require(round(float(np.mean(each)), 4) == exam["final_m"], f"{d}: inconsistent mean")
+    return dict(rec, eligible=ok, seen=seen[-1][0], lost=lost, first_seen=None if acquired is None else min(acquired * 1000, lessons),
+                distance_m=float(np.mean(each)), within=exam["within_0.10"] / n, touches=exam["touched"])
+
+
+def reach(root, dry=False):
+    rows, void = {}, {}
+    for s in ((6,) if dry else (5, 6, 7)):
+        pair = {}
+        for arm in ("plain", "cap"):
+            d = root / ("reach_cap_dry" if dry else "reach_cap") / arm / f"plain_s{s}"
+            try:
+                pair[arm] = reach_life(d, arm == "cap", s, dry)
+            except ERRORS as exc:
+                pair[arm] = {"eligible": False, "error": str(exc)}
+        rows[str(s)] = pair
+        excluded = [k for k, v in pair.items() if not v["eligible"]]
+        if excluded:
+            void[str(s)] = excluded
+    if dry:
+        complete = all(x.get("finite") and x["collapse"] is None for x in rows["6"].values())
+        return {"open": complete and rows["6"]["cap"]["shortened"] > 0, "dry_only": rows}
+    valid = not void
+    gains = [p["plain"]["distance_m"] - p["cap"]["distance_m"] for s, p in rows.items() if s not in void]
+    costs = {arm: sum(arm in arms for arms in void.values()) for arm in ("plain", "cap")}
+    reaches = sum(p["cap"]["distance_m"] <= .1 for s, p in rows.items() if s not in void)
+    favourable = reaches >= 2 and sum(x > 0 for x in gains) >= 2 and sum(gains) > 0
+    return {"open": valid, "void": void, "pairs": rows, "void_counts": costs, "ties": gains.count(0), "favourable": favourable if valid else None,
+            "mean_gain_m": float(np.mean(gains)) if valid else None}
+
+
+def main():
+    stages = dict(stability=stability, vision=vision, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("stage", choices=stages)
+    ap.add_argument("root", type=Path)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+    try:
+        result = stages[a.stage](a.root.resolve())
+    except ERRORS as exc:
+        result = {"open": False, "error": str(exc)}
+    save(a.out, dict(result, stage=a.stage))
+    print(a.stage, json.dumps(result), flush=True)
+    return 2 if "error" in result else int(not result["open"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

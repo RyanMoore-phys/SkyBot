@@ -1,0 +1,123 @@
+"""GOV-039 8.23, GOV-038 3.14. A failed study must not release another wave. Test the recorded shapes and falsify each gate."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import numpy as np
+
+sys.path[:0] = [".", "tools", "tools/devworld"]
+import learning_checks as C  # noqa: E402
+
+
+def write(path, data):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_text(json.dumps(data))
+
+
+def history(d, n, cap, step=None):
+    d.mkdir(exist_ok=True, parents=True)
+    v = np.ones(n)
+    v[234] = 3 if cap else 5
+    if step is not None:
+        v[234] = step
+    fields = {k: np.ones(n) for k in ("total", "reconstruction", "kl", "horizon", "step_size", "clock", "push")}
+    np.savez(d / "lessons.npz", **fields, moved=v, cap=3 if cap else 0, shortened=int(cap and v[234] == 3))
+
+
+def sight(life, value):
+    return dict(life=str(life), moments=90, thing="ball", seen=value, blind=value < .25)
+
+
+def series(d, life, start, peak):
+    for i in range(start, start + 20001, 1000):
+        write(d / f"snap_{i}.json", [dict(sight(life, 1.0 if i == start else peak), lesson=i)])
+
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    for name in C.CAP:
+        d = root / "lesson_watch" / name
+        history(d, 20000, True)
+        write(d / "sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=.8))
+        mem = dict(cases=136, lamp_foreseen=.2, middle=.1, error=.001)
+        link = -.1 if name.endswith("s5") else .5
+        exam = dict(right_memory=dict(mem, lamp_foreseen=.2+link), quiet_memory=mem, wrong_memory=mem, link=link)
+        write(d / "foresee.json", exam)
+    score = C.stability(root)
+    assert score["open"] and score["trials"]["cap_s6"]["at_bound_estimate"] == 1
+    write(d / "foresee.json", dict(exam, link=.4999))
+    with np.testing.assert_raises(ValueError):
+        C.stability(root)
+    write(d / "foresee.json", dict(exam, right_memory=dict(mem, lamp_foreseen=.6999), link=.4999))
+    assert not C.stability(root)["open"]
+    write(d / "foresee.json", exam)
+    write(d / "sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=.7999))
+    assert not C.stability(root)["open"]
+    history(d, 20000, True, 3.01)
+    with np.testing.assert_raises_regex(ValueError, "step exceeded"):
+        C.stability(root)
+    print("A  all five lamp exams, both link controls, actual step bound")
+    def study(name, peak):
+        path, first = C.SOURCES[name]
+        d = root / "study_on" / name
+        history(d, 20000, False)
+        series(d, root / path, first, peak)
+    for name in C.SOURCES:
+        study(name, .1)
+    assert not C.vision(root)["open"]
+    study("control_p9", .5)
+    assert C.vision(root)["diagnosis"] == "stuck"
+    study("blind_s4", .5)
+    study("blind_w6", .25)
+    assert C.vision(root)["diagnosis"] == "mixed"
+    study("blind_w6", .5)
+    assert C.vision(root)["diagnosis"] == "slow"
+    (root / "study_on/blind_w6/snap_39000.json").unlink()
+    with np.testing.assert_raises(FileNotFoundError):
+        C.vision(root)
+    print("B  initial sight cannot pass the control, boundaries, missing later checkpoint")
+    easy = dict(version=2, toys="lamps", valid=True, seeds=["11", "12", "13"], void={}, ceiling=[], steers=False, pays_off=False, disposition="fail")
+    lamps = root / "play_lamps3/score.json"
+    write(lamps, easy)
+    assert C.curiosity(root)["open"]
+    write(lamps, dict(easy, steers=True, disposition="pass"))
+    with np.testing.assert_raises(FileNotFoundError):
+        C.curiosity(root)
+    rich = root / "play_rich3/score.json"
+    write(rich, dict(easy, toys="rich", ceiling=["11"]))
+    with np.testing.assert_raises(ValueError):
+        C.curiosity(root)
+    write(rich, dict(easy, toys="rich", steers=True))
+    assert C.curiosity(root)["results"]["rich"] == "fail"
+    print("C  valid negative, absent result and inconclusive ceiling differ")
+    for seed in (5, 6, 7):
+        for arm in ("plain", "cap"):
+            d = root / "reach_cap" / arm / f"plain_s{seed}"
+            cap = arm == "cap"
+            history(d, 20352, cap)
+            series(d / "snaps", d, 0, .6)
+            write(d / "sight.json", sight(d, .6))
+            write(d / "treatment.json", dict(seed=seed, cap=3 if cap else 0, dry=False, decisions=10240))
+            write(d / "young.json", dict(life=str(d), seed=30, raised=False, of=120, each=[.08 if cap else .15]*120,
+                                         final_m=.08 if cap else .15, lessons=20352, touched=100, **{"within_0.10": 120 if cap else 0}))
+    assert C.reach(root)["favourable"]
+    write(d / "snaps/snap_4000.json", [dict(sight(d, .25), blind=True, lesson=4000)])
+    r = C.reach(root)
+    assert r["void"] == {"7": ["cap"]} and r["favourable"] is None
+    (d / "young.json").unlink()
+    r = C.reach(root)
+    assert not r["open"] and r["void_counts"] == {"plain": 0, "cap": 1} and "error" in r["pairs"]["7"]["cap"]
+    print("D  losing sight and regaining it still voids the pair")
+    for arm in ("plain", "cap"):
+        d = root / "reach_cap_dry" / arm / "plain_s6"
+        history(d, 624, arm == "cap")
+        write(d / "snaps/snap_0.json", [dict(sight(d, 0), lesson=0)])
+        write(d / "sight.json", sight(d, 0))
+        write(d / "treatment.json", dict(seed=6, cap=3 if arm == "cap" else 0, dry=True, decisions=2560))
+        write(d / "young.json", dict(life=str(d), seed=30, raised=False, of=24, each=[.2]*24,
+                                     final_m=.2, lessons=624, touched=20, **{"within_0.10": 0}))
+    assert C.reach(root, True)["open"]
+    history(d, 624, True, 1)
+    assert not C.reach(root, True)["open"]
+    print("E  the dry arm must shorten a step, sight at birth is descriptive")
+print("[learning_checks] ALL PASS")
