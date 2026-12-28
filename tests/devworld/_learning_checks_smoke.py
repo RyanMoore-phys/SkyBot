@@ -173,4 +173,27 @@ with tempfile.TemporaryDirectory() as td:
         C.last_round(root)
     json.dumps((trial("B9500", "asis", jump=50.0), C.last_round(root))[1])
     print("E  the last round: calm AND no worse at foreseeing, the switch on, the same brain, a start that does collapse")
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    def full(name, on=True, seen=.8, link=.5, push=None):
+        d = root / "lesson_watch" / name
+        history(d, 20000, False)
+        with np.load(d / "lessons.npz") as log:
+            z = dict(log)
+        z["moved"] = np.where(np.arange(20000) % 10 == 0, 1.0, np.nan)        # as the recorder writes it without a cap
+        if push:
+            z["push"][9000:9040] = push
+        np.savez(d / "lessons.npz", **{**z, "last_round": on})
+        write(d / "sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=seen))
+        mem = dict(cases=136, lamp_foreseen=.2, middle=.1, error=.001)
+        write(d / "foresee.json", dict(right_memory=dict(mem, lamp_foreseen=.2 + link), quiet_memory=mem, wrong_memory=mem, link=link))
+    for k in C.FULL:
+        full(k)
+    assert C.round_study(root)["open"]
+    for bad in (dict(seen=.79), dict(link=.49), dict(push=50.0)):  # blind; calm, but the link was not learned; a collapse
+        full("round_s7", **bad); assert not C.round_study(root)["open"], bad
+    full("round_s7", on=False)
+    with np.testing.assert_raises_regex(ValueError, "without the switch"):
+        C.round_study(root)
+    print("F  the last round's full studies: the recorder's own shape, the switch on, no collapse, the lamp seen, the link learned")
 print("[learning_checks] ALL PASS")

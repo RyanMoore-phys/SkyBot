@@ -580,6 +580,9 @@ They pass (`learning_checks.py last_round`) when
 
 A trial is void unless its first lesson gives the same loss as its twin's and its record says that the switch was on. Tried on the kept records first: it opens for `--cap 3`, closes for `--eps 1e-6` (which 8.22 rejected) and for the untouched studies.
 
+**What passing means** (second cold review, before any result): "learns as well" here says only that the brain is no worse in the short run. Over so few lessons a brain that had stopped learning could pass too. Whether it still learns is answered by the full studies' `link` alone.
+The same review found two faults in the full studies' reader, mended before any use: it refused a record without a cap, and it did not ask whether the switch had been on.
+
 **Then, only if they pass, five full studies on the card:** seed 5 three times, seeds 6 and 7 once, the switch on from the first lesson. The bars of 8.22 step 4, and no collapse: `lamp_seen` at least 0.8 in all five, `link` at least 0.5 in seeds 6 and 7. The link is where the price would show.
 
 **On by default (the owner's yes, given in advance for good marks).** For each of the three repairs, `last_round`, the cap (8.22) and `look_harder` (GOV-038 3.15), "good marks" means: its own full studies pass as registered, and afterwards a `basic` learning check on the new

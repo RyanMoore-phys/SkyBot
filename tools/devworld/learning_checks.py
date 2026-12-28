@@ -54,7 +54,8 @@ def history(folder, n, capped=False, study=False):
         if study:
             return out
         moves = log["moved"].astype(float)
-        require(moves.shape == g.shape and np.isfinite(moves).all() and (moves >= 0).all(), f"{folder}: invalid moves")
+        told = moves if capped else moves[::10]                    # without a cap the recorder measures every tenth lesson's move
+        require(moves.shape == g.shape and np.isfinite(told).all() and (told >= 0).all(), f"{folder}: invalid moves")
         if "cap" in log:
             require(float(log["cap"]) == (3 if capped else 0), f"{folder}: wrong treatment")
         if capped:
@@ -116,6 +117,9 @@ def last_round(root):
 
 def round_study(root):
     """GOV-039 8.24, the full studies: the bars of 8.22 step 4, and no collapse."""
+    for name in FULL:
+        with np.load(root / "lesson_watch" / name / "lessons.npz") as log:
+            require(bool(log.get("last_round", False)), f"{name}: studied without the switch")
     got = stability(root, FULL, False)
     got["open"] = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
     return got
