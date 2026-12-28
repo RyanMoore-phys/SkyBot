@@ -1,0 +1,91 @@
+"""Stuck, or only slow? A finished life's WM2 goes on studying the moments that life kept (GOV-038 3.10.7). A copy: nothing in the life is changed.
+
+    python tools/devworld/study_on.py LIFE --into DIR [--from LIFE/snaps/snap_10000.pt] [--lessons 20000] [--every 1000] [--seed 1]
+
+Each lesson is what a life's lesson is: 4 windows of 32 moments in a row, none across a ball's end, picture, movement and body sense as they were lived.
+Two things differ from the life: windows are drawn evenly (a life prefers those it told worst), and no new moments come in. `--from` starts at a kept lesson, its Adam included; without it the finished brain
+goes on, with its Adam from `snap_*.pt` nowhere to be had, so with a newborn one. DIR/snap_<lesson>.pt is for `sight.py --at`; DIR/lessons.npz holds every lesson's error and push.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import torch
+
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."), os.path.dirname(os.path.abspath(__file__))]
+WINDOW, BATCH = 32, 4
+NAMES = ("observations", "actions", "rewards", "dones", "proprio")
+
+
+def kept(life: str) -> list:
+    """The life's streams, each {name: array [moments, ...]}."""
+    root = os.path.join(life, "out", "brain", "logs", "checkpoints", "replay_buffer")
+    out = [{n: np.load(os.path.join(root, s, n + ".npy"), mmap_mode="r") for n in NAMES} for s in sorted(os.listdir(root)) if s.startswith("stream_")]
+    if not out:
+        raise SystemExit("this life kept no moments")
+    return out
+
+
+def starts(dones) -> np.ndarray:
+    """Every moment from which WINDOW moments follow with no end among all but the last of them."""
+    d = np.asarray(dones).ravel() > 0.5
+    ends = np.r_[0, np.cumsum(d)]
+    i = np.arange(len(d) - WINDOW + 1)
+    return i[ends[i + WINDOW - 1] == ends[i]]
+
+
+def batch(streams, where, rng, dev) -> dict:
+    """One lesson. where: [(stream, first moment)]."""
+    pick = [where[j] for j in rng.integers(0, len(where), BATCH)]
+    x = {n: torch.as_tensor(np.stack([np.asarray(streams[s][n][i:i + WINDOW]) for s, i in pick])).to(dev).float() for n in NAMES}
+    end = x["dones"].reshape(BATCH, WINDOW)
+    return dict(observations=x["observations"].reshape(BATCH, WINDOW, -1) / 255.0, actions=x["actions"].reshape(BATCH, WINDOW, -1),
+                rewards=x["rewards"].reshape(BATCH, WINDOW), continues=1.0 - end, proprio=x["proprio"].reshape(BATCH, WINDOW, -1))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("life")
+    ap.add_argument("--into", required=True)
+    ap.add_argument("--from", dest="start")
+    ap.add_argument("--lessons", type=int, default=20000)
+    ap.add_argument("--every", type=int, default=1000)
+    ap.add_argument("--seed", type=int, default=1)
+    a = ap.parse_args()
+    from developmental_ai.world_model.wm2 import WM2WorldModel
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    ck = os.path.join(a.life, "out", "brain", "logs", "checkpoints")
+    kw = {k: v for k, v in json.load(open(os.path.join(ck, "world_model_arch.json"))).items() if k != "kind"}
+    torch.manual_seed(a.seed), np.random.seed(a.seed)
+    wm, first = WM2WorldModel(**{**kw, "record": bool(kw.get("record")) and dev == "cuda"}).to(dev), 0
+    if a.start:
+        d = torch.load(a.start, map_location=dev, weights_only=False)
+        wm.load_state_dict(d["wm"]), wm.optimizer.load_state_dict(d["adam"])
+        first = int(d["lesson"])
+    else:
+        wm.load_state_dict(torch.load(os.path.join(ck, "world_model.pt"), map_location=dev, weights_only=False))
+    streams, rng, rows, t0 = kept(a.life), np.random.default_rng([a.seed, 7]), [], time.time()
+    where = [(s, int(i)) for s, x in enumerate(streams) for i in starts(x["dones"])]
+    os.makedirs(a.into, exist_ok=True)
+
+    def keep(n):
+        torch.save({"lesson": first + n, "wm": wm.state_dict(), "adam": wm.optimizer.state_dict()}, os.path.join(a.into, f"snap_{first + n}.pt"))
+        np.savez_compressed(os.path.join(a.into, "lessons.npz"), **{k: np.array([r[j] for r in rows], np.float32) for j, k in enumerate(("total", "reconstruction", "kl", "push"))})
+    keep(0)
+    for n in range(1, a.lessons + 1):
+        m = wm.train_step(**batch(streams, where, rng, dev))
+        rows.append([m["total"], m["reconstruction"], m["kl"], wm.last_step_stats["grad_norm"]])
+        if n % a.every == 0:
+            keep(n)
+    r = np.array(rows)
+    print("STUDIED", json.dumps({"life": a.life, "from": first, "lessons": len(r), "windows": len(where), "drawing_error_first_500": round(float(np.median(r[:500, 1])), 5),
+                                 "last_500": round(float(np.median(r[-500:, 1])), 5), "push_most": round(float(r[:, 3].max()), 2), "seconds_a_lesson": round((time.time() - t0) / max(1, len(r)), 3),
+                                 "card_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20) if dev == "cuda" else 0}), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

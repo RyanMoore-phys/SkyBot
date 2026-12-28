@@ -1430,6 +1430,15 @@ A life's sight has only been asked at its end, so nobody knows whether a blind b
 
 **Next:** is `plain` 6 stuck, or only slow? It goes on studying its own kept moments, asked every 1,000 lessons. Registered with its bar before it runs.
 
+#### 3.10.7 Stuck, or only slow? (registered 2026-12-28 before it runs; owner: "Please pursue the fixes in order")
+
+`tools/devworld/study_on.py`: a copy of a finished brain's WM2 studies the life's own kept moments for 20,000 lessons more (as many as it had), with nothing new coming in, and `sight.py` asks every 1,000. Nothing is given that SkyBot did not live.
+- **Three blind brains:** `plain` 6 of 3.10.6, from its lesson 20,000 with its optimiser's memory; `plain` 6 of 3.9.18 (0.00) and `seen` 4 of 3.9.4 (0.08), whose optimiser was not kept, so with a newborn one.
+- **The control:** `plain` 9 of 3.10.6 from lesson 10,000, when it did not see yet; in its life it saw 5,000 lessons later.
+- **It answers only if the control comes to see** (`seen` at least 0.5 at any later question).
+- **Slow** if at least 2 of the 3 reach 0.5: then more study is the first repair to try in a life. **Stuck** if at least 2 of the 3 never reach 0.25: then what WM2 must do differently to find a small thing is the question. Anything else is said as it is.
+- **Differs from a life:** windows are drawn evenly, where a life prefers those it told worst; and no new balls come. So "slow" would not say how much longer a LIFE needs.
+
 ### 3.11 A richer play world: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 
 3.5.5 found that the drive aims well but that random play teaches the lawful lamp as well: two lamps are too easy. `toys: rich`: ten directions, one lawful, four that flicker, five dark. Everything else, the three ways of choosing and the seeds 11, 12, 13 are ASS-047 5.3's.
