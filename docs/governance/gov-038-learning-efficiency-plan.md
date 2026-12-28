@@ -1301,6 +1301,12 @@ Asked for by the owner: pixels stay SkyBot's input, no outside data in quantity,
 - **Outside evidence** (abstracts and project pages read, no code run): models that predict descriptions showed intuitive physics where pixel predictors stayed near chance (arXiv 2502.11831), with far more video than ours; planning goes better when slots bind objects well (2608.12078); half of ten
   seeds collapsed without a guard (2611.21596). Kept for after reaching works: going from a goal straight to an action, learned from its own past movements (2607.26056 learns it from demonstrations).
 
+- **Moved up** (owner 2026-12-28: "Lets consider running tests with a JEPA-stype approach if our smaller fix doesn't hold up"). A second way in, beside "When" above: 3.15's sight studies are read and
+  neither more study nor `look_harder` brings the sight back in 2 of the 3 blind brains. Then this plan is designed and registered next, beside the look at how the slots pick up a small thing. Nothing is built or queued before that.
+  - **Quick checks first,** before any whole life: it does not collapse (the spread of its descriptions, and its surprise, stay above zero), and the small ball can be read from its slots. `slotlat` failed the second (3.2.2) and collapsed in ASS-046's
+    motion and K = 16 waves, so a JEPA-style grading is not by itself a repair for the sight: it has to earn that here.
+  - The same clips, study and seeds as today's grading, side by side. All weights stay SkyBot's own (ADR-016).
+
 #### 3.10.3 Does experience help in a world it has never seen? (owner 2026-12-24: "yes add it to the plan"; design, not registered, nothing built)
 
 The owner: "providing SkyBot with the ability to act better in environments it has never seen through experience in previous and potentially similar environments". It is a program measure (learning speed on a new environment, ASS-007
