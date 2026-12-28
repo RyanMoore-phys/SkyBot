@@ -1468,3 +1468,5 @@ GOV-037 5.1 moved permanence to acting. Tools `tools/devworld/lid_world.py`, `hi
 ### Play evaluation amendment to §3.11 (2026-12-28, before counted lives)
 
 [ASS-048 §5](../assurance/ass-048-skybot-audit-2026-12-28.md) fixes control and identity checks. Require three informative comparisons. Any random rich prediction at or above 0.90 leaves the test inconclusive, including mixed seeds. Keep raw wins visible.
+
+**Queue update.** The earlier pending play series was superseded by 1380–1401. [ASS-048 §7](../assurance/ass-048-skybot-audit-2026-12-28.md) gives the tests, dependencies and score locations. No counted outcome yet.

@@ -1,8 +1,10 @@
 # SkyBot audit of sight, lesson stability and the curiosity tests
 
-> **Document control:** [ASS-048](../README.md#assurance-and-evidence) · Assurance / audit · **State:** Findings open 2026-12-28 · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-048](../README.md#assurance-and-evidence) · Assurance / audit · **State:** Scoring and replay checks passed 2026-12-28, learning studies pending · **Custodian:** Repository maintainer · Revision history: Git.
 
-**Decision.** Review the easy-world score before relying on it to release rich play. The scorer can accept an inactive control and reject an exact pass. Keep the reach investigation separate from the long-study collapse trials. The watched brain that missed the ball showed no collapse at any point in its recorded training.
+**Current status.** Sections 1–4 preserve the original audit. Sections 5–7 cover the repairs and replacement queue. Jobs 1391 and 1401 supersede 1363 and 1373.
+
+**Original decision.** Review the easy-world score before relying on it to release rich play. The scorer can accept an inactive control and reject an exact pass. Keep the reach investigation separate from the long-study collapse trials. The watched brain that missed the ball showed no collapse at any point in its recorded training.
 
 ## 1. Evidence and limits
 
@@ -91,6 +93,7 @@ For repeatable probes use seeds 11, 12 and 13, 10,240 decisions each, 100 goals,
 For the score probe use the smoke test directory layout, 2,000 unit pushes per file, matching lesson counts, identical settings (limit 100, record true, cap null, tree audit), hand equal to goal share and noisy goals zero. These are synthetic checks only.
 
 **Review order.** Check identity, control participation and exact arithmetic before accepting gate 1363. Apply the ceiling separately when reading 1373. Re-score preserved lives if the reader changes, retaining the original outputs for comparison. Read the continued sight studies and cap trials against their separate registered criteria before proposing a training change.
+
 ## 5. Implementation and test plan registered before the replacement lives (2026-12-28)
 
 1. Reproduce §3 in the score CLI and the downstream gate. Require exactly seeds 11–13 and all three arms, verified against their generated configs. Require at least one paid goal in each progress and level life and zero in random. A failed control leaves the comparison inconclusive. Keep the observed counts. Repeat a void triplet together, preserving the first attempt.
@@ -99,11 +102,55 @@ For the score probe use the smoke test directory layout, 2,000 unit pushes per f
 4. Run the changed contracts locally and on the lab, compare with the immutable parent, then put positive control and a short end-to-end dry run before the registered nine easy lives. Only an eligible steering result releases the nine rich lives. Preserve all old outputs.
 5. Sight acquisition and long-study instability have separate ongoing interventions in GOV-038 §3.10.7 and GOV-039 §8.22. Keep jobs 1340–1348 and their criteria. No training default changes on replay evidence alone.
 
+### Preflight findings
+
 Preflight finding, before staging — a fixture edit also inserted an indented config writer into the archived-life helper. The independent read caught the syntax error and missing coverage of legacy restart files.
 
 Independent review also found that a nonfinite descriptive sight value or truncated archived requeue could prevent writing a valid comparison. Preserve those diagnostics without letting them decide the experiment.
 
 Stage lint stopped on the replay summary opening its own just-written compressed NPZ. This file is produced and read in the same process before pruning. Use the documented plain-log annotation at that read only.
+
+Slurm 1374 failed in six seconds before suites started. The main preflight filesystem rejected permission preservation by cp -a. Use a fresh local copy with ordinary recursive copying, keeping the original job output.
+
+Retained-data check 1376 reproduced both hand shares then stopped. The historical short level run paid for 0 of 50 goals. Inspect the paid history and exercise the replay check separately. An inactive control must never release counted runs on its own.
+
+Job 1378 exhausted its 2,500 MB allocation when the pay suite sized its worker pool from host CPU count. Limit Python to the allocated two CPUs and request 4,000 MB. No change to cases, seeds or thresholds.
+
+## 6. Implementation and verification (2026-12-28)
+
+The scoring and replay changes are in `c46eff4` and the lint clarification in `f198352`. The lab tree `playfix_20261228_code` starts from `play_20261228_code`. Its eight-file delta passed stage lint, SHA-256 verification and a parent comparison. Only the snapshot note and those eight files differed. The real-time campaign and learner are unchanged.
+
+| Finding | Change and test |
+|---|---|
+| Control participation and identity | The reader saves the configured arm, seed and world. The scorer checks all three against both the directory request and generated game config. Contract F swaps each field, replaces a config and disables level choices. Ineligible triplets appear in `void`. |
+| Exact lead and strict prediction wins | Save integer lawful counts and full prediction scores. Contract G varies denominators, tests the exact bar and its neighbours, a tie and a 0.000001 advantage. |
+| Rich ceiling | Invoke the scorer explicitly with `--toys rich`. Contract G tests 0.89999, 0.90 and 0.95 in one seed. Inspect `disposition`, `ceiling` and `wins`. The release command accepts only a version 2 easy score with both eligibility and steering. |
+| Occupancy | Contract H checks both streams. Slurm 1377 re-counted 6,200 complete moments each and reproduced 0.805806 for progress and 0.377903 for random. |
+| Missing diagnostics | Contract I retains an unreadable archived attempt and emits null for nonfinite sight. Active incomplete lesson records still void their entire seed. |
+| Restart history | New snapshots carry their push prefix. The recorder uses the adjacent original log for older snapshots, rejects too little history and saves the parent path and resume index. Slurm 1377 exercised the actual loader and writer on the four retained CPU tails. |
+
+**Reading the files.** Use fresh output folders. Preserve old reports. Version 1 summaries cannot establish precise wins. If a read is needed again, use the original checkpoint, configuration and returns with the new reader. The score command can complete successfully for an inconclusive study. Only the separate steering gate authorizes rich play. If a control never chose by pay, diagnose the control before proposing a new experiment. Do not silently repeat a poor result.
+
+**Dry test selection.** Job 1377 found 1,367 nonzero readings among 1,404 in the short level run but 0 paid choices of 50. Progress used pay for 37 of 50. A level transformation can remove every positive advantage. For the 2,048-decision plumbing test use progress and check actual paid choices over the entire checkpoint because the scored window starts at 4,000. Full lives retain the same three arms, configuration and rules. The dry life never enters the comparison.
+
+## 7. Slurm test record and how to read the next results
+
+All checks below ran on `main`. The first seven-suite preflight failed during file copying (1374). Job 1375 finished in 97 seconds, seven passed and zero failed. Job 1377 verified the retained records. The policy pay test passed as job 1379 in 141 seconds with two workers after the 1378 memory failure. In the synthetic positive case the lawful share was 1.00 for progress, 0.45 for random and 0.47 for level. Reversing the pay gave 0.06. These checks verify the instrument. They do not establish a learning improvement.
+
+**Replacement queue, 2026-12-28.** Compared all 22 job names, IDs and dependencies with the controller before release. The old 1353–1373 series matched the old ledger and was entirely pending. Cancelled that series with a pending-state filter after releasing 1380. No running life was replaced. The prior held series and tests 4 and 6 were left alone.
+
+| Slurm job | Required result before proceeding |
+|---|---|
+| 1380 | Standing 8,192-decision paid hybrid positive control. Stop on failure. |
+| 1381 | Progress dry life, seed 11, 2,048 decisions. Check identity, recorded lessons, actual paid choices, sight files and peak RSS. |
+| 1382–1390 | Nine easy lives, seeds 11–13 in progress, level, random order per seed. Each needs 10,240 decisions. |
+| 1391 | Read `play_lamps3/score.json`. Only valid steering opens the next stage. |
+| 1392–1400 | Nine rich lives, same ordering and budget. |
+| 1401 | Read `play_rich3/score.json`. Check the ceiling and disposition before interpreting either comparison. |
+
+Scripts and receipts are `rw/q_20261228_playfix.sh`, `runs/q_20261228_playfix_ids.txt` and [the repository queue receipt](../../experiments/play_20261228/queue_receipt_v1.json). At handoff the positive control awaited resources and the other 21 jobs awaited dependencies. A closed gate cancels dependent jobs. Read the failed job's output before replacing any attempt.
+
+**Unresolved learning questions.** The four sight jobs (1340, 1342, 1344, 1346) and five cap jobs (1341, 1343, 1345, 1347, 1348) remain queued. Require the sight control to reach 0.5. At least two of the three affected brains reaching 0.5 would support trying longer study. At least two staying below 0.25 would support investigating a stalled visual representation. Otherwise report uncertainty. For cap, apply §2's five-run criteria before proposing a change. No default changed and neither learning problem is declared solved.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
