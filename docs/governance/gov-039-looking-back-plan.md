@@ -533,6 +533,8 @@ Twelve trials on the processor, jobs 1328-1339 (`runs/q_20261228_remedy_ids.txt`
 - The rises came 200 to 700 lessons later than on the card: the processor does not repeat the card's study.
 - **`--cap 3` goes on alone first,** the choice made on what it does, not on these numbers: it touches only the few lessons that move the brain too far, where the other two change every lesson. If it fails step 4, `--eps 1e-6` is next.
 
+**A fourth start** (2026-12-28 16:00 UTC, before its trials were read): the processor's study with kept states (1321) repeats the earlier one (1308) in every one of its 16,500 lessons, the rise at 15,734 included. Four trials from its lesson 15,500 (`rem_C15500_*`).
+
 **Step 4, registered:** `--cap 3` from birth on the card, seed 5 three times, seeds 6 and 7 once. The bar is step 4's: `lamp_seen` at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7. Told beside it: rises, how many lessons were shortened, `link` in seed 5.
 
 <!-- backlinks:start -->
