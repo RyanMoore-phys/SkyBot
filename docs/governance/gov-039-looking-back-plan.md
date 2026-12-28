@@ -535,6 +535,16 @@ Twelve trials on the processor, jobs 1328-1339 (`runs/q_20261228_remedy_ids.txt`
 
 **A fourth start** (2026-12-28 16:00 UTC, before its trials were read): the processor's study with kept states (1321) repeats the earlier one (1308) in every one of its 16,500 lessons, the rise at 15,734 included. Four trials from its lesson 15,500 (`rem_C15500_*`).
 
+**The fourth start, read** (jobs 1349-1352, 17:35 UTC). The untouched trial is the study it came from, lesson for lesson, so it counts:
+
+| Start | as it is | `--cap 3` | `--lr 1e-4` | `--eps 1e-6` |
+|---|---|---|---|---|
+| processor 15,500 | **rises at 15,734** (1e4) | none (1.5) | none (0.4) | **rises at 16,787** (58) |
+
+- **`--eps 1e-6` fails step 3:** it only put the rise off. `--cap 3` and `--lr 1e-4` are calm in 3 of 3 starts that count.
+- **So the second choice is now `--lr 1e-4`,** not `--eps 1e-6` as said above.
+- The cap acted in about 50 of these 1,500 lessons (3 %): seldom, though more often than "a few".
+
 **Step 4, registered:** `--cap 3` from birth on the card, seed 5 three times, seeds 6 and 7 once. The bar is step 4's: `lamp_seen` at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7. Told beside it: rises, how many lessons were shortened, `link` in seed 5.
 
 <!-- backlinks:start -->
