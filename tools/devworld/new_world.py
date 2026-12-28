@@ -54,7 +54,19 @@ def main() -> int:
                     f = [f"{a.path}/{w}_{c}_s{s}/exam_{k}.json" for k in range(3)]
                     if all(os.path.exists(x) for x in f[1:]) and (w == "newborn" or os.path.exists(f[0])):
                         got.setdefault(c, {}).setdefault(w, {})[s] = [json.load(open(x))["final_m"] if os.path.exists(x) else None for x in f]
-        out = judge(got)
+        import sight as S
+        look = lambda c, w, s, f="sight.json": S.told(f"{a.path}/{w}_{c}_s{s}", f)
+
+        def after(c, s):                                         # a raised brain is lost only when it sees neither the world it knew nor the changed one: the first alone is forgetting, told
+            old, now = look(c, "raised", s, "sight_old.json"), look(c, "raised", s)
+            return None if old is None or now is None else now if old["blind"] else old
+
+        arm = lambda c, w, s: (look(c, w, s, "sight_0.json"), after(c, s)) if w == "raised" else (None, look(c, w, s), "born")
+        seen = {c: S.guard({s: {w: arm(c, w, s) for w in WAYS} for s in a.seeds}) for c in got}
+        keep = lambda drop: judge({c: {w: {s: v for s, v in y.items() if s not in drop(c)} for w, y in x.items()} for c, x in got.items()})
+        out = {**keep(lambda c: seen[c]["void"]), "sight": seen,
+               "sight_aside": keep(lambda c: {*seen[c]["void"], *seen[c]["born_blind"]}),      # the same question among brains that all see
+               "sees": {c: {w: {s: [(look(c, w, s, f) or {}).get("seen") for f in ("sight_old.json", "sight.json")] for s in a.seeds} for w in WAYS} for c in got}}
         json.dump(out, open(os.path.join(a.path, "score.json"), "w"), indent=1)
         print("NEW_WORLD " + json.dumps(out))
         return 0

@@ -256,6 +256,16 @@ thrown away. It passes if `basic` after the maze is learned in at least as many 
 - Seed 7 fails C1 in both, by the same dip in its first leg, before the switch can act.
 - The default is the owner's. By the claim rule it needs five seeds first; seed 8 is running (1290).
 
+**Seed 8 read (2026-12-28; job 1290): the maze is kept again, and for the first time the feared cost shows.**
+
+| Seed | | `basic` after the maze | Maze again, first tenth | Maze again, last tenth | Moves by saved skills, last leg |
+|---|---|---|---|---|---|
+| 8 | X-4 / kept | +76.4 / **-61.9** | 0.542 / **0.867** | 0.994 / 1.000 | 62 % / **6 %** |
+
+- **The screen's rule is met, 2 of 3.** But in seed 8 the kept policy did not learn `basic`: from -268 it was still climbing at -62 when the leg ended, where its twin was at +40 by the fourth tenth. The first leg's ten numbers are the same in both.
+- **So it is a trade so far, not a free gain:** the maze is kept in 3 of 3, the next game was lost or slowed in 1 of 3.
+- **Seeds 9 and 10 are queued** (jobs 1319, 1320; owner 2026-12-27: "please follow 1-3"). **Registered before they run:** I propose the default only if, over the five seeds, `basic` is learned in at least 4 and the maze starts higher on return than in X-4 in at least 4. A second lost `basic` means no, and a gentler way (keep the head, let it explore for longer) is looked for first.
+
 ### 5.3 Does the drive choose well? Registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 
 SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.sbatch`, `configs/games/body/reach_play.yaml`): 10,240 decisions a life, no reward, nothing told.
@@ -265,6 +275,8 @@ SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.s
 - **Held against it:** a drive can look right only because it shuns places where it is uncertain. A cold review showed that my first control (the pay slid to other moments) misses this: with the same pay everywhere but more luck on one side, the drive chose the quiet side 0.84 of the
   time. Two changes: a place now counts only when it pays more than the AVERAGE moment, both uncertainties counted, and `level` replaces the slid pay. The same stand-in now gives 0.28 to 0.44 where nothing is to be found (random 0.42), and 1.00 where there is (level 0.47).
 - Moments for which the drive has no reading yet (a fresh episode, a fresh older copy) are left out; they used to count as "nothing learned here".
+
+**A brain blind to the lamps voids its seed in every way of choosing** (registered 2026-12-27, before any life was read: GOV-038 3.10.5). The first life ended blind and is not counted; the others are held until the sight is fixed.
 
 ## 6. Reproduce
 

@@ -481,5 +481,35 @@ Rule: 8.16, unchanged. The wait is 100 moments; a lesson shows 32. `link` on a s
 
 If 1 passes, the limit is tried on lives, where the blind ball was found, before any default is proposed. The default is the owner's.
 
+### 8.22 The remedy of 8.21 FAILS, the recorded walk is not the cause, and what the collapse is (read 2026-12-28; jobs 1308-1310, 1312-1318)
+
+| Study (`right`) | seed | upset at lesson | hardest push | `lamp_seen` | `link` |
+|---|---|---|---|---|---|
+| limit 2, A | 5 | 12,113 | 1e18 | **0.00** | 0.000 |
+| limit 2, B | 5 | 6,918 | 3e10 | 0.99 | 0.486 |
+| limit 2, C | 5 | 4,715 | 1e16 | 0.99 | 0.710 |
+| limit 2 | 6 | none | 16 | 0.97 | 0.914 |
+| limit 2 | 7 | short rises | 44 | 0.98 | 0.888 |
+| without the recorded walk, A | 5 | 8,931 | 2e5 | **0.00** | 0.000 |
+| without the recorded walk, B | 5 | 6,309 | 8e9 | 1.00 | -0.003 |
+| processor | 5 | 15,734 | 1e4 | 1.01 | -0.002 |
+| processor | 6 | none | 16 | 0.93 | 0.787 |
+| processor | 7 | none | 44 | 0.94 | 0.083 |
+
+- **A limit of 2 does not keep the sight:** 2 of 3, where 3 of 3 was the rule. It does no harm (0.914 and 0.888). It may help: seed 5 learned a link in 2 of 3, never with the limit of 100. Two draws, a lead and not a result.
+- **`wm2.record` is not the cause:** one brain without it went blind, and the processor, which never uses it, was upset too.
+- **Seed 5 was upset in all 7 watched studies** (with 8.21's), at a different lesson each time; seeds 6 and 7 not once like that. So it is in what that brain studies, or in how it was before, not in the machine.
+- **It is an exploding push.** A middle lesson pushes 0.5. At the collapse the push jumps to 5 to 27 within one lesson, with at most one hard push in the 2,000 lessons before (in 6 of 7), and later reaches up to 1e18. Likely, not shown: something small grows at every one of the 32 moments of a lesson.
+- **Why a limit does not stop it** (reasoning, tested next): WM2's optimiser, Adam, divides a push by the size of the recent ones, so after a long calm even a shortened push becomes a big step. With the limit of 2 one lesson still moved a brain by 0.31 to 0.57, against 0.02 in the middle. What must be held is the step.
+- **An upset is not always blindness:** 4 of the 6 upset brains in the table see at the end, two of those without a link. Seed 7 on the processor sees, was calm, and still learned almost no link (0.803 and 0.888 on the card): not explained.
+
+**Next, registered before it runs.** The processor repeats itself exactly, so the collapse can be kept and gone back to. `lesson_watch.py --snap 500` keeps the whole study every 500 lessons, `--from` goes on from there with the very same lessons (tested to the last bit).
+1. Seed 5 again on the processor (job 1321) and two draws on the card (1322, 1323).
+2. From the last kept study at least 100 lessons before each rise, 1,500 lessons on the processor, once as it is and once with each remedy: **`--cap 3`** (no lesson moves the brain more than 3 times the middle of the last 200), **`--lr 1e-4`**, **`--eps 1e-6`**. A start counts only if the study as it is rises there again (20 lessons in a row above 5 times the middle of the 300 before).
+3. **A remedy goes on** if it never rises where the untouched study does, in every start that counts (at least 2). If none does, the walk itself is the next place to look.
+4. The one that goes on is studied in full on the card: seed 5 three times, seeds 6 and 7 once. **It holds** if `lamp_seen` is at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7. Then lives, where the blind ball was found, seed 6 among them, beside lives without it. The default is the owner's.
+
+LB-5 to LB-7 wait for this: their brains would be lost the same way.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->

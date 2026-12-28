@@ -8,6 +8,9 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --clip, --lr, --eps   another limit on a lesson's push, another step size, another floor under Adam's own scaling (left out: as the study has it)
   --fade                the step size falls in a straight line to a tenth of itself over the study
   --plain               without `wm2.record`, the card's recorded walk: the same lesson sent piece by piece, about three times as slow
+  --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
+  --snap N --into DIR   the whole study is kept every N lessons: DIR/snap_<lesson>.pt
+  --from FILE           goes on from such a file: the lessons before it are drawn and not studied, so the rest are the very same lessons
   --stop N              ends after N lessons; no brain is written
 """
 import argparse
@@ -44,26 +47,50 @@ def upsets(kl, back=BACK, jump=JUMP):
     return [tuple(x) for x in out]
 
 
-def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0):
+def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=None, snap=0, into=None, start=None):
     """Stand around WM2's lesson. Returns (rows, undo)."""
     from developmental_ai.world_model.wm2 import WM2WorldModel
     first, rows, base = WM2WorldModel.train_step, [], {}
+    start = torch.load(start, map_location="cpu", weights_only=False) if start else None
+    moves = list(start["moves"]) if start else []
+
+    def whole(wm):
+        return {"lesson": len(rows), "wm": wm.state_dict(), "adam": wm.optimizer.state_dict(), "moves": moves[-200:], "luck": (torch.get_rng_state(), np.random.get_state(),
+                torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [])}
 
     def save():
         np.savez_compressed(log, **{k: np.array([r[j] for r in rows], np.float32) for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))})
 
     def lesson(wm, *a, **k):
+        if start and len(rows) < start["lesson"]:                 # drawn, not studied
+            rows.append([np.nan] * 8)
+            return dict.fromkeys(KEEP, float("nan"))
+        if start and len(rows) == start["lesson"]:
+            wm.load_state_dict(start["wm"]), wm.optimizer.load_state_dict(start["adam"])
+            torch.set_rng_state(start["luck"][0]), np.random.set_state(start["luck"][1])
+            if torch.cuda.is_available() and start["luck"][2]:
+                torch.cuda.set_rng_state_all(start["luck"][2])
+        if snap and len(rows) % snap == 0:
+            torch.save(whole(wm), os.path.join(into, f"snap_{len(rows)}.pt"))
         g = wm.optimizer.param_groups[0]
-        if not rows:
+        if not base:
             wm.grad_clip = wm.grad_clip if clip is None else clip
             g["lr"], g["eps"] = g["lr"] if lr is None else lr, g["eps"] if eps is None else eps
             base["lr"], base["t"] = g["lr"], time.time()
         if fade:
             g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))
         look = len(rows) % 10 == 0                                # how far a lesson moves the brain, every tenth one
-        old = [p.detach().clone() for p in wm.parameters()] if look else None
+        old = [p.detach().clone() for p in wm.parameters()] if look or cap or snap else None
         m = first(wm, *a, **k)
-        moved = float(torch.stack([(p.detach() - q).norm() for p, q in zip(wm.parameters(), old)]).norm()) if look else np.nan
+        moved = float(torch.stack([(p.detach() - q).norm() for p, q in zip(wm.parameters(), old)]).norm()) if old else np.nan
+        if cap and len(moves) >= 50 and moved > cap * (most := float(np.median(moves[-200:]))):
+            with torch.no_grad():
+                for p, q in zip(wm.parameters(), old):
+                    p.copy_(q + (p - q) * (cap * most / moved))
+            moved = cap * most
+        if old:
+            moves.append(moved)
+            del moves[:-200]
         rows.append([m[x] for x in KEEP] + [wm.last_step_stats["grad_norm"], g["lr"], moved, time.time() - base["t"]])
         if len(rows) % 500 == 0:
             save()
@@ -84,18 +111,21 @@ def main() -> int:
     cut = sys.argv.index("--")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--log", required=True)
-    for n in ("clip", "lr", "eps"):
+    for n in ("clip", "lr", "eps", "cap"):
         ap.add_argument("--" + n, type=float)
     ap.add_argument("--fade", action="store_true")
     ap.add_argument("--plain", action="store_true")
     ap.add_argument("--stop", type=int, default=0)
+    ap.add_argument("--snap", type=int, default=0)
+    ap.add_argument("--into")
+    ap.add_argument("--from", dest="start")
     a, words = ap.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
     import look_back
     if a.plain:
         born = look_back.brain
         look_back.brain = lambda path, dev, **k: born(path, dev, **{**k, "record": False})
-    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, int(words[words.index("--steps") + 1]))
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, int(words[words.index("--steps") + 1]), a.cap, a.snap, a.into, a.start)
     sys.argv = ["look_back.py"] + words
     rc = 0
     try:
@@ -104,6 +134,7 @@ def main() -> int:
         pass
     save()
     r = np.array(rows, float)
+    r = r[~np.isnan(r[:, 0])]                                    # lessons before --from were not studied
     print("WATCHED", {"lessons": len(r), "upsets": [(i, round(x, 1)) for i, x in upsets(r[:, 2])], "push_middle": round(float(np.median(r[:, 4])), 4),
                       "push_99": round(float(np.quantile(r[:, 4], .99)), 4), "push_most": round(float(r[:, 4].max()), 3),
                       "over_limit": int((r[:, 4] > (look_back_limit(a.clip))).sum()), "seconds_a_lesson": round(float((r[-1, 7] - r[0, 7]) / max(1, len(r) - 1)), 3)}, flush=True)

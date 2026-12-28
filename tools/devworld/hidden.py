@@ -117,7 +117,9 @@ def main() -> int:
                 f = {k: f"{a.path}/{w}_s{s}/hidden_{k}.json" for k in ("before", "after")}
                 if all(map(os.path.exists, f.values())):
                     got.setdefault(w, {})[s] = {k: json.load(open(x)) for k, x in f.items()}
-        out = judge(got)
+        import sight as S
+        seen = S.guard({s: {w: (S.told(f"{a.path}/{w}_s{s}", "sight_0.json"), S.told(f"{a.path}/{w}_s{s}")) for w in ("lids", "table")} for s in a.seeds})
+        out = {**judge({w: {s: v for s, v in x.items() if s not in seen["void"]} for w, x in got.items()}), "sight": seen}
         json.dump(out, open(os.path.join(a.path, "score.json"), "w"), indent=1)
         print("HIDDEN " + json.dumps(out))
         return 0

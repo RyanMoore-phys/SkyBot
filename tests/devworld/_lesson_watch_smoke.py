@@ -2,6 +2,7 @@
 
   A  it changes nothing: a study with the recorder ends in the very weights it ends in without, and draws the same luck. FALSIFIER: with a smaller step it does not.
   B  its switches do what they say: the limit bites, the step size fades to a tenth, `stop` stops.
+  D  a study kept partway and gone on with ends in the very same weights; FALSIFIER: without its Adam it does not. The cap holds every later lesson to its size.
   C  an upset is found where it is, once, with its size; a calm study and a slowly falling one have none. FALSIFIER: a single bad lesson is no upset.
 """
 import os
@@ -61,6 +62,18 @@ def main() -> int:
     (at, size), = L.upsets(bad)
     assert at == 5000 and 9 < size < 15, (at, size)
     print("[C] an upset is found where it is, and one bad lesson is none: PASS")
+    with tempfile.TemporaryDirectory() as td:
+        study(snap=5, into=td)
+        f = os.path.join(td, "snap_5.pt")
+        again, luck3, rows = study(start=f)
+        assert torch.equal(plain, again) and luck3 == luck and np.isnan(rows[4][0]) and not np.isnan(rows[5][0]), "gone on with, it is another study"
+        s = torch.load(f, weights_only=False)
+        s["adam"]["state"] = {}
+        torch.save(s, f)
+        assert not torch.equal(plain, study(start=f)[0]), "a lost Adam would not be noticed"
+    free, held = (np.array(study(n=70, cap=c)[2])[:, 6] for c in (1e9, 0.2))
+    assert np.allclose(free[:50], held[:50]) and held[50] <= 0.21 * np.median(free[:50]) < free[50], (free[48:53], held[48:53])
+    print("[D] kept partway, gone on with, the same to the last bit; the cap holds: PASS")
     print("[lesson_watch] ALL PASS")
     return 0
 

@@ -1327,11 +1327,11 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 | | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
 | 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3. LB-4: handed the true cause it learns the link (2 of 3, passes); by itself 1 of 3 (fails)** | GOV-039 8.17, 8.20 |
-| 2 | Skills kept when a reward setting or the game changes | **passes** (seeds 6, 7; seed 8 running), and the maze is kept: 0.78 and 0.81 on return, not 0.25 and -0.01 | ASS-047 5.2 |
-| 3 | Curiosity that chooses goals by real learning progress: with, random, control | queued again | ASS-047 5.3 |
-| 4 | Does experience help in a world it has never seen | queued again; the reach gate is open (plain brains) | 3.12 |
-| 5 | A richer play world, and P-E's question again | queued again behind 3 | 3.11 |
-| 6 | Hidden objects, by covering and uncovering | queued again; the reach gate is open (plain brains) | 3.13 |
+| 2 | Skills kept when a reward setting or the game changes | **passes its screen**; the maze is kept in 3 of 3, but seed 8 did not learn `basic`; seeds 9 and 10 queued | ASS-047 5.2 |
+| 3 | Curiosity that chooses goals by real learning progress: with, random, control | on hold for the sight (3.10.5) | ASS-047 5.3 |
+| 4 | Does experience help in a world it has never seen | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.12 |
+| 5 | A richer play world, and P-E's question again | on hold for the sight (3.10.5), behind 3 | 3.11 |
+| 6 | Hidden objects, by covering and uncovering | on hold for the sight (3.10.5); `plain` 6 is blind and is replaced | 3.13 |
 | 8 | The safeguards' gate, G1 to G3 | **software part passes: G1, G2, G3** | GOV-040 4 |
 
 **The first queue lost about 70 of its 100 jobs, by my faults** (2026-12-26; none in SkyBot, no counted run was read wrongly; queued again the same day, `rw/queue_eight_b.sh`, ids `runs/q_20261226_eight_b_ids.txt`):
@@ -1355,7 +1355,7 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 
 | # | Test | What it waits for | Where |
 |---|---|---|---|
-| 7 | LB-5 to LB-7 | LB-4a passed, so they may be built; first the sight (GOV-039 8.21) | GOV-039 5 |
+| 7 | LB-5 to LB-7 | LB-4a passed, so they may be built; first the sight (GOV-039 8.22) | GOV-039 5 |
 | 8 | G4 to G10 | the USB drive, changes to the lab's machines (a dry run and the owner's yes first), and the owner's yes at the end | GOV-040 |
 
 **To fix**
@@ -1364,16 +1364,43 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 |---|---|---|
 | Reaching is not reliable (1 of 3, then 3 of 4 without any change to the reader) | the young touch reader does not help (3.9.18) | **sight first:** the brain that missed most is blind to the ball; arm and planning are good in 8 of 8 (3.9.21) |
 | Some brains imagine the ball poorly (seed 4) | the ball's place is 0.096 m wrong 8 imagined moments on, against 0.032 in seed 2 (3.9.8); no cause yet | a diagnosis, if lives with the young reader still miss 0.10 m |
-| Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | `loop.keep_policy_on_reward_change` keeps the maze in 2 of 2 (ASS-047 5.2): seed 8, then fresh seeds, then the default with the owner |
+| Skills fade between games | the maze starts at 0.25, -0.01, 0.54, 0.92, 0.70 and 0.41 when it returns (seeds 6 to 11); saved skill copies then make 43 to 89 % of the moves, so what the policy itself keeps is not measured | `loop.keep_policy_on_reward_change` keeps the maze in 3 of 3 but cost `basic` in seed 8 (ASS-047 5.2): seeds 9 and 10, then the default with the owner |
 | The same body life does not repeat | same seed and settings gave 0.079 and 0.143 m; cause not established | compare inside one brain, as 3.9.15 does; the cause is not being looked for |
 | A saved brain is not whole, saves are not made in one step, and it cannot be paused at any moment | built behind `loop.whole_save` (default off) on 2026-12-26 | G1 to G3, then the rest of GOV-040 |
-| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | the upset brains went blind to the lamp, within three lessons; a tighter limit and the recorded walk are being tried: GOV-039 8.21 |
+| WM2's lessons can be upset partway | LB-4, seed 5, `right`: the logged error rose from 0.02 to 0.55 by step 8,000 and one-step error ended about three times that of `ordinary`; that brain learned no link. Seen in one brain clearly; the log holds one lesson in 4,000, and the step is already clipped, so the cause is not established | the upset brains went blind to the lamp, within three lessons; a tighter limit does not hold and the recorded walk is not the cause; the push explodes, and holding the STEP is tried next: GOV-039 8.22 |
 | Two moderate alerts, both Pillow's `ImageMath` (`requirements-py315.lock.txt`, `docker/trainer/requirements.txt`) | no fixed version is named yet; this repository never uses `ImageMath` | update Pillow when there is one |
 
 **Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code
 (`_client_leak_smoke`, `_dead_stream_smoke`, `_standby_actor_smoke`; the same failures in the parent tree, none a fault in SkyBot; `_vizdoom_smoke` and `_launchers_smoke` fail on `main` only, where a game file and a program are missing); nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
 
 **Waiting for the owner, none urgent:** the rest of the birth settings (ASS-047 B-2 to B-5, B-7, B-8); `wm2.record` and the larger study as defaults; the automatic trigger in `campaign-driver.yml` (GOV-040 B5).
+
+#### 3.10.5 No blind brain may decide a test (registered 2026-12-27, before any counted life of tests 3 to 6 was read; owner: "make sure that the blind errors don't carry over to other tests and invalidate them")
+
+WM2 can fail to see something small, or lose the sight of it (3.9.20, 3.9.21; GOV-039 8.19, 8.22). Such a brain says nothing about reaching, choosing or remembering. `plain` 6, one of the three brains tests 4 and 6 were to be raised from, is blind.
+
+**The question** (`tools/devworld/sight.py`; contracts and falsifiers in `tests/devworld/_sight_smoke.py`). The brain lives the same 90 moments twice, with the small thing in the picture and without it (the ball, the lamps' light, the discs). `seen` = how much of the
+difference between the pictures is in the difference between its own drawings: 1 all of it, 0 none. It is asked from outside, on the processor, and changes nothing in the brain.
+
+| Brain | plain 5 | plain 6 | plain 7 | plain 8 | young 5 | young 6 | young 7 | young 8 | seen 2 (3.9.7) | seen 4 (3.9.7) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `seen` | 0.67 | **0.00** | 0.83 | 0.50 | 0.46 | **0.14** | 0.79 | 0.61 | 0.61 | **0.08** |
+
+- **Blind = below 0.25, or not a number.** Chosen after seeing this table, in the gap between 0.14 and 0.46. (`young` 8 was asked over 150 moments, the others over 90.) No life of tests 3 to 6 had been asked.
+- **New:** `seen` 4, the other brain that missed, hardly draws the ball either, although its place can be read from its slots to 0.052 m (3.9.7). `seen` asks about the drawing, not about every trace in the slots.
+
+**The rule:**
+1. A brain that is to be raised further must not be blind before it starts. If it is, its job stops.
+2. A seed is **void in every arm** when one of its brains was never asked, came in blind, or lost its sight during the test. Tests 3 and 5 also need every newborn to see the lamps, since foreseeing them is what is measured.
+3. In tests 4 and 6 a raised brain is asked in the world it already knew. In test 4 it has lost its sight only when it sees neither that world's thing nor the changed one's; the first alone is forgetting, and is reported.
+4. A newborn of test 4 that does not come to see stays in: not seeing yet is a real cost of being new. But then experience may have helped it SEE, not reach. So the score is given twice, as registered and among brains that all see (`sight_aside`); if only the first passes, that is what is said.
+5. A void seed is replaced by the next unused seed, in all arms, and is reported by name with its reason and its files kept. Too few seeds = no verdict. Voiding can favour an arm, so how many seeds each arm cost is always reported; if one arm causes most of them, the test is not claimed.
+
+**A cold review** (2026-12-27) found that a brain with broken numbers counted as seeing, and that test 4 leaned towards "experience helps"; points 3 and 4 and "not a number" are the repairs, made before any counted life was read.
+
+**It has already caught one:** the first life of test 3 (job 1229, `progress`, seed 11), which had started without the guard, ended blind to the lamps (`seen` 0.01) after 10,240 decisions. It is not counted. If lives often end like this, tests 3 and 5 cannot be read at all until the sight is fixed.
+
+**Held:** the waiting lives of tests 3 to 6 (jobs 1230-1237, 1249-1298) until a remedy holds (GOV-039 8.22). They then run from a new tree with the guard, every arm with the same settings of WM2's study.
 
 ### 3.11 A richer play world: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 

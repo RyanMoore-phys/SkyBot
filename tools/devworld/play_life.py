@@ -77,7 +77,9 @@ def main() -> int:
     a = ap.parse_args()
     if a.what == "score":
         lives = {w: {s: json.load(open(f)) for s in a.seeds if os.path.exists(f := f"{a.path}/{w}_s{s}/play.json")} for w in WAYS}
-        out = judge(lives)
+        import sight as S
+        seen = S.guard({s: {w: (None, S.told(f"{a.path}/{w}_s{s}"), "born", "must see") for w in WAYS} for s in a.seeds})
+        out = {**judge({w: {s: v for s, v in x.items() if s not in seen["void"]} for w, x in lives.items()}), "sight": seen}
         json.dump(out, open(os.path.join(a.path, "score.json"), "w"), indent=1)
         print("PLAY " + json.dumps(out))
         return 0
