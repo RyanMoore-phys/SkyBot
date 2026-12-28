@@ -511,5 +511,15 @@ If 1 passes, the limit is tried on lives, where the blind ball was found, before
 
 LB-5 to LB-7 wait for this: their brains would be lost the same way.
 
+**The two card studies, read, and the starts chosen from them** (2026-12-28 07:45 UTC; before any trial was read). Seed 5 was upset again in both (jobs 1322, 1323), so in 9 of 9 watched studies; neither learned the link.
+
+| Study | rise at lesson | hardest push | `lamp_seen` | `link` | start |
+|---|---|---|---|---|---|
+| A | 19,214 | 4e15 | 0.61 | -0.002 | 19,000 (to the study's end, 20,000) |
+| B | 9,855 | 1e4 | 0.98 | -0.000 | 9,500 |
+| B, again | 17,627 | 4e4 | | | 17,500 |
+
+Twelve trials on the processor, jobs 1328-1339 (`runs/q_20261228_remedy_ids.txt`): three starts, each untouched and with `--cap 3`, `--lr 1e-4`, `--eps 1e-6`. The processor's own study (1321) adds a fourth start when it ends.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
