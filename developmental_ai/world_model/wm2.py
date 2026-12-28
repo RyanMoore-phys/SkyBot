@@ -102,6 +102,7 @@ class WM2Core(nn.Module):
         self.scene_in = nn.Linear(2 * D + action_dim + proprio_dim, deterministic_size)
         self.scene = nn.GRUCell(deterministic_size, deterministic_size)   # C-6
         self.scene_norm = nn.LayerNorm(deterministic_size)
+        self.last_round = False                                   # wm2.last_round (default off): see WM2WorldModel
         self.scene_tok = None                                     # wm2.scene_token (default off): see WM2WorldModel
 
     # ------------------------------------------------------------------ the bench machinery
@@ -112,7 +113,9 @@ class WM2Core(nn.Module):
     def attend(self, f: torch.Tensor, init: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         kf, vf = self.k(f), self.v(f)
         sl = init
-        for _ in range(2):
+        for i in range(2):
+            if i and self.last_round:                              # wm2.last_round: the same numbers, a shorter way back
+                sl = sl.detach()
             q = self.q(self.norm_s(sl))
             logits = torch.einsum("bnd,bkd->bnk", kf, q) / math.sqrt(self.D)
             attn = torch.softmax(logits, -1) + 1e-8
@@ -281,7 +284,8 @@ class WM2WorldModel(nn.Module):
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
-                 scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, **ignored):
+                 scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False,
+                 **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -294,7 +298,7 @@ class WM2WorldModel(nn.Module):
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
-                                scene_token=scene_token, lean=lean, look_harder=look_harder)
+                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -355,6 +359,11 @@ class WM2WorldModel(nn.Module):
         self.look_harder = float(look_harder)
         if self.look_harder and not self.look_harder >= 1:
             raise ValueError("wm2.look_harder is 0 (off) or at least 1")
+        # Steadiness, default OFF (False = the lesson exactly as before; GOV-039 8.24). At every moment the slots sort the picture in two rounds, and a
+        # lesson flows back through both, 64 rounds in a row. Slot attention taught through all its rounds is known to grow unstable (arXiv 2207.00787).
+        # With this switch SkyBot sees and foresees the same to the bit, but a lesson flows back through the last round only. The price: the slots of
+        # the moment before get only what the gate leaves them, so a lesson hardly teaches the slots to carry something from moment to moment.
+        self.rssm.last_round = bool(last_round)
         self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}

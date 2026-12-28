@@ -8,6 +8,7 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --clip, --lr, --eps   another limit on a lesson's push, another step size, another floor under Adam's own scaling (left out: as the study has it)
   --fade                the step size falls in a straight line to a tenth of itself over the study
   --plain               without `wm2.record`, the card's recorded walk: the same lesson sent piece by piece, about three times as slow
+  --last-round          `wm2.last_round`: a lesson flows back through the last round of the slots' sorting only (GOV-039 8.24)
   --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
   --snap N --into DIR   the whole study is kept every N lessons: DIR/snap_<lesson>.pt
   --from FILE           goes on from such a file: the lessons before it are drawn and not studied, so the rest are the very same lessons
@@ -92,7 +93,7 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         data = {k: np.asarray([r[j] for r in rows], np.float32)
                 for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))}
         # Only push has a full history. Other series start at resume, with NaN padding.
-        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent, cap=cap or 0, shortened=shortened)
+        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent, cap=cap or 0, shortened=shortened, last_round=bool(base.get("round")))
 
     def lesson(wm, *a, **k):
         nonlocal shortened
@@ -110,7 +111,7 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         if not base:
             wm.grad_clip = wm.grad_clip if clip is None else clip
             g["lr"], g["eps"] = g["lr"] if lr is None else lr, g["eps"] if eps is None else eps
-            base["lr"], base["t"] = g["lr"], time.time()
+            base["lr"], base["t"], base["round"] = g["lr"], time.time(), getattr(getattr(wm, "rssm", None), "last_round", False)
         if fade:
             g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))
         look = len(rows) % 10 == 0                                # how far a lesson moves the brain, every tenth one
@@ -151,6 +152,7 @@ def main() -> int:
         ap.add_argument("--" + n, type=float)
     ap.add_argument("--fade", action="store_true")
     ap.add_argument("--plain", action="store_true")
+    ap.add_argument("--last-round", action="store_true")
     ap.add_argument("--stop", type=int, default=0)
     ap.add_argument("--snap", type=int, default=0)
     ap.add_argument("--into")
@@ -165,6 +167,11 @@ def main() -> int:
     if a.plain:
         born = look_back.brain
         look_back.brain = lambda path, dev, **k: born(path, dev, **{**k, "record": False})
+    if a.last_round:
+        if a.life:
+            raise SystemExit("--last-round is for a study; a life takes world_model.wm2.last_round from its own settings")
+        made = look_back.brain
+        look_back.brain = lambda path, dev, **k: made(path, dev, **{**k, "last_round": True})
     rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else int(words[words.index("--steps") + 1]), a.cap, a.snap, a.into, a.start)
     sys.argv = [look_back.__name__] + words
     rc = 0

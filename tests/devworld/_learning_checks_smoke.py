@@ -140,4 +140,37 @@ with tempfile.TemporaryDirectory() as td:
     history(d, 624, True, 1)
     assert not C.reach(root, True)["open"]
     print("E  the dry arm must shorten a step, sight at birth is descriptive")
+with tempfile.TemporaryDirectory() as td:
+    root, rng = Path(td), np.random.default_rng(0)
+    def trial(name, way, kl=1.0, jump=0.0, at=600, total=1.0, on=None, first=None):
+        first = C.ROUND[name] if first is None else first
+        n = min(C.ROUND[name] + 1500, 20000)
+        g, blank = rng.uniform(.4, .6, n), np.full(n, np.nan)
+        if jump:
+            g[first + at:first + at + 40] = jump
+        if way == "asis":
+            g[:first] = np.nan                                    # the older recorder kept no history of the parent
+        def late(v):
+            x = blank.copy(); x[first:] = v
+            return x
+        d = root / "lesson_watch" / f"rem_{name}_{way}_s5"
+        d.mkdir(parents=True, exist_ok=True)
+        np.savez(d / "lessons.npz", push=g, kl=late(kl), total=late(total), moved=late(.02), **({} if way == "asis" else {"last_round": way == "round" if on is None else on}))
+    for k in C.ROUND:
+        trial(k, "asis", jump=50.0), trial(k, "round")
+    assert C.last_round(root)["open"]
+    trial("B9500", "round", jump=5.0); assert not C.last_round(root)["open"]          # one collapse is enough to close it
+    trial("B9500", "round", jump=12.0, at=100); assert not C.last_round(root)["open"]
+    trial("B9500", "round", kl=1.3); assert C.last_round(root)["open"]                # one noisy start of three
+    trial("A19000", "round", kl=1.3); assert not C.last_round(root)["open"]           # calm, but it learns worse
+    trial("A19000", "round")
+    for bad in (dict(on=False), dict(total=2.0)):                 # the switch was off; not the same brain and lesson
+        trial("B9500", "round", **bad)
+        with np.testing.assert_raises(ValueError):
+            C.last_round(root)
+    trial("B9500", "round"); trial("B9500", "asis")
+    with np.testing.assert_raises(ValueError):                    # an untouched study that stays calm tells nothing
+        C.last_round(root)
+    json.dumps((trial("B9500", "asis", jump=50.0), C.last_round(root))[1])
+    print("E  the last round: calm AND no worse at foreseeing, the switch on, the same brain, a start that does collapse")
 print("[learning_checks] ALL PASS")

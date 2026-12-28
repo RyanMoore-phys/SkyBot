@@ -1,4 +1,4 @@
-"""Registered Slurm readers, GOV-039 8.23 and GOV-038 3.14, 3.15. Read-only except for the requested report.
+"""Registered Slurm readers, GOV-039 8.23, 8.24 and GOV-038 3.14, 3.15. Read-only except for the requested report.
 Run with PYTHONPATH=.:tools python tools/devworld/learning_checks.py STAGE RUNS --out REPORT.
 A closed prerequisite exits 1. A missing or corrupt record exits 2. A valid negative is still a result.
 """
@@ -16,6 +16,8 @@ from play_life import save
 
 ERRORS = (OSError, KeyError, TypeError, ValueError, EOFError, zipfile.BadZipFile)
 CAP = ("capA_s5", "capB_s5", "capC_s5", "cap_s6", "cap_s7")
+ROUND = {"A19000": 19000, "B9500": 9500, "C15500": 15500}          # the starts that count (GOV-039 8.22)
+FULL = ("roundA_s5", "roundB_s5", "roundC_s5", "round_s6", "round_s7")
 SOURCES = {
     "control_p9": ("watched_reach/plain_s9", 10000),
     "blind_w6": ("watched_reach/plain_s6", 20000),
@@ -68,9 +70,9 @@ def history(folder, n, capped=False, study=False):
     return out
 
 
-def stability(root):
+def stability(root, names=CAP, capped=True):
     rows = {}
-    for name in CAP:
+    for name in names:
         d = root / "lesson_watch" / name
         lamp, exam = read(d / "sees.json"), read(d / "foresee.json")
         require(Path(lamp["brain"]) == d / "wm.pt" and lamp["cases"] == 40, f"{name}: wrong lamp exam")
@@ -80,9 +82,43 @@ def stability(root):
                 metric(exam[field][key])
         link = round(exam["right_memory"]["lamp_foreseen"] - exam["quiet_memory"]["lamp_foreseen"], 4)
         require(link == exam["link"], f"{name}: inconsistent link")
-        rows[name] = dict(history(d, 20000, True), lamp_seen=metric(lamp["lamp_seen"]), link=metric(exam["link"]))
+        rows[name] = dict(history(d, 20000, capped), lamp_seen=metric(lamp["lamp_seen"]), link=metric(exam["link"]))
     passed = all(x["lamp_seen"] >= .8 and (k.endswith("_s5") or x["link"] >= .5) for k, x in rows.items())
     return {"open": passed and all(x["finite"] for x in rows.values()), "meets_bars": passed, "trials": rows}
+
+
+def last_round(root):
+    """GOV-039 8.24: from three states kept just before a collapse, the very same lessons with wm2.last_round beside the untouched ones."""
+    rows = {}
+    for name, first in ROUND.items():
+        logs = {}
+        for arm in ("asis", "round"):
+            with np.load(root / "lesson_watch" / f"rem_{name}_{arm}_s5" / "lessons.npz") as log:
+                logs[arm] = {k: log[k].astype(float) for k in ("push", "kl", "total", "moved")}
+                require(bool(log.get("last_round", False)) == (arm == "round"), f"{name}: {arm} studied the wrong way")
+        a, b = logs["asis"], logs["round"]
+        n = len(b["kl"])
+        require(n == len(a["kl"]) == min(first + 1500, 20000) and np.isfinite(a["total"][first:]).any(), f"{name}: truncated")
+        require(math.isclose(a["total"][first], b["total"][first], rel_tol=1e-5), f"{name}: not the same brain and lesson")
+        own = b["push"][first:]
+        rise = collapsed(np.concatenate((b["push"][:first], a["push"][-(n - first):])))
+        require(rise is not None and rise >= first + 150, f"{name}: the untouched study does not rise")
+        calm = bool(np.isfinite(own).all()) and collapsed(b["push"]) is None and collapsed(own) is None and bool(own.max() < 10)
+        before = slice(first + 100, rise)
+        worse = float(np.median(b["kl"][before]) / np.median(a["kl"][before]))
+        step = [float(np.nanmedian(x["moved"][before])) for x in (b, a)]
+        rows[name] = {"untouched_rises": rise, "calm": calm, "hardest": float(own.max()),
+                      "push_middle": [float(np.median(b["push"][before])), float(np.median(a["push"][-(n - first):][100:rise - first]))],
+                      "foresight_error_ratio": worse, "step_ratio": step[0] / step[1]}
+    learns = float(np.median([x["foresight_error_ratio"] for x in rows.values()])) <= 1.10
+    return {"open": learns and all(x["calm"] for x in rows.values()), "learns": learns, "starts": rows}
+
+
+def round_study(root):
+    """GOV-039 8.24, the full studies: the bars of 8.22 step 4, and no collapse."""
+    got = stability(root, FULL, False)
+    got["open"] = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
+    return got
 
 
 def ball(row, life):
@@ -198,7 +234,7 @@ def reach(root, dry=False):
 
 
 def main():
-    stages = dict(stability=stability, vision=vision, harder=harder, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)
