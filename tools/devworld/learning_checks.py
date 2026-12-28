@@ -64,7 +64,7 @@ def history(folder, n, capped=False, study=False):
             out["at_bound_estimate"] = int(np.isclose(moves[50:], bound, rtol=1e-6, atol=0).sum())
         if "shortened" in log:
             out["shortened"] = int(log["shortened"])
-            require(0 <= out["shortened"] <= out.get("at_bound_estimate", 0), f"{folder}: inconsistent cap counter")
+            require(0 <= out["shortened"] <= out.get("at_bound_estimate", 0), f"{folder}: inconsistent cap counter")  # lint: key-ok (local summary)
     return out
 
 
@@ -108,9 +108,9 @@ def vision(root):
         seen = series(d, root / source, first, first + 20000)
         rows[name] = dict(history(d, 20000, study=True), initial=seen[0][0], peak_later=max(x for x, _ in seen[1:]), final=seen[-1][0],
                           always_blind=all(blind for _, blind in seen[1:]))
-    usable = rows["control_p9"]["peak_later"] >= .5 and all(x["finite"] for x in rows.values())
-    peaks = [x["peak_later"] for k, x in rows.items() if k != "control_p9"]
-    verdict = "slow" if sum(x >= .5 for x in peaks) >= 2 else "stuck" if sum(x["always_blind"] for k, x in rows.items() if k != "control_p9") >= 2 else "mixed"
+    usable = rows["control_p9"]["peak_later"] >= .5 and all(x["finite"] for x in rows.values())  # lint: key-ok (local summary)
+    peaks = [x["peak_later"] for k, x in rows.items() if k != "control_p9"]  # lint: key-ok (local summary)
+    verdict = "slow" if sum(x >= .5 for x in peaks) >= 2 else "stuck" if sum(x["always_blind"] for k, x in rows.items() if k != "control_p9") >= 2 else "mixed"  # lint: key-ok (local summary)
     return {"open": usable, "diagnosis": verdict if usable else "inconclusive", "studies": rows}
 
 
@@ -172,9 +172,9 @@ def reach(root, dry=False):
         complete = all(x.get("finite") and x["collapse"] is None for x in rows["6"].values())
         return {"open": complete and rows["6"]["cap"]["shortened"] > 0, "dry_only": rows}
     valid = not void
-    gains = [p["plain"]["distance_m"] - p["cap"]["distance_m"] for s, p in rows.items() if s not in void]
+    gains = [p["plain"]["distance_m"] - p["cap"]["distance_m"] for s, p in rows.items() if s not in void]  # lint: key-ok (local summary)
     costs = {arm: sum(arm in arms for arms in void.values()) for arm in ("plain", "cap")}
-    reaches = sum(p["cap"]["distance_m"] <= .1 for s, p in rows.items() if s not in void)
+    reaches = sum(p["cap"]["distance_m"] <= .1 for s, p in rows.items() if s not in void)  # lint: key-ok (local summary)
     favourable = reaches >= 2 and sum(x > 0 for x in gains) >= 2 and sum(gains) > 0
     return {"open": valid, "void": void, "pairs": rows, "void_counts": costs, "ties": gains.count(0), "favourable": favourable if valid else None,
             "mean_gain_m": float(np.mean(gains)) if valid else None}
