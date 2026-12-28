@@ -557,5 +557,9 @@ Owner request, “go ahead with those four recommendations in order, starting wi
 
 Only a passing cap screen authorizes the next stage. On a measured failure the next candidate is 1e-4 on the same five starts, not epsilon. On a recording failure repair the record first. The result is a development screen only. Keep WM2 defaults unchanged. The subsequent order is in [GOV-038 §3.14](gov-038-learning-efficiency-plan.md).
 
+**Implementation and queue, 2026-12-28.** [The reader](../../tools/devworld/learning_checks.py) validates each link against the right and quiet predictions and records each trial. Stability job 1406 requires controls 1404 and 1405 and studies 1341, 1343, 1345, 1347 and 1348. Its output is `runs/ordered_20261228/stability.json`. A passing screen requires finite lesson data as well as the registered bars. The old recorder supplied move lengths. New paired lives also record the actual number of shortened steps.
+
+Retained-data job 1403 found 43 cap-bound matches in the 1,500-lesson CPU replay starting at 15,500. It also verified the links on the five earlier limit studies. This verifies the measurement only. No new full treatment result was available at queue verification.
+
 <!-- backlinks:start -->
 <!-- backlinks:end -->
