@@ -1461,6 +1461,20 @@ A life's sight has only been asked at its end, so nobody knows whether a blind b
 - **Slow** if at least 2 of the 3 reach 0.5: then more study is the first repair to try in a life. **Stuck** if at least 2 of the 3 never reach 0.25: then what WM2 must do differently to find a small thing is the question. Anything else is said as it is.
 - **Differs from a life:** windows are drawn evenly, where a life prefers those it told worst; and no new balls come. So "slow" would not say how much longer a LIFE needs.
 
+**Read** (2026-12-28; jobs 1340, 1342, 1344, 1346, reader 1407, `runs/ordered_20261228/vision.json`): **STUCK, by the registered rule.** The control comes to see, so the test counts; no study collapsed.
+
+| Brain | `seen` at the start | Best later | At the end |
+|---|---|---|---|
+| control `plain` 9 | 0.00 | 0.89 | 0.78 (0.5 or more from 5,000 lessons on) |
+| `plain` 6 of 3.10.6 | 0.00 | **0.00** | 0.00 |
+| `plain` 6 of 3.9.18 | 0.00 | **0.00** | 0.00 |
+| `seen` 4 of 3.9.4 | 0.08 | 0.80 | 0.74 (0.5 or more from 2,000 lessons on) |
+
+- **Two of three never see, at any of 20 questions,** although their drawing goes on getting better all the while (error 0.0022 to 0.0016 and 0.0020 to 0.0014). They learn, but not the ball. The plain way of more study does not repair them.
+- **The third had a faint trace of the ball (0.08) and needed only 2,000 lessons more.** It was slow, not stuck.
+- **After the fact, not tested:** a finished brain with no trace at all stays blind, one with a trace recovers. The control also began at 0.00, but halfway through its life.
+- **Next:** `look_harder` on the same four (3.15). The two at 0.00 are the ones that decide it: `seen` 4 sees after 2,000 lessons without help, so it can no longer see "5,000 lessons sooner", and **both others must be mended for the repair to count.**
+
 ### 3.11 A richer play world: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
 
 3.5.5 found that the drive aims well but that random play teaches the lawful lamp as well: two lamps are too easy. `toys: rich`: ten directions, one lawful, four that flicker, five dark. Everything else, the three ways of choosing and the seeds 11, 12, 13 are ASS-047 5.3's.
