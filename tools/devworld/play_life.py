@@ -9,7 +9,12 @@
     MUJOCO_GL=egl PYTHONPATH=.:tools python tools/devworld/play_life.py read LIFE_DIR --toys lamps --seed 11 --out FILE
     python tools/devworld/play_life.py score RUNS --seeds 11 12 13
 """
+from fractions import Fraction
+from pathlib import Path
 import argparse
+import math
+import zipfile
+import yaml
 import json
 import os
 import sys
@@ -21,7 +26,7 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 WAYS = ("progress", "random", "level")
 FROM = 4000                                                      # decisions: 2,000 of birth, then two copies of the drive (WMProgress.lag) for the pay to begin
 TEST, EPISODES = 960_000, 60
-LEAD = 0.10                                                      # of its goals, on average over `level`
+LEAD = Fraction(1, 10)                                                      # of its goals, on average over `level`
 
 
 def aims_of(aims, zone, since: int = FROM) -> dict:
@@ -32,7 +37,19 @@ def aims_of(aims, zone, since: int = FROM) -> dict:
     for _, f, _ in late:
         q1, q2 = np.arctan2(f[2], f[0]), np.arctan2(f[3], f[1])
         where.append(zone((-R.L1 * np.sin(q1) - R.L2 * np.sin(q1 + q2), R.L1 * np.cos(q1) + R.L2 * np.cos(q1 + q2))))
-    return {"n": len(late), "by_pay": sum(bool(a[2]) for a in late), **{z: round(where.count(z) / max(1, len(where)), 4) for z in ("lawful", "noisy", "between")}}
+    return {"n": len(late), "lawful_count": where.count("lawful"), "by_pay": sum(bool(a[2]) for a in late), **{z: where.count(z) / max(1, len(where)) for z in ("lawful", "noisy", "between")}}
+
+
+def identity(folder):
+    cfg = yaml.safe_load((Path(folder) / "games/reach_seen.yaml").read_text())
+    return {"way": cfg["primary"]["body_planner"]["goals"], "seed": cfg["game"]["world_seed"], "toys": cfg["game"]["toys"]}
+
+
+def hand_of(rows):
+    # One-based, complete episodes only. Two synchronous streams of 50 decisions each.
+    late = [r["zones"] for r in rows if (r["episode"] - 1) * 100 >= FROM]
+    total = sum(sum(z.values()) for z in late)
+    return {"n": total, **{z: sum(x[z] for x in late) / max(1, total) for z in ("lawful", "noisy", "between")}}
 
 
 def read(life: str, toys: str, seed: int, dev) -> dict:
@@ -46,12 +63,10 @@ def read(life: str, toys: str, seed: int, dev) -> dict:
     d = torch.load(os.path.join(life, "out", "brain", "logs", "checkpoints", "body_planner.pt"), map_location="cpu", weights_only=False)
     w = W.PlayWorld(seed=0, lawful_side=side, render=False, **kw)
     rows = [json.loads(x) for x in open(os.path.join(life, "returns.jsonl"))]
-    late = [r["zones"] for r in rows if r["episode"] * 100 >= FROM]             # two streams, 50 moments an episode
-    total = sum(sum(z.values()) for z in late)
     test = G.babble(EPISODES, TEST + seed, side, **kw)
     return {"decisions": int(d["lived"]), "lessons": int(d["count"]["learned"]) // p.learn_steps, "aims": aims_of(d["aims"], w.zone),
-            "hand": {z: round(sum(x[z] for x in late) / max(1, total), 4) for z in W.ZONES},
-            "foreseen": {k: round(v, 4) for k, v in G.knows_lamps(wm, test, G.lamp_mask(side), dev).items()}}
+            "hand": hand_of(rows),
+            "foreseen": G.knows_lamps(wm, test, G.lamp_mask(side), dev)}
 
 
 def upset(folder: str):
@@ -59,7 +74,12 @@ def upset(folder: str):
     and voids nothing: a brain knows the lawful lamp from the feel of its hand without looking at it."""
     import lesson_watch as L
     f, done = os.path.join(folder, "lessons.npz"), os.path.join(folder, "play.json")
-    push = np.load(f)["push"] if os.path.exists(f) else None
+    push = None
+    if os.path.exists(f):
+        with np.load(f) as log:
+            if int(log.get("resume", 0)):
+                return "resumed study instead of a whole life"
+            push = log["push"]
     at = None if push is None else L.collapsed(push)
     if at is not None:
         return f"collapsed at lesson {at}"
@@ -71,16 +91,59 @@ def upset(folder: str):
     return None
 
 
-def judge(lives: dict) -> dict:
-    """lives[way][seed]: `steers` = aims at the lawful lamp above both controls in every seed, by LEAD on average over `level`; `pays_off` = foresees it better than after both, in every seed."""
+def problem(x, way):
+    a = x["aims"]
+    n, count, paid = a["n"], a["lawful_count"], a["by_pay"]
+    if x["decisions"] != 10240 or not all(type(i) is int for i in (n, count, paid)) or not (0 <= count <= n and 0 <= paid <= n and n):
+        return "invalid budget or goal counts"
+    if (paid > 0) != (way != "random"):
+        return f"unexpected paid choices ({paid} of {n})"
+    if not math.isfinite(x["foreseen"]["lawful"]):
+        return "invalid prediction"
+
+
+def judge(lives, toys="lamps"):
     seeds = sorted(set.intersection(*(set(lives[w]) for w in WAYS)))
-    ok = len(seeds) >= 3 and all(lives[w][s]["decisions"] == 10240 for w in WAYS for s in seeds) and all(lives[w][s]["aims"]["by_pay"] > 0 for w in ("progress",) for s in seeds)
-    at = lambda what, w, s: lives[w][s][what]["lawful"]
-    wins = {what: [bool(at(what, "progress", s) > max(at(what, "random", s), at(what, "level", s))) for s in seeds] for what in ("aims", "foreseen")}
-    lead = float(np.mean([at("aims", "progress", s) - at("aims", "level", s) for s in seeds])) if seeds else 0.0
-    return {"seeds": seeds, "valid": bool(ok), "steers": bool(ok and all(wins["aims"]) and lead >= LEAD), "lead_over_level": round(lead, 4), "pays_off": bool(ok and all(wins["foreseen"])), "wins": wins,
-            "table": {what: {w: [at(what, w, s) for s in seeds] for w in WAYS} for what in ("aims", "hand", "foreseen")},
+    issues = {f"{w}_s{s}": why for w in WAYS for s in seeds if (why := problem(lives[w][s], w))}
+    def at(what, w, s):
+        part = lives[w][s][what]
+        return Fraction(part["lawful_count"], max(1, part["n"])) if what == "aims" else part["lawful"]
+
+    wins = {k: [at(k, "progress", s) > max(at(k, "random", s), at(k, "level", s)) for s in seeds] for k in ("aims", "foreseen")}
+    lead = sum(at("aims", "progress", s) - at("aims", "level", s) for s in seeds) / len(seeds) if seeds else Fraction()
+    ceiling = [s for s in seeds if toys == "rich" and at("foreseen", "random", s) >= 0.90]
+    ok = seeds == ["11", "12", "13"] and not issues and not ceiling
+    steers = ok and all(wins["aims"]) and lead >= LEAD
+    pays = ok and all(wins["foreseen"])
+    return {"version": 2, "toys": toys, "seeds": seeds, "issues": issues, "ceiling": ceiling, "valid": ok,
+            "steers": steers, "lead_over_level": float(lead), "pays_off": pays, "wins": wins,
+            "table": {k: {w: [float(at(k, w, s)) for s in seeds] for w in WAYS} for k in ("aims", "hand", "foreseen")},
             "noisy_aims": {w: [lives[w][s]["aims"]["noisy"] for s in seeds] for w in WAYS}}
+
+
+def save(path, data):
+    tmp = Path(str(path) + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1, allow_nan=False))
+    tmp.replace(path)
+
+
+BAD_RECORD = (KeyError, TypeError, ValueError, OSError, EOFError, zipfile.BadZipFile, yaml.YAMLError)
+
+
+def archived(folder):
+    try:
+        return upset(folder) or "whole"
+    except BAD_RECORD as exc:
+        return f"unreadable archive ({exc})"
+
+
+def sight_of(folder):
+    import sight
+    try:
+        value = (sight.told(folder) or {}).get("seen")
+        return value if value is not None and math.isfinite(value) else None
+    except BAD_RECORD:
+        return None
 
 
 def main() -> int:
@@ -94,24 +157,45 @@ def main() -> int:
     ap.add_argument("--settings", type=json.loads, help="what the life was lived under, as JSON; lives are compared only under the same")
     a = ap.parse_args()
     if a.what == "score":
-        lives = {w: {s: json.load(open(f)) for s in a.seeds if os.path.exists(f := f"{a.path}/{w}_s{s}/play.json")} for w in WAYS}
+        if sorted(a.seeds) != ["11", "12", "13"]:
+            ap.error("expected seeds 11 12 13 exactly once")
+        lives = {w: {} for w in WAYS}
         import glob
-        import sight as S
         at = {(w, s): f"{a.path}/{w}_s{s}" for w in WAYS for s in a.seeds}
-        void = {s: why for s in a.seeds if (why := [f"{w}: {u}" for w in WAYS if (u := upset(at[w, s]))])}      # in every way of choosing
+        void = {}
+        for (w, s), folder in at.items():
+            try:
+                why = upset(folder)
+                if not why:
+                    x = json.loads((Path(folder) / "play.json").read_text())
+                    expected = dict(way=w, seed=int(s), toys=a.toys)
+                    if identity(folder) != expected or any(x.get(k) != v for k, v in expected.items()):
+                        why = "wrong seed, arm or world"
+                    else:
+                        why = problem(x, w)
+                        lives[w][s] = x
+            except BAD_RECORD as exc:
+                why = f"unreadable record ({exc})"
+            if why:
+                void.setdefault(s, []).append(f"{w}: {why}")
         how = sorted({json.dumps(x.get("settings"), sort_keys=True) for v in lives.values() for x in v.values()})
-        out = {**judge({w: {s: v for s, v in x.items() if s not in void} for w, x in lives.items()}), "void": void, "settings": [json.loads(h) for h in how],
-               "lamps_seen": {w: {s: (S.told(at[w, s]) or {}).get("seen") for s in a.seeds} for w in WAYS},
+        out = {**judge({w: {s: v for s, v in x.items() if s not in void} for w, x in lives.items()}, a.toys), "void": void, "settings": [json.loads(h) for h in how],
+               "lamps_seen": {w: {s: sight_of(at[w, s]) for s in a.seeds} for w in WAYS},
                "chosen_by_pay": {w: {s: f"{x['aims']['by_pay']} of {x['aims'].get('n')}" for s, x in lives[w].items()} for w in WAYS},      # a `level` life whose pay never chose is only another `random`
-               "set_aside": {os.path.basename(f): upset(f) or "whole" for w, s in at for f in sorted(glob.glob(at[w, s] + "_requeued_*"))}}      # lives of these seeds that were lived again
+               "set_aside": {os.path.basename(f): archived(f) for w, s in at for f in sorted(glob.glob(at[w, s] + "_requeued_*"))}}      # lives of these seeds that were lived again
         if len(how) != 1 or how[0] == "null":                    # lives lived under different settings, or nobody knows under which, are not compared
             out.update(valid=False, steers=False, pays_off=False)
-        json.dump(out, open(os.path.join(a.path, "score.json"), "w"), indent=1)
+        passed = out["steers"] and (a.toys == "lamps" or out["pays_off"])
+        out["disposition"] = "inconclusive" if not out["valid"] else "pass" if passed else "fail"
+        save(Path(a.path) / "score.json", out)
         print("PLAY " + json.dumps(out))
         return 0
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    out = {"life": a.path, "toys": a.toys, "seed": a.seed, "settings": a.settings, **read(a.path, a.toys, a.seed, dev)}
-    json.dump(out, open(a.out, "w"), indent=1)
+    who = identity(a.path)
+    if who["toys"] != a.toys or who["seed"] != a.seed or who["way"] not in WAYS:
+        ap.error("requested life differs from game config")
+    out = {"life": a.path, **who, "settings": a.settings, **read(a.path, a.toys, a.seed, dev)}
+    save(a.out, out)
     print("LIFE " + json.dumps(out))
     return 0
 

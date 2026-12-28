@@ -1464,3 +1464,7 @@ GOV-037 5.1 moved permanence to acting. Tools `tools/devworld/lid_world.py`, `hi
 - **The question,** 120 fresh balls, asked the moment the lids are down: which lid does the hand come to first? Cases where it was already beside one are left out. Beside it: the same balls of glass, never seen (`unseen`, what luck and any bias give), and lids not drawn (`open`).
 - **Passes** when in at least 2 of 3 `lids` brains a lid is chosen in at least half of the cases, the right one in at least 0.65 of those, and at least 0.10 above `unseen`. Coin throws pass a brain 0.002 of the time. Also asked, not judged: with 10 moments of waiting; and whether `lids` beats `table`.
 - **Runs only if reaching works,** as 3.12. If it fails with `open` near 1, it can reach but does not keep the hidden ball in mind.
+
+### Play evaluation amendment to §3.11 (2026-12-28, before counted lives)
+
+[ASS-048 §5](../assurance/ass-048-skybot-audit-2026-12-28.md) fixes control and identity checks. Require three informative comparisons. Any random rich prediction at or above 0.90 leaves the test inconclusive, including mixed seeds. Keep raw wins visible.

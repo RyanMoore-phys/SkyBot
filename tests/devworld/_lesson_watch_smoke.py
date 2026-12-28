@@ -34,6 +34,10 @@ def study(n=12, **kw):
         finally:
             if undo:
                 save(), undo()
+                if kw.get("start"):
+                    with np.load(os.path.join(td, "w.npz")) as saved:
+                        assert int(saved["resume"]) == 5 and str(saved["parent"]) == os.path.abspath(kw["start"])
+                        assert np.isfinite(saved["push"]).all() and np.isnan(saved["total"][:5]).all()
                 assert len(np.load(os.path.join(td, "w.npz"))["kl"]) == len(rows)
     return torch.cat([p.detach().flatten() for p in wm.parameters()]), np.random.rand(), rows
 
@@ -74,12 +78,28 @@ def main() -> int:
         again, luck3, rows = study(start=f)
         assert torch.equal(plain, again) and luck3 == luck and np.isnan(rows[4][0]) and not np.isnan(rows[5][0]), "gone on with, it is another study"
         s = torch.load(f, weights_only=False)
+        history = s.pop("push_history")
+        torch.save(s, f)
+        parent = os.path.join(td, "lessons.npz")
+        np.savez(parent, push=history[:-1])
+        with np.testing.assert_raises_regex(ValueError, "incomplete parent"):
+            L.watch(os.path.join(td, "w.npz"), start=f)
+        np.savez(parent, push=history)
+        assert torch.equal(plain, study(start=f)[0])
         s["adam"]["state"] = {}
         torch.save(s, f)
         assert not torch.equal(plain, study(start=f)[0]), "a lost Adam would not be noticed"
     free, held = (np.array(study(n=70, cap=c)[2])[:, 6] for c in (1e9, 0.2))
     assert np.allclose(free[:50], held[:50]) and held[50] <= 0.21 * np.median(free[:50]) < free[50], (free[48:53], held[48:53])
     print("[D] kept partway, gone on with, the same to the last bit; the cap holds: PASS")
+    # ASS-048. The first rise was only 234 lessons after the restart, too early for a trimmed log.
+    prefix = np.ones(15500)
+    for rise in (15734, 16787, None):
+        g = np.ones(17000)
+        if rise is not None:
+            g[rise:rise+20] = 6
+        assert L.collapsed(np.r_[prefix, g[15500:]]) == rise
+    print("[E] replay onset retains the parent median and original index: PASS")
     print("[lesson_watch] ALL PASS")
     return 0
 

@@ -16,7 +16,10 @@ cd "$T" || exit 1
 export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
 look() { CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONPATH=.:tools:tools/devworld $PY tools/devworld/sight.py "$2" --world-of "$3" --out "$L/$1.json" ${4:-} || { echo "this brain does not see, or could not be asked"; exit 1; }; }      # GOV-038 3.10.5
-limit() { grep -q "\"grad_clip\": ${LIMIT}[,.}]" "$L/out/brain/logs/checkpoints/world_model_arch.json" || { echo "the limit did not reach WM2"; exit 1; }; }
+limit() {
+  "$PY" -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))["grad_clip"] == float(sys.argv[2]) else 1)' \
+    "$L/out/brain/logs/checkpoints/world_model_arch.json" "$LIMIT" || { echo "the limit did not reach WM2"; exit 1; }
+}
 live() {
 room
 [ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
@@ -43,4 +46,22 @@ if [ "${SLURM_RESTART_COUNT:-0}" -gt 0 ] && [ -s "$L/play.json" ]; then echo "th
 look sight "$L" "$L"
 grep "wm_progress" "$L/out/run.log" | tail -n 1; grep "Maximum resident" "$L/time.txt"; nvidia-smi --query-gpu=memory.used --format=csv,noheader
 { ls "$L"/snaps/snap_*.pt | CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 PYTHONPATH=.:tools:tools/devworld xargs -P 4 -I{} sh -c 'f={}; '"$PY tools/devworld/sight.py $L"' --at $f --out ${f%.pt}.json' || exit 1; }
+if [ -n "${DRY:-}" ]; then
+  # The short run ends before FROM. Inspect the actual choices over the entire dry life.
+  "$PY" - "$L" "$w" "$s" "$k" <<'PYDRY' || exit 1
+import json, sys, torch
+from pathlib import Path
+from tools.devworld.play_life import upset
+folder, way, seed, toys = sys.argv[1:]
+life = json.loads((Path(folder) / "play.json").read_text())
+why = upset(folder)
+if why or (life["way"], life["seed"], life["toys"], life["decisions"]) != (way, int(seed), toys, 2048):
+    raise SystemExit(why or "wrong dry run identity or budget")
+aims = torch.load(Path(folder) / "out/brain/logs/checkpoints/body_planner.pt", map_location="cpu", weights_only=False)["aims"]
+paid = sum(bool(a[2]) for a in aims)
+print("DRY", way, "paid", paid, "of", len(aims), "lessons", life["lessons"])
+if not aims or (paid > 0) != (way != "random"):
+    raise SystemExit("dry run did not exercise the registered goal source")
+PYDRY
+fi
 echo PLAY_DONE

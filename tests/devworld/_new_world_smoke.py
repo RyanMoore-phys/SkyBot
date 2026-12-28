@@ -66,9 +66,9 @@ def main() -> int:
     assert got["n"] == 300 and got["by_pay"] == 300 and all(abs(got[z] - n[z] / 300) < 0.01 for z in W.ZONES) and 0.03 < got["lawful"] < 0.2, (got, n)
 
     def life(aim, seen, by=50):
-        return {"decisions": 10240, "aims": {"lawful": aim, "noisy": 0.3, "by_pay": by}, "hand": {"lawful": aim}, "foreseen": {"lawful": seen}}
+        return {"decisions": 10240, "aims": {"n": 100, "lawful_count": round(100 * aim), "lawful": aim, "noisy": 0.3, "by_pay": by}, "hand": {"lawful": aim}, "foreseen": {"lawful": seen}}
     def table(p, r, s, by=50):
-        return {w: {str(i): life(a, b, by if w != "random" else 0) for i, (a, b) in enumerate(v)} for w, v in zip(L.WAYS, (p, r, s))}
+        return {w: {str(i + 11): life(a, b, by if w != "random" else 0) for i, (a, b) in enumerate(v)} for w, v in zip(L.WAYS, (p, r, s))}
     p, c = [(.6, .7), (.5, .6), (.4, .7)], [(.3, .5), (.3, .5), (.3, .5)]
     assert (lambda j: j["valid"] and j["steers"] and j["pays_off"])(L.judge(table(p, c, c)))
     j = L.judge(table(p, c, [(.3, .5), (.6, .5), (.3, .8)]))

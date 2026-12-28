@@ -65,15 +65,32 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
     """Stand around WM2's lesson. Returns (rows, undo)."""
     from developmental_ai.world_model.wm2 import WM2WorldModel
     first, rows, base = WM2WorldModel.train_step, [], {}
+    parent = os.path.abspath(start) if start else ""
     start = torch.load(start, map_location="cpu", weights_only=False) if start else None
+    resume = start["lesson"] if start else 0
+    prefix = np.empty(0, np.float32)
+    if resume:
+        if "push_history" in start:
+            prefix = start["push_history"]
+        else:  # Older snapshots were written beside the original study's log.
+            with np.load(os.path.join(os.path.dirname(parent), "lessons.npz")) as history:
+                prefix = history["push"][:resume]
+        if len(prefix) != resume:
+            raise ValueError("incomplete parent push history")
     moves = list(start["moves"]) if start else []
 
+    def pushes():
+        return np.concatenate((prefix, np.asarray([r[4] for r in rows[resume:]], np.float32)))
+
     def whole(wm):
-        return {"lesson": len(rows), "wm": wm.state_dict(), "adam": wm.optimizer.state_dict(), "moves": moves[-200:], "luck": (torch.get_rng_state(), np.random.get_state(),
+        return {"lesson": len(rows), "push_history": pushes(), "wm": wm.state_dict(), "adam": wm.optimizer.state_dict(), "moves": moves[-200:], "luck": (torch.get_rng_state(), np.random.get_state(),
                 torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [])}
 
     def save():
-        np.savez_compressed(log, **{k: np.array([r[j] for r in rows], np.float32) for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))})
+        data = {k: np.asarray([r[j] for r in rows], np.float32)
+                for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))}
+        # Only push has a full history. Other series start at resume, with NaN padding.
+        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent)
 
     def lesson(wm, *a, **k):
         if start and len(rows) < start["lesson"]:                 # drawn, not studied
@@ -153,7 +170,12 @@ def main() -> int:
         pass
     save()
     r = np.array(rows, float)
-    r = r[~np.isnan(r[:, 0])]                                    # lessons before --from were not studied
+    with np.load(a.log) as record:
+        resume = int(record["resume"])
+        print("HISTORY", {"resume": resume, "collapse": collapsed(record["push"])}, flush=True)
+    r = r[resume:]  # A real NaN is evidence. Only the skipped prefix is padding.
+    if not len(r):
+        raise ValueError("no lessons studied after restart")
     print("WATCHED", {"lessons": len(r), "upsets": [(i, round(x, 1)) for i, x in upsets(r[:, 2])], "push_middle": round(float(np.median(r[:, 4])), 4),
                       "push_99": round(float(np.quantile(r[:, 4], .99)), 4), "push_most": round(float(r[:, 4].max()), 3),
                       "over_limit": int((r[:, 4] > (look_back_limit(a.clip))).sum()), "seconds_a_lesson": round(float((r[-1, 7] - r[0, 7]) / max(1, len(r) - 1)), 3)}, flush=True)
