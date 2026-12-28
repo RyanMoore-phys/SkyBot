@@ -1307,6 +1307,13 @@ Asked for by the owner: pixels stay SkyBot's input, no outside data in quantity,
     motion and K = 16 waves, so a JEPA-style grading is not by itself a repair for the sight: it has to earn that here.
   - The same clips, study and seeds as today's grading, side by side. All weights stay SkyBot's own (ADR-016).
 
+- **Who else met our two faults** (looked up 2026-12-28 at the owner's question; papers read in part, no code run, nothing decided):
+  - *Small things unseen* is a known fault of grading on pictures: R2-Dreamer (2603.18202), OC-STORM (2501.16443), Dreaming (2007.14535). OC-STORM's cure is an outside, pretrained segmenter and human marks: not for us (ADR-016).
+    **R2-Dreamer is the nearest to this backup:** no redrawing, a redundancy-reduction loss against collapse, no pretrained weights mentioned, public code (MIT licence) and a test set with tiny objects.
+    MuDreamer (2405.15083) also drops redrawing; it needed batch normalisation against collapse, and leans on reward, which a crib does not have.
+  - *Long studies that collapse:* slot attention trained through all its repeats becomes unstable as training goes on, and its gradients explode without clipping (2207.00787). Their cure: let the lesson flow back through the last repeat only.
+    WM2 teaches through both of its repeats at each of 32 moments (`wm2.py`, `attend`), so this is a candidate cause, not an established one. Cheap to ask, if the cap (GOV-039 8.22) fails: the same trials from the studies kept just before a collapse.
+
 #### 3.10.3 Does experience help in a world it has never seen? (owner 2026-12-24: "yes add it to the plan"; design, not registered, nothing built)
 
 The owner: "providing SkyBot with the ability to act better in environments it has never seen through experience in previous and potentially similar environments". It is a program measure (learning speed on a new environment, ASS-007
