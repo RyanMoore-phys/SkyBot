@@ -1616,7 +1616,7 @@ Looked for where the ball is lost, in kept brains, on 48 pairs of pictures with 
 | | Without | `open_eye` | The picture centred on grey instead |
 |---|---|---|---|
 | Stuck, 3.10.6's `plain` 6 | 0.007, 0.00 | **0.47 after 200 steps**, 0.07 | 0.01 after 400, 0.30 after 1,000, 0.07 |
-| Stuck, 3.9.18's `plain` 6 | 0.008, 0.00 | **0.38 after 200 steps**, 0.10 | (not finished when read) |
+| Stuck, 3.9.18's `plain` 6 | 0.008, 0.00 | **0.38 after 200 steps**, 0.10 | 0.005 after 400, 0.54 after 1,000, 0.00 |
 | A newborn | 0.005, 0.00 | 0.05, 0.00 | 0.014, 0.00 |
 
 So it opens closed eyes fast. In a newborn it is ten times better but still weak after 1,000 steps: whether it is enough there is open, and the second part below may fail.
