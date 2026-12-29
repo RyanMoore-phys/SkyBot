@@ -65,7 +65,21 @@ def main() -> int:
     assert len(study(stop=5)[2]) == 5
     print("[B] limit, fade and stop do what they say: PASS")
     import look_back as B
-    assert L.steps_of(["learn", "x", "--steps", "12"], B) == L.steps_of(["learn", "--steps=12"], B) == 12 and L.steps_of(["learn", "x", "--seed", "3"], B) == B.STEPS == 20000
+    must = ["learn", "--moments", "9", "--truth", "t", "--delay", "4", "--out", "o"]
+    assert [B.asked(must + x).steps for x in (["--steps", "12"], ["--steps=12"], ["--step=12"], ["--seed", "3"])] == [12, 12, 12, 20000]
+    with tempfile.TemporaryDirectory() as td:                     # a faded study that is taken up again goes on fading from where it began, not from the faded step
+        through = np.array(study(fade=True, snap=5, into=td)[2])
+        kept = os.path.join(td, "snap_5.pt")
+        again = np.array(study(fade=True, start=kept)[2])
+        assert np.allclose(again[5:, 5], through[5:, 5], rtol=1e-6), (again[:, 5], through[:, 5])
+        old = torch.load(kept, weights_only=False)
+        del old["full_lr"]
+        torch.save(old, kept)
+        try:
+            study(fade=True, start=kept)
+            raise AssertionError("a study of unknown step size was faded on")
+        except ValueError as e:
+            assert "--lr" in str(e)
     rng = np.random.default_rng(0)
     calm = 5e-5 * np.linspace(3, 1, 8000) * rng.uniform(0.5, 1.5, 8000)
     assert L.upsets(calm) == []

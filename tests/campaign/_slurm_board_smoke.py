@@ -113,7 +113,7 @@ def main() -> int:
     at = lambda m: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60 * m))
     SM.merge(snap(at(0), [j("60", "RUNNING", at(90)), j("61", "SUSPENDED", at(80)), j("62", "COMPLETED", at(70), at(30)), j("63", "OUT_OF_MEMORY", at(60), at(50)),
                           j("64", "COMPLETED", at(40), at(38)), j("65", "RUNNING", at(2)), j("66", "COMPLETED", at(40), at(10), "skybot"),
-                          j("68", "CONFIGURING", at(20)), j("69", "COMPLETED", "2026-12-29T12:00:00Z", "2026-12-29T12:05:00Z"), j("70", "RUNNING", at(45)), dict(p, jobid="67")]), cx)
+                          j("68", "CONFIGURING", at(20)), j("69", "COMPLETED", at(10), at(5)), j("70", "RUNNING", at(45)), dict(p, jobid="67")]), cx)
     SM.merge(snap(at(0), [dict(j("70", "PENDING", None), node=None)]), cx)         # sent back to wait: it keeps the start of its last try, and is no failure
     cx.execute("INSERT INTO calendar VALUES ('old', ?, ?, 'done', 1, 'c', 'd'), ('claim', ?, NULL, 'running', 1, 'c', 'd'), ('plan', ?, ?, 'planned', 1, 'c', 'd')",
                [at(900), at(800), at(20), at(-10), at(-60)])

@@ -130,6 +130,7 @@ def _rescue(ckpt: str) -> Optional[str]:
     n = 1
     while os.path.exists(to := os.path.join(home, f"{n:04d}_{LONE}")):
         n += 1
+    _sync(lone)                                                   # whoever wrote it may not have waited for the drive
     os.rename(lone, to)
     _sync(home)
     _sync(os.path.dirname(home))

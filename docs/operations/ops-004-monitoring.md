@@ -215,6 +215,7 @@ There are no predictions, and it refreshes every 5 minutes.
 **Buttons: Start, Pause, Stop now.** They call `scripts/campaign_control.py` (systemd `skybot-campaign-control` on `main`, port 8765), which runs `campaign_ctl.sh start | stop-after | stop`.
 - Each asks first and is logged in `observer/control.log`.
 - The token is only in `observer/control.env` on `main` and in the deployed dashboard file. Redeploy the dashboard with `bash observer/campaign_board_deploy.sh observer/skybot_tests.json` on `main`; never copy the repository JSON directly, because it has placeholders.
+- **The merge goes first (2026-12-29).** The calendar reads the table `calendar_done`, which only the newer merge script makes. Copy `tools/campaign_history_merge.py` to `observer/`, let `campaign_board_push.sh` run once without an error, and only then redeploy the dashboard. The other way round the calendar panel shows an error, Slurm jobs included.
 - To disable the buttons: `sudo systemctl disable --now skybot-campaign-control`. To change the token, edit `control.env`, restart the service and redeploy.
 - The Business Forms plugin is pinned to 5.1.0.
 

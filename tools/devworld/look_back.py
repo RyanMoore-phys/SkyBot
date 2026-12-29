@@ -236,7 +236,8 @@ def foresee(wm, c, truth, delay, n, seed, dev):
     return r
 
 
-def main():
+def asked(words=None):
+    """What the command line says; also read by lesson_watch.py, so that both count the same lessons."""
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=("find", "learn", "foresee"))
     ap.add_argument("--walked")
@@ -252,7 +253,11 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--share", type=float, default=0.27)
     ap.add_argument("--out", required=True)
-    a = ap.parse_args()
+    return ap.parse_args(words)
+
+
+def main():
+    a = asked()
     if os.path.exists(a.out):
         raise SystemExit(f"{a.out} exists")
     dev, t0, truth = "cuda" if torch.cuda.is_available() else "cpu", time.time(), Q.truth_of(a.truth, a.moments)

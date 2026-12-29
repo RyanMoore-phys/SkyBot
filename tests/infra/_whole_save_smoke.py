@@ -105,7 +105,11 @@ def main() -> int:
         open(lst, "w").write(was)
         for x in (1, 2):
             open(os.path.join(ck, W.LONE), "w").write(f"newer {x}")
+            told, sync = [], W._sync
+            W._sync = lambda p: (told.append(os.path.basename(p)), sync(p))[1]
             assert W.wake(saves, ck) == good[1] and not os.path.exists(os.path.join(ck, W.LONE))
+            W._sync = sync
+            assert W.LONE in told, "the rescued weights themselves were not written through to the drive"
         kept = os.path.join(d, "rescued")
         assert [open(os.path.join(kept, f)).read() for f in sorted(os.listdir(kept))] == ["newer 1", "newer 2"]
         print("[F] a spot that cannot be read and an empty list are damage; weights without their record are kept through a waking: PASS")

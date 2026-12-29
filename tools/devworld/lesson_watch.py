@@ -78,6 +78,8 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
     parent = os.path.abspath(start) if start else ""
     start = torch.load(start, map_location="cpu", weights_only=False) if start else None
     resume = start["lesson"] if start else 0
+    if fade and resume and lr is None and start.get("full_lr") is None:
+        raise ValueError("this snapshot does not say from which step size its study faded: give --lr")
     prefix = np.empty(0, np.float32)
     if resume:
         if "push_history" in start:
@@ -93,7 +95,7 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         return np.concatenate((prefix, np.asarray([r[4] for r in rows[resume:]], np.float32)))
 
     def whole(wm):
-        return {"lesson": len(rows), "push_history": pushes(), "wm": wm.state_dict(), "adam": wm.optimizer.state_dict(), "moves": moves[-200:], "luck": (torch.get_rng_state(), np.random.get_state(),
+        return {"lesson": len(rows), "push_history": pushes(), "wm": wm.state_dict(), "adam": wm.optimizer.state_dict(), "full_lr": base.get("lr", start["full_lr"] if start and "full_lr" in start else None), "moves": moves[-200:], "luck": (torch.get_rng_state(), np.random.get_state(),
                 torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [])}
 
     shortened = 0
@@ -123,7 +125,8 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
             base["how"] = {"argv": sys.argv, "code": os.path.basename(os.getcwd()), "grad_clip": float(wm.grad_clip),      # everything that could make two studies differ
                            "adam": [{k: v for k, v in x.items() if k != "params"} for x in wm.optimizer.param_groups],
                            "model": {k: v for k, v in getattr(wm, "init_kwargs", {}).items() if isinstance(v, (int, float, str, bool))}}
-            base["lr"], base["t"], base["round"] = g["lr"], time.time(), getattr(getattr(wm, "rssm", None), "last_round", False)
+            whence = start.get("full_lr") if start and lr is None else None      # the step size before any fading: the snapshot's own is already faded
+            base["lr"], base["t"], base["round"] = whence or g["lr"], time.time(), getattr(getattr(wm, "rssm", None), "last_round", False)
         if fade:
             g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))
         look = len(rows) % 10 == 0                                # how far a lesson moves the brain, every tenth one
@@ -156,13 +159,6 @@ def look_back_limit(clip):
     return 100.0 if clip is None else clip                       # WM2's own `grad_clip`
 
 
-def steps_of(words, look_back) -> int:
-    """The number of lessons the wrapped study will run: what it was told, else its own default."""
-    ap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    ap.add_argument("--steps", type=int, default=look_back.STEPS)
-    return ap.parse_known_args(words)[0].steps
-
-
 def main() -> int:
     cut = sys.argv.index("--")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -191,7 +187,7 @@ def main() -> int:
             raise SystemExit("--last-round is for a study; a life takes world_model.wm2.last_round from its own settings")
         made = look_back.brain
         look_back.brain = lambda path, dev, **k: made(path, dev, **{**k, "last_round": True})
-    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else steps_of(words, look_back), a.cap, a.snap, a.into, a.start)
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else look_back.asked(words).steps, a.cap, a.snap, a.into, a.start)
     sys.argv = [look_back.__name__] + words
     rc = 0
     try:
