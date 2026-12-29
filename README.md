@@ -89,7 +89,11 @@ Until then they serve as benchmarks that check the learner works, each beside a 
 
 ### It teaches itself to reach, with no reward
 
-<!-- clip -->
+<img src="assets/readme/reaching-first-person.gif" width="688" alt="Two views through SkyBot's own eye. Left, its first four told reaches: the hand ends 17 to 42 cm from the red ball. Right, its last four in the same life: the hand ends 1 to 2 cm from the ball.">
+
+*What SkyBot sees, at the speed it lived. Left: the first four reaches of one life. Right: the last four of the same life,
+about 10,000 movements later. This is one extra life recorded for this page, and the reaches were not picked by how they went.*
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/reaching-dark.png">
   <img src="assets/readme/reaching-light.png" width="760" alt="Chart: SkyBot's hand ends 30 cm from the target at birth and 2 cm away after 9,000 movements. The same life with hardly any study stays near 30 cm.">
