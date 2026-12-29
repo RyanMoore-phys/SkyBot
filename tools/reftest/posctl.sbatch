@@ -88,7 +88,8 @@ echo "posctl host $(hostname) code $CODE seed $seed segs $SEGS"
 cd $W/code
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \
 PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO PORT_OVERLAY="$OVL" \
-/usr/bin/time -v -o $out/time.txt $PY $W/probe.py tour --order ref_${SCEN} --seed $seed --out $out/tour
+/usr/bin/time -v -o $out/time.txt $PY $W/probe.py tour --order ref_${SCEN} --seed $seed --out $out/tour --keep
+cp $out/tour/brain/logs/checkpoints/world_model_arch.json $out/ && rm -rf $out/tour/brain      # how WM2 was born stays (its step, its eye); the brain is a throwaway (2026-12-29)
 grep -E "Maximum resident" $out/time.txt > $out/peak_rss.txt || true
 gzip -f $out/tour/run.log || true
 rc=0; $PY $B/rw/posctl_check.py --run $out --code $CODE --seed $seed --decisions $(( SEGS * 256 )) || rc=$?
