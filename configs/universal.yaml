@@ -80,6 +80,12 @@ curiosity:
   train_overlap: false
   coverage_weight: 0.0
   gaze_weight: 0.0
+  # OFF since 2026-12-29 (owner: "Take those 6 switches off"; ASS-047 section 8.1): a second count of the same novelty, and
+  # game terms that cannot fire in SkyBot's body or that read engine state.
+  novelty_weight: 0.0
+  reach_weight: 0.0
+  pitch_level_weight: 0.0
+  gui_dwell_weight: 0.0
   episodic_weight: 0.07       # coverage's old weight: same scale, legal signal
   episodic:
     k: 10
@@ -850,7 +856,12 @@ policy:
   # WP-30 (ASS-027 M-07, M-08): split-half preference agreement and pre-fit explained variance, once per update. Measurement only. BUILT, UNTESTED.
   telemetry:
     split_half: false
+# Three more of the six (owner 2026-12-29; ASS-047 8.1). The imagination bonus paid being undecided under WM2; nothing used what
+# the dream actor learned; saved skill copies acted in the policy's place and hid what it had kept.
+imagination_curiosity: {enabled: false}
+skills_as_options: {enabled: false}
 dream_training:
+  enabled: false
   distill_min_weight: 0.05       # Adam cancels eff_w; below this, no step
   distill_masked: true           # distil over executable primitives only
   # WP-36 (GOV-021, RES-012 FIX-01): fixed = the 6-nat gate, today; quantile = the stream's own recent KL (opens by construction).
@@ -871,6 +882,12 @@ infra:
   # the engine's position cell (info.world.cell) — no engine read in the
   # universal brain's reward (CLAUDE.md §10). Legacy default: engine.
   farm_key: view
+  # OFF since 2026-12-29 (owner; ASS-047 8.1). The detector itself is off, not its key: another key would read the engine.
+  farm_detector: false          # cut the drive when a view came back, so it could punish practice
+  empowerment_weight: 0.0
+  approach: {weight: 0.0}
+  anticipation: {enabled: false}
+  consequence: {possession_weight: 0.0}
   # WP-31 (GOV-021): host sampling every segment and cProfile on the named segments, into the run log. Measurement only. BUILT, UNTESTED.
   profile_detail:
     enabled: false

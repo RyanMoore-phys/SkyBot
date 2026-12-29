@@ -1398,7 +1398,7 @@ never asked about: the very case that stopped the old exam. Peaks on the card, s
 **Repaired lately:** what two cold reviews found in tests 1 and 3 to 6 before any of them ran (GOV-039 8.16, ASS-047 5.3, 3.12); a practice run of LB-3 stopped when the brain had noticed nothing (now every case is a miss); three more old tests that had fallen behind the code
 (`_client_leak_smoke`, `_dead_stream_smoke`, `_standby_actor_smoke`; the same failures in the parent tree, none a fault in SkyBot; `_vizdoom_smoke` and `_launchers_smoke` fail on `main` only, where a game file and a program are missing); nine old test files (GOV-037 5.7.5), and the review's findings on the young reader (3.9.16).
 
-**Waiting for the owner, none urgent:** the rest of the birth settings (ASS-047 B-2 to B-5, B-7, B-8); `wm2.record` and the larger study as defaults; the automatic trigger in `campaign-driver.yml` (GOV-040 B5).
+**Waiting for the owner, none urgent:** ~~the rest of the birth settings (ASS-047 B-2 to B-5, B-7, B-8)~~ (decided 2026-12-29: all off, ASS-047 8.1); `wm2.record` and the larger study as defaults; the automatic trigger in `campaign-driver.yml` (GOV-040 B5).
 
 #### 3.10.5 No blind brain may decide a test (registered 2026-12-27, before any counted life of tests 3 to 6 was read; owner: "make sure that the blind errors don't carry over to other tests and invalidate them")
 

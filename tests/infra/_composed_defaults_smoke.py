@@ -9,6 +9,7 @@ instead of the predicted +77.82. This suite reads what a run actually gets.
      256 and n_epochs 4 (owner 2026-12-07), min_rows_per_update >= minibatch_size, parallel_envs.step_timeout_grace_s
      > 0 (owner 2026-12-15), world_model.kind wm2 (GOV-037 P2 step 4, 2026-12-18), world_model.wm2.lean on (owner
      2026-12-25), in the gym games and in SkyBot's body, and still on beside a job's own wm2 settings
+     The six switches the owner took off on 2026-12-29 (ASS-047 8.1) are off in every gym game and every world of the body.
   B  FALSIFIER: the same composition with universal.yaml's memory line set back to `none` yields none (the incident),
      so A would have caught it; likewise universal.yaml's `kind: wm2` set back to rssm_v1 yields rssm_v1
 """
@@ -31,11 +32,25 @@ def compose(game, uni=UNI):
     return C.compose([game], str(BASE), str(uni), str(GAMES))
 
 
+def six_still_on(cfg):
+    """The names of the owner's six (2026-12-29) that a composed config still switches on."""
+    cur, inf = cfg["curiosity"], cfg["infra"]
+    on = {"imagination": cfg["imagination_curiosity"]["enabled"],
+          "second novelty and empowerment": cur["novelty_weight"] or inf["empowerment_weight"],
+          "old game rewards": cur["reach_weight"] or cur["pitch_level_weight"] or cur["gui_dwell_weight"] or inf["approach"]["weight"]
+          or inf["anticipation"]["enabled"] or inf["consequence"]["possession_weight"],
+          "dream actor": cfg["dream_training"]["enabled"],
+          "repeat views": inf.get("farm_detector", True),            # absent = on, in infra/stack.py
+          "skill copies": cfg["skills_as_options"]["enabled"]}
+    return sorted(k for k, v in on.items() if v)
+
+
 def main() -> int:
     games = sorted(f[:-5] for f in os.listdir(GAMES) if f.endswith(".yaml"))
     assert games
     for g in games:
         cfg = compose(g)
+        assert six_still_on(cfg) == [] and cfg["infra"]["farm_key"] == "view", (g, six_still_on(cfg))
         p = cfg["policy"]
         assert p.get("arch") == "hybrid", (g, p.get("arch"))
         assert p.get("memory") == "lstm", (g, p.get("memory"))
@@ -49,7 +64,9 @@ def main() -> int:
         assert cfg["dream_training"]["distill_measure_only"] is True, g     # owner 2026-12-21 (ASS-013 51.3)
     body = ROOT / "configs/games/body"
     for g in sorted(f[:-5] for f in os.listdir(body) if f.endswith(".yaml")):
-        wm = C.compose([g], str(BASE), str(UNI), str(body))["world_model"]
+        cfg = C.compose([g], str(BASE), str(UNI), str(body))
+        assert six_still_on(cfg) == [], (g, six_still_on(cfg))
+        wm = cfg["world_model"]
         assert wm.get("kind") == "wm2" and wm["wm2"].get("lean") is True, (g, wm.get("kind"), wm.get("wm2"))
         job = C.deep_merge(wm, {"batch_size": 4, "wm2": {"record": True, "scene_token": False}})["wm2"]     # reach_seen.sbatch's overlay
         assert job == {**wm["wm2"], "record": True, "scene_token": False} and job["lean"] is True, (g, job)
@@ -67,6 +84,17 @@ def main() -> int:
         assert text.count("\n  wm2: {lean: true}\n") == 1
         old.write_text(text.replace("\n  wm2: {lean: true}\n", "\n"))
         assert "wm2" not in compose(games[0], old)["world_model"]
+        import yaml
+        u = yaml.safe_load(text)                       # the six as they stood until 2026-12-29: without universal.yaml's lines all are on
+        for k in ("imagination_curiosity", "skills_as_options"):
+            del u[k]
+        del u["dream_training"]["enabled"]
+        for k in ("novelty_weight", "reach_weight", "pitch_level_weight", "gui_dwell_weight"):
+            del u["curiosity"][k]
+        for k in ("farm_detector", "empowerment_weight", "approach", "anticipation", "consequence"):
+            del u["infra"][k]
+        old.write_text(yaml.safe_dump(u))
+        assert len(six_still_on(compose(games[0], old))) == 6
     print("[B] falsifier: universal.yaml saying none overrides the base (the 2026-12-15 incident): PASS")
     print("[composed-defaults] ALL PASS")
     return 0

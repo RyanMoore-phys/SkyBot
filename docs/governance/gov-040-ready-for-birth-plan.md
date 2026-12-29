@@ -82,7 +82,7 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 | G6 | A test account tries to read, change or delete the brain and its backups | refused every time | not started |
 | G7 | The security review | no serious finding open | not started |
 | G8 | Dress rehearsal: one brain lives under the whole system through at least four 12-hour backups | no unexplained fault or pause | not started |
-| G9 | The settings it is born with ([ASS-047](../assurance/ass-047-what-can-change-the-policy.md) B-1 to B-8) | each decided by the owner | B-1 and B-6 built, default off |
+| G9 | The settings it is born with ([ASS-047](../assurance/ass-047-what-can-change-the-policy.md) B-1 to B-8) | each decided by the owner | B-1 and B-6 built, default off; B-2 to B-5, B-7 and B-8 decided 2026-12-29: off (ASS-047 8.1) |
 | G10 | The owner's yes | given after reading G1 to G9 | not asked |
 
 **G1 to G3 in software, registered 2026-12-26 before any counted run** (owner: "Can you make and queue the 8 other tests in order"). Everything is behind `loop.whole_save` (default off); no machine was changed and nothing here starts a permanent brain.
