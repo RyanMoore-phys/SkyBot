@@ -1686,6 +1686,39 @@ Owner, 2026-12-29: "yes go ahead" to the check and to whole lives with new seeds
   - **The 0.5 bar is asked of the unrounded number.**
 - **Cold review, before any run:** nothing that blocks the test. Mended: a brain whose numbers break down counts as one that does not see (it would have been taken for a damaged record), and an old RSSM without a record is no longer mistaken for a WM2 by the guard.
 
+#### 3.18.1 Read (2026-12-29; jobs 1510-1519, report 1520): it HELPS, and reaches as well. A cost was found beside it
+
+All ten records are whole. Every number below was worked out again from the lives' own records (sight, 20,352 pushes, 120 reaching trials each) and is the same.
+
+| Seed | `seen` at the end, without / with | Hand to ball (m), without / with |
+|---|---|---|
+| 21 | 0.95 / 0.79 | 0.087 / 0.056 |
+| 22 | **0.00** / 0.69 | 0.239 / 0.051 |
+| 23 | 0.76 / 0.81 | 0.074 / 0.079 |
+| 24 | **0.00** / 0.69 | 0.181 / 0.070 |
+| 25 | 0.55 / 0.72 | 0.093 / 0.058 |
+
+- **Sight:** 5 of 5 end seeing with it, 3 of 5 without (bars: at least 4, and at least 2 more). No life collapsed in either arm. It passes with nothing to spare: one more seeing twin would have made it a ceiling.
+- **Reaching:** nearer by 0.072 m on the mean (bar: at most 0.02 m farther), nearer in 4 of 5. Most of that is the two blind twins; over the three pairs where both see it is 0.020 m.
+- By the registration the `basic` check and the lamp room are next. Nothing is turned on.
+
+**Beside the test, not registered: with the opened eye the slots divide the picture less** (`tools/devworld/slot_owner.py`; `tests/devworld/_slot_owner_smoke.py`). `owner` is the largest slot's share of a place the eye sees: 0.20 = all five alike, 1 = one owner. `apart` is the distance between slots over their size: 0 = copies.
+
+| Seed | `owner`, without / with | `apart`, without / with | Owner of the ball's pixels in the drawing, without / with |
+|---|---|---|---|
+| 21 | 0.40 / 0.20 | 0.31 / 0.08 | 0.46 / 0.22 |
+| 22 | 0.32 / 0.25 | 0.41 / 0.32 | 0.51 / 0.46 |
+| 23 | 0.48 / 0.21 | 0.29 / 0.16 | 0.81 / 0.37 |
+| 24 | 0.37 / 0.33 | 0.41 / 0.38 | 0.43 / 0.68 |
+| 25 | 0.75 / 0.21 | 0.53 / 0.10 | 0.83 / 0.27 |
+
+- **In both arms** the slots start different (0.37 to 0.80 apart) and are near copies by lesson 1,000 (0.02 to 0.04). Without the switch they part again to 0.29 to 0.53; with it to 0.08 to 0.38, less in 5 of 5 pairs. The cause is not established.
+- **Seeing does not need it, objects may.** The two brains whose slots are nearest to copies see (0.79, 0.72) and reach (0.056, 0.058 m). But WM2 was chosen for slots that each hold a thing and persist (ADR-017), and hidden objects (3.13) and surprise per object rest on that.
+- **So the default waits for the owner** even if `basic` and the lamp room pass: the yes in advance was given before this cost was known.
+
+**Registered now, before it runs: `basic` with the opened eye** (`posctl.sbatch` with `OPEN=1`, tree `eyelife3_20261229_code`, 32,768 decisions, seed 1): last tenth above +50; if seed 1 misses, seeds 2 and 3 are run and both must pass (the default misses 3 of 20). The brain's own record must say it was born with the eye.
+**The lamp room** needs a brain raised there from birth with the eye, for `lesson_watch.py` only studies on from brains raised without it. Its design and bars are written before it is queued.
+
 ### 3.19 What tells a play brain the lamp's colour? (registered 2026-12-29 before it is asked; [ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md) test 2)
 
 **Corrected first.** 3.10.6 and 3.17 say that a blind brain knows the lawful lamp, and draws its arm, "from the feel of the hand". That was never shown, and for the drawing it cannot be so. In the exams the body sense is given as zeros (`body_match.slots_of_babble`), and with `wm2.scene_token` off, the default, the body sense does not reach the slots at all: only the scene memory gets it, and the drawing is made from the slots (`tests/devworld/_lamp_trace_smoke.py` D). What stands: these brains foresee the lamp without looking at the lamp. What tells them instead was not known.
