@@ -290,7 +290,7 @@ class WM2WorldModel(nn.Module):
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
                  scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False,
-                 open_eye: bool = False,
+                 open_eye: bool = False, stay_self: float = 0.0,
                  **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
@@ -304,7 +304,8 @@ class WM2WorldModel(nn.Module):
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
-                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, open_eye=bool(open_eye))
+                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, open_eye=bool(open_eye),
+                                stay_self=float(stay_self))
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -374,6 +375,14 @@ class WM2WorldModel(nn.Module):
         # differs: some brains never learn to look at all. With this switch each of the eye's 64 numbers is told as its difference from its own middle over the 64 places of
         # that one picture, at one loudness. It has no weights, mixes no two pictures, and a kept brain can be given it. The price: how bright a whole picture is, is not told.
         self.rssm.open_eye = bool(open_eye)
+        # Stay yourself, default OFF (0.0 = the lesson exactly as before; GOV-038 3.18.2-3.20). The slots compete for the picture, but while all pull alike each is handed the
+        # same mixture, and they draw together into copies; five copies draw as well as one, so nothing in the lesson speaks against it. With N > 0 each slot must be
+        # recognisable a moment later as itself, among all the slots of all the lesson's clips (the slot contrast of arXiv 2412.14295). Learned, not declared: it names no
+        # object and no number of them, and says nothing of WHAT a slot should hold; the only teacher is SkyBot's own slots a moment later. The other CLIPS matter: within one
+        # picture a slot could pass by a name tag it was born with. A lesson of one clip therefore does not teach it.
+        self.stay_self = float(stay_self)
+        if not 0.0 <= self.stay_self < float("inf"):
+            raise ValueError("wm2.stay_self must be >= 0")
         self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
@@ -614,6 +623,25 @@ class WM2WorldModel(nn.Module):
             return (both * ok).sum() / ok.sum().clamp(min=1)
         return both.mean()
 
+    SELF_HEAT = 0.1                                               # the temperature of arXiv 2412.14295
+
+    def _self_loss(self, post, is_first=None, gap=None):
+        """How badly each slot is told from all the lesson's other slots one moment later. post [B, T, K, D] -> a mean over slots and pairs of moments; ln(B x K) =
+        all alike. A pair across two worlds, or with unseen time between, is not asked: nobody lived the moment between."""
+        B, T, K, D = post.shape
+        if B < 2 or T < 2:
+            return post.new_zeros(())
+        s = F.normalize(post.float(), dim=-1).transpose(0, 1).reshape(T, B * K, D)
+        alike = torch.bmm(s[:-1], s[1:].transpose(1, 2)) / self.SELF_HEAT                      # [T - 1, slot now, slot next]
+        ok = torch.ones(B, T - 1, dtype=torch.bool, device=post.device)
+        if is_first is not None:
+            ok = ok & ~is_first[:, 1:].bool()
+        if gap is not None:
+            ok = ok & (gap[:, 1:] <= 0)
+        ok = ok.T.repeat_interleave(K, 1)
+        miss = -torch.log_softmax(alike, -1).diagonal(dim1=1, dim2=2)
+        return (miss * ok).sum() / ok.sum().clamp(min=1)
+
     @staticmethod
     def _fair(err, gap):
         """err, gap [B, starts, steps]: the mean error of the looks ahead up to the first gap each one meets."""
@@ -686,6 +714,9 @@ class WM2WorldModel(nn.Module):
         total = 100.0 * (look + p1 + ol) + rew_l + cont_l
         inv = self._inverse_loss(u, is_first, gap) if self.action_reader is not None and T > 1 else total.new_zeros(())
         total = total + self.inverse_weight * inv
+        if self.stay_self:
+            self_l = self._self_loss(post, is_first, gap)
+            total = total + self.stay_self * self_l
         m = u["mass"]
         out = {"total": total, "reconstruction": rec, "kl": p1, "horizon": ol, "reward": rew_l, "continue": cont_l,
                "inverse": inv, "flow": total.new_zeros(()), "flow_mask": total.new_zeros(()),
@@ -693,6 +724,11 @@ class WM2WorldModel(nn.Module):
                "gate_tau": self.rssm.tau.exp()}
         if self.look_harder:
             out["look"] = look                                    # above `reconstruction` by as much as the worst points count more
+        if self.stay_self:
+            out["self"] = self_l
+            with torch.no_grad():                                 # its effect: how far a picture's slots are from each other, over their size (0 = copies)
+                s = post.detach().float().flatten(0, 1)
+                out["apart"] = (torch.cdist(s, s).sum((1, 2)) / (s.shape[1] * (s.shape[1] - 1)) / s.norm(dim=-1).mean(1).clamp(min=1e-9)).mean()
         if per_sample:
             out["_per_sample"] = per_seq
         return out

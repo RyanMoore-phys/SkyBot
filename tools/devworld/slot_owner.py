@@ -2,9 +2,12 @@
 
   owner       the largest slot's share of a place the eye sees, over the 64 places: 1 / slots = all alike, 1 = every place has one owner
   draw_owner  the same for the drawing, over its pixels;  ball_owner: over the ball's pixels alone (the picture beside the same picture without the ball)
-  apart       how far the slots are from each other, over their own size: 0 = copies
+  apart       how far the slots are from each other, over their own size: 0 = copies;  apart_last: at the last moment of a stretch, when they have had time to draw together
+  seen        the share of the ball that is in the brain's drawing (as sight.py);  seen_alike: the same when every slot is given the average of the five. About as much:
+              one slot's worth of numbers holds the whole scene, and dividing it does nothing for the ball. `needs` = seen - seen_alike
 
-    MUJOCO_GL=egl CUDA_VISIBLE_DEVICES= PYTHONPATH=.:tools:tools/devworld python tools/devworld/slot_owner.py LIFE [--at 1000 8000]     (snaps/snap_<lesson>.pt; the finished brain is always asked)
+    MUJOCO_GL=egl CUDA_VISIBLE_DEVICES= PYTHONPATH=.:tools:tools/devworld python tools/devworld/slot_owner.py LIFE [--at 1000 8000] [--stretch 25]     (snaps/snap_<lesson>.pt; the finished brain is always asked)
+    ... slot_owner.py LIFE --kept DIR/snap_9000.pt ... --stretch 25 --out FILE        (brains kept by study_on.py, asked in this life's world)
 """
 import argparse
 import json
@@ -32,37 +35,53 @@ def owners(rssm, features, slots, there=None):
 
 
 @torch.no_grad()
-def ask(life, state=None, moments=60, seed=900):
+def ask(life, state=None, moments=60, seed=900, stretch=0):
     import reach_seen_probe as P
     import sight as S
     wm, _ = P.load(life, "cpu")
     if state is not None:
         wm.load_state_dict(state["wm"])
         wm.rssm.open_eye = bool(state.get("open_eye", wm.rssm.open_eye))
+    stretch = stretch or S.EPISODE
     pair = [P.Watch(wm, P.worlds(life, 1, seed, False), "cpu") for _ in range(2)]
     S.without(pair[1].w[0])
-    rng, rows = np.random.default_rng(seed), []
+    rng, rows, last, got = np.random.default_rng(seed), [], [], np.zeros(3)
     for t in range(moments):
-        if t % S.EPISODE == 0:
+        if t % stretch == 0:
             [w.reset() for w in pair]
         if t % S.HOLD == 0:
             act = rng.uniform(-1, 1, (1, 2)).astype(np.float32)
         [w.step(act) for w in pair]
         x = [wm._frames(torch.as_tensor(w.x)) for w in pair]
         rows.append(owners(wm.rssm, wm.rssm.features(x[0][0]), pair[0].slots, (x[0][1] - x[1][1]).abs().sum(1)[0] > 0.05))
+        if t % stretch == stretch - 1:
+            last.append(rows[-1][3])
+        drawn, alike = ([wm.rssm.decode(z) for z in slots] for slots in ([w.slots for w in pair], [w.slots.mean(1, keepdim=True).expand_as(w.slots) for w in pair]))
+        got += [*S.share(*drawn, x[0][1], x[1][1]), S.share(*alike, x[0][1], x[1][1])[0]]
     [w.close() for w in pair]
-    return dict(zip(NAMES, np.round(np.nanmean(rows, 0), 3).tolist()))
+    seen, alike = got[0] / got[1], got[2] / got[1]
+    return {**dict(zip(NAMES, np.round(np.nanmean(rows, 0), 3).tolist())), "apart_last": round(float(np.mean(last)), 3), "seen": round(seen, 3), "seen_alike": round(alike, 3), "needs": round(seen - alike, 3)}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("life")
     ap.add_argument("--at", nargs="*", type=int, default=[])
+    ap.add_argument("--kept", nargs="*", default=[])
+    ap.add_argument("--stretch", type=int, default=0)
+    ap.add_argument("--out")
     a = ap.parse_args()
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", 2)))
-    for n in [*a.at, None]:
-        st = None if n is None else torch.load(os.path.join(a.life, f"snaps/snap_{n}.pt"), map_location="cpu", weights_only=False)
-        print("SLOTS " + json.dumps({"life": a.life, "lesson": "end" if n is None else n, **ask(a.life, st)}), flush=True)
+    more = {"stretch": a.stretch, "moments": 3 * a.stretch if a.stretch else 60}
+    asked = [(f, torch.load(f, map_location="cpu", weights_only=False)) for f in a.kept or [os.path.join(a.life, f"snaps/snap_{n}.pt") for n in a.at]]
+    asked = [{"brain": f, "lesson": d["lesson"], **ask(a.life, d, **more)} for f, d in asked]
+    if not a.kept:
+        asked.append({"brain": a.life, "lesson": "end", **ask(a.life, **more)})
+    for r in asked:
+        print("SLOTS " + json.dumps(r), flush=True)
+    if a.out:
+        with open(a.out, "w") as f:
+            json.dump(asked, f, indent=1)
 
 
 if __name__ == "__main__":
