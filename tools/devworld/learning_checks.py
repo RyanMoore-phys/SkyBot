@@ -17,6 +17,7 @@ from play_life import save
 ERRORS = (OSError, KeyError, TypeError, ValueError, EOFError, zipfile.BadZipFile)
 CAP = ("capA_s5", "capB_s5", "capC_s5", "cap_s6", "cap_s7")
 ROUND = {"A19000": 19000, "B9500": 9500, "C15500": 15500}          # the starts that count (GOV-039 8.22)
+SMALL = ("lrA_s5", "lrB_s5", "lrC_s5", "lr_s6", "lr_s7")
 FULL = ("roundA_s5", "roundB_s5", "roundC_s5", "round_s6", "round_s7")
 SOURCES = {
     "control_p9": ("watched_reach/plain_s9", 10000),
@@ -121,6 +122,16 @@ def round_study(root):
         with np.load(root / "lesson_watch" / name / "lessons.npz") as log:
             require(bool(log.get("last_round", False)), f"{name}: studied without the switch")
     got = stability(root, FULL, False)
+    got["open"] = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
+    return got
+
+
+def small_step(root):
+    """GOV-039 8.27: five full studies with a third of the usual step size and nothing else changed. The bars of 8.22 step 4, and no collapse."""
+    for name in SMALL:
+        with np.load(root / "lesson_watch" / name / "lessons.npz") as log:
+            require(np.allclose(log["step_size"], 1e-4, rtol=1e-6) and not bool(log["last_round"]), f"{name}: not studied with the small step alone")
+    got = stability(root, SMALL, False)
     got["open"] = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
     return got
 
@@ -262,8 +273,39 @@ def reach(root, dry=False):
             "mean_gain_m": float(np.mean(gains)) if valid else None}
 
 
+def broken(d):
+    """A brain that broke down: numbers that are none in its own lessons or its last sight. That is an outcome of the life, not a damaged record. None: whole."""
+    seen, = [read(d / "sight.json")["seen"]]
+    with np.load(d / "lessons.npz") as log:
+        whole = all(np.isfinite(log[k]).all() for k in ("total", "reconstruction", "kl", "moved")) and math.isfinite(seen)
+        fell = collapsed(log["push"])
+    return None if whole else {"finite": False, "collapse": fell, "seen": seen if math.isfinite(seen) else 0.0, "distance_m": None, "broke_down": True}
+
+
+def eye_life(root, dry=False):
+    """GOV-038 3.18: whole reaching lives born with wm2.open_eye and their twins without. Does it END seeing?"""
+    rows = {}
+    for s in ((20,) if dry else (21, 22, 23, 24, 25)):
+        pair = {}
+        for arm in (("open",) if dry else ("plain", "open")):
+            d = root / ("eye_life_dry" if dry else "eye_life") / arm / f"plain_s{s}"
+            born = read(d / "out/brain/logs/checkpoints/world_model_arch.json")
+            require(bool(born["open_eye"]) == (arm == "open"), f"{d}: born with the wrong eye")
+            x = broken(d) or reach_life(d, False, s, dry)
+            pair[arm] = dict(x, sees=x["finite"] and x["seen"] >= .5)
+        rows[str(s)] = pair
+    if dry:
+        return {"open": all(x["finite"] for p in rows.values() for x in p.values()), "dry_only": rows}
+    arms = {arm: [p[arm] for p in rows.values()] for arm in ("plain", "open")}
+    sees = {arm: sum(x["sees"] for x in xs) for arm, xs in arms.items()}
+    metres = {arm: float(np.mean([x["distance_m"] for x in xs if x["distance_m"] is not None] or [1.0])) for arm, xs in arms.items()}
+    sound = all(x["finite"] and x["collapse"] is None for x in arms["open"])  # lint: key-ok (local summary)
+    helps = sound and sees["open"] >= 4 and sees["open"] - sees["plain"] >= 2  # lint: key-ok (local summary)
+    return {"open": True, "helps": helps, "ceiling": sees["plain"] >= 4, "reaches_as_well": metres["open"] <= metres["plain"] + .02, "ends_seeing": sees, "distance_m": metres, "sound": sound, "lives": rows}  # lint: key-ok (local summary)
+
+
 def main():
-    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

@@ -159,6 +159,27 @@ def _refuse_brain_loss(loop, checkpoint_dir, ok, skipped) -> None:
                                f"false to accept the loss.")
 
 
+def _refuse_other_eye(loop, checkpoint_dir) -> None:
+    """A brain wakes with the eye it was saved with (`world_model.wm2.open_eye`; GOV-038 3.17). The switch has no weights, so a brain woken without it would
+    load without a word and see another world. Always on: it stops before anything is loaded or saved. What re-opens it: the setting the brain was saved with."""
+    eye = getattr(getattr(loop.world_model, "rssm", None), "open_eye", None)
+    if eye is None or not os.path.exists(os.path.join(checkpoint_dir, "world_model.pt")):
+        return
+    record = os.path.join(checkpoint_dir, "world_model_arch.json")
+    try:
+        with open(record) as f:
+            kept = json.load(f)
+    except FileNotFoundError:
+        from developmental_ai.world_model.growth import _kind_of_weights
+        kept = {"kind": _kind_of_weights(os.path.join(checkpoint_dir, "world_model.pt")) if eye else None}      # older than the record: older than the switch
+    except (OSError, ValueError) as e:
+        raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: {record} cannot be read ({e!r}), so nobody knows with which eye it was saved. "
+                               f"The saved brain is untouched. Put the record back from a whole save or a backup.")
+    if kept.get("kind") == "wm2" and bool(kept.get("open_eye", False)) != bool(eye):
+        raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: it was saved with world_model.wm2.open_eye {bool(kept.get('open_eye', False))} and would wake with "
+                               f"{bool(eye)}. The saved brain is untouched. Set the switch as it was saved.")
+
+
 class _ResumePreflightRefusal(RuntimeError):
     """A restore refused BEFORE any tensor was copied.
 
@@ -3183,6 +3204,8 @@ class DevelopmentalAI:
             logger.info("resume: no checkpoint dir at %s — starting fresh",
                         checkpoint_dir)
             return
+        if "world_model" in names:
+            _refuse_other_eye(self, checkpoint_dir)
         # LIFETIME CLOCK (2026-10-18): total_timesteps restarts at 0 in every
         # process (budget, cadence); the brain's age carries on from here.
         try:
@@ -11586,6 +11609,7 @@ class DevelopmentalAI:
 
     def load_checkpoint(self, checkpoint_dir: str) -> None:
         """Load component states from a previous checkpoint."""
+        _refuse_other_eye(self, checkpoint_dir)
         # Load knowledge graph
         kg_path = os.path.join(checkpoint_dir, "knowledge_graph.json")
         if os.path.exists(kg_path):

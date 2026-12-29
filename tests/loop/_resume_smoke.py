@@ -309,6 +309,38 @@ def policy_full_contract(src: str) -> None:
           "refuse_brain_loss: a lost head, a reshaped policy or world model stops the run with the brain untouched, a "
           "birth does not")
 
+    # ---- 8. GOV-038 3.18: a brain wakes with the eye it was saved with (the switch has no weights, so nothing else would notice)
+    from developmental_ai.world_model.growth import save_arch
+    from developmental_ai.world_model.wm2 import WM2WorldModel
+
+    def seeing(open_eye, seed, **kw):
+        s = stub(on(cfg(), **kw), seed=seed)
+        s.world_model = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=4, image_size=64, open_eye=open_eye)
+        return s
+    for saved in (False, True):
+        e = tempfile.mkdtemp()
+        b = seeing(saved, 20)
+        save_arch(b.world_model, e)
+        torch.save(b.world_model.state_dict(), os.path.join(e, "world_model.pt"))
+        held = {f: open(os.path.join(e, f), "rb").read() for f in os.listdir(e)}
+        other, same = seeing(not saved, 21), seeing(saved, 22)
+        newborn = {k: v.clone() for k, v in other.world_model.state_dict().items()}
+        assert "open_eye" in (refuses(other, e, ["world_model"]) or ""), "a brain woke with another eye (and refuse_brain_loss is off here)"
+        assert eq(newborn, other.world_model.state_dict()) and held == {f: open(os.path.join(e, f), "rb").read() for f in os.listdir(e)}, "a refusal copies and writes nothing"
+        try:
+            DevelopmentalAI.load_checkpoint(other, e)
+            raise AssertionError("load_checkpoint let another eye through")
+        except BrainLossRefused:
+            pass
+        assert refuses(same, e, ["world_model"]) is None and eq(same.world_model.state_dict(), {**same.world_model.state_dict(), **{
+            k: v for k, v in b.world_model.state_dict().items() if "reward" not in k}}), "the same eye wakes as before"
+        os.remove(os.path.join(e, "world_model_arch.json"))       # older than the record: never saved with the switch
+        assert (refuses(seeing(True, 23), e, ["world_model"]) is not None) and refuses(seeing(False, 24), e, ["world_model"]) is None
+        open(os.path.join(e, "world_model_arch.json"), "w").write("{torn")
+        assert "cannot be read" in (refuses(seeing(saved, 25), e, ["world_model"]) or "")
+    assert refuses(seeing(True, 26), tempfile.mkdtemp(), ["world_model"]) is None, "a birth is not a waking"
+    print("  8. a brain saved with wm2.open_eye wakes only with it, and one saved without only without; nothing copied or written on a refusal")
+
     # same reward, other shapes -> both paths refuse; nothing copied
     d = stub(cfg(), obs_dim=14, seed=3)
     before = {k: v.clone() for k, v in d.policy.actor.state_dict().items()}
