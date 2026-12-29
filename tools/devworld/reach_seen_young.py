@@ -88,7 +88,8 @@ def read(a, dev):
     if w and any(t["took"] for t in w["trials"]) and not w["elder"]:
         raise ValueError("a young reader took over and the first one was not kept: lived without body_planner.touch_elder, nothing to compare")
     go = lambda net: [P.exam(wm, a.life, net, dev, 3000 + a.seed + r, balls=balls, moments=moments) for r in range(runs)]
-    acting = [x for e in go(p.skin) for x in e["each"]]
+    exams = go(p.skin)
+    acting = [x for e in exams for x in e["each"]]
     out = {"raised": w is not None, "trials": w["trials"] if w else [], "final_m": round(float(np.mean(acting)), 4),
            "within_0.10": sum(x <= F.BAR for x in acting), "of": len(acting), "touched": int(p.touched), "lessons": p.count["learned"] // p.learn_steps}
     if w and w["elder"]:
@@ -98,7 +99,7 @@ def read(a, dev):
         out.update(first_m=round(float(np.mean(f)), 4), first_within=sum(x <= F.BAR for x in f), **paired(f, acting), first_each=f)
     elif w:                                                       # never replaced: the first reader is the one that acts
         out.update(first_m=out["final_m"], first_within=out["within_0.10"], gain_m=0.0, two_se=0.0, gains=False, worse=False)
-    return dict(out, each=acting)
+    return dict(out, each=acting, raw=[e["raw"] for e in exams])     # ball by ball, unrounded
 
 
 def judge(young: dict, plain: dict) -> dict:

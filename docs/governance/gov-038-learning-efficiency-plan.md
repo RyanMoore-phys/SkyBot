@@ -1675,12 +1675,15 @@ Owner, 2026-12-29: "yes go ahead" to the check and to whole lives with new seeds
 - **Both:** next are the `basic` check and the lamp room, then the default (the owner's yes in advance, 3.17). **It does not help:** it stays off.
 - **`ceiling`:** if 4 or 5 of the twins see by themselves, 2 more is out of reach, and the test says nothing about the switch.
 - **How sure this is:** if about 6 in 10 lives come to see anyway and the switch changed nothing, it would pass by luck about 1 time in 8; at 4 in 10, about 1 in 16. If the switch always worked, it would pass 2 times in 3 to 9 in 10. When sight first came is told beside it and decides nothing.
-- **Jobs:** first queued as 1480-1492 and cancelled unlived, for the reader below. The new numbers are in `runs/q_20261229_eyelife2_ids.txt`. Tree `eyelife2_20261229_code`; report `runs/eye_life_read/eye_life.json`.
+- **Jobs:** first queued as 1480-1492, then as 1494-1506, and both times cancelled unlived, for the reader below. The new numbers are in `runs/q_20261229_eyelife3_ids.txt`. Tree `eyelife3_20261229_code`; report `runs/eye_life_read/eye_life.json`.
 - **Amended before any life ran** ([ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md) §2; both faults were in the reader written the same day; both happen when the old code is run). The bars above do not change.
   - Reaching is compared pair by pair. A life whose numbers broke down keeps its reaching exam if that is good. If one distance of ten is missing, `reach` is "indeterminate" and nothing advances. Before, a missing control stood for one whole metre, which any life beats.
   - A record that is missing, or not the life it is taken for, makes the whole test inconclusive.
   - `complete`, `verdict` and `advance` are three fields. Only `--decide` turns `advance` into permission; a good report of a failed test releases nothing. The dry life must not collapse, or the ten lives are not lived.
   - The report is made when the ten lives have ended, however they ended.
+  - **Second cold review, before any life ran.** It found faults in the mended reader, all mended again: it could not write its report when a brain's sight was no number, the very case it was mended for; and one lesson without a number made a seeing brain count as blind, which could turn a ceiling into "it helps".
+  - **What "breaks down" means, frozen now:** the final sight is no number, or the life collapsed. WM2 refuses a single lesson whose push is no number and stays whole; such lessons are counted and shown, and decide nothing.
+  - **The 0.5 bar is asked of the unrounded number.**
 - **Cold review, before any run:** nothing that blocks the test. Mended: a brain whose numbers break down counts as one that does not see (it would have been taken for a damaged record), and an old RSSM without a record is no longer mistaken for a WM2 by the guard.
 
 ### 3.19 What tells a play brain the lamp's colour? (registered 2026-12-29 before it is asked; [ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md) test 2)
@@ -1689,7 +1692,7 @@ Owner, 2026-12-29: "yes go ahead" to the check and to whole lives with new seeds
 
 **The likely source** is the movement itself. In this world a movement says where the joints shall go, so the movements alone could tell where the hand will be, and the lawful lamp's colour follows from that.
 
-**The question** (`tools/devworld/lamp_trace.py`; processor; nothing is learned). The kept seed-11 play brains are given the same 60 unseen episodes again and again with one thing changed: the lawful lamp dark, the arm not drawn, an equal patch hidden elsewhere, the pictures shuffled, no picture at all, the movements made, the movements to come, or both taken from another episode, the true feel of the body given. Told for 0, 1, 4 and 8 moments ahead: the share of the lamp's colour foreseen, and the posture.
+**The question** (`tools/devworld/lamp_trace.py`; processor; nothing is learned). The kept seed-11 play brains are given the same 60 unseen episodes again and again with one thing changed: the lawful lamp dark, the arm not drawn, an equal patch hidden elsewhere, the pictures shuffled, no picture at all, the movements made, the movements to come, or both taken from another episode, the true place of the joints given. Told for 0, 1, 4 and 8 moments ahead: the share of the lamp's colour foreseen, and the posture.
 
 **The reading, 4 moments ahead, frozen now** (each as a part of what the untouched row foresees; below 0.5 there the brain does not foresee the lamp and nothing is said):
 - **"the movements alone":** at least 0.8 of it is left with no picture, and at most 0.2 with both kinds of movement from another episode;
@@ -1699,6 +1702,8 @@ Owner, 2026-12-29: "yes go ahead" to the check and to whole lives with new seeds
 - The three brains lived in one world (seed 11). They are not three independent lives, and nothing here is a claim about others.
 
 **If it is the movements:** the play world can be foreseen without eyes. A world in which the eye is needed (the same movements, another answer, and only a picture tells which) is the audit's proposal D; it is to be built after the learner is settled, not before.
+
+**First try, nothing read** (2026-12-29): all three stopped at the last row, because a life's body sense has 50 numbers and the tool gave 6. No answer had been written or seen. The joints' place now fills the first four and the rest stays zero, as in every other row; the three share one film. Rules unchanged.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

@@ -192,11 +192,13 @@ Owner, 2026-12-29: "Follow its recommended and record the documents, do the fixe
 | Reaching passed without a baseline | Compared pair by pair; a good exam is kept whatever the sight; one missing distance makes it "indeterminate" and nothing advances; nothing is filled in | `learning_checks.py` `one_life`, `eye_life` |
 | "Read" meant "passed" | `complete`, `verdict`, `advance` are apart; only `--decide` gives permission; a collapsed dry life denies it; reports are made however the lives end | the same; [GOV-038](../governance/gov-038-learning-efficiency-plan.md) 3.18 |
 | "Knows it from the feel of the hand" | Withdrawn, and asked properly | GOV-038 3.19, `lamp_trace.py` |
-| Empty quiet control, swapped ceiling | No quiet goal = inconclusive, with the counts shown; `ceiling` and `score` use one check of a life, its label included | `play_life.py` |
-| Weights saved without their record | Such a WM2 is not saved; the last good pair stays. An `open_eye` that is neither true nor false is refused | `developmental_loop.py` |
+| Empty quiet control, swapped ceiling | No quiet goal in the control = inconclusive, with the counts shown; `ceiling` and `score` use one check of a life, its label included | `play_life.py` |
+| Weights saved without their record | Such weights are put beside the last good pair under another name (`world_model_without_record.pt`): nothing learned is lost, nothing unreadable wakes as a brain, and a whole save is not sealed. An `open_eye` that is neither true nor false is refused | `developmental_loop.py` |
 | Rounded evidence | `sight.py` keeps the two raw numbers, the reaching probe each ball's raw distances and seed; a study's log keeps its command, tree and optimizer settings | `seen_raw`, `raw`, `how` |
 
-The queue was changed before any life had started: jobs 1480 to 1493 cancelled unlived and queued again as 1494 to 1507 on tree `eyelife2_20261229_code`. The five smaller-step studies were not touched.
+**My mending needed mending.** A second cold review of the changes above found nine faults, two of which could have cost or turned a result: the reader could not write its report for exactly the broken brains it was mended for, and one refused lesson counted as blindness. A drive that chases only the flicker had also become "inconclusive" where it must fail. All nine are mended, each serious one with a case in the suites (GOV-038 3.18).
+
+The queue was changed before any life had started: jobs 1480 to 1493 and 1494 to 1507 were cancelled unlived; the third queue is on tree `eyelife3_20261229_code` (`runs/q_20261229_eyelife3_ids.txt`). The five smaller-step studies were not touched.
 
 **Not done, and why:**
 

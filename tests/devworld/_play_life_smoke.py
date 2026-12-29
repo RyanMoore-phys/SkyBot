@@ -171,5 +171,15 @@ for law, dark, ok in ((0, 0, False), (0, 1, True), (1, 0, True)):    # random's 
     r = score(lambda d: [edit(d, f"{w}_s{s}", aims=dict(n=100, lawful_count=a, dark_count=b)) for s in (11, 12, 13) for w, a, b in (("progress", 20, 0), ("random", law, dark))], "rich")
     assert r["valid"] == ok and r["steers"] == (law == 0 and ok) and r["quiet_goals"]["random"] == [law + dark] * 3, r
     assert (r["disposition"] == "inconclusive") == (not ok) and (r["table"]["quiet"]["random"][0] is None) == (not ok)
+r = score(lambda d: [edit(d, f"{w}_s{s}", aims=dict(n=200, lawful_count=a, dark_count=b)) for s in (11, 12, 13) for w, a, b in (("progress", 0, 0), ("random", 60, 60))], "rich")
+assert r["valid"] and not r["steers"] and r["disposition"] == "fail" and r["wins"]["quiet"] == [False] * 3      # a drive that chases nothing but the flicker is the failure looked for
+
+
+def loud(d):
+    x = json.load(open(f"{d}/random_s12/play.json"))
+    json.dump({**x, "aims": dict(n=200, lawful_count=0, dark_count=0, by_pay=0)}, open(f"{d}/random_s12/play.json", "w"))
+
+
+assert ceiling(0.5, loud) == 2                                   # its score could decide nothing: the other lives are not lived
 print("M  no goal away from the flicker is no control, not a share of nothing (ASS-049); equal shares are no win")
 print("[play_life] ALL PASS")

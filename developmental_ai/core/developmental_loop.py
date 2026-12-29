@@ -11336,7 +11336,9 @@ class DevelopmentalAI:
                 self._lifelong_memory.save()
             except Exception as _le:
                 logger.warning("lifelong memory: index save failed (%s); the next open rebuilds it from the chunk files", _le)
-        if getattr(self, "_whole", None):          # GOV-040 B1 (default off): the rest of the brain, then the whole folder sealed in one step
+        if getattr(self, "_whole", None) and getattr(self, "_wm_without_record", False):
+            logger.error("whole save: NOT sealed, the world model's record is missing; the last whole save stays")
+        elif getattr(self, "_whole", None):        # GOV-040 B1 (default off): the rest of the brain, then the whole folder sealed in one step
             from developmental_ai.infra.whole_save import next_name, rest_of, seal
             torch.save(rest_of(self), os.path.join(self._whole["ckpt"], "whole.pt"))
             logger.info("whole save: sealed %s", seal(self._whole["ckpt"], self._whole["saves"], next_name(self._whole["saves"]), self._whole["keep"]))
@@ -11415,17 +11417,20 @@ class DevelopmentalAI:
                          "the next save retries", _ke)
         if _wm_write:
             # ...the architecture that reads it (stage D: tools/grow_brain.py rebuilds this model from the checkpoint)
+            _wm_name = "world_model_without_record.pt"         # weights without the record that reads them do not wake as a brain (ASS-049): the last pair stays, these are kept beside it
             try:
                 from developmental_ai.world_model.growth import save_arch
                 save_arch(self.world_model, checkpoint_dir)
-            except Exception as _ae:                       # weights without the record that reads them are not a brain (ASS-049): the last pair stays, the next save retries
-                _wm_write = getattr(self.world_model, "kind", "") != "wm2"
-                logger.error("world_model_arch.json not written (%r); the world model is %s this time", _ae, "saved all the same" if _wm_write else "NOT saved")
-        if _wm_write:
-            torch.save(
-                self.world_model.state_dict(),
-                os.path.join(checkpoint_dir, "world_model.pt"),
-            )
+                _wm_name = "world_model.pt"
+            except Exception as _ae:
+                if getattr(self.world_model, "kind", "") != "wm2":
+                    _wm_name = "world_model.pt"                # an RSSM is known by its weights
+                logger.error("world_model_arch.json not written: %r. The weights go to %s; the next save tries again", _ae, _wm_name)
+            torch.save(self.world_model.state_dict(), os.path.join(checkpoint_dir, _wm_name))
+            self._wm_without_record = _wm_name != "world_model.pt"
+            _beside = os.path.join(checkpoint_dir, "world_model_without_record.pt")
+            if not self._wm_without_record and os.path.exists(_beside):
+                os.remove(_beside)                             # this save holds newer weights, with their record
 
         # Save curiosity module
         torch.save(

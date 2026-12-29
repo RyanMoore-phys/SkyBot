@@ -4,7 +4,7 @@ The same unseen random movements are given again and again, with one thing chang
   pictures   intact | again (the control: must be equal to the last bit) | dark (the lawful lamp never lit) | no_arm (the arm not drawn) | patch (as many pixels hidden elsewhere)
              | shuffled (another moment's picture) | grey (no picture at all)
   movements  past (those already made come from another episode) | ahead (those it is told to imagine do) | both
-             | felt (the true body sense given, where every other row gives zeros)
+             | felt (where its joints truly are is given, where every other row gives zeros)
 Told for 0, 1, 4 and 8 moments ahead: how much of each lamp's true colour it draws (1 = all, 0 = no better than that lamp's average colour), with a 95 % range over episodes; and how far the
 posture its slots are read as is from the true one. In this world a movement IS where the joints shall go, so the movements alone could tell a brain where its hand will be.
 
@@ -95,7 +95,9 @@ def follow(wm, reader, pics, past, ahead, body, mask, dev, warm, moments):
     past, ahead = (torch.as_tensor(x, device=dev) for x in (past, ahead))
     at = set(range(warm, moments - max(AHEAD), 3))
     for t in range(moments - max(AHEAD)):
-        feel = torch.as_tensor(body[:, t], device=dev) if body is not None else torch.zeros(n, wm.proprio_dim, device=dev)
+        feel = torch.zeros(n, wm.proprio_dim, device=dev)
+        if body is not None:                                      # where the joints are; what else a life's body sense holds stays zero
+            feel[:, :4] = torch.as_tensor(body[:, t, :4], device=dev)
         st, _ = c.observe_step(st, prev, wm.embed(RP.to_rows(pics[:, t]).to(dev), feel))
         prev = past[:, t]
         if t in at:
@@ -135,7 +137,7 @@ def verdict(rows):
     return "both, or neither alone"
 
 
-def ask(life, dev, episodes=60):
+def ask(life, dev, episodes=60, kept=None):
     import play_goals as G
     import play_life as L
     import reach_plan as RP
@@ -147,7 +149,16 @@ def ask(life, dev, episodes=60):
     kw = world_of(who["toys"], who["seed"])
     side = kw.pop("lawful_side")
     wm, p = P.load(life, dev)
-    F, A, body, Z = film(episodes, SEED + who["seed"], side, **kw)
+    key = json.dumps([episodes, SEED + who["seed"], side, kw], sort_keys=True)
+    if kept and os.path.exists(kept):                             # brains of one world are asked about one film: drawing it takes longer than asking
+        with np.load(kept, allow_pickle=False) as z:
+            if str(z["key"]) != key:
+                raise ValueError(f"{kept} is the film of another world")
+            F, A, body, Z = {k[2:]: z[k] for k in z.files if k.startswith("F_")}, z["A"], z["P"], z["Z"].astype(object)
+    else:
+        F, A, body, Z = film(episodes, SEED + who["seed"], side, **kw)
+        if kept:
+            np.savez(kept, key=key, A=A, P=body, Z=Z.astype(str), **{"F_" + k: v for k, v in F.items()})
     mask, rows, base = G.lamp_mask(side), {}, None
     true = wm._frames(RP.to_rows(F["intact"].reshape(-1, *F["intact"].shape[2:])))[1].numpy().reshape(episodes, R.T + 1, 3, 32, 32)
     for name, (pics, past, ahead, felt) in ways(F, A, SEED).items():
@@ -170,9 +181,10 @@ def main():
     ap.add_argument("life")
     ap.add_argument("--out", required=True)
     ap.add_argument("--episodes", type=int, default=60)
+    ap.add_argument("--film", help="a .npz that holds the film, or shall hold it")
     a = ap.parse_args()
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", 2)))
-    out = ask(a.life, "cuda" if torch.cuda.is_available() else "cpu", a.episodes)
+    out = ask(a.life, "cuda" if torch.cuda.is_available() else "cpu", a.episodes, a.film)
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1)
     print("TRACE", json.dumps({k: v for k, v in out.items() if k != "rows"}))

@@ -42,7 +42,7 @@ from developmental_ai.policy.body_planner import SlotReader  # noqa: E402
 
 for token in (False, True):                                       # the audit's routing check: the body sense reaches the slots only through the scene token
     torch.manual_seed(7)
-    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, proprio_dim=6, scene_token=token).eval()
+    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, proprio_dim=50, scene_token=token).eval()
     reader = SlotReader(wm.rssm.D, 4).eval()
     small = G.lamp_mask(1)
     for m in (wm.rssm.dyn_out, wm.rssm.act_tok) + ((wm.rssm.scene_tok,) if token else ()):      # born at or near zero: opened by hand, or nothing could show

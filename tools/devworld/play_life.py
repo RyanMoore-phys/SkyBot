@@ -136,7 +136,7 @@ def judge(lives, toys="lamps"):
     wins = {k: [more(at(k, "progress", s), at(k, "random", s)) for s in seeds] for k in ("aims", "quiet", "foreseen")}
     lead = sum(at("aims", "progress", s) - at("aims", "random", s) for s in seeds) / len(seeds) if seeds else Fraction()
     ceiling = [s for s in seeds if toys == "rich" and at("foreseen", "random", s) >= EASY]
-    empty = [f"{w}_s{s}" for w in WAYS for s in seeds if not quiet_of(lives[w][s]["aims"])]      # no goal away from the flicker: the control for a drive that only shuns it saw nothing
+    empty = [f"random_s{s}" for s in seeds if not quiet_of(lives["random"][s]["aims"])]      # the control for a drive that only shuns the flicker saw nothing. A drive that never leaves the flicker is no gap in the evidence: it loses
     ok = seeds == ["11", "12", "13"] and not issues and not ceiling and not empty
     steers = ok and all(wins["aims"]) and all(wins["quiet"]) and lead >= LEAD
     pays = ok and all(wins["foreseen"])
@@ -185,6 +185,8 @@ def main() -> int:
         got = {}
         for s in ("11", "12", "13"):
             x, why = checked(f"{a.path}/random_s{s}", "random", s, a.toys)
+            if not why and not quiet_of(x["aims"]):
+                why = "no goal away from the flicker: the score could decide nothing"
             if why:
                 print("CEILING cannot be asked", s, why)
                 return 2

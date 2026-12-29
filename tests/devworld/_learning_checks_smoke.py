@@ -25,7 +25,7 @@ def history(d, n, cap, step=None):
 
 
 def sight(life, value):
-    return dict(life=str(life), moments=90, thing="ball", seen=value, blind=value < .25)
+    return dict(life=str(life), moments=90, thing="ball", seen=value, seen_raw=[value * 520.0, 520.0], blind=value < .25)
 
 
 def series(d, life, start, peak):
@@ -247,6 +247,14 @@ with tempfile.TemporaryDirectory() as td:
     for name in C.SMALL:
         small(name, link=.6 if name in ("lr_s6", "lr_s7") else .1)
     assert C.small_step(root)["advance"]
+    import shutil
+    small("lrA_s5", push=float("nan")); shutil.move(root / "lesson_watch/lr_s7", root / "aside")
+    try:
+        C.small_step(root); raise SystemExit("a missing study was not told")
+    except FileNotFoundError:
+        pass
+    shutil.move(root / "aside", root / "lesson_watch/lr_s7"); r = C.small_step(root); assert r["verdict"] == "fails" and list(r["broke_down"]) == ["lrA_s5"]
+    small("lrA_s5", link=.1)
     for bad in (dict(link=.4), dict(lamp=.7), dict(push=50.0), dict(push=float("nan")), dict(lamp=float("nan"))):
         small("lr_s7", **bad); r = C.small_step(root); assert r["complete"] and r["verdict"] == "fails" and not r["advance"], bad
     for wrong in (dict(step=3e-4), dict(last_round=True)):
@@ -276,6 +284,16 @@ with tempfile.TemporaryDirectory() as td:
         return C.eye_life(root)
     def at(arm, s):
         return root / "eye_life" / arm / f"plain_s{s}"
+    def cli(stage):
+        import subprocess
+        (root / "r.json").unlink(missing_ok=True)
+        rc = subprocess.run([sys.executable, C.__file__, stage, str(root), "--out", str(root / "r.json")], capture_output=True).returncode
+        return rc, C.read(root / "r.json")["verdict"]
+    def tear(path):                                               # a compressed record with a damaged middle
+        with np.load(path) as log:
+            np.savez_compressed(path, **dict(log))
+        b = bytearray(path.read_bytes()); at_ = b.index(b"total.npy") + 40
+        b[at_:at_ + 30] = b"\xff" * 30; path.write_bytes(bytes(b))
     def redo(path, **k):
         write(path, {**C.read(path), **k})
     r = ten(); assert r["verdict"] == "helps" and r["reach"] == "as well" and r["advance"] and r["ends_seeing"] == {"plain": 3, "open": 5} and r["sees_only_with"] == {"open": ["24", "25"], "plain": []}
@@ -289,7 +307,8 @@ with tempfile.TemporaryDirectory() as td:
     nan = float("nan")
     ten()                                                         # ASS-049: five broken twins with good exams once stood for one metre each
     for s in range(21, 26):
-        redo(at("plain", s) / "sight.json", seen=nan, blind=True)
+        redo(at("plain", s) / "sight.json", seen=nan, seen_raw=[nan, 520.0], blind=False)
+    assert cli("eye_life") == (0, "helps")                         # such a report must also be WRITTEN: the raw numbers of a broken brain once stopped it
     r = C.eye_life(root); assert r["helps"] and r["pairs_counted"] == 5 and abs(r["mean_farther_m"]) < 1e-9 and r["ends_seeing"]["plain"] == 0
     for lost in ((("plain", 21),), tuple(("plain", s) for s in range(21, 26)), (("open", 22),), tuple(("open", s) for s in range(21, 26)), (("plain", 21), ("open", 24))):
         ten()
@@ -297,13 +316,19 @@ with tempfile.TemporaryDirectory() as td:
             redo(at(arm, s) / "young.json", each=[nan] + [.08] * 119)
         r = C.eye_life(root); assert r["reach"] == "indeterminate" and r["mean_farther_m"] is None and not r["advance"] and r["helps"] and r["pairs_counted"] == 5 - len({s for _, s in lost}), lost
         json.dumps(r, allow_nan=False)
-    ten(); redo(at("open", 23) / "sight.json", seen=nan, blind=True); r = C.eye_life(root); assert not r["helps"] and not r["lives"]["23"]["open"]["sees"] and r["reach"] == "as well"
-    ten()
-    with np.load(at("open", 23) / "lessons.npz") as log:
-        z = dict(log)
-    z["moved"][500] = nan; np.savez(at("open", 23) / "lessons.npz", **z); assert not C.eye_life(root)["helps"]
+    ten(); redo(at("open", 23) / "sight.json", seen=nan, seen_raw=[nan, 520.0], blind=False); r = C.eye_life(root); assert not r["helps"] and not r["lives"]["23"]["open"]["sees"] and r["reach"] == "as well"
+    def skip(arm, s):                                             # one lesson WM2 refused because its push was no number: the brain is whole
+        with np.load(at(arm, s) / "lessons.npz") as log:
+            z = dict(log)
+        z["push"][12000] = float("inf"); np.savez(at(arm, s) / "lessons.npz", **z)
+    ten(plain=(.9,) * 4 + (0.0,)); skip("plain", 24); r = C.eye_life(root); assert r["verdict"].startswith("ceiling") and not r["advance"] and r["lives"]["24"]["plain"]["lessons_without_a_number"] == 1
+    ten(plain=(.9, .9, 0.0, 0.0, 0.0), opened=(.9,) * 4 + (0.0,)); skip("open", 25); assert C.eye_life(root)["helps"]
+    for raw, sees in ((.49996, 3), (.5, 4)):                       # the bar is asked of the unrounded number
+        ten(plain=(.8, .8, 0.0, 0.0, 0.0), opened=(.8, .8, .8, .5, 0.0)); redo(at("open", 24) / "sight.json", seen=round(raw, 4), seen_raw=[raw * 520, 520.0])
+        r = C.eye_life(root); assert r["ends_seeing"]["open"] == sees and r["helps"] == (sees == 4), r
     for spoil in (lambda: (at("plain", 22) / "treatment.json").unlink(), lambda: redo(at("plain", 22) / "treatment.json", seed=21), lambda: redo(at("open", 22) / "young.json", life="/elsewhere"),
                   lambda: redo(at("open", 22) / "sight.json", life=str(at("open", 21))), lambda: life("open", 22, born=False), lambda: life("open", 22, born="true"),
+                  lambda: redo(at("open", 22) / "sight.json", seen=None), lambda: redo(at("open", 22) / "sight.json", seen=.7), lambda: tear(at("open", 22) / "lessons.npz"),
                   lambda: history(at("open", 22), 20000, False), lambda: (at("open", 22) / "young.json").unlink()):
         ten(); assert C.eye_life(root)["advance"]
         spoil(); r = C.eye_life(root)
