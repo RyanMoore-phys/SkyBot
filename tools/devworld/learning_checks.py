@@ -315,6 +315,40 @@ def one_life(d, arm, seed, dry=False):
     return out
 
 
+def reaches(pairs, names):
+    """How much farther the second of each pair ended, pair by pair. One missing distance and nothing is said."""
+    farther = {s: None if a["distance_m"] is None or b["distance_m"] is None else b["distance_m"] - a["distance_m"] for s, (a, b) in pairs.items()}
+    missing = {s: {k: x["no_distance"] for k, x in zip(names, p) if "no_distance" in x} for s, p in pairs.items() if farther[s] is None}
+    mean = None if missing else math.fsum(farther.values()) / len(farther)
+    return dict(reach="indeterminate" if missing else "as well" if mean <= .02 + 1e-12 else "worse", farther_with_it_m=farther, mean_farther_m=mean, pairs_counted=len(farther) - len(missing), no_distance=missing)
+
+
+def small_life(root):
+    """GOV-039 8.28: five whole lives with WM2's step at 1e-4, each beside the life of the same seed at 3e-4 that GOV-038 3.18 lived, born with the eye that test chose."""
+    chose = read(root / "eye_life_read/eye_life.json")
+    require(chose["complete"] is True and type(chose["advance"]) is bool, "3.18 is not read whole")
+    eye = "open" if chose["advance"] else "plain"
+    rows, wrong = {}, {}
+    for s in (21, 22, 23, 24, 25):
+        for arm, folder, step in (("usual", root / "eye_life" / eye, 3e-4), ("small", root / "small_life", 1e-4)):
+            d = folder / f"plain_s{s}"
+            try:
+                rows.setdefault(str(s), {})[arm] = one_life(d, eye, s)
+                with np.load(d / "lessons.npz") as log:
+                    require(len(log["step_size"]) == 20352 and np.allclose(log["step_size"], step, rtol=1e-6), f"{d}: another step size")
+            except ERRORS as exc:
+                wrong[f"{arm}_{s}"] = f"{type(exc).__name__}: {exc}"
+    out = {"complete": not wrong, "wrong": wrong, "eye": eye, "lives": rows}
+    if wrong:
+        return dict(out, open=False, verdict="inconclusive: records missing or not what they say", reach="indeterminate", advance=False)
+    pairs = {s: (p["usual"], p["small"]) for s, p in rows.items()}
+    sees = {k: sum(p[k]["sees"] for p in rows.values()) for k in ("usual", "small")}
+    reach = reaches(pairs, ("usual", "small"))
+    sound = not any(b["broke_down"] for _, b in pairs.values())
+    passes = sound and reach["reach"] == "as well" and sees["small"] >= sees["usual"] - 1  # lint: key-ok (local summary)
+    return dict(out, open=True, verdict="as good" if passes else "undecided: a distance is missing" if sound and reach["reach"] == "indeterminate" else "not as good", advance=passes, ends_seeing=sees, sound=sound, **reach)
+
+
 def eye_life(root, dry=False):
     """GOV-038 3.18: whole reaching lives born with wm2.open_eye and their twins without. Does it END seeing? `complete`: every record is there and is what it says.
     `verdict`: what the test found. `advance`: the only field that may release anything (--decide)."""
@@ -337,17 +371,13 @@ def eye_life(root, dry=False):
     only = {"open": [s for s, (a, b) in pairs.items() if b["sees"] and not a["sees"]], "plain": [s for s, (a, b) in pairs.items() if a["sees"] and not b["sees"]]}
     sound = not any(b["broke_down"] for _, b in pairs.values())
     helps = sound and sees["open"] >= 4 and sees["open"] - sees["plain"] >= 2  # lint: key-ok (local summary)
-    farther = {s: None if a["distance_m"] is None or b["distance_m"] is None else b["distance_m"] - a["distance_m"] for s, (a, b) in pairs.items()}
-    missing = {s: {k: x["no_distance"] for k, x in zip(("plain", "open"), p) if "no_distance" in x} for s, p in pairs.items() if farther[s] is None}
-    mean = None if missing else math.fsum(farther.values()) / len(farther)
-    reach = "indeterminate" if missing else "as well" if mean <= .02 + 1e-12 else "worse"
+    reach = reaches(pairs, ("plain", "open"))
     verdict = "ceiling: the twins see by themselves" if sees["plain"] >= 4 else "helps" if helps else "does not help"  # lint: key-ok (local summary)
-    return dict(out, open=True, verdict=verdict, helps=helps, reach=reach, advance=helps and reach == "as well", ends_seeing=sees, sees_only_with=only, sound=sound,
-                farther_with_it_m=farther, mean_farther_m=mean, pairs_counted=len(farther) - len(missing), no_distance=missing)
+    return dict(out, open=True, verdict=verdict, helps=helps, advance=helps and reach["reach"] == "as well", ends_seeing=sees, sees_only_with=only, sound=sound, **reach)
 
 
 def main():
-    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

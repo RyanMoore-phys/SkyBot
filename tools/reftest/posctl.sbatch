@@ -48,6 +48,9 @@ case ${WM:-} in "") ;; wm2) WMX=',"world_model":{"kind":"wm2"}'; TAG=${TAG}wm2_ 
 case ${LEAN:-} in "") ;; 0) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
   WMX=',"world_model":{"wm2":{"lean":false}}'; TAG=${TAG}plain_ ;; 1) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
   WMX=',"world_model":{"wm2":{"lean":true}}'; TAG=${TAG}lean_ ;; *) echo "LEAN must be 0 or 1"; exit 2 ;; esac
+# LR (GOV-039 8.28, 2026-12-29): unset = the control exactly as before. LR=0.0001 is WM2's own step size; output runs/posctl_<TAG>lr0.0001_<CODE>_s<seed>.
+if [ -n "${LR:-}" ]; then [ -z "$WMX" ] || { echo "LR does not mix with LEAN or WM"; exit 2; }
+  WMX=',"world_model":{"wm2":{"learning_rate":'$LR'}}'; TAG=${TAG}lr${LR}_; fi
 TAG=${NAME:+${NAME}_}$TAG
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/posctl_XXXX)
