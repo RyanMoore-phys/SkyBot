@@ -1568,6 +1568,9 @@ Owner, 2026-12-28: "yes go ahead ... make sure we are not queuing tests that giv
 - **Tried and thrown away before any run:** a "luck" number read from each life's own record. On made-up records with a strong true signal it fired every time, so it would have voided good lives.
 - **How often it would pass by luck** (cold review, simulated with the real choosing rule and made-up pay, so a guide only): `steers` in 3 of 3 seeds with nothing to learn 1.5 %, and 6.3 % with a flicker five times as noisy; with something to learn 92 %. The dark places alone add little (2.1 % and 7.0 % without them): three seeds of three and the lead of 0.10 do most of it. `pays_off` must hold as well. It is a screen, not a claim.
 
+**`look_harder` read** (2026-12-29; jobs 1420-1423, reader 1424, `runs/ordered_20261228/harder.json`): **it does NOT help.** The two stuck brains stay at 0.00 for all 20 questions. The two that see do so after 4,000 and 2,000 lessons, against 5,000 and 2,000 untouched. Nothing collapsed,
+no drawing got worse, and the switch did act (the drawing weighed 6.4 times as much). It stays off. Why it could not help: §3.17.
+
 ### 3.16 The two repairs first, everything else behind them (2026-12-28)
 
 Owner, 2026-12-28: "yes queue those three trials ... please places these fixes and test at a higher importance ... Are there any tests we can remove or place off". The list before is `runs/q_20261228_before_round.txt`, the script `rw/q_round.sh`.
@@ -1583,6 +1586,49 @@ Owner, 2026-12-28: "yes queue those three trials ... please places these fixes a
 - **Taken out:** 38 jobs, 1249-1279 (new worlds) and 1292-1298 (hidden objects), held since 2026-12-27. Their tree has neither repair and was never to be used again (3.10.5). None had started. The tests themselves stay in the plan (3.12, 3.13) and are queued again on a tree whose brains see.
 - **Asked memory cut to what is used:** a study peaks at 3,120 MB (measured), so the cap studies ask 3,800 instead of 4,500 and job 1423 asks 4,000 instead of 6,000.
 - **When a repair goes on by default:** GOV-039 8.24, last paragraph.
+
+### 3.17 Why a brain is blind: its eyes never opened (found 2026-12-29)
+
+Looked for where the ball is lost, in kept brains, on 48 pairs of pictures with and without the ball. After the fact, nothing here was registered; the numbers are facts about these brains.
+
+**The two stuck brains do not use their eyes at all.** Given the right picture, another moment's picture or plain grey, each makes the same drawing (error 0.0035 three times; 0.0034 three times). The six brains that see at least a trace draw worse from a wrong picture. What a blind brain draws, it knows from the feel of its arm.
+
+| Asked | The two blind brains | The six others |
+|---|---|---|
+| How far the ball moves the eye's last layer | 1.0 and 3.7 | 7.7 to 30 |
+| How far it moves what the slots are given | 0.003 and 0.002 | 1.9 to 4.4 |
+| How far that differs from picture to picture | 0.003 and 0.003 | 1.0 to 2.8 |
+| Push of a lesson on the eye's first layer | about 0.001 | about 1 |
+
+- **Where:** between the eye and the slots. The eye's 64 numbers at every place are nearly one and the same direction (99 % of their size), only longer or shorter. The next step (`norm_in`) brings every place to the same length, and so removes what was left of the picture.
+- **Why it lasts:** a step that ignores length also passes no lesson about length back. The eye hardly gets a push, so neither more study nor `look_harder` could reach it.
+- **Every brain is born like this.** A newborn's eye also has 95 % in one direction, and a voice 20 times softer than the marks of place added to it. In `plain` 9 it opened between lessons 8,000 and 10,000: the shared direction fell from 99 % to 54 % and then 34 %. In `plain` 6 it stayed at 99 % from lesson 1,000 to 20,000.
+- **So it explains 3.10.7:** the control came to see because its eye had just opened at lesson 10,000, where that study began; `seen` 4's eye was open. The two stuck ones were the two closed ones. "Faint trace" was the right clue, "small thing" the wrong one.
+- **What it changes:** half of a seeing life's lessons are spent before its eyes open. Mending this may help every brain, not only the blind ones. It is a fault of our building, not of grading on pictures: the JEPA-style backup uses the same eye and would not mend it by itself, so it waits.
+
+**A repair: `world_model.wm2.open_eye`** (default off; `tests/world_model/_open_eye_smoke.py`). Each of the eye's 64 numbers is told as its difference from its own middle over the 64 places of that one picture, at one loudness.
+- It has no weights, knows no object, mixes no two pictures, and is the same in every world. A kept brain can be given it.
+- **The price:** how bright a whole picture is as such is no longer told to the slots, only what differs within it.
+- In a newborn, a bright spot reaches the slots about 90 times as strongly (0.59 against 0.007), and a lesson pushes the eye about 5,000 times as hard.
+
+**Small trials first** (development, job 1449; `runs/eye_20261228`; only drawing 72 pictures, 1,000 steps on the processor, asked on 24 others): how far what the slots are given differs from picture to picture, and `seen`.
+
+| | Without | `open_eye` | The picture centred on grey instead |
+|---|---|---|---|
+| Stuck, 3.10.6's `plain` 6 | 0.007, 0.00 | **0.47 after 200 steps**, 0.07 | 0.01 after 400, 0.30 after 1,000, 0.07 |
+| Stuck, 3.9.18's `plain` 6 | 0.008, 0.00 | **0.38 after 200 steps**, 0.10 | (not finished when read) |
+| A newborn | 0.005, 0.00 | 0.05, 0.00 | 0.014, 0.00 |
+
+So it opens closed eyes fast. In a newborn it is ten times better but still weak after 1,000 steps: whether it is enough there is open, and the second part below may fail.
+
+**The test, registered 2026-12-29 before any of it runs** (`study_on.py --open-eye`, `--newborn`; reader `learning_checks.py eye`; the moments one life kept, `seen` every 1,000 lessons):
+1. **It opens closed eyes** when both stuck brains of 3.10.7, given the switch, end 20,000 lessons more at `seen` 0.5 or above, without a collapse. Their untouched twins are known: 0.00 at every question.
+2. **Newborns see sooner** when in 3 of 3 births (seeds 1, 2, 3, the kept moments of `plain` 6, a life that itself ended blind, 12,000 lessons) the one with the switch reaches `seen` 0.5 by lesson 6,000 and at least 3,000 lessons before its twin without it, is still at 0.5 at the end,
+   does not collapse, and neither draws nor foresees (one step) more than 10 % worse than its twin.
+- **Both hold:** next is whole lives with and without it, a `basic` check, the lamp room (brightness of a whole picture may matter there), and then it goes on by default (the owner's yes in advance, GOV-039 8.24). **Only 2 holds:** it is for newborns, and blind brains are not repaired but born again. **2 fails:** the eye was not the whole fault.
+- A seed whose twin without the switch breaks down compares nothing: the test is then void, not passed.
+- **Known limits** (cold review, no fault found in the switch): at birth the eye is so quiet that "one loudness" is not quite reached; an even picture gets a faint pattern from its edges; and a brain saved with the switch must be woken with it, for its saved weights look the same. The last is mended before any life has it.
+- `seen` is asked with the switch as the study had it. Not a life: no movement of its own, no new moments.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

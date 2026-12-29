@@ -583,6 +583,18 @@ A trial is void unless its first lesson gives the same loss as its twin's and it
 **What passing means** (second cold review, before any result): "learns as well" here says only that the brain is no worse in the short run. Over so few lessons a brain that had stopped learning could pass too. Whether it still learns is answered by the full studies' `link` alone.
 The same review found two faults in the full studies' reader, mended before any use: it refused a record without a cap, and it did not ask whether the switch had been on.
 
+**Read** (2026-12-29; jobs 1439-1441): **the three trials PASS.** The first losses are the same in all three pairs, and the switch was on.
+
+| Start | The untouched study | With `last_round`: hardest push | One-step error, trial over twin | Movement of the brain, trial over twin |
+|---|---|---|---|---|
+| A, 19,000 | rises at 19,457, to 38 | 1.4 | 1.02 | 0.93 |
+| B, 9,500 | rises at 10,540, to 3 million | 2.0 | 0.89 | 0.72 |
+| C, 15,500 | rises at 15,734, to 11,137 | 1.3 | 1.02 | 0.72 |
+
+- It is calmer than the cap was from the same starts (hardest 7.7), and nothing is shortened. This speaks for the cause suspected in 8.22: the way back through both rounds.
+- It also moves the brain about a quarter less in two of the three. Part of the calm may come from that.
+- The five full studies are queued: jobs 1459-1463, behind a check of the card's recorded walk (1458), reader 1464. The first check (1442) crashed in the TEST: Python freed one recorded model while the next was being recorded. The five studies behind it were cancelled unlived, as meant, the test mended, and all queued again.
+
 **Then, only if they pass, five full studies on the card:** seed 5 three times, seeds 6 and 7 once, the switch on from the first lesson. The bars of 8.22 step 4, and no collapse: `lamp_seen` at least 0.8 in all five, `link` at least 0.5 in seeds 6 and 7. The link is where the price would show.
 
 **On by default (the owner's yes, given in advance for good marks).** For each of the three repairs, `last_round`, the cap (8.22) and `look_harder` (GOV-038 3.15), "good marks" means: its own full studies pass as registered, and afterwards a `basic` learning check on the new

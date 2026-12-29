@@ -6,6 +6,7 @@
   D  how much of a change in the first slots comes back after 32 moments: almost nothing with it (the price, GOV-039 8.24); a kept brain remembers its way.
 """
 import os
+import gc
 import sys
 
 import torch
@@ -74,8 +75,9 @@ def main() -> int:
     if torch.cuda.is_available():
         torch.cuda.set_per_process_memory_fraction(0.27)
         c = clip("cuda")
-        g = [torch.cat([v.flatten() for v in push(model("cuda", last_round=True, record=r, lean=True), c)[1].values()]) for r in (False, True)]
-        full = torch.cat([v.flatten() for v in push(model("cuda", record=True, lean=True), c)[1].values()])
+        gc.disable()                                               # freeing one recorded model while the next is being recorded breaks the recording (job 1442)
+        three = [model("cuda", last_round=on, record=r, lean=True) for on, r in ((True, False), (True, True), (False, True))]
+        *g, full = [torch.cat([v.flatten() for v in push(m, c)[1].values()]) for m in three]
         assert float((g[0] - g[1]).norm() / g[0].norm()) < 1e-3 < 1e-2 < float((g[1] - full).norm() / full.norm())
         print("[E] the recorded walk teaches the same with it: PASS")
     else:

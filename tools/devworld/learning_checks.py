@@ -176,6 +176,31 @@ def harder(root):
     return {"open": True, "helps": helps, "studies": rows}
 
 
+def eye(root):
+    """GOV-038 3.17: do the two closed eyes open with wm2.open_eye, and does a newborn see sooner with it than its twin without?"""
+    def study(folder, source, first, n, on, newborn, seed=1):
+        d = root / "study_on" / folder
+        with np.load(d / "lessons.npz") as log:
+            require(bool(log.get("open_eye", False)) == on and bool(log.get("newborn", False)) == newborn and int(log["seed"]) == seed
+                    and Path(str(log["life"])).parts[-2:] == Path(source).parts[-2:] and not float(log["harder"]), f"{d}: not the study it is taken for")
+            drawing, ahead = (float(np.median(log[k][-500:])) for k in ("reconstruction", "kl"))
+        seen = [x for x, _ in series(d, root / source, first, first + n)]
+        return dict(history(d, n, study=True), sees_after=next((i * 1000 for i, x in enumerate(seen) if i and x >= .5), None), final=seen[-1], drawing=drawing, ahead=ahead, seen=seen)
+
+    sound = lambda x: x["finite"] and x["collapse"] is None
+    stuck = {k: study("eye_" + k, *SOURCES[k], 20000, True, False) for k in ("blind_w6", "blind_y6")}
+    for x in stuck.values():
+        x["opened"] = sound(x) and x["final"] >= .5
+    born = {}
+    for s in (1, 2, 3):
+        a, b = (study(f"born_{arm}_{s}", "watched_reach/plain_s6", 0, 12000, arm == "open", True, s) for arm in ("plain", "open"))
+        require(sound(a), f"seed {s}: the twin without the switch broke down, so it compares nothing")
+        early = b["sees_after"] is not None and b["sees_after"] <= 6000
+        sooner = early and (a["sees_after"] is None or a["sees_after"] - b["sees_after"] >= 3000)
+        born[str(s)] = {"plain": a, "open": b, "sooner": sooner, "as_good": sound(b) and b["final"] >= .5 and all(b[k] <= 1.10 * a[k] for k in ("drawing", "ahead"))}
+    return {"open": True, "opens_closed_eyes": all(x["opened"] for x in stuck.values()), "newborns_see_sooner": all(x["sooner"] and x["as_good"] for x in born.values()), "stuck": stuck, "born": born}
+
+
 def curiosity(root):
     """The rich world alone (GOV-038 3.15): the easy one can no longer teach us anything."""
     x = read(root / "play_rich4/score.json")
@@ -238,7 +263,7 @@ def reach(root, dry=False):
 
 
 def main():
-    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

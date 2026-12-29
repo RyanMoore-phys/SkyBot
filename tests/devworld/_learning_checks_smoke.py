@@ -196,4 +196,38 @@ with tempfile.TemporaryDirectory() as td:
     with np.testing.assert_raises_regex(ValueError, "without the switch"):
         C.round_study(root)
     print("F  the last round's full studies: the recorder's own shape, the switch on, no collapse, the lamp seen, the link learned")
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    def eye(folder, source, first, n, sees_at, on, newborn, last=.8, drawing=1.0, push=None, seed=1):
+        d = root / "study_on" / folder
+        history(d, n, False)
+        with np.load(d / "lessons.npz") as log:
+            z = dict(log)
+        z["reconstruction"] = np.full(n, drawing)
+        if push:
+            z["push"][9000:9040] = push
+        np.savez(d / "lessons.npz", **z, open_eye=on, newborn=newborn, seed=seed, life="/lab/runs/" + source, harder=0.0)
+        for i in range(0, n + 1, 1000):
+            v = 0.0 if sees_at is None or i < sees_at else last if i == n else .8
+            write(d / f"snap_{first + i}.json", [dict(sight(root / source, v), lesson=first + i)])
+    for k in ("blind_w6", "blind_y6"):
+        eye("eye_" + k, *C.SOURCES[k], 20000, 4000, True, False)
+    def twins(s, plain=9000, opened=2000, broke=None, **k):
+        k.setdefault("seed", s)
+        eye(f"born_plain_{s}", "watched_reach/plain_s6", 0, 12000, plain, False, True, seed=s, push=broke)
+        eye(f"born_open_{s}", "watched_reach/plain_s6", 0, 12000, opened, k.pop("on", True), True, **k)
+    for s in (1, 2, 3):
+        twins(s)
+    r = C.eye(root); assert r["opens_closed_eyes"] and r["newborns_see_sooner"]
+    twins(2, plain=None); assert C.eye(root)["newborns_see_sooner"]
+    for bad in (dict(plain=4000), dict(opened=7000, plain=None), dict(opened=None), dict(last=.4), dict(drawing=1.2), dict(push=50.0)):
+        twins(2, **bad); assert not C.eye(root)["newborns_see_sooner"], bad
+    for wrong, why in ((dict(on=False), "not the study"), (dict(seed=1), "not the study"), (dict(broke=50.0, plain=None), "compares nothing")):
+        twins(2, **wrong)
+        with np.testing.assert_raises_regex(ValueError, why):
+            C.eye(root)
+    twins(2); eye("eye_blind_y6", *C.SOURCES["blind_y6"], 20000, None, True, False)
+    r = C.eye(root); assert not r["opens_closed_eyes"] and r["newborns_see_sooner"]
+    json.dumps(r)
+    print("G  the opened eye: both closed eyes, sooner than its twin in 3 of 3, kept to the end, no worse, no collapse, the switch on")
 print("[learning_checks] ALL PASS")

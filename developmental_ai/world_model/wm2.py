@@ -102,12 +102,17 @@ class WM2Core(nn.Module):
         self.scene_in = nn.Linear(2 * D + action_dim + proprio_dim, deterministic_size)
         self.scene = nn.GRUCell(deterministic_size, deterministic_size)   # C-6
         self.scene_norm = nn.LayerNorm(deterministic_size)
+        self.open_eye = False                                     # wm2.open_eye (default off): see WM2WorldModel
         self.last_round = False                                   # wm2.last_round (default off): see WM2WorldModel
         self.scene_tok = None                                     # wm2.scene_token (default off): see WM2WorldModel
 
     # ------------------------------------------------------------------ the bench machinery
     def features(self, x64: torch.Tensor) -> torch.Tensor:
-        f = self.enc(x64).flatten(2).transpose(1, 2)                                     # [N, 64 positions, 64]
+        e = self.enc(x64)
+        if self.open_eye:                                         # wm2.open_eye: what differs between the places of this one picture, at one loudness
+            e = e.float()
+            e = (e - e.mean((2, 3), keepdim=True)) / (e.var((2, 3), keepdim=True, unbiased=False) + 1e-5).sqrt()
+        f = e.flatten(2).transpose(1, 2)                                                 # [N, 64 positions, 64]
         return self.mlp_in(self.norm_in(f + self.pos_in(self.grid8)))
 
     def attend(self, f: torch.Tensor, init: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -285,6 +290,7 @@ class WM2WorldModel(nn.Module):
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
                  scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False,
+                 open_eye: bool = False,
                  **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
@@ -298,7 +304,7 @@ class WM2WorldModel(nn.Module):
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
-                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round)
+                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, open_eye=open_eye)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -364,6 +370,10 @@ class WM2WorldModel(nn.Module):
         # With this switch SkyBot sees and foresees the same to the bit, but a lesson flows back through the last round only. The price: the slots of
         # the moment before get only what the gate leaves them, so a lesson hardly teaches the slots to carry something from moment to moment.
         self.rssm.last_round = bool(last_round)
+        # An eye that opens, default OFF (GOV-038 3.17). A newborn's eye says nearly the same at every place of every picture, and `norm_in` then takes away the little that
+        # differs: some brains never learn to look at all. With this switch each of the eye's 64 numbers is told as its difference from its own middle over the 64 places of
+        # that one picture, at one loudness. It has no weights, mixes no two pictures, and a kept brain can be given it. The price: how bright a whole picture is, is not told.
+        self.rssm.open_eye = bool(open_eye)
         self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}

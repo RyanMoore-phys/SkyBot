@@ -90,7 +90,8 @@ def sight(life: str, seed: int = 900, moments: int = MOMENTS, world_of: str = ""
     import reach_seen_probe as P
     wm, _ = P.load(life, "cpu")
     if state is not None:                                          # this brain as it was earlier in its life
-        wm.load_state_dict(state)
+        wm.load_state_dict(state["wm"])
+        wm.rssm.open_eye = bool(state.get("open_eye", wm.rssm.open_eye))      # a study may have given it (GOV-038 3.17)
     pair = [P.Watch(wm, P.worlds(world_of or life, 1, seed, False), "cpu") for _ in range(2)]
     thing = without(pair[1].w[0])
     rng, got, shown, held = np.random.default_rng(seed), 0.0, 0.0, []
@@ -129,7 +130,7 @@ def main() -> int:
         out = []
         for f in a.at:
             d = torch.load(f, map_location="cpu", weights_only=False)
-            out.append({"lesson": d["lesson"], **sight(a.life, world_of=a.world_of, state=d["wm"])})
+            out.append({"lesson": d["lesson"], **sight(a.life, world_of=a.world_of, state=d)})
             print("SIGHT_AT " + json.dumps(out[-1]), flush=True)
         if a.out:
             json.dump(sorted(out, key=lambda r: r["lesson"]), open(a.out, "w"), indent=1)
