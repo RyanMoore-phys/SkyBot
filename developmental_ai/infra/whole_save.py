@@ -21,7 +21,7 @@ import numpy as np
 import torch
 
 logger = logging.getLogger(__name__)
-LIST, WHOLE = "fingerprints.json", "whole.pt"
+LIST, WHOLE, LONE = "fingerprints.json", "whole.pt", "world_model_without_record.pt"
 
 
 def _sync(path: str) -> None:
@@ -47,7 +47,14 @@ def _files(root: str) -> List[str]:
 def seal(src: str, saves: str, name: str, keep: int = 3) -> str:
     """`keep` newest good saves stay; older GOOD ones go. A damaged one is left for a person to look at."""
     new, done = os.path.join(saves, f".new_{name}"), os.path.join(saves, name)
+    made = os.path.abspath(saves)
+    while not os.path.isdir(made):
+        made = os.path.dirname(made)
     os.makedirs(saves, exist_ok=True)
+    at = os.path.abspath(saves)
+    while at != made:                                             # a folder is on the drive only once the one that holds it is written through too
+        at = os.path.dirname(at)
+        _sync(at)
     if os.path.exists(done):
         raise FileExistsError(f"a save is never written over: {done}")
     for d in os.listdir(saves):                                   # what a kill left half made: never had a name, holds nothing that is not elsewhere
@@ -86,12 +93,20 @@ def faults(save: str) -> List[str]:
     """What is wrong with a sealed folder: [] = every file is there, none more, each as it was written."""
     try:
         with open(os.path.join(save, LIST)) as f:
-            want = json.load(f)["files"]
+            want = dict(json.load(f)["files"])
+        if not want:
+            return [f"{LIST}: names no file"]
+        have = set(_files(save)) - {LIST}
     except (OSError, ValueError, KeyError, TypeError) as e:
         return [f"{LIST}: {type(e).__name__}"]
-    have = set(_files(save)) - {LIST}
+
+    def wrong(f):
+        try:
+            return _print(os.path.join(save, f)) != want[f] and "changed"
+        except OSError as e:                                      # a bad spot on the drive is damage like any other: the search goes on to the save before it
+            return f"cannot be read ({type(e).__name__})"
     return ([f"{f}: missing" for f in sorted(set(want) - have)] + [f"{f}: not on the list" for f in sorted(have - set(want))]
-            + [f"{f}: changed" for f in sorted(have & set(want)) if _print(os.path.join(save, f)) != want[f]])
+            + [f"{f}: {why}" for f in sorted(have & set(want)) if (why := wrong(f))])
 
 
 def newest_whole(saves: str) -> Tuple[Optional[str], List[str]]:
@@ -102,6 +117,24 @@ def newest_whole(saves: str) -> Tuple[Optional[str], List[str]]:
             return os.path.join(saves, d), bad
         bad.append(f"{d}: {wrong[:3]}")
     return None, bad
+
+
+def _rescue(ckpt: str) -> Optional[str]:
+    """Weights kept without the record that reads them (ASS-049) are in no whole save. They are moved beside the working copy before it is
+    replaced, never over another; nothing loads them by itself."""
+    lone = os.path.join(ckpt, LONE)
+    if not os.path.exists(lone):
+        return None
+    home = os.path.join(os.path.dirname(os.path.abspath(ckpt)), "rescued")
+    os.makedirs(home, exist_ok=True)
+    n = 1
+    while os.path.exists(to := os.path.join(home, f"{n:04d}_{LONE}")):
+        n += 1
+    os.rename(lone, to)
+    _sync(home)
+    _sync(os.path.dirname(home))
+    logger.error("whole save: weights saved without their record are kept at %s. They are newer than the save now woken from; a person decides about them", to)
+    return to
 
 
 def wake(saves: str, ckpt: str) -> Optional[str]:
@@ -116,6 +149,7 @@ def wake(saves: str, ckpt: str) -> Optional[str]:
     tmp = ckpt.rstrip("/") + ".waking"
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.copytree(save, tmp, ignore=shutil.ignore_patterns(LIST))
+    _rescue(ckpt)
     shutil.rmtree(ckpt, ignore_errors=True)                       # the working copy: after a kill it may be torn, and all of it is in the save
     os.rename(tmp, ckpt)
     logger.info("whole save: woke from %s, every fingerprint holds", save)
@@ -158,9 +192,17 @@ def give_back(loop, path: str) -> None:
 def same_settings(woken, asked) -> None:
     """The planner wakes as it was. If the configuration now asks for another one, say so instead of quietly ignoring it."""
     import inspect
-    names = [k for k in inspect.signature(type(asked).__init__).parameters if k != "self" and hasattr(asked, k)]
-    plain = (int, float, str, bool, type(None))
-    other = {k: (getattr(woken, k, None), getattr(asked, k)) for k in names if isinstance(getattr(asked, k), plain) and getattr(woken, k, None) != getattr(asked, k)}
+    if not hasattr(woken, "settings"):                            # saved before 2026-12-29: only what it kept under the asked names can be compared, as then
+        plain = (int, float, str, bool, type(None))
+        other = {k: (getattr(woken, k, None), getattr(asked, k)) for k in asked.settings
+                 if hasattr(asked, k) and isinstance(getattr(asked, k), plain) and getattr(woken, k, None) != getattr(asked, k)}
+        if other:
+            raise ValueError(f"whole save: the planner was saved with other settings (saved, asked): {other}")
+        logger.warning("whole save: a planner from before 2026-12-29 did not write down its settings; its search and memory size are not compared")
+        return
+    born = {k: p.default for k, p in inspect.signature(type(asked).__init__).parameters.items()}      # a setting younger than the save: the save lived by its default
+    had, want = {**born, **getattr(woken, "settings", {})}, asked.settings
+    other = {k: (had[k], want.get(k, "not asked")) for k in sorted(set(had) - {"self", "device"}) if had[k] != want.get(k, "not asked")}
     if other:
         raise ValueError(f"whole save: the planner was saved with other settings (saved, asked): {other}")
 

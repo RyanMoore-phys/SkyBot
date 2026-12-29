@@ -193,7 +193,7 @@ def main() -> int:
     print(json.dumps({"feel": feel, "seconds": round(time.time() - t0)}), flush=True)
     out = {"run": os.path.basename(os.path.normpath(a.run)), "seed": a.seed, "shuffle": a.shuffle, "decisions": a.decisions, "feel": feel, "arms": {}}
     for arm in [x for x in a.arms.split(",") if x]:
-        out["arms"][arm] = r = evaluate(wm, readers, dev, a.episodes, a.target_seed or 100 + a.seed, arm)
+        out["arms"][arm] = r = evaluate(wm, readers, dev, a.episodes, 100 + a.seed if a.target_seed is None else a.target_seed, arm)
         print(json.dumps({k: v for k, v in r.items() if k != "all"}), round(time.time() - t0), "s", flush=True)
     json.dump(out, open(a.out, "w"), indent=1)
     return 0

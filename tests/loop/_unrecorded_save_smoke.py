@@ -53,6 +53,17 @@ for kind in ("wm2", "rssm"):
             growth.save_arch = real
             ai._save_checkpoint_locked()
             assert same(weights("world_model.pt"), new) and not os.path.exists(at("world_model_without_record.pt"))
+            if kind == "wm2":                                     # any part that is not written keeps the folder unsealed; the next whole one is sealed
+                ai._whole = {"ckpt": at(""), "saves": os.path.join(tmp, "saves"), "keep": 2}
+                step = ai.policy.optimizer.state_dict
+                ai.policy.optimizer.state_dict = fails
+                ai._save_checkpoint(replay=False)
+                assert not (os.path.isdir(ai._whole["saves"]) and os.listdir(ai._whole["saves"])), "a new policy was sealed with an old optimizer"
+                assert ai._unsaved == ["policy_optim, policy_meta or loop_meta"]
+                ai.policy.optimizer.state_dict = step
+                ai._save_checkpoint(replay=False)
+                assert ai._unsaved == [] and os.listdir(ai._whole["saves"]) == ["save_00000001"]
+                ai._whole = None
         finally:
             growth.save_arch = real
             ai.close()

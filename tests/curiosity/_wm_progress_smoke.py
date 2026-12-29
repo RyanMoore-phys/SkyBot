@@ -100,6 +100,26 @@ def main():
     assert bool((p[8:11, 1] == 0).all()) and bool((p[8:11, 0] != 0).all()) and bool((p[11:, 1] != 0).all()), p[:, 1]
     print("  D. a new world pays 0 at the splice and until the older copy has watched it; the other streams are untouched")
 
+    # I (2026-12-29): with wm2.scene_token the prediction reads what was felt. A copy that knows the same earns 0 only if it felt the same
+    s = wm(3, proprio_dim=4, deterministic_size=16, scene_token=True)
+    with torch.no_grad():
+        for q in s.rssm.scene_tok.parameters():
+            q.normal_(0, 1.0)
+    feel, pays = [torch.randn(N, 4) for _ in frames], {}
+    for told in (True, False):
+        d = WMProgress(lag=1, warmup=1, dead_zone=0.0)
+        d._old, d._mid, d._mid_at = WMProgress._freeze(s.rssm), WMProgress._freeze(m2.rssm), 0
+        a, out = torch.zeros(N, A), []
+        with torch.no_grad():
+            st, _ = s.rssm.observe_step(s.rssm.initial_state(N, "cpu"), a, s.embed(frames[0], feel[0]))
+            d.pay(s, torch.zeros(N), a, frames[0], None, feel[0] if told else None)
+            for t in range(1, 8):
+                out.append(d.pay(s, s.get_prediction_error(st, a, frames[t]), a, frames[t], None, feel[t] if told else None))
+                st, _ = s.rssm.observe_step(st, a, s.embed(frames[t], feel[t]))
+        pays[told] = float(torch.stack(out).abs().max())
+    assert pays[True] < 1e-5 < 1e-4 < pays[False], pays
+    print(f"  I. the older copy feels what WM2 feels: equal knowledge earns {pays[True]:.1e}; FALSIFIER feeling nothing, {pays[False]:.1e}")
+
     # E
     d = WMProgress(lag=10)
     for u in range(0, 10):
@@ -146,7 +166,7 @@ def main():
 
     # G
     src = open("developmental_ai/core/developmental_loop.py").read()
-    call = "intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t)\n            # ICM BASE SCALE"
+    call = "intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t, step_infos)\n            # ICM BASE SCALE"
     assert src.count(call) == 2, "both stepping bodies must call it, before the base scale"
     print("  G. wired in both stepping bodies")
     print("[wm-progress-smoke] ALL PASS")

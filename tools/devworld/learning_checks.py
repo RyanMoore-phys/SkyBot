@@ -418,6 +418,15 @@ def stay_pick(root, n=12000):
     return {"open": True, "strengths": rows, "pick": good[0] if good else None, "advance": bool(good)}
 
 
+def finite(x):
+    """A number that is none (an exploded push) is written as null. The verdicts beside it were made on the number itself."""
+    if isinstance(x, dict):
+        return {k: finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [finite(v) for v in x]
+    return None if isinstance(x, float) and not math.isfinite(x) else x
+
+
 def main():
     stages = dict(stay_pick=stay_pick, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
@@ -430,6 +439,7 @@ def main():
         result = stages[a.stage](a.root.resolve())
     except ERRORS as exc:
         result = {"open": False, "error": str(exc)}
+    result = finite(result)
     save(a.out, dict(result, stage=a.stage))
     print(a.stage, json.dumps(result), flush=True)
     if "error" in result:

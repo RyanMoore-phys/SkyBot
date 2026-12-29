@@ -13,7 +13,7 @@ T=${TREE:?set TREE to an immutable code tree}
 PY=/workspace/devai/venv_py315/bin/python
 O=${OUT:-/srv/openmc/skybot/reftest_20261123/runs/lb2_noise}
 D=${DIARY:-/mnt/temp_drive/skybot_diary_dev}
-[ -d "$O" ] && mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$O" ] || mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$O"; cd "$T"
 N=20000 STEPS=20000; [ "${DRY:-0}" = 1 ] && { N=1500 STEPS=20; }
 export PYTHONPATH=. MUJOCO_GL=egl OMP_NUM_THREADS=3

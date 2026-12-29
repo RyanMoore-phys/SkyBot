@@ -515,6 +515,7 @@ class WM2WorldModel(nn.Module):
             self._tapes[key] = torch.cuda.make_graphed_callables(
                 _Tape(core, fn), tuple(torch.zeros_like(a).normal_().requires_grad_(a.requires_grad) for a in args),
                 allow_unused_input=True)
+        self.recorded_batches += name != "ahead"                  # a lesson's walk; the look ahead is part of the same lesson
         return tuple(x.clone() for x in self._tapes[key](*args))  # the next replay writes over the recording's own outputs
 
     def _recording(self, *tensors) -> bool:
@@ -547,7 +548,6 @@ class WM2WorldModel(nn.Module):
                                                       else f.new_zeros(B, T, self.proprio_dim)),)
             h, post, pred, mass = (self._replay("walk", self._walk, f, a_in, *body) if gap is None else
                                    self._replay("told", self._walk_told, f, a_in, gap.to(f.dtype), *body))
-            self.recorded_batches += 1
             return {"f": f, "h": h, "post": post, "pred": pred, "mass": mass, "tgt": tgt, "a_in": a_in}
         state = self.rssm.initial_state(B, observations.device)
         hs, posts, preds, masses = [], [], [], []

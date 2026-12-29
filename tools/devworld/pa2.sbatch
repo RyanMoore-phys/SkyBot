@@ -13,7 +13,7 @@ T=/srv/openmc/skybot/code/wm2pa2_20261222_code
 PY=/workspace/devai/venv_py315/bin/python
 R=/srv/openmc/skybot/reftest_20261123/runs
 OUT=$R/pa2_s$S
-[ -d "$OUT" ] && mv "$OUT" "${OUT}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$OUT" ] || mv "$OUT" "${OUT}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir "$OUT"
 export MUJOCO_GL=egl OMP_NUM_THREADS=2 PYTHONPATH=.
 cd "$T"

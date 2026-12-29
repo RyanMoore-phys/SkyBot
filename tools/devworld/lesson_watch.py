@@ -156,6 +156,13 @@ def look_back_limit(clip):
     return 100.0 if clip is None else clip                       # WM2's own `grad_clip`
 
 
+def steps_of(words, look_back) -> int:
+    """The number of lessons the wrapped study will run: what it was told, else its own default."""
+    ap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    ap.add_argument("--steps", type=int, default=look_back.STEPS)
+    return ap.parse_known_args(words)[0].steps
+
+
 def main() -> int:
     cut = sys.argv.index("--")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -184,7 +191,7 @@ def main() -> int:
             raise SystemExit("--last-round is for a study; a life takes world_model.wm2.last_round from its own settings")
         made = look_back.brain
         look_back.brain = lambda path, dev, **k: made(path, dev, **{**k, "last_round": True})
-    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else int(words[words.index("--steps") + 1]), a.cap, a.snap, a.into, a.start)
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else steps_of(words, look_back), a.cap, a.snap, a.into, a.start)
     sys.argv = [look_back.__name__] + words
     rc = 0
     try:

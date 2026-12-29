@@ -21,7 +21,7 @@ case $MODE in
   plannable) OUT=$R/pg_s$S; TEST=_plannable_smoke; CMD="tools/devworld/plannable.py train" ;;
   *) echo "MODE goals|plannable" >&2; exit 2 ;;
 esac
-[ -d "$OUT" ] && mv "$OUT" "${OUT}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$OUT" ] || mv "$OUT" "${OUT}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2600 ]; do echo "waiting for GPU memory"; sleep 60; done
 if [ "$S" = 1 ]; then $PY tests/devworld/$TEST.py; fi
 /usr/bin/time -v -o "$R/$(basename "$OUT").time" $PY $CMD --seed "$S" --out "$OUT"

@@ -76,9 +76,10 @@ class WMProgress:
 
     @torch.no_grad()
     def pay(self, wm, err_now: torch.Tensor, action: torch.Tensor, next_obs: torch.Tensor,
-            valid: Optional[torch.Tensor] = None) -> torch.Tensor:
+            valid: Optional[torch.Tensor] = None, body: Optional[torch.Tensor] = None) -> torch.Tensor:
         """(n,) signed progress in (-1, 1) for this step's transition. `err_now` is WM2's own surprise at it
-        (`get_prediction_error`); `valid` False marks a row whose previous frame belongs to another world."""
+        (`get_prediction_error`); `valid` False marks a row whose previous frame belongs to another world. `body` is what WM2 felt with that
+        frame: with wm2.scene_token on, a copy that felt nothing would be paid for another past, not for having learned."""
         n, dev = len(next_obs), next_obs.device
         core = self._old
         if self._state is None or len(self._age) != n:
@@ -93,7 +94,7 @@ class WMProgress:
         x64, tgt = wm._frames(next_obs)
         parts = [core.features(x64).flatten(1), tgt.flatten(1)]
         if core.proprio_dim > 0:                                  # only the scene state h reads it; the slots never do
-            parts.append(x64.new_zeros(n, core.proprio_dim))
+            parts.append(x64.new_zeros(n, core.proprio_dim) if body is None else body[:, :core.proprio_dim].to(x64.dtype))
         self._state, info = core.observe_step(self._state, action, torch.cat(parts, -1))
         old, now = info["surprise"], err_now.to(info["surprise"].dtype)
         rel = (old - now) / (torch.maximum(old, now) + self.floor)

@@ -18,6 +18,7 @@ import numpy as np
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."), os.path.dirname(os.path.abspath(__file__))]
 CHANGES = {"none": {}, "ball": {"ball_rgb": [0.1, 0.25, 0.9]}, "table": {"table_rgb": [0.35, 0.42, 0.5]}, "arm": {"forearm": 0.26}}
 WAYS, AGES = ("raised", "newborn", "elsewhere"), (0, 2560, 5120)
+BALLS = 40                                                       # in a counted exam
 BAR = 0.10                                                       # metres (3.9.2)
 
 
@@ -53,7 +54,11 @@ def main() -> int:
                 for s in a.seeds:
                     f = [f"{a.path}/{w}_{c}_s{s}/exam_{k}.json" for k in range(3)]
                     if all(os.path.exists(x) for x in f[1:]) and (w == "newborn" or os.path.exists(f[0])):
-                        got.setdefault(c, {}).setdefault(w, {})[s] = [json.load(open(x))["final_m"] if os.path.exists(x) else None for x in f]
+                        exams = [json.load(open(x)) if os.path.exists(x) else None for x in f]
+                        short = [x for x, e in zip(f, exams) if e is not None and e.get("of") != BALLS]
+                        if short:                                 # a dry exam (8 balls, 3 movements) shows that the lines run, and never decides
+                            raise SystemExit(f"not a counted exam of {BALLS} balls: {short}")
+                        got.setdefault(c, {}).setdefault(w, {})[s] = [None if e is None else e["final_m"] for e in exams]
         import sight as S
         look = lambda c, w, s, f="sight.json": S.told(f"{a.path}/{w}_{c}_s{s}", f)
 
@@ -74,7 +79,7 @@ def main() -> int:
     import reach_seen_probe as P
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     wm, p = P.load(a.path, dev)
-    r = P.exam(wm, a.path, p.skin, dev, 5000 + a.seed, balls=8 if a.dry else 40, moments=3 if a.dry else 50, world=CHANGES[a.change])
+    r = P.exam(wm, a.path, p.skin, dev, 5000 + a.seed, balls=8 if a.dry else BALLS, moments=3 if a.dry else 50, world=CHANGES[a.change])
     r = {"life": a.path, "change": a.change, "seed": a.seed, "lived": int(p.lived), **r}
     json.dump(r, open(a.out, "w"), indent=1)
     print("EXAM " + json.dumps({k: v for k, v in r.items() if k != "each"}))

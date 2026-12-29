@@ -64,6 +64,8 @@ def main() -> int:
     assert abs(r[0, 5] - 3e-4) < 1e-9 and 3e-5 < r[-1, 5] < 6e-5 and (np.diff(r[:, 5]) < 0).all(), r[:, 5]
     assert len(study(stop=5)[2]) == 5
     print("[B] limit, fade and stop do what they say: PASS")
+    import look_back as B
+    assert L.steps_of(["learn", "x", "--steps", "12"], B) == L.steps_of(["learn", "--steps=12"], B) == 12 and L.steps_of(["learn", "x", "--seed", "3"], B) == B.STEPS == 20000
     rng = np.random.default_rng(0)
     calm = 5e-5 * np.linspace(3, 1, 8000) * rng.uniform(0.5, 1.5, 8000)
     assert L.upsets(calm) == []

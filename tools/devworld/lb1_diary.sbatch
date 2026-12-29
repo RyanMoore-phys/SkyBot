@@ -11,7 +11,7 @@ T=${TREE:?set TREE to an immutable code tree}
 PY=/workspace/devai/venv_py315/bin/python
 ONLY=${ONLY:-}                                                             # ONLY=twice: the two wakings alone (8.8)
 O=/srv/openmc/skybot/reftest_20261123/runs/lb1${ONLY:+_$ONLY}; R=/mnt/temp_drive/skybot_diary/lb1_$SLURM_JOB_ID
-[ -d "$O" ] && mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$O" ] || mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$O/games" "$R"; cd "$T"
 export PYTHONPATH=.:tools MUJOCO_GL=egl OMP_NUM_THREADS=4 PORT_GAMES_DIR=$O/games PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=16 PORT_STREAMS=2 \
   PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True

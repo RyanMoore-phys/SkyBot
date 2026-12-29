@@ -112,13 +112,18 @@ def main() -> int:
     print(f"[E] loaded, moved and copied weights are followed ({e1:.0e}, {e2:.0e}, {e3:.0e}; guard blinded {e4:.0e}): PASS")
     # F. other shapes, and a reset inside a clip, fall back to the plain walk with the right answer
     m, n = make(True), make(False)
+    walked = 0
     for B, T in ((3, 16), (2, 16), (3, 12), (1, 16), (2, 12), (1, 12)):
         q = data(B, T)
+        had = m.recorded_batches
         assert apart(lesson(n, q)[1], lesson(m, q)[1]) < 1e-5, (B, T)
+        walked += m.recorded_batches == had
     kept, before = len(m._tapes) - 1, m.recorded_batches
+    assert walked >= 6 - kept > 0, ("a lesson walked plainly was counted as recorded", walked, kept)
     cut = torch.zeros(3, 16, device=DEV)
     cut[:, 5] = 1
     assert kept <= m.MAX_TAPES and apart(lesson(n, dict(d, is_first=cut))[1], lesson(m, dict(d, is_first=cut))[1]) < 1e-5
+    assert m.recorded_batches == before
     print(f"[F] six clip shapes right with {kept} recordings kept; a reset inside a clip is walked plainly: PASS")
     print("[wm2_speed] ALL PASS")
     return 0

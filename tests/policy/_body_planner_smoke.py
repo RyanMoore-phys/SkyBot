@@ -137,6 +137,10 @@ def touch_life(glass=False, wrong=False, steps=1500, seed=0):
 
 
 def touch() -> int:
+    from developmental_ai.policy.body_planner import rank_score
+    hit, x = np.array([1, 0, 1, 0, 0], bool), np.array([.9, .1, .4, .4, .2])
+    pairs = np.mean([(a > b) + 0.5 * (a == b) for a in x[hit] for b in x[~hit]])
+    assert rank_score([.3] * 5, hit) == rank_score([.3] * 5, ~hit) == 0.5 and abs(rank_score(x, hit) - pairs) < 1e-12, "tied readings must not be ranked by their order"
     ok, ask = dict(wm=types.SimpleNamespace(proprio_dim=13, rssm=types.SimpleNamespace(D=64)), wm_kind="wm2", discrete=False, options=False,
                    action_dim=2, n=2, device="cpu"), feel_of(np.array([1.0, -1.0]))
     (good, p), (glass, g), (wrong, _) = touch_life(), touch_life(glass=True), touch_life(wrong=True)
@@ -415,6 +419,8 @@ def main() -> int:
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if what not in ("all", "posture", "touch", "young", "pay"):
+        sys.exit(f"no such part: {what}")
     torch.set_num_threads(2)
     rc = (main() if what in ("all", "posture") else 0) or (touch() if what in ("all", "touch") else 0) or (young() if what in ("all", "young") else 0) or (pay() if what in ("all", "pay") else 0)
     print(f"[body_planner] {what.upper()} PASS")

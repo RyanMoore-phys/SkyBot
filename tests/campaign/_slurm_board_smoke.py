@@ -64,6 +64,7 @@ def main() -> int:
     cx.execute('CREATE TABLE runs (stage TEXT, start TEXT, "end" TEXT, outcome TEXT, duration_text TEXT)')
     cx.execute("INSERT INTO runs VALUES ('ft_20261120_wave', '2026-11-20T22:11:11Z', NULL, 'running', '2 d')")
     cx.execute("CREATE TABLE calendar (title TEXT, start TEXT, \"end\" TEXT, outcome TEXT, runs INTEGER, category TEXT, details TEXT)")
+    cx.execute("CREATE TABLE calendar_done AS SELECT * FROM calendar")
     cx.execute("CREATE TABLE meta (system_state TEXT, generated TEXT)")
     s1 = {"generated": "2026-11-22T12:10:00Z", "controller": "skybot", "jobs": jobs, "nodes": nodes}
     m1 = SM.merge(s1, cx)
@@ -112,14 +113,17 @@ def main() -> int:
     at = lambda m: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60 * m))
     SM.merge(snap(at(0), [j("60", "RUNNING", at(90)), j("61", "SUSPENDED", at(80)), j("62", "COMPLETED", at(70), at(30)), j("63", "OUT_OF_MEMORY", at(60), at(50)),
                           j("64", "COMPLETED", at(40), at(38)), j("65", "RUNNING", at(2)), j("66", "COMPLETED", at(40), at(10), "skybot"),
-                          dict(p, jobid="67")]), cx)
+                          j("68", "CONFIGURING", at(20)), j("69", "COMPLETED", "2026-12-29T12:00:00Z", "2026-12-29T12:05:00Z"), j("70", "RUNNING", at(45)), dict(p, jobid="67")]), cx)
+    SM.merge(snap(at(0), [dict(j("70", "PENDING", None), node=None)]), cx)         # sent back to wait: it keeps the start of its last try, and is no failure
     cx.execute("INSERT INTO calendar VALUES ('old', ?, ?, 'done', 1, 'c', 'd'), ('claim', ?, NULL, 'running', 1, 'c', 'd'), ('plan', ?, ?, 'planned', 1, 'c', 'd')",
                [at(900), at(800), at(20), at(-10), at(-60)])
+    cx.execute("INSERT INTO calendar_done SELECT * FROM calendar WHERE outcome = 'done'")
     cx.execute("INSERT INTO meta VALUES ('unavailable', ?)", [at(0)])
     cal = next(p_ for p_ in d["panels"] if p_["type"] == "marcusolsson-calendar-panel")["targets"][0]["queryText"]
     show = lambda h: {row[0]: (row[3], row[2]) for row in cx.execute(cal.replace("$system", h)) if row[1] > at(1000)}
     n1, sk, mn = show("node1"), show("skybot"), show("main")
-    check("E", {k: v[0] for k, v in n1.items()} == {"run60 (60)": "running", "run61 (61)": "paused", "run62 (62)": "done", "run63 (63)": "failed", "run65 (65)": "running"}
+    check("E", {k: v[0] for k, v in n1.items()} == {"run60 (60)": "running", "run61 (61)": "paused", "run62 (62)": "done", "run63 (63)": "failed", "run65 (65)": "running",
+                       "run68 (68)": "running", "run69 (69)": "done"}      # 69 ran exactly 5 minutes; 70 waits again
           and n1["run60 (60)"][1] == at(0) and list(sk) == ["run66 (66)"] and mn == {"old": ("done", at(800))},
           f"node1 {[(k, v[0]) for k, v in n1.items()]}; skybot {list(sk)}; main with the campaign stopped {list(mn)}")
     print(f"[slurm-board] {'ALL PASS' if not FAILS else str(len(FAILS)) + ' FAIL'}")

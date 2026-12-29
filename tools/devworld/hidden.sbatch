@@ -17,7 +17,7 @@ O=${OUT:-$B/runs/hidden${DRY:+_dry}}; L=$O/${w}_s$s; from=${RAISED:?}/${K}_s$s
 cd "$T" || exit 1
 export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
-[ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$L" ] || mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$L/games" "$L/out"
 case $K in young) sw=", birth: 2000, touch_young: 5120" ;; plain) sw=", birth: 2000" ;; *) echo "KIND is young or plain"; exit 2 ;; esac
 case $w in lids|table) ;; *) echo "WAY is lids or table"; exit 2 ;; esac

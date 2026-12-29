@@ -377,4 +377,13 @@ with tempfile.TemporaryDirectory() as td:
     five()
     write(root / "eye_life_read/eye_life.json", dict(complete=False, advance=False)); assert code("small_life") == 2
     print("J  the smaller step in lives: beside the same seeds at the usual step, with the eye that was chosen, each at the step it is taken for")
+assert C.finite({"hardest": float("inf"), "a": [1.5, float("nan"), None, "x"], "ok": True, "n": 3}) == {"hardest": None, "a": [1.5, None, None, "x"], "ok": True, "n": 3}
+with tempfile.TemporaryDirectory() as td:
+    out, keep, say = Path(td) / "r.json", C.last_round, sys.argv
+    C.last_round, sys.argv = lambda root: {"open": False, "starts": {"s5": {"calm": False, "hardest": float("inf")}}}, ["x", "last_round", td, "--out", str(out)]
+    try:
+        assert C.main() == 1 and json.loads(out.read_text())["starts"]["s5"] == {"calm": False, "hardest": None}
+    finally:
+        C.last_round, sys.argv = keep, say
+print("K  an exploded push is written as null and its no stands")
 print("[learning_checks] ALL PASS")

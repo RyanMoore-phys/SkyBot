@@ -14,7 +14,7 @@ PY=/workspace/devai/venv_py315/bin/python
 D=${DIARY:-/mnt/temp_drive/skybot_diary_dev}
 O=${OUT:-/srv/openmc/skybot/reftest_20261123/runs/lb2_wait4}/s${s}_d16_$ARM
 case $ARM in off) flag="" ;; on) flag=--scene-token ;; *) echo "ARM must be off or on"; exit 2 ;; esac
-[ -d "$O" ] && mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$O" ] || mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$O"; cd "$T" || exit 1
 N=20000 STEPS=80000; [ "${DRY:-0}" = 1 ] && { N=1500 STEPS=5; export CUDA_VISIBLE_DEVICES=""; }
 export PYTHONPATH=. OMP_NUM_THREADS=3

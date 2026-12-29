@@ -61,7 +61,7 @@ def main() -> int:
         Y.P.load = lambda *_: (types.SimpleNamespace(rssm=types.SimpleNamespace(D=64)), p)
         return Y.read(a, "cpu")
     same = lambda n: all(torch.equal(u, v) for u, v in zip(n.state_dict().values(), skin.state_dict().values()))
-    Y.P.exam = lambda wm, l, net, dev, seed, balls, moments: {"each": [0.05 if same(net) else 0.12] * balls}
+    Y.P.exam = lambda wm, l, net, dev, seed, balls, moments: {"each": [0.05 if same(net) else 0.12] * balls, "raw": {"seed": seed}}
     try:
         r, none = life([False, True], True), life([False], False)
         assert r["gains"] and abs(r["gain_m"] - 0.07) < 1e-9 and r["of"] == 120 and r["lessons"] == 20352 and r["first_within"] == 0, r

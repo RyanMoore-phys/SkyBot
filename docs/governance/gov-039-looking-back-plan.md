@@ -323,6 +323,8 @@ Rule: 8.8's rerun (`ONLY=twice`, seed 4, two wakings expected, the corrected che
 - **What it does not show:** that looking back helps SkyBot learn. That is LB-4's question, and LB-3 and LB-4 still wait for the 16-moment wait (8.9).
 - The diary stays OFF by default. The life's 4,096 moments take 12 MB on the drive.
 
+**The check made stricter (2026-12-29; CodeRabbit on pull request #5).** `diary_live.py check` did not notice when a normal life went on after its last kept page, so a drive that filled up near the end could pass. In the ten streams of jobs 1005 and 1018 exactly one shown moment follows the last kept one (a life's last picture is not lived), also between two wakings; more is now a failure, except after a kill, where a page may be lost. All five kept diaries were asked again and pass: LB-1 stands.
+
 ### 8.11 BR-1 read: PASSES, 3 of 3 (2026-12-24; jobs 1006-1008)
 
 Rule: 8.2. ViZDoom `basic`, tree `body_20261223_code` with every default, 32,768 decisions; learned = last tenth above -50, 2 of 3 needed.

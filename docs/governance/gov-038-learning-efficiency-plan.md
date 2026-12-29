@@ -1718,6 +1718,8 @@ All ten records are whole. Every number below was worked out again from the live
 - **So the default waits for the owner** even if `basic` and the lamp room pass: the yes in advance was given before this cost was known.
 
 **Registered now, before it runs: `basic` with the opened eye** (`posctl.sbatch` with `OPEN=1`, tree `eyelife3_20261229_code`, 32,768 decisions, seed 1): last tenth above +50; if seed 1 misses, seeds 2 and 3 are run and both must pass (the default misses 3 of 20). The brain's own record must say it was born with the eye.
+**Read (2026-12-29; job 1523): PASSES.** Last tenth +77.55 (bar +50; the usual brain +73 to +79), learned by the third tenth, worked out again from its 4,695 episodes; its own record says `open_eye` true. One seed, as registered: the opened eye does not harm the basic game. Nothing is turned on: the lamp room and the owner's word about the slots are still to come.
+
 **The lamp room** needs a brain raised there from birth with the eye, for `lesson_watch.py` only studies on from brains raised without it. Its design and bars are written before it is queued.
 
 #### 3.18.2 Why the slots become copies (2026-12-29; a development look on saved brains, nothing registered)

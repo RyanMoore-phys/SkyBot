@@ -1827,6 +1827,12 @@ class StandaloneActorCritic:
             return 0.0
         return self._ks_w0 * self._ks_left / self._ks_total
 
+    def _check_draw(self, state_dict, who: str) -> None:
+        """The same weights move the body differently under another draw (gauss | tanh): refused before anything is copied."""
+        kept = state_dict.get("continuous_draw", "gauss")
+        if self.continuous and kept != self.continuous_draw:
+            raise ValueError(f"{who}: continuous_draw stored={kept} live={self.continuous_draw}")
+
     def _check_hybrid_layout(self, state_dict: Dict, what: str) -> None:
         """arch 'hybrid' only: refuse, before any copy, a stored policy whose
         latent switch or widths differ (a latent:false ablation is not a
@@ -1918,9 +1924,7 @@ class StandaloneActorCritic:
             raise ValueError(f"policy full: value_space stored="
                              f"{state_dict.get('value_space')} live={self.value_space}")
 
-        if self.continuous and state_dict.get("continuous_draw", "gauss") != self.continuous_draw:
-            raise ValueError(f"policy full: continuous_draw stored={state_dict.get('continuous_draw', 'gauss')} "
-                             f"live={self.continuous_draw}")
+        self._check_draw(state_dict, "policy full")
 
         def _check(name, sd, mod):
             if mod is None:
@@ -3349,6 +3353,7 @@ class StandaloneActorCritic:
                 f"policy arch mismatch: stored={sd_arch} live={self.arch} "
                 f"— refusing before any partial copy")
         self._check_hybrid_layout(state_dict, "policy load")
+        self._check_draw(state_dict, "policy load")
         state_dict = self._mem_adopt(state_dict, "policy load")
         if self.mem_lstm is not None and isinstance(state_dict.get("memory_lstm"), dict):
             self.mem_lstm.load_state_dict(state_dict["memory_lstm"])    # before the heads: a bad shape changes nothing

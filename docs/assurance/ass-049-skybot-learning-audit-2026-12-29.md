@@ -209,4 +209,6 @@ The queue was changed before any life had started: jobs 1480 to 1493 and 1494 to
 - **Repair D, a world where only a picture tells the rule.** Good, and the most useful idea of the audit. It waits for a brain that sees; a blind one would fail it for a reason already known.
 - **Repair E, the larger redesign.** Not now. It would replace the eye, the prediction and the memory at once, so that nothing could be told from the outcome. It stays the road if A to C fail.
 
+**Corrected (2026-12-29, after CodeRabbit's review of pull request #5):** "nothing learned is lost" in the table above was not true with `loop.whole_save` on: the next waking replaced the folder and the weights beside it with it. They are now moved to `rescued/` first ([GOV-040](../governance/gov-040-ready-for-birth-plan.md) section 4). With the switch off (every life so far) the sentence held.
+
 **A limit that goes with every item:** masks, true positions and lamp colours are for the examiner only. None of it may reach a brain or its lessons.

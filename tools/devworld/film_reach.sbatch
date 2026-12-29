@@ -12,7 +12,7 @@
 set -uo pipefail
 T=${TREE:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python
 O=/srv/openmc/skybot/reftest_20261123/runs/film_reach${DRY:+_dry}_s$s; R=/mnt/temp_drive/skybot_diary/film${DRY:+_dry}_$SLURM_JOB_ID
-[ -d "$O" ] && mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$O" ] || mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$O/games" "$R"; cd "$T" || exit 1
 SEGS=20 STUDY=128; [ -n "${DRY:-}" ] && { SEGS=1 STUDY=1; export PORT_DEVICE=cpu CUDA_VISIBLE_DEVICES=; }
 export PYTHONPATH=.:tools MUJOCO_GL=egl OMP_NUM_THREADS=4 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True PYTHONDONTWRITEBYTECODE=1 PORT_IMAGE=64 \
@@ -23,4 +23,6 @@ sed "s#^game:#game:\n  return_log: $O/returns.jsonl#; s#body_planner: {enabled: 
 grep -q "birth: 2000" "$O/games/reach_imagine.yaml" || exit 1
 /usr/bin/time -v -o "$O/time.txt" $PY tools/brain_portability.py tour --order reach_imagine --seed "$s" --out "$O/out" --keep > "$O/log.txt" 2>&1 \
   || { echo "the life failed"; tail -n 5 "$O/log.txt"; exit 1; }
-wc -l "$O/returns.jsonl"; find "$R" -name '*.dy' | wc -l; echo "$R" > "$O/diary.txt"; echo FILM_DONE
+pages=$(find "$R" -name '*.dy' -size +0 | wc -l); wc -l "$O/returns.jsonl"; echo "$pages pages in the diary"
+[ "$pages" -gt 0 ] || { echo "the life kept no page: there is nothing to film"; exit 1; }
+echo "$R" > "$O/diary.txt"; echo FILM_DONE

@@ -1519,6 +1519,8 @@ class DevelopmentalAI:
         # The learnable-surprise drive on WM2's own error (GOV-037 C-8; ASS-047 B-1). Default off = None = unchanged.
         from developmental_ai.curiosity.wm_progress import from_config as _wmp_from_config
         self._wmp = _wmp_from_config(cur_cfg, self._wm_kind)
+        if self._wmp is not None and not (self._lifelong or self._use_parallel_envs):
+            raise ValueError("curiosity.wm_progress needs parallel_envs with num_envs >= 2: the single-stream body never pays it")
         if self._wmp is not None:
             logger.info("WM PROGRESS DRIVE ON: pay = WM2 now against its own copy %d-%d updates older (dead zone %.3f); the "
                         "bucketed learning-progress gate pays nothing", self._wmp.lag, 2 * self._wmp.lag, self._wmp.dead_zone)
@@ -3071,6 +3073,7 @@ class DevelopmentalAI:
         # 0.02 -> 0.14 -> 0.38 -> 0.53 was re-run from zero after every deploy.
         _rc = [str(x) for x in (self.config.get("loop", {}).get(
             "resume_components") or [])]
+        self._unsaved = []
         self._whole = self._whole_save_cfg()                      # GOV-040 B1/B2 (loop.whole_save; default off: None, nothing below runs)
         if self._whole:
             from developmental_ai.infra.whole_save import wake
@@ -3079,6 +3082,8 @@ class DevelopmentalAI:
             self._resume_components(
                 self.config.get("loop", {}).get(
                     "log_dir", "./logs") + "/checkpoints", _rc)
+        else:                                                     # nothing asked for is the surest way to lose a stored brain (`loop.refuse_brain_loss`; default off)
+            _refuse_brain_loss(self, os.path.join(self.config.get("loop", {}).get("log_dir", "./logs"), "checkpoints"), [], ["loop.resume_components is empty"])
         if self._whole and os.path.exists(os.path.join(self._whole["ckpt"], "whole.pt")):
             if "world_model" not in (getattr(self, "_resumed_ok", None) or []):
                 raise BrainLossRefused("loop.whole_save: this brain has a whole save, but its world model was not restored from it; nothing was written")
@@ -4884,7 +4889,7 @@ class DevelopmentalAI:
                 self.policy.store_transition(
                     obs, action, mixed_reward, done,
                     policy_info["log_prob"], policy_info["value"],
-                    knowledge=kv_np, feats=self._feats_row(0),
+                    knowledge=kv_np, feats=self._feats_row(0), raw_action=policy_info.get("raw_action"),
                 )
 
             # ---- 7. TRAIN CURIOSITY MODULE ----
@@ -6506,7 +6511,7 @@ class DevelopmentalAI:
                 obs_t, _ex_tensor, next_obs_t, extra_error=_fr,
                 ended=dones, invalid=[bool(restarted[i]) or bool(
                     (step_infos[i] or {}).get("env_restarted")) for i in range(n)])
-            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t)
+            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t, step_infos)
             # ICM BASE SCALE (infra #13): the raw-error term is damped by
             # config so it seasons rather than dominates. Since 2026-10-05
             # paired progress is MEASUREMENT ONLY and pays nothing, so this
@@ -7848,7 +7853,7 @@ class DevelopmentalAI:
                 obs_t, _ex_tensor, next_obs_t, extra_error=_fr,
                 ended=dones, invalid=[bool(restarted[i]) or bool(
                     (step_infos[i] or {}).get("env_restarted")) for i in range(n)])
-            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t)
+            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t, step_infos)
             # ICM BASE SCALE (infra #13): the raw-error term is damped by
             # config so it seasons rather than dominates. Since 2026-10-05
             # paired progress is MEASUREMENT ONLY and pays nothing, so this
@@ -11335,9 +11340,10 @@ class DevelopmentalAI:
             try:
                 self._lifelong_memory.save()
             except Exception as _le:
+                self._unsaved.append("lifelong_memory")
                 logger.warning("lifelong memory: index save failed (%s); the next open rebuilds it from the chunk files", _le)
-        if getattr(self, "_whole", None) and getattr(self, "_wm_without_record", False):
-            logger.error("whole save: NOT sealed, the world model's record is missing; the last whole save stays")
+        if getattr(self, "_whole", None) and self._unsaved:       # parts of two different moments are not one brain
+            logger.error("whole save: NOT sealed, not written this time: %s. The last whole save stays; the next save tries again", self._unsaved)
         elif getattr(self, "_whole", None):        # GOV-040 B1 (default off): the rest of the brain, then the whole folder sealed in one step
             from developmental_ai.infra.whole_save import next_name, rest_of, seal
             torch.save(rest_of(self), os.path.join(self._whole["ckpt"], "whole.pt"))
@@ -11383,12 +11389,14 @@ class DevelopmentalAI:
                 "(a relaunch now resumes with this experience instead of an "
                 "empty buffer)", _n, time.time() - _t0, _dir)
         except Exception as _e:
+            self._unsaved.append("replay_buffer")
             logger.warning(
                 "replay buffer save FAILED (%s: %s) — continuing; the run is "
                 "unaffected but a crash would lose this experience",
                 type(_e).__name__, _e)
 
     def _save_checkpoint_locked(self) -> None:
+        self._unsaved = []                                        # what this save could not write: a whole save is sealed only when it stays empty
         checkpoint_dir = os.path.join(
             self.config.get("loop", {}).get("log_dir", "./logs"),
             "checkpoints",
@@ -11413,6 +11421,7 @@ class DevelopmentalAI:
                                getattr(self.world_model, "kind", "") or "rssm_v1")
         except OSError as _ke:
             _wm_write = False
+            self._unsaved.append("world_model")
             logger.error("world model NOT saved this time: another kind's world model could not be moved aside (%r); "
                          "the next save retries", _ke)
         if _wm_write:
@@ -11425,11 +11434,11 @@ class DevelopmentalAI:
             except Exception as _ae:
                 if getattr(self.world_model, "kind", "") != "wm2":
                     _wm_name = "world_model.pt"                # an RSSM is known by its weights
+                self._unsaved.append("world_model_arch")
                 logger.error("world_model_arch.json not written: %r. The weights go to %s; the next save tries again", _ae, _wm_name)
             torch.save(self.world_model.state_dict(), os.path.join(checkpoint_dir, _wm_name))
-            self._wm_without_record = _wm_name != "world_model.pt"
             _beside = os.path.join(checkpoint_dir, "world_model_without_record.pt")
-            if not self._wm_without_record and os.path.exists(_beside):
+            if _wm_name == "world_model.pt" and os.path.exists(_beside):
                 os.remove(_beside)                             # this save holds newer weights, with their record
 
         # Save curiosity module
@@ -11455,6 +11464,7 @@ class DevelopmentalAI:
                     os.path.join(checkpoint_dir, "curiosity_visits.pkl"),
                     self.curiosity.visit_state_dict())
             except Exception as _e:
+                self._unsaved.append("curiosity_visits")
                 logger.warning("curiosity_visits.pkl save failed: %s", _e)
         if getattr(self, "_progress", None) is not None:
             try:
@@ -11462,6 +11472,7 @@ class DevelopmentalAI:
                     os.path.join(checkpoint_dir, "progress_probes.pkl"),
                     self._progress.state_dict())
             except Exception as _e:
+                self._unsaved.append("progress_probes")
                 logger.warning("progress_probes.pkl save failed: %s", _e)
         # exploration's career cell set (telemetry, evaluator-only): a
         # restart must not re-count every visited cell as new.
@@ -11471,6 +11482,7 @@ class DevelopmentalAI:
                     os.path.join(checkpoint_dir, "exploration_cells.pkl"),
                     self._explore_tracker.state_dict())
             except Exception as _e:
+                self._unsaved.append("exploration_cells")
                 logger.warning("exploration_cells.pkl save failed: %s", _e)
 
         # Save policy
@@ -11503,6 +11515,7 @@ class DevelopmentalAI:
                 "schema": 1, "lifetime_timesteps": int(self.lifetime_timesteps),
                 **({"brain_id": self._brain_id} if getattr(self, "_brain_id", None) else {})})
         except Exception as _e:
+            self._unsaved.append("policy_optim, policy_meta or loop_meta")
             logger.warning("policy_meta/policy_optim/loop_meta not written: %s", _e)
 
         # options: record the head layout so a resumed run can fail LOUD on
@@ -11526,6 +11539,7 @@ class DevelopmentalAI:
                                "action_dim": int(self.action_dim),
                                "slots": _slot_tbl}, _f)
             except Exception as _e:
+                self._unsaved.append("options_state")
                 logger.warning("options_state save failed: %s", _e)
 
         # Save symbolic decoder (absent on pixel envs — no-op stub)
@@ -11559,6 +11573,7 @@ class DevelopmentalAI:
                 torch.save(self.symbolizer.state(),
                            os.path.join(checkpoint_dir, "symbolizer.pt"))
             except Exception as _e:
+                self._unsaved.append("symbolizer")
                 logger.warning("symbolizer checkpoint failed: %s", _e)
 
         # FAMILIARITY (2026-08-10): the count-based "what have I already
@@ -11578,6 +11593,7 @@ class DevelopmentalAI:
                     self, "_symbol_sight_counts", {}) or {}),
             }, os.path.join(checkpoint_dir, "familiarity.pt"))
         except Exception as _e:
+            self._unsaved.append("familiarity")
             logger.warning("familiarity checkpoint failed: %s", _e)
 
         # MAGNET curiosity memory (2026-08-17): what the agent is curious
@@ -11591,6 +11607,7 @@ class DevelopmentalAI:
                 torch.save(self.vision_scaffold.state(),
                            os.path.join(checkpoint_dir, "magnet.pt"))
             except Exception as _e:
+                self._unsaved.append("magnet")
                 logger.warning("magnet checkpoint failed: %s", _e)
 
         # CONSEQUENCE state: the banked evidence that lets the frontier
@@ -11600,7 +11617,7 @@ class DevelopmentalAI:
             if self.consequence is not None:
                 self.consequence.save(getattr(self, "_consequence_path",
                                               "runlogs/consequence_state.json"))
-        except Exception as _e:
+        except Exception as _e:                                   # kept outside the checkpoint folder, so it does not make a whole save incomplete
             logger.warning("consequence checkpoint failed: %s", _e)
 
         # ANTICIPATION state: same "restart amnesia recreates the bootstrap
@@ -11611,7 +11628,7 @@ class DevelopmentalAI:
                 self.anticipation.save(getattr(
                     self, "_anticipation_path",
                     "runlogs/anticipation_state.json"))
-        except Exception as _e:
+        except Exception as _e:                                   # outside the folder too
             logger.warning("anticipation checkpoint failed: %s", _e)
 
         logger.debug(f"Checkpoint saved to {checkpoint_dir}")
@@ -12598,7 +12615,7 @@ class DevelopmentalAI:
                 self._curiosity_boundary([i])
         return result
 
-    def _wm_progress_reward(self, base, err_now, action_t, next_obs_t):
+    def _wm_progress_reward(self, base, err_now, action_t, next_obs_t, step_infos=None):
         """`curiosity.wm_progress` (default off: returns `base` itself): the base drive becomes WM2's progress against its own
         older copy. `err_now` is WM2's surprise at this transition, None when no previous frame is known (a fleet reset)."""
         wmp = getattr(self, "_wmp", None)
@@ -12614,7 +12631,8 @@ class DevelopmentalAI:
         with self._wm_param_lock:
             learner = self._wm_train if self._wm_train is not None else self.world_model     # the copy whose optimizer steps
             wmp.sync(self.world_model.rssm, learner.updates)
-            paid = wmp.pay(self.world_model, err_now, action_t, next_obs_t, valid).to(base.dtype)
+            body = None if step_infos is None else self._wm_proprio_batch(step_infos, len(next_obs_t))      # the older copy feels what WM2 feels
+            paid = wmp.pay(self.world_model, err_now, action_t, next_obs_t, valid, body).to(base.dtype)
             self._wmp_paid = torch.where(wmp.last_scored, paid, self._wmp_paid)
             return paid
 
@@ -14932,6 +14950,8 @@ class DevelopmentalAI:
         c = self.config.get("diary") or {}
         if not c.get("enabled", False) or getattr(self, "_diary", None) is not None:
             return
+        if not self.pixel_obs:                                    # a page holds a picture's bytes: numbers below 0 or above 1 would be lost without a word
+            raise ValueError("diary.enabled needs environment.pixel_obs: the diary keeps pictures, and other observations would not come back as they were")
         from developmental_ai.world_model.diary import Diary, new_brain_id
         self._brain_id = getattr(self, "_brain_id", None) or new_brain_id()
         self._diary = Diary(str(c["root"]), self._brain_id, n, home=os.path.abspath(_os_path_join_checkpoints((self.config.get("loop") or {}).get("log_dir", "./logs"))), min_free_gb=float(c.get("min_free_gb", 200)))

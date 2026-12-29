@@ -10,7 +10,7 @@
 set -uo pipefail
 T=${TREE:?}; s=${SEED:?}; y=${WAY:-right}; n=${NAME:?}; PY=/workspace/devai/venv_py315/bin/python
 B=/srv/openmc/skybot/reftest_20261123; d=$B/runs/lb34/s${s}_d100; o=$B/runs/lesson_watch/${n}_s$s; D=/mnt/temp_drive/skybot_diary_dev
-[ -e "$o" ] && mv "$o" "${o}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"; mkdir -p "$o"; cd "$T" || exit 1
+[ ! -e "$o" ] || mv "$o" "${o}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }; mkdir -p "$o"; cd "$T" || exit 1
 export PYTHONPATH=.:tools/devworld PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2
 [ "${DEV:-cpu}" = cuda ] && export OMP_NUM_THREADS=3 || export CUDA_VISIBLE_DEVICES=
 b=$($PY -c "import json,sys; print(json.loads(open(sys.argv[1]).read().splitlines()[-1])['brain'])" "$d/truth_1.json") || exit 1

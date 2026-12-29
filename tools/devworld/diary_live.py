@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path[:0] = [".", "tools"]
 PAGE = 64
+LAST = 1                             # moves shown after the last moment kept: a life's last picture is not lived (measured in ten streams of jobs 1005 and 1018: exactly 1)
 
 
 def tap(path):
@@ -65,6 +66,7 @@ def check(root, path, killed=False, sessions=1) -> bool:
             run = spans[(s, e)]
             c, moved, shown_only, feel, first = d.clip(s, e, 0, run[0][1]), 0, 0, [], []
             end = len(c["t"])
+            before = at
             for t in range(end):
                 h, j = hashlib.sha1(c["observations"][t].tobytes()).hexdigest(), at + 1
                 while j < len(log) and log[j][0] != h:
@@ -73,6 +75,11 @@ def check(root, path, killed=False, sessions=1) -> bool:
                     print(f"LB1 FAIL session {s} stream {e} moment {t}: a picture the world did not show, or not in this order")
                     return False
                 shown_only, at = shown_only + j - at - 1, j
+                if t == 0 and before >= 0:                        # a waking after the first: what was shown between the last page and this one
+                    lost = sum(a is not None for _, a, _ in log[before + 1:j])
+                    if lost > LAST:
+                        print(f"LB1 FAIL stream {e}: {lost} moments shown between two wakings are in no page")
+                        good = False
                 nxt = log[at + 1][1] if at + 1 < len(log) else None
                 moved += nxt is None or np.allclose(nxt, c["actions"][t], atol=1e-6)
                 q = np.array(log[at][2])
@@ -84,8 +91,11 @@ def check(root, path, killed=False, sessions=1) -> bool:
             print(f"LB1 session {s} stream {e}: {end} moments in {len(run)} stretch(es), pictures exact and in order; movements right {moved}; body right "
                   f"{feel.sum()} (wrong at a life's first moment {(~feel & first).sum()}, elsewhere {(~feel & ~first).sum()}); shown but not lived {shown_only} "
                   f"(the harness's own visits and last frames); {'PASS' if ok else 'FAIL'}", flush=True)
+        late = sum(a is not None for _, a, _ in log[at + 1:])
+        if not killed and late > LAST:
+            print(f"LB1 FAIL stream {e}: the life went on for {late} moments after the last one kept")
+            good = False
         if killed:                                                # a life's last picture is not lived: one an episode is no loss
-            late = sum(a is not None for _, a, _ in log[at + 1:])
             good &= late <= PAGE + 2
             print(f"LB1 stream {e}: {late} moments shown after the last one kept; at most one page of {PAGE}: {'PASS' if late <= PAGE + 2 else 'FAIL'}")
     print("LB1 " + ("PASS" if good else "FAIL"))

@@ -11,7 +11,7 @@ set -uo pipefail
 T=${TREE:?set TREE to an immutable code tree}
 PY=/workspace/devai/venv_py315/bin/python
 O=${OUT:-/srv/openmc/skybot/reftest_20261123/runs/reach_imagine}
-[ -d "$O" ] && mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$O" ] || mv "$O" "${O}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$O"; cd "$T"
 SEGS=20 STUDY=128 FROM=80; [ "${DRY:-0}" = 1 ] && { SEGS=1 STUDY=1 FROM=0; export PORT_DEVICE=cpu; }
 export PYTHONPATH=.:tools MUJOCO_GL=egl OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 \

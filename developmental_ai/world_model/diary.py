@@ -18,6 +18,7 @@ import os
 import queue
 import re
 import shutil
+import struct
 import threading
 import time
 import uuid
@@ -201,7 +202,7 @@ class Diary:
                 cols, meta = decode_chunk(f.read())
             if meta["brain"] != self.brain:
                 raise ValueError(f"a page of {meta['brain']}'s life")
-        except (OSError, ValueError, KeyError, zlib.error) as e:
+        except (OSError, ValueError, KeyError, zlib.error, struct.error) as e:      # struct.error: a page cut off inside its first bytes
             with self._lock:
                 self.count["unreadable"] += 1
             logger.warning("diary: %s cannot be read (%s); it is left as it is, and its moments are a gap", path, e)

@@ -257,10 +257,13 @@ def main():
     assert past and claims(live) and live["System"][0][0] == "AVAILABLE"
     con.execute("UPDATE meta SET generated = '2026-01-01T00:00:00Z'")
     stale = run_all()
-    assert stale[calt] == past and stale["System"][0][0] == "UNAVAILABLE" and stale["Running now"][0][0].startswith("unknown")
+    held = [r for r in live[calt] if r[3] == "running" and ": done" in r[5]]     # a finished task inside the running one's block: until 2026-12-29 it vanished with that block
+    more = [r for r in stale[calt] if r not in past]
+    assert held and len(more) == len(held) and all(r[3] == "done" for r in more) and set(past) <= set(stale[calt]) and not claims(stale), (held, more)
+    assert stale["System"][0][0] == "UNAVAILABLE" and stale["Running now"][0][0].startswith("unknown")
     assert stale["Tasks in the queue"] == live["Tasks in the queue"] and stale["Queue time"] == live["Queue time"]
     con.execute("UPDATE meta SET generated = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), system_state = 'unavailable'")
-    assert run_all()[calt] == past
+    assert run_all()[calt] == stale[calt]
     con.execute("UPDATE meta SET system_state = 'pausing'")
     pz = run_all()
     assert pz["System"][0][0] == "PAUSING" and len(pz[calt]) > 0 and pz["Status"][0][0].startswith("PAUSING")
@@ -399,6 +402,10 @@ def contract_j():
     assert listed == len(runs) and all(any(r["stage"] + ":" in b["details"] for b in bl) for r in runs)
     merged = next(b for b in bl if "tiny_20s:" in b["details"])
     assert "short_1min:" in merged["details"] and "next_1h39:" in merged["details"] and merged["outcome"] == "failed"
+    both = [R("ended", T(20), T(20, 5)), R("to_come", T(20, 6), T(29), "planned")]
+    b1, b2 = MERGE.calendar_blocks(both, NOW), MERGE.calendar_blocks(both[:1], NOW)
+    assert len(b1) == 1 and "to_come" in b1[0]["details"] and b1[0]["outcome"] == "done", "why calendar_done exists: one block, called done, holds a task still to come"
+    assert "to_come" not in b2[0]["details"] and t(b2[0]["end"]) < t(b1[0]["end"])
     mid = next(b for b in bl if "over_midnight:" in b["details"])      # 08:00 UTC is midnight in Pacific time on 2 Nov
     assert "after_midnight:" in mid["details"]
     ok(f"{len(runs)} runs -> {len(bl)} blocks: starts >= 15 min apart, each ends by the next start, whole minutes; every run listed once; "

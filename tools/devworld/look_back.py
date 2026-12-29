@@ -33,6 +33,7 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import open_questions as Q  # noqa: E402
 
+STEPS = 20000                        # lessons of a study, unless told
 FIRST, THEN = 12, 20                 # moments of the memory, moments of the thing it explains: one lesson together
 LIT = 8                              # a lamp's light is over by then (lamp_room.LIT = 6)
 BEFORE = 6                           # the memory begins this long before the press
@@ -247,7 +248,7 @@ def main():
     ap.add_argument("--delay", type=int, required=True)
     ap.add_argument("--wm")
     ap.add_argument("--way", choices=WAYS)
-    ap.add_argument("--steps", type=int, default=20000)
+    ap.add_argument("--steps", type=int, default=STEPS)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--share", type=float, default=0.27)
     ap.add_argument("--out", required=True)

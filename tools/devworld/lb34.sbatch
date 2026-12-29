@@ -19,7 +19,7 @@ ST=${STEPS:-20000}; [ -n "${DRY:-}" ] && { N=$((w == 600 ? 6000 : 3000)); ST=20;
 cd "$T" || exit 1; export PYTHONPATH=. MUJOCO_GL=egl OMP_NUM_THREADS=3
 room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2200 ]; do sleep 30; done; }
 born() { $PY -c "import json,sys; print(json.loads(open(sys.argv[1]).read().splitlines()[-1])['brain'])" "$d/truth_1.json"; }
-aside() { [ -e "$1" ] && mv "$1" "$1_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"; return 0; }
+aside() { [ ! -e "$1" ] || mv "$1" "$1_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }; }
 case ${PART:?} in
 live)
   aside "$d"; mkdir -p "$d"

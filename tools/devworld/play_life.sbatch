@@ -23,7 +23,7 @@ limit() {
 }
 live() {
 room
-[ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$L" ] || mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$L/games"
 SEGS=20 STUDY=128 BIRTH=2000 LAG=500; [ -n "${DRY:-}" ] && SEGS=4 STUDY=16 BIRTH=600 LAG=40
 sed "s#^game:#game:\n  return_log: $L/returns.jsonl\n  world_seed: $s#; s#^  toys: lamps#  toys: $k#; s#wm_progress: {enabled: true}#wm_progress: {enabled: true, lag: $LAG}#; s#goals: progress}#goals: $w, birth: $BIRTH}#" \

@@ -68,7 +68,7 @@ def main() -> int:
     print("[C] who is void and who is only told: PASS")
 
     # the play world's lives are no longer judged by their sight (GOV-038 3.10.6): _play_life_smoke.py
-    nw = {f"{w}_{c}_s{s}/exam_{k}.json": {"final_m": m} for w, m in (("raised", 0.05), ("newborn", 0.2), ("elsewhere", 0.2)) for c in ("ball", "table", "arm") for s in "123" for k in range(3)}
+    nw = {f"{w}_{c}_s{s}/exam_{k}.json": {"final_m": m, "of": 40} for w, m in (("raised", 0.05), ("newborn", 0.2), ("elsewhere", 0.2)) for c in ("ball", "table", "arm") for s in "123" for k in range(3)}
     ask = {f"{w}_{c}_s{s}/{f}.json": SEES for w in ("raised", "newborn", "elsewhere") for c in ("ball", "table", "arm") for s in "123" for f in ("sight", "sight_0", "sight_old")}
     ok, lost = score("new_world", {**nw, **ask}), score("new_world", {**nw, **ask, "raised_ball_s2/sight_old.json": BLIND, "raised_ball_s2/sight.json": BLIND, "raised_table_s1/sight_old.json": BLIND, "newborn_arm_s1/sight.json": BLIND})
     assert ok["passes"] and lost["changes"]["ball"]["seeds"] == ["1", "3"] and not lost["valid"] and lost["changes"]["arm"]["valid"] and lost["sight"]["arm"]["born_blind"] == {"1": ["newborn"]}, lost

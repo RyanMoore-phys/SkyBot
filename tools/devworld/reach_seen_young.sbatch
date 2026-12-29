@@ -26,7 +26,7 @@ if [ "$w" = proof ]; then
   echo YOUNG_DONE; exit 0
 fi
 case $w in young) sw=", touch_young: ${DRY:+100}"; [ -n "${DRY:-}" ] || sw=", touch_young: 5120"; sw="$sw, touch_elder: true" ;; plain) sw="" ;; *) echo "WHAT must be young, plain or proof"; exit 2 ;; esac
-[ -d "$L" ] && mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}"
+[ ! -d "$L" ] || mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$L/games"
 SEGS=20 STUDY=128; [ -n "${DRY:-}" ] && SEGS=5 STUDY=16
 sed "s#^game:#game:\n  return_log: $L/returns.jsonl#; s#body_planner: {enabled: true, touch: 6}#body_planner: {enabled: true, touch: 6, birth: 2000$sw}#; s#^  exam: touch#  ball: seen\n  exam: touch#" \

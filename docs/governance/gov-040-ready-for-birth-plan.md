@@ -112,6 +112,23 @@ with a small, young brain. Still to come before a birth: the same on the card, w
 **Corrected (2026-12-26):** the loss of WM2's reward predictor at an ordinary restart was called "not known before" above. It was known: [ASS-047](../assurance/ass-047-what-can-change-the-policy.md) section 3's table lists it, and `loop.portable_brain` (default off, ASS-029) already keeps it when the
 rewards are the same. No new fix is needed for throwaway brains; for the permanent one a whole save covers it.
 
+**Gaps found after G1 to G3 had passed (2026-12-29; CodeRabbit's review of pull request #5, each read in the code or shown on it).** The switch is off and no brain uses it, so nothing was lost. The passes above stand for what they asked; they did not ask for these:
+
+| Fault | What it could have cost | Now |
+|---|---|---|
+| A save was sealed as whole although a part of it had failed to write (shown: a new policy beside an old optimizer) | A brain woken from two different moments, called whole | Every part that fails is named; the folder is not sealed, the last whole save stays, the next save tries again |
+| A file that the drive cannot give back, or a list that names nothing, ended the search for a good save | No waking, although an older whole save was there | It counts as damage; the save before it is taken |
+| Waking deleted weights kept without their record ([ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md)), the only copy of the newest learning | That learning | They are moved to `rescued/` beside the saves first, never over another; nothing loads them by itself |
+| `loop.refuse_brain_loss` asked nothing when `resume_components` was empty | A stored brain lived over by a newborn | Refused before anything is lived |
+| The planner's search settings and memory size were not compared at waking | Another planner than asked for, without a word | Every setting is compared under the name it is asked by |
+| The folder that holds `saves/` was not written through to the drive | The very first save, in a power cut | Written through |
+
+Tests: `tests/infra/_whole_save_smoke.py` F and G, `tests/loop/_unrecorded_save_smoke.py`, `tests/loop/_refused_births_smoke.py`; each new case fails on the code before.
+
+**G1 to G3 again on the mended code; registered 2026-12-29 before they run.** The same three rules and tool (`tools/ready_gate.py`), G2 with at least 10 of its 20 pauses during a save, the brain on `main`'s own drive. One that fails takes its line in the table above back to open. Jobs 1545 to 1547, tree `safe_20261229_code`, ids in `runs/q_20261229_safe_ids.txt`.
+
+**G1 read (2026-12-29; job 1545): PASSES.** The woken brain differs from its never-paused twin in nothing compared; the ordinary save still differs in ten things, so the test can see a loss. G2 and G3 are running.
+
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 
 ## 5. Where it stands in the order of work

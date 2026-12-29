@@ -206,11 +206,12 @@ def merge(snap_path: str, hist_path: str) -> str:
     live = {p["stage"] for p in plan if p["outcome"] == "running"}
     # the running task is drawn once, as its allotted window; its open history row is replaced, not duplicated
     allruns = [r for r in allruns if not (r["outcome"] == "running" and r["stage"] in live)] + plan
-    blocks = calendar_blocks(allruns, gen)
-    h.execute("DROP TABLE IF EXISTS calendar")
-    h.execute("CREATE TABLE calendar (title TEXT, start TEXT, \"end\" TEXT, outcome TEXT, runs INTEGER, category TEXT, details TEXT)")
-    h.executemany("INSERT INTO calendar VALUES (?, ?, ?, ?, ?, ?, ?)",
-                  [(b["title"], b["start"], b["end"], b["outcome"], b["runs"], b["category"], b["details"]) for b in blocks])
+    # calendar_done: only what has ended, blocked by itself. Shown while the campaign's state is not known: one block of `calendar` can hold a finished and a planned task
+    for table, runs in (("calendar", allruns), ("calendar_done", [r for r in allruns if r["outcome"] not in ("running", "planned")])):
+        h.execute(f"DROP TABLE IF EXISTS {table}")
+        h.execute(f"CREATE TABLE {table} (title TEXT, start TEXT, \"end\" TEXT, outcome TEXT, runs INTEGER, category TEXT, details TEXT)")
+        h.executemany(f"INSERT INTO {table} VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      [(b["title"], b["start"], b["end"], b["outcome"], b["runs"], b["category"], b["details"]) for b in calendar_blocks(runs, gen)])
     h.execute("INSERT INTO merges VALUES (?, ?, ?, ?, ?)", (now, meta["generated"], new, upd, cn))
     h.commit()
     h.close()

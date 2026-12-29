@@ -110,8 +110,8 @@ def rank_score(score, hit):
     p, n = int(hit.sum()), int((~hit).sum())
     if not p or not n:
         return None
-    rank = np.empty(len(score))
-    rank[np.argsort(score, kind="stable")] = np.arange(1, len(score) + 1)
+    _, which, many = np.unique(score, return_inverse=True, return_counts=True)
+    rank = (np.cumsum(many) - (many - 1) / 2)[which]              # equal readings share their rank: a reader that says one thing always scores 0.5
     return float((rank[hit].sum() - p * (p + 1) / 2) / (p * n))
 
 
@@ -146,6 +146,7 @@ class BodyPlanner:
                  goal_steps: int = 25, explore: float = 0.2, candidates: int = 128, iters: int = 3, horizon: int = 8,
                  memory: int = 16384, recent: int = 4096, learn_steps: int = 4, lr: float = 1e-3, touch: int = -1, touch_young: int = 0, touch_elder: bool = False,
                  goals: str = None, enabled: bool = True):
+        self.settings = {k: v for k, v in locals().items() if k not in ("self", "device")}      # as asked, under the names they are asked by (infra/whole_save.py same_settings)
         if feel < 2 or feel % 2:
             raise ValueError("body_planner.feel counts cos and sin of every joint: an even number")
         self.A, self.n, self.dev, self.feel = int(action_dim), int(n), device, int(feel)

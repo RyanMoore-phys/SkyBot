@@ -111,6 +111,10 @@ def main() -> int:
         d = Diary(os.path.join(root, "gaps"), "brain-one", 1, min_free_gb=0, write=False)
         assert d.clip(1, 0, 330, 16) is None and d.count["unreadable"] == 1 and os.path.exists(pages[-1])
         assert d.clip(1, 0, 250, 16) is None
+        with open(pages[-1], "r+b") as f:
+            f.truncate(6)                                         # cut off inside its first bytes
+        d = Diary(os.path.join(root, "gaps"), "brain-one", 1, min_free_gb=0, write=False)
+        assert d.clip(1, 0, 330, 16) is None and d.count["unreadable"] == 1
         assert refused(Diary, os.path.join(root, "full"), "brain-one", 1, min_free_gb=1e9), "a life that cannot be kept was begun"
         print("[C] a full drive at birth is refused; lost, missing and damaged pages are gaps and never joined; the damaged page is left in place: PASS")
 

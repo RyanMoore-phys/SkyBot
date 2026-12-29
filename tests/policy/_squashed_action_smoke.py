@@ -15,6 +15,7 @@ Contracts:
      weight 0.03 but aimed worse (0.19 against 0.16), so it was not added. Reaching is a smooth target.
   E  The trust region is measured on the whole rollout ('rollout' KL check) for the squashed head; the plain Gaussian keeps its
      old per-minibatch check. Effect counters: draw, log-std, share at the bound.
+  G  A policy saved with one draw is refused under the other by both loaders, before a weight is copied.
   F  Default is 'gauss'; buttons ignore the switch exactly (same actions, same weights after an update).
 
 Run: PYTHONPATH=. python tests/policy/_squashed_action_smoke.py
@@ -136,6 +137,18 @@ def main():
           and 0.0 <= t["action_at_bound"] <= 1.0 and gs["action_at_bound"] is None,
           f"squashed: stopped at update {t['kl_trip_update']} on a rollout KL of {t['approx_kl_rollout']:.3f}, log-std "
           f"{np.round(t['log_std'], 3).tolist()}, at the bound {t['action_at_bound']:.2f}; gauss keeps '{gs['kl_check']}'")
+
+    # G
+    live, kept, ok = StandaloneActorCritic(obs_dim=8, action_dim=2, continuous=True, device="cpu"), StandaloneActorCritic(obs_dim=8, action_dim=2, continuous=True, device="cpu", continuous_draw="tanh"), []
+    before = torch.cat([w.detach().reshape(-1).clone() for w in live.actor.parameters()])
+    for load in (live.load_state_dict, live.load_full):
+        try:
+            load(kept.get_state_dict())
+            ok.append(False)
+        except ValueError as e:
+            ok.append("continuous_draw" in str(e) and torch.equal(before, torch.cat([w.detach().reshape(-1) for w in live.actor.parameters()])))
+    live.load_state_dict(StandaloneActorCritic(obs_dim=8, action_dim=2, continuous=True, device="cpu").get_state_dict())
+    check("G", all(ok), f"another draw is refused by both loaders, nothing copied {ok}; the same draw loads")
 
     # F ---------------------------------------------------------------------------------------------------------------------------
     runs = []

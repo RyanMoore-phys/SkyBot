@@ -6,6 +6,7 @@
   C  play_life: aims are read in the right zone (a posture's own hand), only after FROM; `steers` and `pays_off` need every seed over both controls.
      FALSIFIER: the same numbers with one seed turned round, or no aim ever chosen by the pay, do not pass.
 """
+import os
 import sys
 
 import numpy as np
@@ -65,17 +66,38 @@ def main() -> int:
     got = L.aims_of(aims + [(0, aims[0][1], False)] * 50, w.zone)
     assert got["n"] == 300 and got["by_pay"] == 300 and all(abs(got[z] - n[z] / 300) < 0.01 for z in W.ZONES) and 0.03 < got["lawful"] < 0.2, (got, n)
 
-    def life(aim, seen, by=50):
-        return {"decisions": 10240, "aims": {"n": 100, "lawful_count": round(100 * aim), "lawful": aim, "noisy": 0.3, "by_pay": by}, "hand": {"lawful": aim}, "foreseen": {"lawful": seen}}
-    def table(p, r, s, by=50):
-        return {w: {str(i + 11): life(a, b, by if w != "random" else 0) for i, (a, b) in enumerate(v)} for w, v in zip(L.WAYS, (p, r, s))}
+    def life(aim, seen, by=50, dark=0.2):
+        return {"decisions": 10240, "aims": {"n": 100, "lawful_count": round(100 * aim), "dark_count": round(100 * dark), "lawful": aim, "noisy": round(1 - aim - dark, 2), "by_pay": by},
+                "hand": {"lawful": aim}, "foreseen": {"lawful": seen}}
+    def table(p, r, by=50, **k):
+        assert L.WAYS == ("progress", "random")
+        return {w: {str(i + 11): life(a, b, by if w != "random" else 0, **(k if w != "random" else {})) for i, (a, b) in enumerate(v)} for w, v in zip(L.WAYS, (p, r))}
     p, c = [(.6, .7), (.5, .6), (.4, .7)], [(.3, .5), (.3, .5), (.3, .5)]
-    assert (lambda j: j["valid"] and j["steers"] and j["pays_off"])(L.judge(table(p, c, c)))
-    j = L.judge(table(p, c, [(.3, .5), (.6, .5), (.3, .8)]))
+    assert (lambda j: j["valid"] and j["steers"] and j["pays_off"])(L.judge(table(p, c)))
+    j = L.judge(table(p, [(.3, .5), (.6, .5), (.3, .8)]))         # one seed aims better by chance, one foresees better without the drive
     assert j["valid"] and not j["steers"] and not j["pays_off"]
-    assert not L.judge(table(p, c, c, by=0))["steers"] and not L.judge(table(p[:2], c, c))["steers"]
-    assert not L.judge(table(p, c, [(.55, .5), (.45, .5), (.35, .5)]))["steers"], "ahead of the control in every seed, but by next to nothing"
-    print(f"[C] aims are read where the hand would be ({got}); every seed must beat both controls: PASS")
+    assert not L.judge(table(p, c, by=0))["valid"] and not L.judge(table(p[:2], c))["valid"]
+    j = L.judge(table(p, [(.55, .5), (.45, .5), (.35, .5)]))
+    assert j["valid"] and all(j["wins"]["aims"]) and not j["steers"], "ahead of the control in every seed, but by next to nothing"
+    j = L.judge(table([(.45, .7)] * 3, c, dark=0.5))              # it only shuns the flicker: more of its goals at the lawful lamp, but as many more in the dark
+    assert j["valid"] and all(j["wins"]["aims"]) and not any(j["wins"]["quiet"]) and not j["steers"]
+    print(f"[C] aims are read where the hand would be ({got}); every seed must beat the control, by enough, and not only by shunning the flicker: PASS")
+
+    import json, subprocess, tempfile
+    with tempfile.TemporaryDirectory() as td:
+        def tree(of):
+            for c_ in ("ball", "table", "arm"):
+                for w_, m in (("raised", .06), ("newborn", .2), ("elsewhere", .15)):
+                    for s in "567":
+                        d_ = os.path.join(td, f"{w_}_{c_}_s{s}")
+                        os.makedirs(d_, exist_ok=True)
+                        for k in range(3):
+                            json.dump({"final_m": m, "of": of}, open(os.path.join(d_, f"exam_{k}.json"), "w"))
+            return subprocess.run([sys.executable, "tools/devworld/new_world.py", "score", td, "--seeds", "5", "6", "7"], capture_output=True, text=True)
+        dry, whole = tree(8), tree(N.BALLS)
+        assert dry.returncode != 0 and "not a counted exam" in dry.stderr, dry
+        assert "not a counted exam" not in whole.stderr, whole.stderr
+    print("[D] a dry exam of 8 balls is refused by the score: PASS")
     print("[new_world] ALL PASS")
     return 0
 

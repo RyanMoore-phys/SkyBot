@@ -31,7 +31,8 @@ AVAILABLE = (f"(SELECT system_state IN ('available', 'pausing') AND (CAST(strfti
 OUTCOME_COLORS = {"done": "green", "failed": "red", "running": "blue", "stopped by owner": "orange", "host went down": "purple",
                   "no end recorded": "#8f8f8f", "planned": "#C4A000", "cancelled": "orange", "paused": "light-blue"}
 # Slurm's states in the calendar's words; anything else that ended (TIMEOUT, OUT_OF_MEMORY, NODE_FAIL, ...) failed
-SLURM_OUTCOME = ("CASE state WHEN 'COMPLETED' THEN 'done' WHEN 'RUNNING' THEN 'running' WHEN 'COMPLETING' THEN 'running' WHEN 'SUSPENDED' THEN 'paused' "
+SLURM_OUTCOME = ("CASE state WHEN 'COMPLETED' THEN 'done' WHEN 'RUNNING' THEN 'running' WHEN 'COMPLETING' THEN 'running' WHEN 'CONFIGURING' THEN 'running' WHEN 'RESIZING' THEN 'running' "
+                 "WHEN 'SIGNALING' THEN 'running' WHEN 'STAGE_OUT' THEN 'running' WHEN 'STOPPED' THEN 'paused' WHEN 'SUSPENDED' THEN 'paused' "
                  "WHEN 'CANCELLED' THEN 'cancelled' WHEN 'ENDED (not seen)' THEN 'no end recorded' ELSE 'failed' END")
 CAL_MIN = 5                                            # minutes; shorter Slurm jobs are only in the jobs table
 _id = [0]
@@ -176,11 +177,14 @@ def build():
                   "the calendar shows Slurm jobs and finished campaign tasks.' END AS status FROM meta", 0, 4, 24, 2, size=14,
                   steps=[{"color": "transparent", "value": None}]))
     cal_sql = ("SELECT title AS task, start, COALESCE(\"end\", strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS \"end\", outcome, category, "
-               f"details FROM calendar WHERE '$system' = 'main' AND ({AVAILABLE} OR outcome NOT IN ('running', 'planned')) "
+               f"details FROM calendar WHERE '$system' = 'main' AND {AVAILABLE} "
+               "UNION ALL SELECT title, start, \"end\", outcome, category, "
+               f"details FROM calendar_done WHERE '$system' = 'main' AND COALESCE({AVAILABLE}, 0) = 0 "
                f"UNION ALL SELECT name || ' (' || jobid || ')', start, COALESCE(\"end\", last_seen), {SLURM_OUTCOME}, 'Slurm', "
                "'Slurm job ' || jobid || ': ' || state || ', ran ' || COALESCE(elapsed, '?') || ', ' || cpus || ' CPUs, memory ' || COALESCE(mem, '?') "
                "|| COALESCE(', ' || gres, '') FROM slurm_jobs WHERE node = '$system' AND start > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-180 days') "
-               f"AND (state IN ('RUNNING', 'SUSPENDED') OR julianday(COALESCE(\"end\", last_seen)) - julianday(start) >= {CAL_MIN} / 1440.0) ORDER BY start")
+               "AND state NOT IN ('PENDING', 'REQUEUED') "        # it waits again; the start it kept is that of its last try
+               f"AND (state IN ('RUNNING', 'SUSPENDED') OR strftime('%s', COALESCE(\"end\", last_seen)) - strftime('%s', start) >= {CAL_MIN * 60}) ORDER BY start")
     cal = panel("marcusolsson-calendar-panel", "Calendar of $system: what ran and what runs now (click one)", cal_sql, 0, 6, 24, 18, ["start", "end"],
                 "Pick the machine in the System menu. Slurm jobs of 5 minutes or longer, side by side when they ran together: green done, red "
                 "failed, orange cancelled, blue running, light blue paused by gaming mode, grey no end recorded; the jobs table has every one, and "
