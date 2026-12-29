@@ -379,7 +379,7 @@ Off by default in `configs/universal.yaml`, the file that wins in every game and
 | Repeat-view penalty | `infra.farm_detector: false`. The key stays `view`: any other key would read the engine's position |
 | Saved skill copies | `skills_as_options.enabled: false` |
 
-- **It acts** (two short lives of `cartpole`, one with the six put back, read after their first three segments of 128, on the Mac's processor): with them, novelty, imagination, empowerment and the repeat-view cut all stand in the reward record; without them none does.
+- **It acts** (two short lives of `cartpole`, one with the six put back, 6 segments of 128 each, on the Mac's processor): with them, novelty, imagination, empowerment and the repeat-view cut all stand in the reward record; without them none does. The dream actor studied 20 batches with them, 0 without.
 - **Tests:** `_composed_defaults_smoke.py` now asks for all six in every gym game and body world, and its falsifier finds all six on once these lines are taken out. 55 of the 56 suites run pass. The other, `_tail_guard_smoke.py` D, is a timing race that is older than this: repeated four times each on the Mac, it fails 3 of 4 on the commit before and 1 of 4 on this one.
 - **What is left to pay SkyBot in its own drive:** learning progress (nearly silent, 3.1), episodic novelty (0.07) and the symbol terms. So the drive is honest now, but weak. Its replacement, `curiosity.wm_progress` (B-1), is still off and untested in behaviour. It is the next thing to settle before a life is paid by its own curiosity.
 - **Side effects:** the stuck watch's remedy doubles the novelty weight, so it now does nothing. A games brain saved before this has 24 more outputs, so its action head starts fresh; no such brain is being kept.
