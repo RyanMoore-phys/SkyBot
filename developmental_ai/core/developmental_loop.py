@@ -175,6 +175,8 @@ def _refuse_other_eye(loop, checkpoint_dir) -> None:
     except (OSError, ValueError) as e:
         raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: {record} cannot be read ({e!r}), so nobody knows with which eye it was saved. "
                                f"The saved brain is untouched. Put the record back from a whole save or a backup.")
+    if kept.get("kind") == "wm2" and type(kept.get("open_eye", False)) is not bool:
+        raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: {record} says open_eye {kept['open_eye']!r}, neither true nor false. The saved brain is untouched.")
     if kept.get("kind") == "wm2" and bool(kept.get("open_eye", False)) != bool(eye):
         raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: it was saved with world_model.wm2.open_eye {bool(kept.get('open_eye', False))} and would wake with "
                                f"{bool(eye)}. The saved brain is untouched. Set the switch as it was saved.")
@@ -11416,8 +11418,10 @@ class DevelopmentalAI:
             try:
                 from developmental_ai.world_model.growth import save_arch
                 save_arch(self.world_model, checkpoint_dir)
-            except Exception as _ae:                       # pragma: no cover
-                logger.warning("world_model_arch.json not written: %r", _ae)
+            except Exception as _ae:                       # weights without the record that reads them are not a brain (ASS-049): the last pair stays, the next save retries
+                _wm_write = getattr(self.world_model, "kind", "") != "wm2"
+                logger.error("world_model_arch.json not written (%r); the world model is %s this time", _ae, "saved all the same" if _wm_write else "NOT saved")
+        if _wm_write:
             torch.save(
                 self.world_model.state_dict(),
                 os.path.join(checkpoint_dir, "world_model.pt"),

@@ -130,10 +130,14 @@ def small_step(root):
     """GOV-039 8.27: five full studies with a third of the usual step size and nothing else changed. The bars of 8.22 step 4, and no collapse."""
     for name in SMALL:
         with np.load(root / "lesson_watch" / name / "lessons.npz") as log:
-            require(np.allclose(log["step_size"], 1e-4, rtol=1e-6) and not bool(log["last_round"]), f"{name}: not studied with the small step alone")
+            require(len(log["push"]) == 20000 and np.allclose(log["step_size"], 1e-4, rtol=1e-6) and not bool(log["last_round"]), f"{name}: not studied with the small step alone")
+            whole = all(np.isfinite(log[k]).all() for k in ("push", "total", "reconstruction", "kl", "horizon")) and np.isfinite(log["moved"][::10]).all()
+            fell = collapsed(log["push"])
+        if not (whole and math.isfinite(read(root / "lesson_watch" / name / "sees.json")["lamp_seen"])):      # an outcome, not a damaged record
+            return {"open": True, "complete": True, "verdict": "fails", "advance": False, "broke_down": name, "collapse": fell}
     got = stability(root, SMALL, False)
-    got["open"] = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
-    return got
+    passed = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
+    return dict(got, open=True, complete=True, verdict="passes" if passed else "fails", advance=passed)
 
 
 def ball(row, life):
@@ -273,35 +277,64 @@ def reach(root, dry=False):
             "mean_gain_m": float(np.mean(gains)) if valid else None}
 
 
-def broken(d):
-    """A brain that broke down: numbers that are none in its own lessons or its last sight. That is an outcome of the life, not a damaged record. None: whole."""
-    seen, = [read(d / "sight.json")["seen"]]
+def one_life(d, arm, seed, dry=False):
+    """One reaching life of GOV-038 3.18, read in two halves (ASS-049): what it came to SEE, and how far its hand ended. Raises when the record is not the life it is taken for,
+    or did not run to its end. Numbers that are none are an outcome of the life: such a brain does not see. They never take a good reaching exam away, and a missing one is never filled in."""
+    born = read(d / "out/brain/logs/checkpoints/world_model_arch.json")
+    require(born["open_eye"] is (arm == "open"), f"{d}: born with the wrong eye")
+    asked = dict(seed=seed, cap=0, dry=dry, decisions=2560 if dry else 10240)
+    require(read(d / "treatment.json") == asked, f"{d}: treatment mismatch")
+    lessons, n = (624, 24) if dry else (20352, 120)
     with np.load(d / "lessons.npz") as log:
-        whole = all(np.isfinite(log[k]).all() for k in ("total", "reconstruction", "kl", "moved")) and math.isfinite(seen)
-        fell = collapsed(log["push"])
-    return None if whole else {"finite": False, "collapse": fell, "seen": seen if math.isfinite(seen) else 0.0, "distance_m": None, "broke_down": True}
+        require(not int(log["resume"]) if "resume" in log else True, f"{d}: resumed")
+        require(float(log["cap"]) == 0 and not int(log["shortened"]) and not bool(log.get("last_round", False)), f"{d}: another treatment")
+        series_ = {k: log[k] for k in ("push", "total", "reconstruction", "kl", "horizon", "moved")}
+        require(all(v.shape == (lessons,) for v in series_.values()), f"{d}: expected {lessons} lessons")
+        fell, finite = collapsed(series_["push"]), all(bool(np.isfinite(v).all()) for v in series_.values())
+    last = read(d / "sight.json")
+    require(Path(last["life"]) == d and last["thing"] == "ball" and last["moments"] == 90, f"{d}: wrong sight exam")
+    seen = last["seen"] if type(last["seen"]) in (int, float) and math.isfinite(last["seen"]) else None
+    out = {"lessons": lessons, "collapse": fell, "finite": finite and seen is not None, "seen": seen, "seen_raw": last.get("seen_raw")}
+    out["sees"] = out["finite"] and seen >= .5
+    exam = read(d / "young.json")
+    require(Path(exam["life"]) == d and exam["seed"] == 30 and exam["raised"] is False and exam["of"] == len(exam["each"]) == n and exam["lessons"] == lessons, f"{d}: wrong reach exam")
+    good = all(type(x) in (int, float) and math.isfinite(x) and x >= 0 for x in exam["each"])
+    out["distance_m"] = math.fsum(exam["each"]) / n if good else None
+    if not good:
+        out["no_distance"] = f"{sum(not (type(x) in (int, float) and math.isfinite(x) and x >= 0) for x in exam['each'])} of {n} distances are no numbers"
+    return out
 
 
 def eye_life(root, dry=False):
-    """GOV-038 3.18: whole reaching lives born with wm2.open_eye and their twins without. Does it END seeing?"""
-    rows = {}
+    """GOV-038 3.18: whole reaching lives born with wm2.open_eye and their twins without. Does it END seeing? `complete`: every record is there and is what it says.
+    `verdict`: what the test found. `advance`: the only field that may release anything (--decide)."""
+    rows, wrong = {}, {}
     for s in ((20,) if dry else (21, 22, 23, 24, 25)):
-        pair = {}
         for arm in (("open",) if dry else ("plain", "open")):
-            d = root / ("eye_life_dry" if dry else "eye_life") / arm / f"plain_s{s}"
-            born = read(d / "out/brain/logs/checkpoints/world_model_arch.json")
-            require(bool(born["open_eye"]) == (arm == "open"), f"{d}: born with the wrong eye")
-            x = broken(d) or reach_life(d, False, s, dry)
-            pair[arm] = dict(x, sees=x["finite"] and x["seen"] >= .5)
-        rows[str(s)] = pair
+            try:
+                rows.setdefault(str(s), {})[arm] = one_life(root / ("eye_life_dry" if dry else "eye_life") / arm / f"plain_s{s}", arm, s, dry)
+            except ERRORS as exc:
+                wrong[f"{arm}_{s}"] = f"{type(exc).__name__}: {exc}"
+    out = {"complete": not wrong, "wrong": wrong, "lives": rows}
     if dry:
-        return {"open": all(x["finite"] for p in rows.values() for x in p.values()), "dry_only": rows}
-    arms = {arm: [p[arm] for p in rows.values()] for arm in ("plain", "open")}
-    sees = {arm: sum(x["sees"] for x in xs) for arm, xs in arms.items()}
-    metres = {arm: float(np.mean([x["distance_m"] for x in xs if x["distance_m"] is not None] or [1.0])) for arm, xs in arms.items()}
-    sound = all(x["finite"] and x["collapse"] is None for x in arms["open"])  # lint: key-ok (local summary)
+        x = rows.get("20", {}).get("open")
+        ready = bool(x) and x["finite"] and x["collapse"] is None and x["distance_m"] is not None
+        return dict(out, open=not wrong, verdict="ready" if ready else "not ready", advance=ready)
+    if wrong:                                                     # five matched pairs were registered: nothing is said on fewer
+        return dict(out, open=False, verdict="inconclusive: records missing or not what they say", reach="indeterminate", advance=False)
+    pairs = {s: (p["plain"], p["open"]) for s, p in rows.items()}
+    sees = {"plain": sum(a["sees"] for a, _ in pairs.values()), "open": sum(b["sees"] for _, b in pairs.values())}
+    only = {"open": [s for s, (a, b) in pairs.items() if b["sees"] and not a["sees"]], "plain": [s for s, (a, b) in pairs.items() if a["sees"] and not b["sees"]]}
+    sound = all(b["finite"] and b["collapse"] is None for _, b in pairs.values())
     helps = sound and sees["open"] >= 4 and sees["open"] - sees["plain"] >= 2  # lint: key-ok (local summary)
-    return {"open": True, "helps": helps, "ceiling": sees["plain"] >= 4, "reaches_as_well": metres["open"] <= metres["plain"] + .02, "ends_seeing": sees, "distance_m": metres, "sound": sound, "lives": rows}  # lint: key-ok (local summary)
+    farther = {s: None if a["distance_m"] is None or b["distance_m"] is None else b["distance_m"] - a["distance_m"] for s, (a, b) in pairs.items()}
+    missing = {s: {k: x["no_distance"] for k, x in zip(("plain", "open"), p) if "no_distance" in x} for s, p in pairs.items() if farther[s] is None}
+    mean = None if missing else math.fsum(farther.values()) / len(farther)
+    reach = "indeterminate" if missing else "as well" if mean <= .02 + 1e-12 else "worse"
+    verdict = "ceiling: the twins see by themselves" if sees["plain"] >= 4 else "helps" if helps else "does not help"  # lint: key-ok (local summary)
+    return dict(out, open=True, verdict=verdict, helps=helps, reach=reach, advance=helps and reach == "as well", ends_seeing=sees, sees_only_with=only, sound=sound,
+                farther_with_it_m=farther, mean_farther_m=mean, pairs_counted=len(farther) - len(missing), no_distance=missing,
+                on_the_line=[f"{k}_{s}" for s, p in pairs.items() for k, x in zip(("plain", "open"), p) if x["seen"] is not None and abs(x["seen"] - .5) < 5e-5])
 
 
 def main():
@@ -310,6 +343,7 @@ def main():
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--decide", action="store_true", help="exit 0 only when the result allows the next step (`advance`). Without it exit 0 says that the report is whole, and nothing about what it found")
     a = ap.parse_args()
     try:
         result = stages[a.stage](a.root.resolve())
@@ -317,7 +351,11 @@ def main():
         result = {"open": False, "error": str(exc)}
     save(a.out, dict(result, stage=a.stage))
     print(a.stage, json.dumps(result), flush=True)
-    return 2 if "error" in result else int(not result["open"])
+    if "error" in result:
+        return 2
+    if a.decide:
+        return int(result.get("advance") is not True)             # a stage that knows no `advance` releases nothing
+    return int(not result["open"])
 
 
 if __name__ == "__main__":

@@ -231,7 +231,7 @@ with tempfile.TemporaryDirectory() as td:
     json.dumps(r)
     print("G  the opened eye: both closed eyes, sooner than its twin in 3 of 3, kept to the end, no worse, no collapse, the switch on")
 with tempfile.TemporaryDirectory() as td:
-    root = Path(td)
+    root = Path(td).resolve()                                     # the command line resolves it too
     def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False):
         d = root / "lesson_watch" / name
         history(d, 20000, False)
@@ -246,9 +246,9 @@ with tempfile.TemporaryDirectory() as td:
         write(d / "foresee.json", dict(right_memory=dict(mem, lamp_foreseen=.2 + link), quiet_memory=mem, wrong_memory=mem, link=round(link, 4)))
     for name in C.SMALL:
         small(name, link=.6 if name in ("lr_s6", "lr_s7") else .1)
-    assert C.small_step(root)["open"]
-    for bad in (dict(link=.4), dict(lamp=.7), dict(push=50.0)):
-        small("lr_s7", **bad); assert not C.small_step(root)["open"], bad
+    assert C.small_step(root)["advance"]
+    for bad in (dict(link=.4), dict(lamp=.7), dict(push=50.0), dict(push=float("nan")), dict(lamp=float("nan"))):
+        small("lr_s7", **bad); r = C.small_step(root); assert r["complete"] and r["verdict"] == "fails" and not r["advance"], bad
     for wrong in (dict(step=3e-4), dict(last_round=True)):
         small("lr_s7", **wrong)
         with np.testing.assert_raises_regex(ValueError, "small step alone"):
@@ -274,34 +274,50 @@ with tempfile.TemporaryDirectory() as td:
         for s, p, o in zip(range(21, 26), plain, opened):
             life("plain", s, p); life("open", s, o, **k)
         return C.eye_life(root)
-    r = ten(); assert r["helps"] and r["reaches_as_well"] and r["ends_seeing"] == {"plain": 3, "open": 5} and not r["ceiling"]
+    def at(arm, s):
+        return root / "eye_life" / arm / f"plain_s{s}"
+    def redo(path, **k):
+        write(path, {**C.read(path), **k})
+    r = ten(); assert r["verdict"] == "helps" and r["reach"] == "as well" and r["advance"] and r["ends_seeing"] == {"plain": 3, "open": 5} and r["sees_only_with"] == {"open": ["24", "25"], "plain": []}
     assert ten(plain=(.8, .8, 0.0, 0.0, 0.0), opened=(.8, .8, .8, .8, .49))["helps"]
-    assert not ten(plain=(.8, 0.0, 0.0, 0.0, 0.0), opened=(.8, .8, .8, 0.0, 0.0))["helps"]      # 3 of 5 are too few, however blind the twins
-    r = ten(plain=(.8,) * 4 + (0.0,)); assert not r["helps"] and r["ceiling"]
-    r = ten(metres=.11); assert r["helps"] and not r["reaches_as_well"]
+    r = ten(plain=(.8, 0.0, 0.0, 0.0, 0.0), opened=(.8, .8, .8, 0.0, 0.0)); assert r["verdict"] == "does not help" and not r["advance"]      # 3 of 5 are too few, however blind the twins
+    r = ten(plain=(.8,) * 4 + (0.0,)); assert not r["helps"] and r["verdict"].startswith("ceiling") and not r["advance"]
+    for metres, says in ((.1, "as well"), (.1001, "worse"), (.06, "as well")):                  # the twins end at 0.08; 0.0200 m more is still as well
+        r = ten(metres=metres); assert r["helps"] and r["reach"] == says and r["advance"] == (says == "as well"), (metres, r["mean_farther_m"])
     ten(); life("open", 23, push=50.0); assert not C.eye_life(root)["helps"]                    # a collapse, though it sees at the end
     ten(); life("plain", 23, 0.0, push=50.0); assert C.eye_life(root)["helps"]                  # a twin's collapse is what happens without the switch
-    for arm, still in (("plain", True), ("open", False)):         # numbers that are none: the brain broke down, the record did not
-        for how in ("seen", "moved"):
-            ten()
-            d = root / "eye_life" / arm / "plain_s23"
-            if how == "seen":
-                write(d / "sight.json", dict(sight(d, .8), seen=float("nan"), blind=True))
-            else:
-                with np.load(d / "lessons.npz") as log:
-                    z = dict(log)
-                z["moved"][500] = np.nan
-                np.savez(d / "lessons.npz", **z)
-            r = C.eye_life(root)
-            assert r["helps"] == still and r["lives"]["23"][arm]["broke_down"] and not r["lives"]["23"][arm]["sees"], (arm, how)
+    nan = float("nan")
+    ten()                                                         # ASS-049: five broken twins with good exams once stood for one metre each
+    for s in range(21, 26):
+        redo(at("plain", s) / "sight.json", seen=nan, blind=True)
+    r = C.eye_life(root); assert r["helps"] and r["pairs_counted"] == 5 and abs(r["mean_farther_m"]) < 1e-9 and r["ends_seeing"]["plain"] == 0
+    for lost in ((("plain", 21),), tuple(("plain", s) for s in range(21, 26)), (("open", 22),), tuple(("open", s) for s in range(21, 26)), (("plain", 21), ("open", 24))):
+        ten()
+        for arm, s in lost:
+            redo(at(arm, s) / "young.json", each=[nan] + [.08] * 119)
+        r = C.eye_life(root); assert r["reach"] == "indeterminate" and r["mean_farther_m"] is None and not r["advance"] and r["helps"] and r["pairs_counted"] == 5 - len({s for _, s in lost}), lost
+        json.dumps(r, allow_nan=False)
+    ten(); redo(at("open", 23) / "sight.json", seen=nan, blind=True); r = C.eye_life(root); assert not r["helps"] and not r["lives"]["23"]["open"]["sees"] and r["reach"] == "as well"
     ten()
-    life("open", 23, born=False)
-    with np.testing.assert_raises_regex(ValueError, "wrong eye"):
-        C.eye_life(root)
-    life("open", 20, 0.0, base="eye_life_dry", n=624); assert C.eye_life(root, True)["open"]
-    life("open", 20, 0.0, base="eye_life_dry", n=624, born=False)
-    with np.testing.assert_raises(ValueError):
-        C.eye_life(root, True)
-    json.dumps(r)
+    with np.load(at("open", 23) / "lessons.npz") as log:
+        z = dict(log)
+    z["moved"][500] = nan; np.savez(at("open", 23) / "lessons.npz", **z); assert not C.eye_life(root)["helps"]
+    for spoil in (lambda: (at("plain", 22) / "treatment.json").unlink(), lambda: redo(at("plain", 22) / "treatment.json", seed=21), lambda: redo(at("open", 22) / "young.json", life="/elsewhere"),
+                  lambda: redo(at("open", 22) / "sight.json", life=str(at("open", 21))), lambda: life("open", 22, born=False), lambda: life("open", 22, born="true"),
+                  lambda: history(at("open", 22), 20000, False), lambda: (at("open", 22) / "young.json").unlink()):
+        ten(); assert C.eye_life(root)["advance"]
+        spoil(); r = C.eye_life(root)
+        assert not r["complete"] and not r["open"] and not r["advance"] and r["verdict"].startswith("inconclusive") and len(r["wrong"]) == 1 and len(r["lives"]) == 5, r
+    def code(stage, *more):
+        import subprocess
+        return subprocess.run([sys.executable, C.__file__, stage, str(root), "--out", str(root / "r.json"), *more], capture_output=True).returncode
+    dry = lambda **k: life("open", 20, 0.0, base="eye_life_dry", n=624, **k)
+    dry(); assert C.eye_life(root, True)["advance"] and (code("eye_dry"), code("eye_dry", "--decide")) == (0, 0)
+    with np.load(root / "eye_life_dry/open/plain_s20/lessons.npz") as log:
+        z = dict(log)
+    z["push"][350:370] = 6; np.savez(root / "eye_life_dry/open/plain_s20/lessons.npz", **z)
+    r = C.eye_life(root, True); assert r["lives"]["20"]["open"]["collapse"] == 350 and not r["advance"] and (code("eye_dry"), code("eye_dry", "--decide")) == (0, 1)
+    dry(born=False); assert not C.eye_life(root, True)["advance"] and code("eye_dry", "--decide") == 1
+    ten(opened=(0.0,) * 5); assert (code("eye_life"), code("eye_life", "--decide")) == (0, 1)     # a good report of a failed test releases nothing
     print("I  whole lives: 4 of 5 end seeing and 2 more than their twins, no collapse with the switch, each born with the eye it is taken for")
 print("[learning_checks] ALL PASS")

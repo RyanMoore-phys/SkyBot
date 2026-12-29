@@ -336,6 +336,8 @@ def policy_full_contract(src: str) -> None:
             k: v for k, v in b.world_model.state_dict().items() if "reward" not in k}}), "the same eye wakes as before"
         os.remove(os.path.join(e, "world_model_arch.json"))       # older than the record: never saved with the switch
         assert (refuses(seeing(True, 23), e, ["world_model"]) is not None) and refuses(seeing(False, 24), e, ["world_model"]) is None
+        json.dump({"kind": "wm2", "open_eye": "false"}, open(os.path.join(e, "world_model_arch.json"), "w"))
+        assert "neither true nor false" in (refuses(seeing(saved, 27), e, ["world_model"]) or "")
         open(os.path.join(e, "world_model_arch.json"), "w").write("{torn")
         assert "cannot be read" in (refuses(seeing(saved, 25), e, ["world_model"]) or "")
     assert refuses(seeing(True, 26), tempfile.mkdtemp(), ["world_model"]) is None, "a birth is not a waking"

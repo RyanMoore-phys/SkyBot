@@ -113,7 +113,7 @@ def sight(life: str, seed: int = 900, moments: int = MOMENTS, world_of: str = ""
     if shown <= 0:
         raise SystemExit(f"without the {thing} the picture is the same: nothing was asked")
     seen = got / shown
-    return {"life": life, "thing": thing, "seen": round(seen, 4), "blind": blind(seen), "moments": moments, "slot_shares": [round(float(v), 3) for v in np.mean(held, 0)]}
+    return {"life": life, "thing": thing, "seen": round(seen, 4), "seen_raw": [float(got), float(shown)], "blind": blind(seen), "moments": moments, "slot_shares": [round(float(v), 3) for v in np.mean(held, 0)]}
 
 
 def main() -> int:

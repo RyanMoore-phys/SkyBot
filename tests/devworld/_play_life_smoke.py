@@ -148,7 +148,7 @@ def ceiling(value, change=lambda d: None):
         for s in (11, 12, 13):
             f = f"{d}/random_s{s}"; os.makedirs(f + "/games")
             json.dump({"game": {"world_seed": s, "toys": "rich"}, "primary": {"body_planner": {"goals": "random"}}}, open(f + "/games/reach_seen.yaml", "w"))
-            json.dump({"decisions": 10240, "lessons": 2000, "aims": {"n": 200, "lawful_count": 60, "dark_count": 60, "by_pay": 0}, "foreseen": {"lawful": value if s == 12 else 0.5}}, open(f + "/play.json", "w"))
+            json.dump({"way": "random", "seed": s, "toys": "rich", "decisions": 10240, "lessons": 2000, "aims": {"n": 200, "lawful_count": 60, "dark_count": 60, "by_pay": 0}, "foreseen": {"lawful": value if s == 12 else 0.5}}, open(f + "/play.json", "w"))
             np.savez(f + "/lessons.npz", push=calm)
         change(d)
         return subprocess.run([sys.executable, os.path.join(ROOT, "tools", "devworld", "play_life.py"), "ceiling", d, "--toys", "rich"], capture_output=True, env={**os.environ, "PYTHONPATH": ROOT + ":" + os.path.join(ROOT, "tools")}).returncode
@@ -156,4 +156,20 @@ def ceiling(value, change=lambda d: None):
 
 assert [ceiling(0.89999), ceiling(0.9), ceiling(0.5, lambda d: np.savez(d + "/random_s13/lessons.npz", push=up)), ceiling(0.5, lambda d: os.remove(d + "/random_s11/play.json"))] == [0, 3, 2, 2]
 print("K  the progress lives are lived only when no random life already foresees 0.9, and never after a random life that broke")
+def label(**k):
+    def change(d):
+        for s in (11, 12, 13):
+            f = f"{d}/random_s{s}/play.json"
+            x = json.load(open(f))
+            json.dump({**x, **k}, open(f, "w"))
+    return change
+
+
+assert [ceiling(0.95, label(**k)) for k in ({}, dict(toys="lamps"), dict(way="progress"), dict(seed=99))] == [3, 2, 2, 2]
+print("L  a summary of another world, arm or seed is no ceiling (ASS-049): it would have cancelled the other lives")
+for law, dark, ok in ((0, 0, False), (0, 1, True), (1, 0, True)):    # random's goals away from the flicker
+    r = score(lambda d: [edit(d, f"{w}_s{s}", aims=dict(n=100, lawful_count=a, dark_count=b)) for s in (11, 12, 13) for w, a, b in (("progress", 20, 0), ("random", law, dark))], "rich")
+    assert r["valid"] == ok and r["steers"] == (law == 0 and ok) and r["quiet_goals"]["random"] == [law + dark] * 3, r
+    assert (r["disposition"] == "inconclusive") == (not ok) and (r["table"]["quiet"]["random"][0] is None) == (not ok)
+print("M  no goal away from the flicker is no control, not a share of nothing (ASS-049); equal shares are no win")
 print("[play_life] ALL PASS")

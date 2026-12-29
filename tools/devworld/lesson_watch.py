@@ -16,6 +16,7 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --stop N              ends after N lessons; no brain is written
 """
 import argparse
+import json
 import os
 import sys
 import time
@@ -54,7 +55,15 @@ def collapsed(push, row=20, times=5.0, before=300):
     A push that is no number counts as an endless one, and `row` of those in a row are a collapse anywhere. Otherwise the first `before` lessons are a newborn's and are not judged."""
     raw = np.asarray(push, float).ravel()
     g, n = np.nan_to_num(raw, nan=1e30, posinf=1e30), len(raw) - row + 1
-    for i in range(n):
+    if n <= 0:
+        return None
+    window = np.lib.stride_tricks.sliding_window_view
+    least = window(g, row).min(1)                                 # a middle is never below its window's smallest: only where even that could be passed is the middle worked out
+    may = ~window(np.isfinite(raw), row).any(1)
+    if n > before:
+        with np.errstate(over="ignore"):
+            may[before:] |= least[before:] > times * window(g, before)[:n - before].min(1)
+    for i in np.flatnonzero(may).tolist():
         if not np.isfinite(raw[i:i + row]).any():
             return i
         if i >= before and g[i] > times * (m := np.median(g[i - before:i])) and (g[i:i + row] > times * m).all():
@@ -93,7 +102,7 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         data = {k: np.asarray([r[j] for r in rows], np.float32)
                 for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))}
         # Only push has a full history. Other series start at resume, with NaN padding.
-        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent, cap=cap or 0, shortened=shortened, last_round=bool(base.get("round")))
+        np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent, cap=cap or 0, shortened=shortened, last_round=bool(base.get("round")), how=json.dumps(base.get("how", {})))
 
     def lesson(wm, *a, **k):
         nonlocal shortened
@@ -111,6 +120,9 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         if not base:
             wm.grad_clip = wm.grad_clip if clip is None else clip
             g["lr"], g["eps"] = g["lr"] if lr is None else lr, g["eps"] if eps is None else eps
+            base["how"] = {"argv": sys.argv, "code": os.path.basename(os.getcwd()), "grad_clip": float(wm.grad_clip),      # everything that could make two studies differ
+                           "adam": [{k: v for k, v in x.items() if k != "params"} for x in wm.optimizer.param_groups],
+                           "model": {k: v for k, v in getattr(wm, "init_kwargs", {}).items() if isinstance(v, (int, float, str, bool))}}
             base["lr"], base["t"], base["round"] = g["lr"], time.time(), getattr(getattr(wm, "rssm", None), "last_round", False)
         if fade:
             g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))

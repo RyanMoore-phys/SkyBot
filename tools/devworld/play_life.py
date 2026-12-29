@@ -93,6 +93,25 @@ def upset(folder: str):
     return None
 
 
+def quiet_of(aims):
+    return aims["lawful_count"] + aims["dark_count"]
+
+
+def checked(folder, way, seed, toys):
+    """(one life's summary, None) or (None or it, why it must not decide anything). The one check of `ceiling` and `score` (ASS-049): the settings it lived by AND what its summary says it is."""
+    try:
+        why = upset(str(folder))
+        if why:
+            return None, why
+        x = json.loads((Path(folder) / "play.json").read_text())
+        expected = dict(way=way, seed=int(seed), toys=toys)
+        if identity(folder) != expected or any(x.get(k) != v for k, v in expected.items()):
+            return None, "wrong seed, arm or world"
+        return x, problem(x, way)
+    except BAD_RECORD as exc:
+        return None, f"unreadable record ({exc})"
+
+
 def problem(x, way):
     a = x["aims"]
     n, count, paid, dark = a["n"], a["lawful_count"], a["by_pay"], a["dark_count"]
@@ -110,18 +129,20 @@ def judge(lives, toys="lamps"):
     def at(what, w, s):
         part = lives[w][s]["aims" if what == "quiet" else what]
         if what == "quiet":                                       # of its goals away from the flicker. A drive that only shuns what is uncertain likes the dark as well as the lawful lamp
-            return Fraction(part["lawful_count"], max(1, part["lawful_count"] + part["dark_count"]))
+            return Fraction(part["lawful_count"], quiet_of(part)) if quiet_of(part) else None
         return Fraction(part["lawful_count"], max(1, part["n"])) if what == "aims" else part["lawful"]
 
-    wins = {k: [at(k, "progress", s) > at(k, "random", s) for s in seeds] for k in ("aims", "quiet", "foreseen")}
+    more = lambda a, b: a is not None and b is not None and a > b
+    wins = {k: [more(at(k, "progress", s), at(k, "random", s)) for s in seeds] for k in ("aims", "quiet", "foreseen")}
     lead = sum(at("aims", "progress", s) - at("aims", "random", s) for s in seeds) / len(seeds) if seeds else Fraction()
     ceiling = [s for s in seeds if toys == "rich" and at("foreseen", "random", s) >= EASY]
-    ok = seeds == ["11", "12", "13"] and not issues and not ceiling
+    empty = [f"{w}_s{s}" for w in WAYS for s in seeds if not quiet_of(lives[w][s]["aims"])]      # no goal away from the flicker: the control for a drive that only shuns it saw nothing
+    ok = seeds == ["11", "12", "13"] and not issues and not ceiling and not empty
     steers = ok and all(wins["aims"]) and all(wins["quiet"]) and lead >= LEAD
     pays = ok and all(wins["foreseen"])
-    return {"version": 3, "toys": toys, "seeds": seeds, "issues": issues, "ceiling": ceiling, "valid": ok,
+    return {"version": 3, "toys": toys, "seeds": seeds, "issues": issues, "ceiling": ceiling, "no_quiet_goals": empty, "quiet_goals": {w: [quiet_of(lives[w][s]["aims"]) for s in seeds] for w in WAYS}, "valid": ok,
             "steers": steers, "lead_over_random": float(lead), "pays_off": pays, "wins": wins,
-            "table": {k: {w: [float(at(k, w, s)) for s in seeds] for w in WAYS} for k in ("aims", "quiet", "hand", "foreseen")},
+            "table": {k: {w: [None if at(k, w, s) is None else float(at(k, w, s)) for s in seeds] for w in WAYS} for k in ("aims", "quiet", "hand", "foreseen")},
             "noisy_aims": {w: [lives[w][s]["aims"]["noisy"] for s in seeds] for w in WAYS}}
 
 
@@ -163,12 +184,7 @@ def main() -> int:
     if a.what == "ceiling":                                       # asked before the `progress` lives are lived: they could not count
         got = {}
         for s in ("11", "12", "13"):
-            f = f"{a.path}/random_s{s}"
-            try:
-                x = json.loads((Path(f) / "play.json").read_text())
-                why = upset(f) or problem(x, "random") or (None if identity(f) == dict(way="random", seed=int(s), toys=a.toys) else "wrong seed, arm or world")
-            except BAD_RECORD as exc:
-                why = f"unreadable record ({exc})"
+            x, why = checked(f"{a.path}/random_s{s}", "random", s, a.toys)
             if why:
                 print("CEILING cannot be asked", s, why)
                 return 2
@@ -184,18 +200,9 @@ def main() -> int:
         at = {(w, s): f"{a.path}/{w}_s{s}" for w in WAYS for s in a.seeds}
         void = {}
         for (w, s), folder in at.items():
-            try:
-                why = upset(folder)
-                if not why:
-                    x = json.loads((Path(folder) / "play.json").read_text())
-                    expected = dict(way=w, seed=int(s), toys=a.toys)
-                    if identity(folder) != expected or any(x.get(k) != v for k, v in expected.items()):
-                        why = "wrong seed, arm or world"
-                    else:
-                        why = problem(x, w)
-                        lives[w][s] = x
-            except BAD_RECORD as exc:
-                why = f"unreadable record ({exc})"
+            x, why = checked(folder, w, s, a.toys)
+            if x is not None:
+                lives[w][s] = x
             if why:
                 void.setdefault(s, []).append(f"{w}: {why}")
         how = sorted({json.dumps(x.get("settings"), sort_keys=True) for v in lives.values() for x in v.values()})
