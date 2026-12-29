@@ -323,12 +323,31 @@ def reaches(pairs, names):
     return dict(reach="indeterminate" if missing else "as well" if mean <= .02 + 1e-12 else "worse", farther_with_it_m=farther, mean_farther_m=mean, pairs_counted=len(farther) - len(missing), no_distance=missing)
 
 
+def made_of(log):
+    """Everything a life wrote down about how WM2 was made and taught, but where it was kept and its step size."""
+    how = json.loads(str(log["how"]))
+    require(len(how["adam"]) == 1 and how["model"] and how["code"], "the record does not say how the brain was made")
+    argv = how["argv"]
+    drop = {i for i, x in enumerate(argv) if x == "--out" or i and argv[i - 1] == "--out"}
+    return dict(how, argv=[x for i, x in enumerate(argv) if i not in drop], adam={k: v for k, v in how["adam"][0].items() if k != "lr"}, model={k: v for k, v in how["model"].items() if k != "learning_rate"})
+
+
+def first_seen(d):
+    """The first of the brains kept every 1,000 lessons that sees; None = none did. Told, decides nothing."""
+    asked = {}
+    for f in (d / "snaps").glob("snap_*.json"):
+        x, = read(f)
+        asked[x["lesson"]] = x["seen"]
+    require(sorted(asked) == list(range(0, 20001, 1000)), f"{d}: its sight was not asked every 1,000 lessons")
+    return min((n for n, x in asked.items() if x >= .5), default=None)
+
+
 def small_life(root):
     """GOV-039 8.28: five whole lives with WM2's step at 1e-4, each beside the life of the same seed at 3e-4 that GOV-038 3.18 lived, born with the eye that test chose."""
     chose = read(root / "eye_life_read/eye_life.json")
     require(chose["complete"] is True and type(chose["advance"]) is bool, "3.18 is not read whole")
     eye = "open" if chose["advance"] else "plain"
-    rows, wrong = {}, {}
+    rows, wrong, made = {}, {}, {}
     for s in (21, 22, 23, 24, 25):
         for arm, folder, step in (("usual", root / "eye_life" / eye, 3e-4), ("small", root / "small_life", 1e-4)):
             d = folder / f"plain_s{s}"
@@ -336,8 +355,12 @@ def small_life(root):
                 rows.setdefault(str(s), {})[arm] = one_life(d, eye, s)
                 with np.load(d / "lessons.npz") as log:
                     require(len(log["step_size"]) == 20352 and np.allclose(log["step_size"], step, rtol=1e-6), f"{d}: another step size")
+                    made[arm, s] = made_of(log)
+                rows[str(s)][arm]["first_seen"] = first_seen(d)
             except ERRORS as exc:
                 wrong[f"{arm}_{s}"] = f"{type(exc).__name__}: {exc}"
+        if ("usual", s) in made and ("small", s) in made and made["usual", s] != made["small", s]:
+            wrong[f"pair_{s}"] = "the two differ in more than the step: " + ", ".join(k for k in made["usual", s] if made["usual", s][k] != made["small", s].get(k))
     out = {"complete": not wrong, "wrong": wrong, "eye": eye, "lives": rows}
     if wrong:
         return dict(out, open=False, verdict="inconclusive: records missing or not what they say", reach="indeterminate", advance=False)
@@ -345,8 +368,9 @@ def small_life(root):
     sees = {k: sum(p[k]["sees"] for p in rows.values()) for k in ("usual", "small")}
     reach = reaches(pairs, ("usual", "small"))
     sound = not any(b["broke_down"] for _, b in pairs.values())
-    passes = sound and reach["reach"] == "as well" and sees["small"] >= sees["usual"] - 1  # lint: key-ok (local summary)
-    return dict(out, open=True, verdict="as good" if passes else "undecided: a distance is missing" if sound and reach["reach"] == "indeterminate" else "not as good", advance=passes, ends_seeing=sees, sound=sound, **reach)
+    sight = sound and sees["small"] >= sees["usual"] - 1  # lint: key-ok (local summary)
+    passes = sight and reach["reach"] == "as well"  # lint: key-ok (local summary)
+    return dict(out, open=True, verdict="as good" if passes else "undecided: a distance is missing" if sight and reach["reach"] == "indeterminate" else "not as good", advance=passes, ends_seeing=sees, sound=sound, **reach)
 
 
 def eye_life(root, dry=False):

@@ -40,6 +40,7 @@ OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 born=$(grep -c '"open_eye": true' "$L/out/brain/logs/checkpoints/world_model_arch.json")
 [ "$born" = "${OPEN:-0}" ] || { echo "the life was not born with the eye it was asked"; exit 1; }
+[ -z "${LR:-}" ] || "$PY" -c "import json, sys, numpy as np; got = json.loads(str(np.load(sys.argv[1])['how']))['adam'][0]['lr']; sys.exit(got != float(sys.argv[2]))" "$L/lessons.npz" "$LR" || { echo "WM2 did not learn at the step it was asked"; exit 1; }
 if [ -n "${CHECK_TRANSFER:-}" ]; then
   [ "$w" = plain ] && [ -n "${SNAP:-}" ] || exit 1
   CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 $PY tools/devworld/sight.py "$L" --out "$L/sight.json" || exit 1

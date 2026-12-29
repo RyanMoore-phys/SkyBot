@@ -346,10 +346,11 @@ with tempfile.TemporaryDirectory() as td:
     ten(opened=(0.0,) * 5); assert (code("eye_life"), code("eye_life", "--decide")) == (0, 1)     # a good report of a failed test releases nothing
     print("I  whole lives: 4 of 5 end seeing and 2 more than their twins, no collapse with the switch, each born with the eye it is taken for")
 
-    def step(d, x):
+    def step(d, x, **other):
+        how = {"argv": ["tour", "--seed", d.name[-2:], "--out", str(d / "out"), "--keep"], "code": "tree", "grad_clip": 100.0, "adam": [{"lr": x, "eps": 1e-8}], "model": {"learning_rate": x, "scene_token": False}}
         with np.load(d / "lessons.npz") as log:
             z = dict(log)
-        np.savez(d / "lessons.npz", **{**z, "step_size": np.full(20352, x, np.float32)})
+        np.savez(d / "lessons.npz", **{**z, "step_size": np.full(20352, x, np.float32), "how": json.dumps({**how, **other})})
     def five(eye="plain", small=(.8, .8, .8, 0.0, 0.0), metres=.08, lr=1e-4, **k):
         ten()                                                     # 3 of the plain twins see, 5 of the open ones; all end at 0.08 m
         write(root / "eye_life_read/eye_life.json", dict(complete=True, advance=eye == "open"))
@@ -367,6 +368,13 @@ with tempfile.TemporaryDirectory() as td:
     five(); write(root / "small_life/plain_s22/out/brain/logs/checkpoints/world_model_arch.json", dict(kind="wm2", open_eye=True)); assert list(C.small_life(root)["wrong"]) == ["small_22"]
     five(); redo(root / "small_life/plain_s22/young.json", each=[nan] + [.08] * 119); r = C.small_life(root); assert r["verdict"].startswith("undecided") and not r["advance"] and r["reach"] == "indeterminate"
     five(); assert (code("small_life"), code("small_life", "--decide")) == (0, 0)
+    five(small=(0.0,) * 5); redo(root / "small_life/plain_s22/young.json", each=[nan] + [.08] * 119); assert C.small_life(root)["verdict"] == "not as good"     # sight has failed already: no distance can undo it
+    r = five(); assert {p[k]["first_seen"] for p in r["lives"].values() for k in p} == {10000, None}
+    for other in (dict(code="another"), dict(grad_clip=2.0), dict(model=dict(learning_rate=1e-4, scene_token=True)), dict(adam=[dict(lr=1e-4, eps=1e-6)]), dict(argv=["tour", "--seed", "21"])):
+        five(); step(root / "small_life/plain_s23", 1e-4, **other); r = C.small_life(root); assert list(r["wrong"]) == ["pair_23"] and not r["advance"] and r["verdict"].startswith("inconclusive"), other
+    five(); step(root / "small_life/plain_s23", 1e-4, how_not="told", adam=[]); assert list(C.small_life(root)["wrong"]) == ["small_23"]
+    five(); (root / "small_life/plain_s24/snaps/snap_3000.json").unlink(); assert list(C.small_life(root)["wrong"]) == ["small_24"]
+    five()
     write(root / "eye_life_read/eye_life.json", dict(complete=False, advance=False)); assert code("small_life") == 2
     print("J  the smaller step in lives: beside the same seeds at the usual step, with the eye that was chosen, each at the step it is taken for")
 print("[learning_checks] ALL PASS")
