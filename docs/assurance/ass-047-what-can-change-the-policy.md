@@ -306,7 +306,7 @@ SkyBot's own loop in the play world (`tools/devworld/play_life.py`, `play_life.s
 
 **A brain blind to the lamps voids its seed in every way of choosing** (registered 2026-12-27, before any life was read: GOV-038 3.10.5). The first life ended blind and is not counted; the others are held until the sight is fixed.
 
-**That rule is replaced, before any counted life was read** (2026-12-28; owner: "yes go ahead"; why: GOV-038 3.10.6). Play brains know the lawful lamp from the feel of the hand without looking, so blindness to the lamps is told and voids nothing.
+**That rule is replaced, before any counted life was read** (2026-12-28; owner: "yes go ahead"; why: GOV-038 3.10.6). Play brains know the lawful lamp from the feel of the hand without looking *(what tells them was not shown: GOV-038 3.19)*, so blindness to the lamps is told and voids nothing.
 - **Void now, in all three ways of choosing:** a seed one of whose lives collapsed (20 lessons in a row whose push is above 5 times the middle of the 300 before: `lesson_watch.collapsed`), or whose lessons were not all written down. Fewer than three seeds left decide nothing; a void seed is lived again in all three ways.
 - **The rule was tried on what exists:** it names all 10 recorded studies known to have collapsed, each at its lesson, and none of the 8 calm records, the four watched lives among them.
 - **Nine new lives.** Life 1229 and the two of GOV-038 3.10.6 have been read and do not count. The bars above are unchanged. All with the limit of 100 and the recorded walk, no cap: what a life has today.

@@ -1,6 +1,6 @@
 # SkyBot learning audit and proposed experiments, 29 December 2026
 
-> **Document control:** [ASS-049](../README.md#assurance-and-evidence) · Assurance / audit · **State:** Findings and proposals, 2026-12-29 · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-049](../README.md#assurance-and-evidence) · Assurance / audit · **State:** Findings and proposals, 2026-12-29; acted on the same day (§7) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Recommendation. Keep the two current experiments running. Before using either to change a default, independently score the saved records.** The highest priority is the whole-life reader. It can report acceptable reaching even when all five control distances are missing. The highest-value research question is whether SkyBot can keep the information needed for a delayed prediction while learning from pictures. Suppressing large updates alone has already failed that test.
 
@@ -180,3 +180,31 @@ venv/bin/python tests/devworld/_play_life_smoke.py
 | Input routing | CPU, one thread, Torch seed 7, `WM2Core(2, proprio_dim=4).eval()`, two rows, eight steps. Share Gaussian actions and image embeddings, vary only the final four channels. Compare scene state, slots and decoded images. | Reproduce the documented route. Repeat with a separately configured scene token as a positive control before generalizing. |
 
 The report proposes fixes. It does not certify a corrected reader, an observed failure in an unfinished job, a new default or a verified learning improvement.
+
+## 7. What was done about it (2026-12-29)
+
+Owner, 2026-12-29: "Follow its recommended and record the documents, do the fixes, and run more tests. If there is something that would seriously harm something or would outright not work or go against the goal of the project, please push back."
+
+**The audit is right on every fault in §2.** The four false decisions were run on the old code (commit `3728213`) and all four happen: five broken twins count as 1.0 m each and reaching passes; a dry life that collapsed at lesson 350 opens the gate; three wrongly labelled lives call a ceiling; no quiet goal at all gives a clean pass. Each now has a case in the suites. No finished result changes: five recorded reports (`stability`, `round`, `vision`, `harder`, `eye`) come out identical with the new code, and 43 kept studies give the same collapse lessons.
+
+| Finding | Done | Where |
+|---|---|---|
+| Reaching passed without a baseline | Compared pair by pair; a good exam is kept whatever the sight; one missing distance makes it "indeterminate" and nothing advances; nothing is filled in | `learning_checks.py` `one_life`, `eye_life` |
+| "Read" meant "passed" | `complete`, `verdict`, `advance` are apart; only `--decide` gives permission; a collapsed dry life denies it; reports are made however the lives end | the same; [GOV-038](../governance/gov-038-learning-efficiency-plan.md) 3.18 |
+| "Knows it from the feel of the hand" | Withdrawn, and asked properly | GOV-038 3.19, `lamp_trace.py` |
+| Empty quiet control, swapped ceiling | No quiet goal = inconclusive, with the counts shown; `ceiling` and `score` use one check of a life, its label included | `play_life.py` |
+| Weights saved without their record | Such a WM2 is not saved; the last good pair stays. An `open_eye` that is neither true nor false is refused | `developmental_loop.py` |
+| Rounded evidence | `sight.py` keeps the two raw numbers, the reaching probe each ball's raw distances and seed; a study's log keeps its command, tree and optimizer settings | `seen_raw`, `raw`, `how` |
+
+The queue was changed before any life had started: jobs 1480 to 1493 cancelled unlived and queued again as 1494 to 1507 on tree `eyelife2_20261229_code`. The five smaller-step studies were not touched.
+
+**Not done, and why:**
+
+- **A second system of whole saves (§2, P1).** `loop.whole_save` already does it: a new folder, fingerprints, a check, then the switch, the last good save kept (GOV-040 G1 to G3 pass). It is off by default and is meant for the permanent brain. What remains is that ordinary throwaway lives write files one by one; the guard above covers the case that could hurt.
+- **Test 4 (display against action).** Already answered for eight kept brains: own reader, a reader taught afresh, told posture, all on the same balls (GOV-038 3.9.19-3.9.20). It is asked again only if the opened eye helps sight and reaching gets worse.
+- **Test 3 (where sight is lost).** Mostly answered in GOV-038 3.17: between the eye and the slots. Probes at more stages would not change the next step while the ten eye lives are waiting.
+- **Tests 5 to 7, repairs A, B and C.** Each depends on a result that is not in. A only if the opened eye helps but brightness is lost; B and C only if the smaller step fails. Starting them now would spend the card on answers that may not be needed.
+- **Repair D, a world where only a picture tells the rule.** Good, and the most useful idea of the audit. It waits for a brain that sees; a blind one would fail it for a reason already known.
+- **Repair E, the larger redesign.** Not now. It would replace the eye, the prediction and the memory at once, so that nothing could be told from the outcome. It stays the road if A to C fail.
+
+**A limit that goes with every item:** masks, true positions and lamp colours are for the examiner only. None of it may reach a brain or its lessons.

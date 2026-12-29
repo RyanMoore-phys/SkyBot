@@ -1446,7 +1446,7 @@ A life's sight has only been asked at its end, so nobody knows whether a blind b
 
 - **Never had it, 3 of 3 blind brains. None collapsed, none lost a sight it had.** The collapse of GOV-039 8.22 was not seen in these lives, so holding the step is not the repair for lives. It stays the question for long studies.
 - **"Missing it costs almost nothing" (above) was wrong.** The ball is 10.5 of the 1,024 points, but over half of all the error a blind brain's drawing has left (0.53 and 0.56 for `plain` 6 at lessons 10,000 and 20,000; 0.49 for `plain` 9 at 10,000, before it saw; 0.16 after). Its drawing error stood nearly still (0.0026 to 0.0023 over the last 10,000 lessons) while `plain` 9's halved (0.0025 to 0.0011). So there is much to gain and the brain does not find the way to it: it is stuck, or slow. Which of the two is not known.
-- **In the play world `seen` does not mean what the guard takes it to mean.** NOT registered, looked at because blind brains foresaw a lamp: with the lawful lamp made dark, both brains (and life 1229's) still draw it lit, in the right colour (0.87 to 0.89 of its colour, against 0.89 to 0.91 with the lamp on). They tell the colour from the feel of the hand and do not look. The noisy lamp, which no feeling tells, they do not draw at all (0.00).
+- **In the play world `seen` does not mean what the guard takes it to mean.** NOT registered, looked at because blind brains foresaw a lamp: with the lawful lamp made dark, both brains (and life 1229's) still draw it lit, in the right colour (0.87 to 0.89 of its colour, against 0.89 to 0.91 with the lamp on). They tell the colour from the feel of the hand and do not look. *(Corrected in 3.19: they do not look at the lamp; what tells them was not shown.)* The noisy lamp, which no feeling tells, they do not draw at all (0.00).
   So they are blind to the lamps and yet know the lawful one. A void by 3.10.5's rule would have thrown away good lives of tests 3 and 5, life 1229 among them.
 - **A lead, not a result:** in these lives the body tells SkyBot where its arm is, and the eye is needed only for what the body cannot tell (a ball, a noisy lamp). That is what comes late or never.
 - **Defect:** the play lives' question at each kept lesson crashed (`KeyError: 'touch'`): the script asked with an old copy of `reach_seen_probe.py` beside it, not the tree's own. The lives and their final answers were not touched. Asked again with the tree's tool; the script now uses it.
@@ -1594,7 +1594,7 @@ Owner, 2026-12-28: "yes queue those three trials ... please places these fixes a
 
 Looked for where the ball is lost, in kept brains, on 48 pairs of pictures with and without the ball. After the fact, nothing here was registered; the numbers are facts about these brains.
 
-**The two stuck brains do not use their eyes at all.** Given the right picture, another moment's picture or plain grey, each makes the same drawing (error 0.0035 three times; 0.0034 three times). The six brains that see at least a trace draw worse from a wrong picture. What a blind brain draws, it knows from the feel of its arm.
+**The two stuck brains do not use their eyes at all.** Given the right picture, another moment's picture or plain grey, each makes the same drawing (error 0.0035 three times; 0.0034 three times). The six brains that see at least a trace draw worse from a wrong picture. What a blind brain draws, it knows from the feel of its arm. *(Corrected in 3.19: that last sentence was never shown.)*
 
 | Asked | The two blind brains | The six others |
 |---|---|---|
@@ -1676,7 +1676,7 @@ Owner, 2026-12-29: "yes go ahead" to the check and to whole lives with new seeds
 - **`ceiling`:** if 4 or 5 of the twins see by themselves, 2 more is out of reach, and the test says nothing about the switch.
 - **How sure this is:** if about 6 in 10 lives come to see anyway and the switch changed nothing, it would pass by luck about 1 time in 8; at 4 in 10, about 1 in 16. If the switch always worked, it would pass 2 times in 3 to 9 in 10. When sight first came is told beside it and decides nothing.
 - **Jobs:** first queued as 1480-1492 and cancelled unlived, for the reader below. The new numbers are in `runs/q_20261229_eyelife2_ids.txt`. Tree `eyelife2_20261229_code`; report `runs/eye_life_read/eye_life.json`.
-- **Amended before any life ran** ([ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md) §2; both faults were in the reader written the same day, and were reproduced first). The bars above do not change.
+- **Amended before any life ran** ([ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md) §2; both faults were in the reader written the same day; both happen when the old code is run). The bars above do not change.
   - Reaching is compared pair by pair. A life whose numbers broke down keeps its reaching exam if that is good. If one distance of ten is missing, `reach` is "indeterminate" and nothing advances. Before, a missing control stood for one whole metre, which any life beats.
   - A record that is missing, or not the life it is taken for, makes the whole test inconclusive.
   - `complete`, `verdict` and `advance` are three fields. Only `--decide` turns `advance` into permission; a good report of a failed test releases nothing. The dry life must not collapse, or the ten lives are not lived.
