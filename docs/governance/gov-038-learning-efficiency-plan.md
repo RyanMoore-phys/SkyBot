@@ -1682,4 +1682,5 @@ Owner, 2026-12-29: "yes go ahead" to the check and to whole lives with new seeds
 ## Referenced by
 
 - [ASS-047](../assurance/ass-047-what-can-change-the-policy.md): What can change SkyBot's policy or rewards: the list before the permanent brain is born
+- [ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md): SkyBot learning audit and proposed experiments, 29 December 2026
 <!-- backlinks:end -->

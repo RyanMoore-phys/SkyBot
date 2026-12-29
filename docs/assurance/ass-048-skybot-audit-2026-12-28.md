@@ -160,4 +160,5 @@ The scoring repairs were read and tested again and stay. The queue of section 7 
 ## Referenced by
 
 - [ASS-013](ass-013-unattended-test-campaign.md): Unattended test campaign
+- [ASS-049](ass-049-skybot-learning-audit-2026-12-29.md): SkyBot learning audit and proposed experiments, 29 December 2026
 <!-- backlinks:end -->

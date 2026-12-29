@@ -256,6 +256,7 @@ line has been recently revalidated.
 | ASS-046 | [WM2 reference bench: which world-model design learns infant physics from SkyBot's own clips?](assurance/ass-046-wm2-reference-bench.md) | Registered 2026-12-16 before the screen | GOV-037 P1: `pixel`, `latent`, `slots`, `slotlat` from scratch on D0 clips x 3 seeds; D0b, D0 VoE and a hidden-object probe (colour, speed) read at six steps of each run; instrument validated on raw pixels; decision rule for P2. |
 | ASS-047 | [What can change SkyBot's policy or rewards: the list before the permanent brain is born](assurance/ass-047-what-can-change-the-policy.md) | Read 2026-12-21; no setting changed | Every reward term, scaler, weight-update path and action source under WM2, with measured shares; findings on learning progress, the imagination bonus, skill copies and the policy reset rule; proposed birth set B-1 to B-8. |
 | ASS-048 | [SkyBot audit of sight, lesson stability and the curiosity tests](assurance/ass-048-skybot-audit-2026-12-28.md) | Scoring and replay repaired 2026-12-28; its queue replaced by GOV-038 3.15 | Retained reach and play results, replay reconstruction, scoring defects and checks before accepting the curiosity tests. |
+| ASS-049 | [SkyBot learning audit and proposed experiments](assurance/ass-049-skybot-learning-audit-2026-12-29.md) | Audited 2026-12-29, proposals only | Overnight WM2 outcomes, reproduced scoring defects, sensory input routing, checkpoint risks and a staged test plan for vision, memory and behaviour. |
 
 ### Research
 

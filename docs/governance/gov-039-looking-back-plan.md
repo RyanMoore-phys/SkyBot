@@ -652,4 +652,5 @@ Owner, 2026-12-29: "yes go ahead" to the five full studies with smaller steps, 8
 ## Referenced by
 
 - [ASS-013](../assurance/ass-013-unattended-test-campaign.md): Unattended test campaign
+- [ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md): SkyBot learning audit and proposed experiments, 29 December 2026
 <!-- backlinks:end -->
