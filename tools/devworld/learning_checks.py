@@ -400,8 +400,26 @@ def eye_life(root, dry=False):
     return dict(out, open=True, verdict=verdict, helps=helps, advance=helps and reach["reach"] == "as well", ends_seeing=sees, sees_only_with=only, sound=sound, **reach)
 
 
+def stay_pick(root, n=12000):
+    """GOV-038 3.20.1, development: the smallest strength of `stay_self` whose newborn shares the scene out between its slots and still sees. Never a result."""
+    rows = {}
+    for w in (0, .01, .1, 1):
+        d = root / f"w{w}"
+        rows[w] = history(d, n, study=True)
+        with np.load(d / "lessons.npz") as log:
+            require(math.isclose(float(log["stay_self"]), w) and bool(log["open_eye"]) and bool(log["newborn"]), f"{d}: not the study it is named after")
+            rows[w].update(seed=int(log["seed"]), life=str(log["life"]))
+        asked = read(d / f"snap_{n}.slots.json")
+        require(len(asked) == 1 and asked[0]["lesson"] == n and Path(asked[0]["brain"]).parent.name == d.name, f"{d}: another brain was asked")
+        require((asked[0].get("moments"), asked[0].get("stretch")) == (150, 25), f"{d}: asked in another way")
+        rows[w].update({k: metric(asked[0][k]) for k in ("seen", "seen_arm", "alone", "divided", "needs", "apart_last")})
+    require(len({(x["seed"], x["life"]) for x in rows.values()}) == 1, "the four are not the same newborn in the same life")
+    good = [w for w, x in rows.items() if w and x["divided"] >= .1 and x["seen"] >= max(.5, rows[0]["seen"] - .1) and x["finite"] and not x["collapse"]]
+    return {"open": True, "strengths": rows, "pick": good[0] if good else None, "advance": bool(good)}
+
+
 def main():
-    stages = dict(stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

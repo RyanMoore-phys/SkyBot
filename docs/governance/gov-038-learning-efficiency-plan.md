@@ -1789,6 +1789,30 @@ Owner, 2026-12-29: "Okay follow your recommended for the fix, make sure it is le
 
 **3. Before it is switched on:** `basic` (last tenth above +50; if seed 1 misses, seeds 2 and 3 must both pass), and five whole lives beside twins: no collapse, at most one brain fewer ends seeing, the hand at most 0.02 m farther on the mean, `needs` higher in at least 4 of 5. The owner's words above are the yes for turning it on when all three hold; the owner is told when it changes.
 
+#### 3.20.1 The bar was wrong; changed before anything was read (2026-12-29)
+
+A cold review of 3.20 found the lesson's code sound and its bar not. No trial had started, so nothing was read by the old bar.
+
+- **The fault:** `needs` cannot tell a scene shared out between slots from one slot that holds all of it. On hand-made examples both score 0.94. The lesson itself is satisfied best by the wrong answer, "every slot holds the whole scene, plus my name" (its loss there 0.40, divided 0.99). So this may really happen, and the trial is what tells.
+- **The new measure, `divided`** (`slot_owner.py`), asks about two things, the ball and the arm: how much of the one it holds least of is in the whole drawing, minus the most that any ONE slot, drawing by itself, holds of both. Near 0 = one slot has it all, or the brain is blind to one.
+- **A first form was wrong too, and showed something.** It hid the arm from the eye. All seven brains that answered drew the arm just the same (0.00 to 0.02 of it depended on seeing it): **they draw the arm from its feel, not from the eye.** Now the arm is really somewhere else in the twin world, seen and felt there.
+- **Asked of the ten lives of 3.18** (150 moments, 25 a stretch):
+
+| | seed 21 | 22 | 23 | 24 | 25 |
+|---|---|---|---|---|---|
+| closed eye | **0.17** | blind | **0.25** | blind | -0.05 |
+| opened eye | -0.01 | -0.12 | -0.05 | -0.14 | 0.00 |
+
+- **This sharpens 3.18.2:** none of the five opened-eye brains shares the scene out, and only two of the three closed-eye brains that see do. In the third (25) one slot holds both things; `needs` had called it divided (0.29 here).
+- **Steady:** with three other sets of balls and movements, seeds 21 and 23 read 0.14 to 0.30, the opened 21 and the closed 25 at most 0.04. The bar is **0.1**.
+
+**These replace 3.20's bars** (all asked as above, of the finished brain):
+1. **Trial:** the smallest strength with `divided` at least 0.1, `seen` at least 0.5 and at most 0.1 below strength 0, and no collapse (`learning_checks.py stay_pick`). None = told, nothing queued.
+2. **Counted studies, 3 of 3:** `divided` at least 0.1 and at least 0.1 above its twin; `seen` at least 0.5 and at most 0.1 below its twin; drawing error at most 1.1 times its twin's; no collapse (20 lessons in a row above 5 times the median push of the 300 before). Their reader is written and reviewed before they are queued.
+3. **Five lives:** as in 3.20, with `divided` at least 0.1 in at least 4 of 5 in place of `needs`.
+
+**A trap for the queue:** four of these askers at once hang inside the graphics driver (12 worlds drawing on a nearly full card; 4 of 4 twice). One or two at a time take 12 seconds. They are now asked one at a time, with a time limit.
+
 ### 3.21 Unfinished goals, chosen by curiosity (an idea for later; owner 2026-12-29)
 
 Owner: "Fix slots then possibly try to let SkyBot keep unfinished goals and have curiosity choose which to work on."
