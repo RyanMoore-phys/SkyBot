@@ -1700,6 +1700,7 @@ All ten records are whole. Every number below was worked out again from the live
 
 - **Sight:** 5 of 5 end seeing with it, 3 of 5 without (bars: at least 4, and at least 2 more). No life collapsed in either arm. It passes with nothing to spare: one more seeing twin would have made it a ceiling.
 - **Reaching:** nearer by 0.072 m on the mean (bar: at most 0.02 m farther), nearer in 4 of 5. Most of that is the two blind twins; over the three pairs where both see it is 0.020 m.
+- **When sight came** (told, decides nothing; the first of the brains kept every 1,000 lessons that sees): with it at lessons 8,000 / 12,000 / 9,000 / 9,000 / 7,000; without it at 11,000 / never / 15,000 / never / 19,000.
 - By the registration the `basic` check and the lamp room are next. Nothing is turned on.
 
 **Beside the test, not registered: with the opened eye the slots divide the picture less** (`tools/devworld/slot_owner.py`; `tests/devworld/_slot_owner_smoke.py`). `owner` is the largest slot's share of a place the eye sees: 0.20 = all five alike, 1 = one owner. `apart` is the distance between slots over their size: 0 = copies.
