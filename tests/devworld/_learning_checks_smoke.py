@@ -24,6 +24,17 @@ def history(d, n, cap, step=None):
     np.savez(d / "lessons.npz", **fields, moved=v, cap=3 if cap else 0, shortened=int(cap and v[234] == 3))
 
 
+def pushes(n, first=0, held=None, quiet=False):
+    """What the recorder writes with wm2.part_limit on: here three lessons that push the eye 50 times too hard, and a refused one (no numbers) in the hundred before them. `held` = what WM2 is made to claim instead."""
+    x = np.full((n, 11), np.nan, np.float32)
+    x[first:] = 1.0
+    x[[first + 300, first + 310, first + 320], 0] = 1.0 if quiet else 50.0
+    x[first + 250] = np.nan
+    count = np.zeros(11, int)
+    count[0] = held if held is not None else 3 * int(not quiet)
+    return dict(part_push=x, part_held=count, part_names=("eye", "eye_out", "sort", "sort_gru", "sort_mlp", "start", "predict", "told", "draw", "scene", "heads"))
+
+
 def sight(life, value):
     return dict(life=str(life), moments=90, thing="ball", seen=value, seen_raw=[value * 520.0, 520.0], blind=value < .25)
 
@@ -142,12 +153,12 @@ with tempfile.TemporaryDirectory() as td:
     print("E  the dry arm must shorten a step, sight at birth is descriptive")
 with tempfile.TemporaryDirectory() as td:
     root, rng = Path(td), np.random.default_rng(0)
-    def trial(name, way, kl=1.0, jump=0.0, at=600, total=1.0, on=None, first=None):
+    def trial(name, way, kl=1.0, jump=0.0, at=600, long=40, total=1.0, on=None, first=None):
         first = C.ROUND[name] if first is None else first
         n = min(C.ROUND[name] + 1500, 20000)
         g, blank = rng.uniform(.4, .6, n), np.full(n, np.nan)
         if jump:
-            g[first + at:first + at + 40] = jump
+            g[first + at:first + at + long] = jump
         if way == "asis":
             g[:first] = np.nan                                    # the older recorder kept no history of the parent
         def late(v):
@@ -187,6 +198,30 @@ with tempfile.TemporaryDirectory() as td:
         calm("C15500", **bad)
         with np.testing.assert_raises(ValueError):
             C.calm_sort(root)
+    with np.load(root / "lesson_watch" / "rem_A19000_asis_s5" / "lessons.npz") as log:
+        assert not C.limited(log) and not C.calmly(log)           # an untouched record is untouched for both
+    def part(name, model=None, held=None, more=None, clip=100.0, quiet=False, **k):        # GOV-039 8.33: the same bars; the switch, its value and that it acted are read from the study's own record
+        trial(name, "part", on=False, **k)
+        f = root / "lesson_watch" / f"rem_{name}_part_s5" / "lessons.npz"
+        with np.load(f) as log:
+            z = dict(log)
+        np.savez(f, **{**z, **pushes(len(z["push"]), C.ROUND[name], held, quiet), **dict(resume=C.ROUND[name], cap=0, shortened=0, step_size=np.full(len(z["push"]), 3e-4)), **(more or {})},
+                 how=json.dumps({"model": {"part_limit": 5.0, **(model or {})}, "grad_clip": clip, "adam": [{"eps": 1e-8}]}))
+    for k in C.ROUND:
+        part(k)
+    r = C.part_limit(root); assert r["open"] and r["held"]["rem_B9500_part_s5"]["eye"] == round(3 / 1500, 4) and r["held"]["rem_B9500_part_s5"]["draw"] == 0, r
+    part("B9500", jump=50.0, long=3); r = C.part_limit(root); assert r["open"] and r["starts"]["B9500"]["hardest"] == 50, "a hard push that was held is no miss"
+    trial("B9500", "round", jump=50.0, long=3); assert not C.last_round(root)["open"]; trial("B9500", "round")      # FALSIFIER: without a limit for the parts it is one
+    for bad in (dict(jump=50.0), dict(kl=1.3)):
+        for k in C.ROUND:
+            part(k, **bad)
+        assert not C.part_limit(root)["open"], bad
+    for k in C.ROUND:
+        part(k)
+    for bad in (dict(model={"part_limit": 0.0}), dict(model={"part_limit": 10.0}), dict(model={"calm_sort": True}), dict(held=7), dict(quiet=True), dict(more={"cap": 3.0}), dict(clip=2.0), dict(total=2.0)):
+        part("C15500", **bad)
+        with np.testing.assert_raises(ValueError):
+            C.part_limit(root)
     print("E  the last round: calm AND no worse at foreseeing, the switch on, the same brain, a start that does collapse")
 with tempfile.TemporaryDirectory() as td:
     root = Path(td)
@@ -247,7 +282,7 @@ with tempfile.TemporaryDirectory() as td:
     print("G  the opened eye: both closed eyes, sooner than its twin in 3 of 3, kept to the end, no worse, no collapse, the switch on")
 with tempfile.TemporaryDirectory() as td:
     root = Path(td).resolve()                                     # the command line resolves it too
-    def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False, calm=False, clip=100.0):
+    def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False, calm=False, clip=100.0, part=0.0, held=None, quiet=False):
         d = root / "lesson_watch" / name
         history(d, 20000, False)
         with np.load(d / "lessons.npz") as log:
@@ -256,7 +291,7 @@ with tempfile.TemporaryDirectory() as td:
         z.update(resume=z.get("resume", 0), cap=z.get("cap", 0), shortened=z.get("shortened", 0))   # the recorder always writes them
         if push:
             z["push"][15000:15040] = push
-        np.savez(d / "lessons.npz", **z, last_round=last_round, how=json.dumps({"model": {"calm_sort": calm}, "grad_clip": clip, "adam": [{"eps": 1e-8}]}))
+        np.savez(d / "lessons.npz", **z, last_round=last_round, **(pushes(20000, 0, held, quiet) if part else {}), how=json.dumps({"model": {"calm_sort": calm, "part_limit": part}, "grad_clip": clip, "adam": [{"eps": 1e-8}]}))
         write(d / "sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=lamp))
         mem = dict(cases=136, lamp_foreseen=.2, middle=.1, error=.001)
         write(d / "foresee.json", dict(right_memory=dict(mem, lamp_foreseen=.2 + link), quiet_memory=mem, wrong_memory=mem, link=round(link, 4)))
@@ -292,6 +327,25 @@ with tempfile.TemporaryDirectory() as td:
     small("calm_s7", step=3e-4, calm=True, clip=2.0)
     with np.testing.assert_raises_regex(ValueError, "only thing changed"):
         C.calm_study(root)
+    for name in C.PART:
+        small(name, step=3e-4, part=5.0)
+    r = C.part_study(root); assert r["advance"] and r["held"]["part_s6"]["eye"] == round(3 / 20000, 4), r
+    small("part_s6", step=3e-4, part=5.0, quiet=True); assert C.part_study(root)["advance"], "a brain that never needed the limit is a result, not a fault"
+    for name in C.PART:
+        small(name, step=3e-4, part=5.0, quiet=True)
+    with np.testing.assert_raises_regex(ValueError, "never acted"):
+        C.part_study(root)
+    for name in C.PART:
+        small(name, step=3e-4, part=5.0)
+    small("partC_s5", step=3e-4, part=5.0, link=.1); assert C.part_study(root)["advance"]
+    small("partB_s5", step=3e-4, part=5.0, link=.1); assert C.part_study(root)["verdict"] == "fails"
+    small("partB_s5", step=3e-4, part=5.0)
+    for bad in (dict(link=.4), dict(lamp=.7), dict(push=50.0), dict(push=float("nan"))):
+        small("part_s7", **{**dict(step=3e-4, part=5.0), **bad}); assert not C.part_study(root)["advance"], bad
+    for wrong in (dict(step=3e-4), dict(step=3e-4, part=10.0), dict(step=3e-4, part=5.0, calm=True), dict(step=1e-4, part=5.0), dict(step=3e-4, part=5.0, held=9)):
+        small("part_s7", **wrong)
+        with np.testing.assert_raises(ValueError):
+            C.part_study(root)
     print("H  the small step's full studies: its own step size, nothing else switched on, the bars of the cap")
 
     def life(arm, s, seen=.8, metres=.08, born=None, push=None, base="eye_life", n=20352):

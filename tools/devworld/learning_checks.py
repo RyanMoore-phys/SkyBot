@@ -94,20 +94,46 @@ def one_round(log):
     return bool(log.get("last_round", False))
 
 
-def calmly(log):
-    """Studied with wm2.calm_sort and nothing else: another limit, floor, step, cap or switch beside it would be another cure. A record without its settings (before 8.27) is an untouched one."""
+OTHERS = ("calm_sort", "part_limit", "open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")
+
+
+def only(log, switch, value):
+    """Studied with this one switch of WM2 at this value and nothing else: another limit, floor, step, cap or switch beside it would be another cure. A record without its settings (before 8.27) is an untouched one."""
     if "how" not in log:
         return False
     how = json.loads(str(log["how"]))
     model, first = how.get("model", {}), int(log["resume"])
-    if model.get("calm_sort") is not True:
+    if not model.get(switch):
         return False
-    alone = not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in ("open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")))
-    require(alone and how["grad_clip"] == 100.0 and [g["eps"] for g in how["adam"]] == [1e-8] and np.allclose(log["step_size"][first:], 3e-4, rtol=1e-6), "calm_sort was not the only thing changed")
+    alone = model[switch] == value and not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in OTHERS if k != switch))
+    require(alone and how["grad_clip"] == 100.0 and [g["eps"] for g in how["adam"]] == [1e-8] and np.allclose(log["step_size"][first:], 3e-4, rtol=1e-6), f"{switch} was not the only thing changed")
     return True
 
 
-def last_round(root, way="round", on=one_round):
+def calmly(log):
+    return only(log, "calm_sort", True)
+
+
+def held_by_hand(push, limit=5.0, window=100):
+    """In how many lessons each part's push passed `limit` times the middle of its own last `window` ones: from the written pushes, not from WM2's own count."""
+    push = push[np.isfinite(push).all(1)].astype(float)           # a refused lesson is not remembered
+    if len(push) <= window:
+        return np.zeros(push.shape[1], int)
+    middle = np.median(np.lib.stride_tricks.sliding_window_view(push, window, axis=0)[:-1], axis=-1)
+    return ((push[window:] > limit * middle) & (middle > 0)).sum(0)
+
+
+def limited(log):
+    """GOV-039 8.33: studied with wm2.part_limit 5 and nothing else, and the limit did what it says: the lessons it counts as held are those the written pushes call for."""
+    if not only(log, "part_limit", 5.0):
+        return False
+    first, held, hand = int(log["resume"]), log["part_held"], held_by_hand(log["part_push"][int(log["resume"]):])
+    require(len(log["part_push"]) == len(log["push"]) and np.isnan(log["part_push"][:first]).all(), "the parts' pushes are not whole")
+    require((np.abs(held - hand) <= 1 + .01 * hand).all(), f"held {held.tolist()}, but the pushes call for {hand.tolist()} (a study gone on from a state that already had the limit cannot be counted again)")      # 1 %: the push is written in single precision
+    return True
+
+
+def last_round(root, way="round", on=one_round, most=10):
     """GOV-039 8.24: from three states kept just before a collapse, the very same lessons with wm2.last_round beside the untouched ones."""
     rows = {}
     for name, first in ROUND.items():
@@ -123,7 +149,7 @@ def last_round(root, way="round", on=one_round):
         own = b["push"][first:]
         rise = collapsed(np.concatenate((b["push"][:first], a["push"][-(n - first):])))
         require(rise is not None and rise >= first + 150, f"{name}: the untouched study does not rise")
-        calm = bool(np.isfinite(own).all()) and collapsed(b["push"]) is None and collapsed(own) is None and bool(own.max() < 10)
+        calm = bool(np.isfinite(own).all()) and collapsed(b["push"]) is None and collapsed(own) is None and bool(own.max() < most)
         before = slice(first + 100, rise)
         worse = float(np.median(b["kl"][before]) / np.median(a["kl"][before]))
         step = [float(np.nanmedian(x["moved"][before])) for x in (b, a)]
@@ -137,6 +163,23 @@ def last_round(root, way="round", on=one_round):
 def calm_sort(root):
     """GOV-039 8.32: the same three states and the same bars for wm2.calm_sort."""
     return last_round(root, "calm", calmly)
+
+
+def part_limit(root):
+    """GOV-039 8.33: the same three states for wm2.part_limit 5: no collapse, and foresees no worse. A push is told as it was BEFORE the limit, so one hard push that was held is no miss (`hardest` tells it); twenty in a row are."""
+    return dict(last_round(root, "part", limited, math.inf), held=held_in(root, [f"rem_{k}_part_s5" for k in ROUND], True))
+
+
+def held_in(root, names, each=False):
+    """In what share of its lessons each part was held: told, not judged. But a limit that never acted at all (`each`: in one of them) leaves nothing to read."""
+    out, acted = {}, []
+    for name in names:
+        with np.load(root / "lesson_watch" / name / "lessons.npz") as log:
+            n = len(log["push"]) - int(log["resume"])
+            out[name] = {k: round(int(v) / n, 4) for k, v in zip(log["part_names"].tolist(), log["part_held"].tolist())}
+            acted.append(int(log["part_held"].sum()) > 0)
+    require(all(acted) if each else any(acted), "the limit never acted: these are untouched studies")
+    return out
 
 
 def round_study(root):
@@ -171,15 +214,28 @@ def small_step(root, names=None, step=1e-4, on=lambda log: not one_round(log), w
 CALM = ("calmA_s5", "calmB_s5", "calmC_s5", "calm_s6", "calm_s7")
 
 
-def calm_study(root):
-    """GOV-039 8.32: five full studies with wm2.calm_sort at the usual step. The bars of 8.22 step 4, no collapse, and the link in two of seed 5's three:
+PART = ("partA_s5", "partB_s5", "partC_s5", "part_s6", "part_s7")
+
+
+def full_cure(root, names, on, what):
+    """Five full studies at the usual step. The bars of 8.22 step 4, no collapse, and the link in two of seed 5's three:
     seeds 6 and 7 are calm without a cure, so only seed 5 shows whether this one leaves the learning whole."""
-    got = small_step(root, CALM, 3e-4, calmly, "calm_sort alone")
+    got = small_step(root, names, 3e-4, on, what)
     if "trials" in got:
         got["seed_5_linked"] = sum(x["link"] >= .5 for k, x in got["trials"].items() if k.endswith("_s5"))
         got["advance"] = got["advance"] and got["seed_5_linked"] >= 2
         got["verdict"] = "passes" if got["advance"] else "fails"
     return got
+
+
+def calm_study(root):
+    """GOV-039 8.32: with wm2.calm_sort."""
+    return full_cure(root, CALM, calmly, "calm_sort alone")
+
+
+def part_study(root):
+    """GOV-039 8.33: with wm2.part_limit 5."""
+    return dict(full_cure(root, PART, limited, "part_limit 5 alone"), held=held_in(root, PART))
 
 
 def ball(row, life):
@@ -594,7 +650,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, part_study=part_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

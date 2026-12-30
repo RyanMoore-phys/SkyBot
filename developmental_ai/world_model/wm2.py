@@ -38,6 +38,22 @@ BENCH_SIZE = 64            # the bench encoder's input
 TARGET_SIZE = 32           # the bench decoder's output (colour target)
 
 
+# The parts of the brain (GOV-039 8.31): the one definition, for `wm2.part_limit` and for tools/devworld/collapse_where.py, which looks inside a lesson.
+PARTS = {"eye": ("enc.",), "eye_out": ("pos_in.", "norm_in.", "mlp_in."), "sort": ("q.", "k.", "v.", "norm_s.", "tau"), "sort_gru": ("upd.",), "sort_mlp": ("mlp_s.",), "start": ("init",),
+         "predict": ("dyn.", "dyn_out."), "told": ("act_tok.", "gap_tok."), "draw": ("pos_dec.", "dec."), "scene": ("scene",)}
+PART_NAMES = tuple(PARTS) + ("heads",)
+
+
+def part_of(name: str) -> str:
+    """The part of the brain a weight belongs to; whatever is not in `rssm` is a reward, continue or action head."""
+    if not name.startswith("rssm."):
+        return "heads"
+    hit = [p for p, starts in PARTS.items() if any(name[5:].startswith(s) for s in starts)]
+    if len(hit) != 1:
+        raise ValueError(f"{name}: {hit}")
+    return hit[0]
+
+
 def _enc() -> nn.Sequential:
     """The bench encoder, layer for layer: [N,3,64,64] -> [N,64,8,8]."""
     return nn.Sequential(nn.Conv2d(3, 32, 4, 2, 1), nn.SiLU(), nn.Conv2d(32, 64, 4, 2, 1), nn.SiLU(),
@@ -291,7 +307,7 @@ class WM2WorldModel(nn.Module):
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
                  scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False, calm_sort: bool = False,
-                 open_eye: bool = False, stay_self: float = 0.0,
+                 open_eye: bool = False, stay_self: float = 0.0, part_limit: float = 0.0,
                  **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
@@ -306,7 +322,7 @@ class WM2WorldModel(nn.Module):
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
                                 scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, calm_sort=bool(calm_sort), open_eye=bool(open_eye),
-                                stay_self=float(stay_self))
+                                stay_self=float(stay_self), part_limit=float(part_limit))
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -389,6 +405,20 @@ class WM2WorldModel(nn.Module):
         self.stay_self = float(stay_self)
         if not 0.0 <= self.stay_self < float("inf"):
             raise ValueError("wm2.stay_self must be >= 0")
+        # A limit for each part, default OFF (0.0 = the lesson exactly as before; GOV-039 8.33). `grad_clip` looks at the whole brain, and the lessons a collapse begins with
+        # hardly show there: 3 to 5 times the usual push for the whole, 18 to 216 times for the eye (8.31.3). With N > 0 no part of the brain is pushed more than N times the
+        # middle of its own last PART_WINDOW pushes; the push is shortened, its direction inside the part kept, no lesson dropped. What is remembered is how hard the lesson
+        # WOULD have pushed, not what was let through: a part whose pushes really have grown is free again after half a window or a little more (their own
+        # spread decides how much). A newborn part is not held before it has
+        # PART_WINDOW pushes to go by, nor is one whose middle is nought. The pushes live in Adam's own memory, beside the momentum, and are saved and lost with it;
+        # lessons studied with the switch off are not remembered, so switched on again it goes by the old ones until new ones have taken their place.
+        self.part_limit = float(part_limit)
+        if self.part_limit and not 1.0 < self.part_limit < float("inf"):
+            raise ValueError("wm2.part_limit is 0 (off) or more than 1")
+        self._part_of = [PART_NAMES.index(part_of(k)) for k, _ in self.named_parameters()] if self.part_limit else []
+        self._part_where: Dict[tuple, torch.Tensor] = {}
+        self._part_lessons = 0
+        self.last_part_push = self._part_held = None              # effect: how hard each part was pushed by the last lesson, and in how many lessons it was held
         self.last_posts = None                                    # the slots of the last training batch, for whoever reads them
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
         self.last_step_stats: Dict[str, float] = {}
@@ -747,19 +777,71 @@ class WM2WorldModel(nn.Module):
         per_sample = losses.pop("_per_sample", None)
         self.optimizer.zero_grad(set_to_none=True)
         losses["total"].backward()
-        gn = torch.nn.utils.clip_grad_norm_(self.parameters(), self.grad_clip)
+        if self.part_limit:                                       # `gn` stays what the lesson pushed, before any limit: whoever watches for a collapse must see it
+            gn, push, short = self._hold_parts()
+            let_through = torch.nn.utils.clip_grad_norm_(self.parameters(), self.grad_clip)
+        else:
+            gn = torch.nn.utils.clip_grad_norm_(self.parameters(), self.grad_clip)
         if torch.isfinite(gn):
             self.optimizer.step()
             self.updates += 1
+            if self.part_limit:
+                self._remember_parts(push, short)
         else:
             self.optimizer.zero_grad(set_to_none=True)
             self.nonfinite_steps += 1
         metrics = {k: float(v.detach()) for k, v in losses.items()}
         self.last_step_stats = {"loss_" + k: v for k, v in metrics.items()}
         self.last_step_stats["grad_norm"] = float(gn)
+        if self.part_limit:
+            self.last_step_stats["grad_norm_let_through"] = min(float(let_through), float(self.grad_clip))
         if return_per_sample:
             return metrics, per_sample.detach().cpu().numpy()
         return metrics
+
+    PART_WINDOW = 100
+
+    @torch.no_grad()
+    def _hold_parts(self):
+        """Shorten each part's push to `part_limit` times the middle of its own remembered ones. -> (the whole push before, each part's push before, which parts were held).
+        Nothing here waits for the card."""
+        held = [(p.grad, i) for p, i in zip(self.parameters(), self._part_of) if p.grad is not None]
+        grads, key = [g for g, _ in held], tuple(i for _, i in held)
+        if key not in self._part_where or self._part_where[key].device != grads[0].device:
+            self._part_where[key] = torch.tensor(key, device=grads[0].device)
+        where = self._part_where[key]
+        each = torch.stack(torch._foreach_norm(grads))
+        whole = torch.linalg.vector_norm(each)                    # as clip_grad_norm_ works it out
+        push = each.new_zeros(len(PART_NAMES)).index_add_(0, where, each.square()).sqrt()
+        past, scale = self.optimizer.state.get(self.rssm.init, {}).get("part_pushes"), torch.ones_like(push)
+        if past is not None and past.shape == (self.PART_WINDOW, len(PART_NAMES)):
+            n = self.PART_WINDOW
+            middle = past.sort(0).values[(n - 1) // 2:n // 2 + 1].mean(0)
+            most = torch.where((past.min(0).values >= 0) & (middle > 0), self.part_limit * middle, float("inf"))
+            scale = (most / push).nan_to_num(nan=1.0, posinf=1.0).clamp(max=1.0)
+        for g, by in zip(grads, scale[where].unbind()):
+            g.mul_(by)
+        return whole, push, scale < 1
+
+    @torch.no_grad()
+    def _remember_parts(self, push, short) -> None:
+        """After a lesson that was taken (one whose push is no number is refused, and leaves no trace here either)."""
+        mind = self.optimizer.state.get(self.rssm.init)
+        if mind:                                                  # Adam makes its own memory first; -1 = no lesson there yet
+            past = mind.get("part_pushes")
+            if past is None or past.shape != (self.PART_WINDOW, len(PART_NAMES)):
+                past = push.new_full((self.PART_WINDOW, len(PART_NAMES)), -1.0)
+            mind["part_pushes"] = torch.cat([past[1:], push[None].to(past.dtype)])
+        self.last_part_push, self._part_lessons = push, self._part_lessons + 1
+        self._part_held = short.long() if self._part_held is None else self._part_held.to(push.device) + short
+
+    def parts_held(self) -> Dict[str, int]:
+        """In how many lessons each part was held since this model was built (waits for the card: not to be asked every lesson)."""
+        return dict(zip(PART_NAMES, self._part_held.tolist() if self._part_held is not None else [0] * len(PART_NAMES)))
+
+    def lines(self) -> list:
+        """The effect of what is on, for the run's log and its results; nothing when all is off."""
+        return [f"  wm2/part_limit {self.part_limit:g}: lessons since it woke {self._part_lessons}, held " + " ".join(f"{k}={v}" for k, v in self.parts_held().items())] if self.part_limit else []
 
     def _optimization_groups(self):
         return {"learner": list(self.parameters())}

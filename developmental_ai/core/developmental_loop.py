@@ -17374,6 +17374,9 @@ class DevelopmentalAI:
                 self._maybe_scale_restart(_acts.get("autoscale"))
                 for _ln in self._rw_segment_lines():                         # RW terms' effect counters (ASS-038)
                     print(_ln)
+                _studies = getattr(self, "_wm_train", None) or self.world_model    # the copy that studies
+                for _ln in (_studies.lines() if getattr(_studies, "part_limit", 0) else []):      # wm2.part_limit's effect (GOV-039 8.33)
+                    print(_ln)
                 if any((self.__dict__.get("_rf0_flags") or {}).values()):     # RF-0's effect counters, cumulative
                     from developmental_ai.core.reward_fixes import segment_lines as _rf0_lines
                     for _ln in _rf0_lines(self):

@@ -11,6 +11,8 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --plain               without `wm2.record`, the card's recorded walk: the same lesson sent piece by piece, about three times as slow
   --last-round          `wm2.last_round`: a lesson flows back through the last round of the slots' sorting only (GOV-039 8.24)
   --calm-sort           `wm2.calm_sort`: no lesson flows back through which slot wins which part of the picture (GOV-039 8.32)
+  --part-limit K        `wm2.part_limit`: no part of the brain is pushed more than K times the middle of its own last 100 pushes (GOV-039 8.33). The record then also says how hard each
+                        part was pushed by every lesson, before the limit (`part_push`), and how many lessons each part was held in (`part_held`); `push` is the push before any limit
   --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
   --snap N --into DIR   the whole study is kept every N lessons: DIR/snap_<lesson>.pt
   --from FILE           goes on from such a file: the lessons before it are drawn and not studied, so the rest are the very same lessons
@@ -76,8 +78,8 @@ def collapsed(push, row=20, times=5.0, before=300):
 
 def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=None, snap=0, into=None, start=None, slow=None):
     """Stand around WM2's lesson. Returns (rows, undo)."""
-    from developmental_ai.world_model.wm2 import WM2WorldModel
-    first, rows, base = WM2WorldModel.train_step, [], {}
+    from developmental_ai.world_model.wm2 import PART_NAMES, WM2WorldModel
+    first, rows, base, parts = WM2WorldModel.train_step, [], {}, []
     parent = os.path.abspath(start) if start else ""
     start = torch.load(start, map_location="cpu", weights_only=False) if start else None
     resume = start["lesson"] if start else 0
@@ -107,6 +109,8 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         data = {k: np.asarray([r[j] for r in rows], np.float32)
                 for j, k in enumerate(KEEP + ("push", "step_size", "moved", "clock"))}
         # Only push has a full history. Other series start at resume, with NaN padding.
+        if parts:                                                 # wm2.part_limit is on: its effect, from `resume` on
+            data.update(part_push=np.stack([np.full(len(PART_NAMES), np.nan, np.float32)] * resume + parts), part_held=np.asarray(list(base["wm"].parts_held().values())), part_names=PART_NAMES)
         np.savez_compressed(log, **{**data, "push": pushes()}, resume=resume, parent=parent, cap=cap or 0, shortened=shortened, last_round=bool(base.get("round")), how=json.dumps(base.get("how", {})))
 
     def lesson(wm, *a, **k):
@@ -148,6 +152,10 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
         if old:
             moves.append(moved)
             del moves[:-200]
+        if getattr(wm, "part_limit", 0):
+            base["wm"] = wm
+            taken = np.isfinite(wm.last_step_stats["grad_norm"])  # a refused lesson leaves no trace in WM2: what is there is the lesson before
+            parts.append(wm.last_part_push.cpu().numpy().astype(np.float32) if taken else np.full(len(PART_NAMES), np.nan, np.float32))
         rows.append([m[x] for x in KEEP] + [wm.last_step_stats["grad_norm"], g["lr"], moved, time.time() - base["t"]])
         if len(rows) % 500 == 0:
             save()
@@ -176,6 +184,7 @@ def main() -> int:
     ap.add_argument("--plain", action="store_true")
     ap.add_argument("--last-round", action="store_true")
     ap.add_argument("--calm-sort", action="store_true")
+    ap.add_argument("--part-limit", type=float, default=0.0)
     ap.add_argument("--stop", type=int, default=0)
     ap.add_argument("--snap", type=int, default=0)
     ap.add_argument("--into")
@@ -186,8 +195,8 @@ def main() -> int:
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
     if (a.slow_after is None) != (a.slow_lr is None) or a.slow_after is not None and (a.slow_after < 1 or a.slow_lr <= 0 or a.fade or a.start):
         raise SystemExit("--slow-after and --slow-lr go together, above nought, and with neither --fade nor --from")
-    if a.birth and (a.life or a.fade or a.plain or a.last_round or a.calm_sort or a.start):
-        raise SystemExit("--birth goes with none of --life, --fade, --plain, --last-round, --calm-sort, --from")
+    if a.birth and (a.life or a.fade or a.plain or a.last_round or a.calm_sort or a.part_limit or a.start):
+        raise SystemExit("--birth goes with none of --life, --fade, --plain, --last-round, --calm-sort, --part-limit, --from")
     if a.life:
         import brain_portability as look_back
     elif a.birth:
@@ -198,9 +207,11 @@ def main() -> int:
         born = look_back.brain
         look_back.brain = lambda path, dev, **k: born(path, dev, **{**k, "record": False})
     way = {k: True for k in ("last_round", "calm_sort") if getattr(a, k)}
+    if a.part_limit:
+        way["part_limit"] = a.part_limit
     if way:
         if a.life:
-            raise SystemExit("--last-round and --calm-sort are for a study; a life takes them from its own settings (world_model.wm2)")
+            raise SystemExit("--last-round, --calm-sort and --part-limit are for a study; a life takes them from its own settings (world_model.wm2)")
         made = look_back.brain
         look_back.brain = lambda path, dev, **k: made(path, dev, **{**k, **way})
     rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life or a.birth else look_back.asked(words).steps, a.cap, a.snap, a.into, a.start, a.slow_after and (a.slow_after, a.slow_lr))
@@ -213,6 +224,8 @@ def main() -> int:
     save()
     r = np.array(rows, float)
     with np.load(a.log) as record:  # lint: plain-log-ok — own compressed NPZ, just written by save()
+        if "part_held" in record:
+            print("HELD", {"limit": a.part_limit or "from its settings", "lessons": len(r) - int(record["resume"]), **dict(zip(record["part_names"].tolist(), record["part_held"].tolist()))}, flush=True)
         resume = int(record["resume"])
         print("HISTORY", {"resume": resume, "collapse": collapsed(record["push"])}, flush=True)
     r = r[resume:]  # A real NaN is evidence. Only the skipped prefix is padding.

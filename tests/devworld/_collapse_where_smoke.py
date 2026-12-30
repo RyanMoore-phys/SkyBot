@@ -40,6 +40,18 @@ for clip in (100.0, 1e-3):                                        # the parts to
     for gn, parts, back, look in study(True, clip)[2]:
         assert abs(np.sqrt(np.square(parts).sum()) - gn) < 1e-3 * gn, (clip, gn, parts)
         assert back.shape == (2, 12, 2) and np.isfinite(back[0]).all() and np.isfinite(back[1]).all() and (back > 0).all() and len(look) == len(W.LOOK) and np.isfinite(look).all()
+for clip in (100.0, 1e-3):                                        # with wm2.part_limit the parts are told as they pushed, not as they were held: here every part IS held
+    wm = brain(grad_clip=clip, part_limit=5.0)
+    rows, _, undo = W.stand_in()
+    x = torch.rand(2, 12, 3 * 64 * 64), torch.rand(2, 12, 2), torch.zeros(2, 12), torch.ones(2, 12)
+    try:
+        wm.train_step(*x)
+        wm.optimizer.state[wm.rssm.init]["part_pushes"] = (wm.last_part_push / 1000).clamp(min=1e-9).expand(wm.PART_WINDOW, -1).clone()
+        wm.train_step(*x)
+    finally:
+        undo()
+    gn, parts = rows[-1][:2]
+    assert min(v for v, p in zip(wm.parts_held().values(), parts) if p > 0) == 1 and abs(np.sqrt(np.square(parts).sum()) - gn) < 1e-3 * gn, (gn, parts, wm.parts_held())
 wm = brain()
 assert {W.part_of(n) for n, _ in wm.named_parameters()} == set(W.NAMES), "a part nobody belongs to"
 try:

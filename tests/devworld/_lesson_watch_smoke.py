@@ -20,24 +20,30 @@ from developmental_ai.world_model.wm2 import WM2WorldModel  # noqa: E402
 def study(n=12, **kw):
     """(weights, one number of luck after it, the recorder's rows)"""
     torch.manual_seed(3), np.random.seed(3)
-    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16)
+    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16, part_limit=kw.pop("part_limit", 0.0))
+    held, bad = kw.pop("held", None), kw.pop("bad", ())
     rng, rows, undo = np.random.default_rng(0), [], None
     with tempfile.TemporaryDirectory() as td:
         if kw.pop("on", True):
             rows, save, undo = L.watch(os.path.join(td, "w.npz"), steps=n, **kw)
         try:
-            for _ in range(n):
+            for i in range(n):
+                spoil = [wm.rssm.enc[0].weight.register_hook(lambda g: g * float("nan"))] if i in bad else []
                 wm.train_step(torch.as_tensor(rng.random((2, 6, 3 * 64 * 64)), dtype=torch.float32), torch.as_tensor(rng.random((2, 6, 2)), dtype=torch.float32),
                               torch.zeros(2, 6), torch.ones(2, 6))
+                [h.remove() for h in spoil]
         except L.Stop:
             pass
         finally:
             if undo:
                 save(), undo()
+                if held is not None:
+                    with np.load(os.path.join(td, "w.npz")) as saved:
+                        held.update({k: saved[k] for k in saved.files})
                 if kw.get("cap") == .2:
                     with np.load(os.path.join(td, "w.npz")) as saved:
                         assert saved["cap"] == .2 and 0 < saved["shortened"] <= n - 50
-                if kw.get("start"):
+                if kw.get("start") and n == 12:
                     with np.load(os.path.join(td, "w.npz")) as saved:
                         assert int(saved["resume"]) == 5 and str(saved["parent"]) == os.path.abspath(kw["start"])
                         assert np.isfinite(saved["push"]).all() and np.isnan(saved["total"][:5]).all()
@@ -122,6 +128,25 @@ def main() -> int:
         if rise is not None:
             g[rise:rise+20] = 6
         assert L.collapsed(np.r_[prefix, g[15500:]]) == rise
+    from learning_checks import held_by_hand
+    got, whole = {}, study(n=130, part_limit=1.5)
+    again = study(n=130, part_limit=1.5, held=got)                # GOV-039 8.33: the recorder tells what the limit did, and changes nothing
+    alone = study(n=130, part_limit=1.5, on=False)
+    assert torch.equal(alone[0], again[0]) and torch.equal(whole[0], again[0]) and alone[1] == again[1]
+    assert got["part_push"].shape == (130, len(got["part_names"])) and np.allclose(np.sqrt(np.square(got["part_push"].astype(float)).sum(1)), got["push"], rtol=1e-4)
+    assert got["part_held"].sum() > 0 and (abs(got["part_held"] - held_by_hand(got["part_push"], 1.5)) <= 1).all(), (got["part_held"], held_by_hand(got["part_push"], 1.5))
+    assert __import__("json").loads(str(got["how"]))["model"]["part_limit"] == 1.5 and not torch.equal(again[0], study(n=130, on=False)[0])
+    hurt = {}
+    study(n=130, part_limit=1.5, held=hurt, bad=(20, 105, 110, 111))      # lessons WM2 refused: written down as no number, and in nobody's count
+    assert np.flatnonzero(np.isnan(hurt["part_push"]).all(1)).tolist() == [20, 105, 110, 111] and (abs(hurt["part_held"] - held_by_hand(hurt["part_push"], 1.5)) <= 1).all() and hurt["part_held"].sum() > 0, (hurt["part_held"], held_by_hand(hurt["part_push"], 1.5))
+    none = {}
+    study(n=3, held=none)
+    assert "part_push" not in none and __import__("json").loads(str(none["how"]))["model"]["part_limit"] == 0.0
+    with tempfile.TemporaryDirectory() as td:                     # taken up again with the parts' pushes: the same study, held where it was held
+        study(n=130, part_limit=1.5, snap=110, into=td)
+        late = {}
+        assert torch.equal(again[0], study(n=130, part_limit=1.5, start=os.path.join(td, "snap_110.pt"), held=late)[0]) and late["part_held"].sum() > 0 and late["part_push"].shape == (130, len(got["part_names"])) and np.isnan(late["part_push"][:110]).all()
+    print("[F] the limit for each part: its effect is written down, checked by hand, and goes on where a kept study stopped: PASS")
     print("[E] replay onset retains the parent median and original index: PASS")
     print("[lesson_watch] ALL PASS")
     return 0

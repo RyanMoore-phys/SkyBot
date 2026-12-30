@@ -19,21 +19,8 @@ import sys
 import numpy as np
 import torch
 
-PARTS = {"eye": ("enc.",), "eye_out": ("pos_in.", "norm_in.", "mlp_in."), "sort": ("q.", "k.", "v.", "norm_s.", "tau"), "sort_gru": ("upd.",), "sort_mlp": ("mlp_s.",), "start": ("init",),
-         "predict": ("dyn.", "dyn_out."), "told": ("act_tok.", "gap_tok."), "draw": ("pos_dec.", "dec."), "scene": ("scene",)}
+from developmental_ai.world_model.wm2 import PART_NAMES as NAMES, part_of  # noqa: E402  (one definition of the parts, also for wm2.part_limit)
 
-
-def part_of(name):
-    """The part of the brain a weight belongs to; whatever is not in `rssm` is a reward or continue head."""
-    if not name.startswith("rssm."):
-        return "heads"
-    hit = [p for p, starts in PARTS.items() if any(name[5:].startswith(s) for s in starts)]
-    if len(hit) != 1:
-        raise ValueError(f"{name}: {hit}")
-    return hit[0]
-
-
-NAMES = tuple(PARTS) + ("heads",)
 LOOK = ("eye_size", "eye_one_way", "f_size", "k_size", "logit_top", "mass_least", "slot_first", "slot_last", "slot_most", "tau")
 
 
@@ -86,6 +73,8 @@ def stand_in(keep=(0, 0), into=None):
         for name, p in wm.named_parameters():
             if p.grad is not None:
                 push[part_of(name)] += float(p.grad.norm()) ** 2
+        if wm.part_limit:                                            # each part was shortened by its own measure: WM2 has written down what they were before
+            undo, push = 1.0, dict(zip(NAMES, (float(x) ** 2 for x in (wm.last_part_push if np.isfinite(gn) else [np.nan] * len(NAMES)))))
         back = np.full((2, T, B), np.nan)
         for (which, t), g in now["back"].items():
             back[which, t] = g.cpu().numpy()

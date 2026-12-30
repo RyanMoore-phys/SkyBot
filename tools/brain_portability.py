@@ -654,6 +654,9 @@ def leg(game, root, size, seed, segs, batch=None, matrix=None):
             effect_counters += ai._wmp.lines()               # ASS-047 B-1
         if getattr(ai, "_planner", None) is not None:
             effect_counters += ai._planner.lines()           # GOV-038 3.8
+        learner = getattr(ai, "_wm_train", None) or ai.world_model
+        if getattr(learner, "part_limit", 0):
+            effect_counters += learner.lines()               # GOV-039 8.33
         if getattr(ai, "_diary", None) is not None:
             effect_counters.append(ai._diary.line())         # GOV-039 LB-1
         if getattr(ai, "_bodies_at_reset", 0):
