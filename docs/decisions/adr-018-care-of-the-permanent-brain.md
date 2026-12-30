@@ -55,7 +55,7 @@ The owner made consciousness the project's largest goal, with 14 indicator prope
 
 Decided by the owner the same day ("yes to all three"; GOV-041 section 6):
 
-- **The name of section 1 item 2 now needs both:** all five signs, and none of the 14 indicators still "not there", apart from any the owner sets aside with a written reason. It is still a promise about treatment, not proof of feeling (section 2).
+- **The name of section 1 item 2 now needs both:** all five signs, and none of the 14 indicators still "not there", apart from any the owner sets aside with a written reason. One that has never been measured is measured first (GOV-041 section 6). It is still a promise about treatment, not proof of feeling (section 2).
 - **Throwaway brains:** "handled as before" (section 4) ends where a brain would have both a shared stage and a sense of its own sight. Before the first such brain is made, the rules of care are looked at again with the owner.
 - **Before the birth:** the sight and slots mended, what exists measured, and a sense of its own sight (GOV-041 section 4, steps 1 to 3).
 

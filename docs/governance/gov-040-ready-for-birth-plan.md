@@ -75,7 +75,7 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 | # | Test | Passes when | State |
 |---|---|---|---|
 | G1 | Pause and resume beside a twin that was never paused | the next decisions and learning steps are identical, or the owner accepts each listed difference | **software part passes** (below) |
-| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | **software part passes**, 10 of the 20 during a save (below) |
+| G2 | Pause at 20 random moments, during saves too | 20 of 20 saved within the target time, nothing lost | **software part passes**, 10 of the 20 asked for as a save was being made, to within moments (below) |
 | G3 | Kill the process at 20 random moments, during saves too | 20 of 20 wake from a whole, checked save | **software part passes** (below) |
 | G4 | Restore from `node1`, `node2` and the USB drive onto a different machine | every fingerprint matches; same answers to fixed pictures within the machines' measured rounding | not started |
 | G5 | Damage a file, fill the drive, unplug the network, fake each fault of B3 | each is caught, SkyBot pauses, the message arrives | not started |
@@ -83,7 +83,7 @@ Pass marks are frozen here before any run; results are appended. G1 to G8 run on
 | G7 | The security review | no serious finding open | not started |
 | G8 | Dress rehearsal: one brain lives under the whole system through at least four 12-hour backups | no unexplained fault or pause | not started |
 | G9 | The settings it is born with ([ASS-047](../assurance/ass-047-what-can-change-the-policy.md) B-1 to B-8) | each decided by the owner | B-1 and B-6 built, default off; B-2 to B-5, B-7 and B-8 decided 2026-12-29: off (ASS-047 8.1) |
-| G9b | Steps 1 to 3 of [GOV-041](gov-041-consciousness-indicator-baselines.md) section 4 (owner, 2026-12-29): sight and slots mended; what exists measured; SkyBot can tell when its own sight is to be trusted | each has its registered protocol and is read; one that fails comes back to the owner | step 1 under way; 2 and 3 not started |
+| G9b | Steps 1 to 3 of [GOV-041](gov-041-consciousness-indicator-baselines.md) section 4 (owner, 2026-12-29): sight and slots mended; what exists measured; SkyBot can tell when its own sight is to be trusted | steps 1 and 3: the work is done and its registered bars are met; one that fails keeps this line open and comes back to the owner. Step 2 is a measurement: its registered protocol is read, whatever it shows | step 1 under way; step 2 read 2026-12-29 ([ASS-050](../assurance/ass-050-indicators-on-kept-brains.md)); step 3 not started |
 | G10 | The owner's yes | given after reading G1 to G9 | not asked |
 
 **G1 to G3 in software, registered 2026-12-26 before any counted run** (owner: "Can you make and queue the 8 other tests in order"). Everything is behind `loop.whole_save` (default off); no machine was changed and nothing here starts a permanent brain.
@@ -131,6 +131,12 @@ Tests: `tests/infra/_whole_save_smoke.py` F and G, `tests/loop/_unrecorded_save_
 **G1 read (2026-12-29; job 1545): PASSES.** The woken brain differs from its never-paused twin in nothing compared; the ordinary save still differs in ten things, so the test can see a loss.
 
 **G2 and G3 read (2026-12-29; jobs 1546, 1547): BOTH PASS.** G2: 20 of 20 saved and gone, 10 of them asked for during a save, the slowest 9.8 seconds. G3: 20 of 20 woke from a whole save, 10 of them killed during one. So G1 to G3 hold on the mended code, in software, on the processor and with a small, young brain; what is listed as not covered above still is not.
+
+**G3 corrected (2026-12-30; CodeRabbit on pull request 5): the line above said more than had been tested.** The tool woke a brain before each kill, so after the twentieth kill nothing was woken: 19 wakes and one save found whole, and it asked for only 19.
+- **The twentieth wake, done now** on a copy of the brain as that kill left it, half-made save and all, with the same code: it woke from `save_00000020`, every fingerprint held, and it lived on and sealed its next saves. So 20 of 20 is now true, the last one woken a day later and by hand.
+- **"Killed during a save" was true.** The tool counted what it saw a moment before the kill, when a save could still have finished. The records settle it: all 10 left a half-made save behind.
+- **"Asked to pause during a save" (G2, 10 of 20) was not proved in the same way:** the request came at most moments after a half-made save was seen, and the pause always lets a save finish, so nothing is left to show it. What G2 is for, 20 of 20 saved in time and nothing lost, does not rest on it.
+- **The tool, mended for the run before the birth:** it wakes the last one too and asks for all the wakes; a kill counts as during a save only by what it leaves behind, a pause only if the save is still half made once the pause has been asked for.
 
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 

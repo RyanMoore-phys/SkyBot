@@ -431,7 +431,7 @@ def stay_long(root, n=12000):
 
         def asked(folder, at):
             x = read(folder / f"snap_{at}.slots.json")
-            require(len(x) == 1 and x[0]["lesson"] == at and Path(x[0]["brain"]).parent.name == d.name and (x[0].get("moments"), x[0].get("stretch")) == (150, 25), f"{folder}: another brain, or asked in another way")
+            require(len(x) == 1 and x[0]["lesson"] == at and Path(x[0]["brain"]) == folder / f"snap_{at}.pt" and (x[0].get("moments"), x[0].get("stretch")) == (150, 25), f"{folder}: another brain, or asked in another way")
             return {k: metric(x[0][k]) for k in ("seen", "seen_arm", "alone", "divided", "needs", "apart_last")}
         was, now = asked(old, n), asked(d, n)                     # asked again before its first lesson: is it the same brain?
         require(all(abs(was[k] - now[k]) <= .005 for k in was), f"{d}: did not begin as the brain that {old} ended as")
@@ -453,7 +453,7 @@ def stay_after(root, n=12000):
 
     def asked(folder, at):
         x = read(folder / f"snap_{at}.slots.json")
-        require(len(x) == 1 and x[0]["lesson"] == at and Path(x[0]["brain"]).parent == folder and (x[0].get("moments"), x[0].get("stretch")) == (150, 25), f"{folder}: another brain, or asked in another way")
+        require(len(x) == 1 and x[0]["lesson"] == at and Path(x[0]["brain"]) == folder / f"snap_{at}.pt" and (x[0].get("moments"), x[0].get("stretch")) == (150, 25), f"{folder}: another brain, or asked in another way")
         return {k: metric(x[0][k]) for k in ("seen", "seen_arm", "alone", "divided", "needs", "apart_last")}
     was = asked(first, n)
     require(all(abs(was[k] - x[k]) <= .005 for x in (asked(d, n), asked(plain, n)) for k in was), "the three did not meet in one brain")

@@ -282,6 +282,7 @@ def ask(life, newborn=False, noise=0.25, poor=3, scenes=SCENES, kept=None, nudge
 
 SEEDS = (21, 22, 23, 24, 25)
 LEAST = {"gather": 0.1, "expect": 0.1, "mine": 0.2, "outside": 0.05, "place": 0.1}      # ASS-050 section 3: a tenth of the ball; 70 % right (0.5 + 0.2); a twentieth more told apart; a tenth of a rank correlation
+ASKED = {"noise": 0.25, "poor": 3, "nudge": 0.04, "scenes": 60}    # ASS-050 section 3: the bars hold for these settings only
 MOVES, DENSE, FAMILY = 0.1, 0.32, 5                              # the ball's place moves the slots at least a tenth as much as the arm does; half of what bell-shaped numbers give; five questions share the 5 %
 
 
@@ -309,27 +310,28 @@ def score(folder):
             want = ("plain" if kind == "blind" else "open") + f"/plain_s{s}"
             if not r["life"].rstrip("/").endswith(want) or r["newborn"] != (kind == "newborn") or r["kept"] or r["open_eye"] != (kind != "blind"):
                 raise SystemExit(f"{f} is not {kind} {s}: {r['life']}, newborn {r['newborn']}, opened eye {r['open_eye']}")
-            if [v["set"] for v in r["sets"]] != list(SETS) or any(r[k] != got["open", SEEDS[0]][k] for k in ("noise", "poor", "nudge", "scenes")):
-                raise SystemExit(f"{f} was asked differently")
+            if [v["set"] for v in r["sets"]] != list(SETS) or any(r[k] != v for k, v in ASKED.items()):
+                raise SystemExit(f"{f} was asked in another way than ASS-050 registers")
     rows = {s: numbers(got["open", s], got["newborn", s]) for s in SEEDS}
-    out = {}
+    out, exact, bars = {}, {}, {}                                # every verdict is reached on the exact numbers; only what is shown is rounded
     for k, least in LEAST.items():
         each = [float(np.mean(rows[s][k])) for s in SEEDS]
         # the noise of a brain's mean over two sets: half the difference between them
         sd = max(float(np.sqrt(np.mean([((rows[s][k][0] - rows[s][k][1]) / 2) ** 2 for s in SEEDS]))), 1e-6)
         v = W.kofn_verdict(each, sd, family=FAMILY, floor_rule="t", aa_df=len(SEEDS))
-        bar = max(v["floor"], least)
+        bar = bars[k] = max(v["floor"], least)
+        exact[k] = each
         out[k] = {"each": [round(x, 3) for x in each], "floor": round(v["floor"], 3), "bar": round(bar, 3), "beyond": sum(x > bar for x in each), "holds": sum(x > bar for x in each) >= v["k"] and v["mean"] > 0}
     # a question that a brain with a shut eye passes does not ask about seeing
     mean = lambda r, k: float(np.mean([v["space"][k] for v in r["sets"]]))      # noqa: E731
-    blind = {k: [round(float(np.mean([v[k] for v in got["blind", s]["sets"]])), 3) for s in (22, 24)] for k in ("gather", "expect", "outside")}
-    blind["place"] = [round(mean(got["blind", s], "place") - mean(got["blind", s], "place_pixels"), 3) if mean(got["blind", s], "moves") >= MOVES else 0.0 for s in (22, 24)]
-    void = [k for k, v in blind.items() if max(v) > out[k]["bar"]]
+    blind = {k: [float(np.mean([v[k] for v in got["blind", s]["sets"]])) for s in (22, 24)] for k in ("gather", "expect", "outside")}
+    blind["place"] = [mean(got["blind", s], "place") - mean(got["blind", s], "place_pixels") if mean(got["blind", s], "moves") >= MOVES else 0.0 for s in (22, 24)]
+    void = [k for k, v in blind.items() if max(v) > bars[k]]
     moves, few, first = ([mean(got[kind, s], k) for s in SEEDS] for kind, k in (("open", "moves"), ("open", "dense"), ("newborn", "dense")))
-    smooth = sum(e > out["place"]["bar"] and m >= MOVES for e, m in zip(out["place"]["each"], moves)) >= 4      # both, in one and the same brain
+    smooth = sum(e > bars["place"] and m >= MOVES for e, m in zip(exact["place"], moves)) >= 4      # both, in one and the same brain
     sparse = sum(d <= DENSE and d < f for d, f in zip(few, first)) >= 4
     say = lambda ok, *need: "void" if any(k in void for k in need) else "shown" if ok else "not shown"      # noqa: E731
-    return {"questions": out, "blind": blind, "void": void, "moves": np.round(moves, 3).tolist(), "dense": np.round(few, 3).tolist(), "dense_newborn": np.round(first, 3).tolist(), "smooth": bool(smooth), "sparse": bool(sparse),
+    return {"questions": out, "blind": {k: [round(x, 3) for x in v] for k, v in blind.items()}, "void": void, "moves": np.round(moves, 3).tolist(), "dense": np.round(few, 3).tolist(), "dense_newborn": np.round(first, 3).tolist(), "smooth": bool(smooth), "sparse": bool(sparse),
             "RPT-1": say(out["gather"]["holds"], "gather"), "HOT-1": say(out["expect"]["holds"], "expect"),
             "AE-2": say(out["mine"]["holds"] and out["outside"]["holds"], "outside"), "HOT-4": say(smooth and sparse, "place")}
 

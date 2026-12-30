@@ -212,6 +212,7 @@ def many(a, kill):
             p.send_signal(signal.SIGKILL)
         else:
             open(stop, "w").close()
+            during = row["during_save"] = during and any(x.startswith(".new_") for x in os.listdir(saves))      # still half made once the pause was asked for
         p.wait()
         row["seconds"], row["exit"] = round(time.time() - t2, 1), p.returncode
         if not kill:
@@ -219,14 +220,17 @@ def many(a, kill):
         row["lived"] = last_lived(a.home)
         save, bad = W.newest_whole(saves)
         row.update(save=save and os.path.basename(save), damaged=bad, saved=save and saved_lived(save), left_half_made=[x for x in os.listdir(saves) if x.startswith(".new_")])
+        if kill:
+            row["during_save"] = bool(row["left_half_made"])      # the proof is what the kill left behind, not what was seen before it (waking clears it away)
         row["lost"] = None if save is None else row["lived"] + (0 if kill else 2) - row["saved"]      # two streams: the last line was written before that movement counted
         rows.append(row)
         print(json.dumps(row), flush=True)
+    last = child(a.home, a.seed, 1).wait()                        # the last one must wake too: a short life, to its own end
     good = [r["alive"] and r["save"] and not r["damaged"] and (r["lost"] <= 2 * 128 if kill else r["lost"] == 0 and r["exit"] == 0 and r["seconds"] <= TARGET_S) for r in rows]
     log = open(os.path.join(a.home, "life.log")).read()
     return {"rows": rows, "good": sum(map(bool, good)), "of": a.n, "slowest_s": max(r["seconds"] for r in rows), "during_saves": sum(r["during_save"] for r in rows),
-            "woke": log.count("woke from"), "tracebacks": log.count("Traceback"),
-            "passes": all(good) and "Traceback" not in log and log.count("woke from") >= a.n - 1 and sum(r["during_save"] for r in rows) >= a.n // 2}
+            "woke": log.count("woke from"), "last_wake_exit": last, "tracebacks": log.count("Traceback"),
+            "passes": all(good) and "Traceback" not in log and log.count("woke from") >= a.n and last == 0 and sum(r["during_save"] for r in rows) >= a.n // 2}
 
 
 def main() -> int:

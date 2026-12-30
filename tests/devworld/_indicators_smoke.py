@@ -84,7 +84,7 @@ def record(kind, s, **change):
         base = {"gather": 0., "expect": 0., "mine": 1., "outside": .01, "space": {"place": .7, "place_pixels": .1, "moves": .0, "dense": .4}}
     space = {**base["space"], **change.pop("space", {})}
     more = {k: change.pop(k) for k in list(change) if k in ("life", "newborn", "kept", "open_eye", "noise")}
-    r = {"life": f"/r/eye_life/{'plain' if kind == 'blind' else 'open'}/plain_s{s}", "newborn": kind == "newborn", "kept": None, "open_eye": kind != "blind", "noise": .1, "poor": 3, "nudge": .02, "scenes": 60}
+    r = {"life": f"/r/eye_life/{'plain' if kind == 'blind' else 'open'}/plain_s{s}", "newborn": kind == "newborn", "kept": None, "open_eye": kind != "blind", **I.ASKED}
     rows = [{"set": v, **{k: x + (.01 if v == 900 else 0) for k, x in {**base, **change}.items() if k != "space"}, "space": space} for v in I.SETS]
     return {**r, **more, "sets": rows}
 
@@ -199,6 +199,13 @@ def main():
     for bad in (dict(leave=("newborn_s23",)), dict(leave=("blind_s22",)), dict(change={"open_s22": {"life": "/r/eye_life/plain/plain_s22"}}), dict(change={"open_s22": {"noise": .2}}),
                 dict(change={"open_s22": {"kept": "x.pt"}}), dict(change={"newborn_s22": {"newborn": False}}), dict(change={"blind_s22": {"open_eye": True}})):
         assert refused(lambda: read(**bad)), bad
+    everyone = [f"{k}_s{s}" for k, seeds in (("open", I.SEEDS), ("newborn", I.SEEDS), ("blind", (22, 24))) for s in seeds]
+    assert refused(lambda: read({n: {"noise": .1} for n in everyone})), "all asked alike, but not as registered"
+    # a hair above a bar is above it: `gather`'s two sets are alike here, so the bar is the least effect, 0.1
+    hair = {"blind_s22": {"gather": .1004 - .005}}
+    assert read(hair)["blind"]["gather"][0] == .1 and read(hair)["RPT-1"] == "void", "a blind brain's pass must not be rounded away"
+    near = read({f"open_s{s}": {"space": {"place": .2004}} for s in I.SEEDS})
+    assert near["questions"]["place"]["holds"] and near["smooth"] and near["HOT-4"] == "shown", near["questions"]["place"]
     print("F PASS")
 
     assert read({f"newborn_s{s}": {"space": {"dense": .15}} for s in (21, 22)})["HOT-4"] == "not shown", "a newborn is sparser"

@@ -52,7 +52,7 @@ for k in bad:
 print("C a foreign, short or broken record is refused PASS")
 
 
-def on(change=None, begins=None, early=None, **k):
+def on(change=None, begins=None, early=None, foreign=False, **k):
     with tempfile.TemporaryDirectory() as t:
         card, more = Path(t) / "stay_card", Path(t) / "stay_long"
         card.mkdir(), more.mkdir()
@@ -66,8 +66,10 @@ def on(change=None, begins=None, early=None, **k):
             os.replace(d / "l2.npz", d / "lessons.npz")
             end = json.loads((d / f"snap_{N}.slots.json").read_text())
             end[0]["lesson"] = 2 * N
+            end[0]["brain"] = str(d / f"snap_{2 * N}.pt") if not (foreign and w == change) else f"/another/stay_long/w{w}/snap_{2 * N}.pt"
             (d / f"snap_{2 * N}.slots.json").write_text(json.dumps(end))
             start = json.loads((card / f"w{w}" / f"snap_{N}.slots.json").read_text())
+            start[0]["brain"] = str(d / f"snap_{N}.pt")
             start[0]["seen"] = begins if begins is not None and w == change else start[0]["seen"]
             (d / f"snap_{N}.slots.json").write_text(json.dumps(start))
         return stay_long(more, N)
@@ -76,7 +78,7 @@ def on(change=None, begins=None, early=None, **k):
 assert on()["pick"] == .1 and on(.01, divided=.1)["pick"] == .01
 for k in (dict(seen=.45), dict(seen=.69), dict(divided=.09), dict(push=upset), dict(early=upset), dict(early=np.r_[np.full(30, np.nan, np.float32), np.ones(N - 30, np.float32)])):
     assert on(.1, **k)["pick"] is None, k
-for k in (dict(begins=.6), dict(newborn=True), dict(own=1)):
+for k in (dict(begins=.6), dict(newborn=True), dict(own=1), dict(foreign=True)):
     try:
         on(.1, **k)
     except ValueError:
