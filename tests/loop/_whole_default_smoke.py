@@ -29,7 +29,8 @@ from developmental_ai.infra import whole_save as W  # noqa: E402
 torch.set_num_threads(2)
 logging.disable(logging.CRITICAL)
 flat = lambda o: {str(k) + "." + a: b for k, v in o.items() for a, b in flat(v).items()} if isinstance(o, dict) else {"": o}
-same = lambda a, b: all(torch.equal(torch.as_tensor(x), torch.as_tensor(b[k])) for k, x in a.items()) and set(a) == set(b)
+equal = lambda a, b: torch.equal(torch.as_tensor(a).cpu(), torch.as_tensor(b).cpu())      # a save is read to the processor, a brain may live on the card (job 1612)
+same = lambda a, b: all(equal(x, b[k]) for k, x in a.items()) and set(a) == set(b)
 momentum = lambda wm: flat({k: v for k, v in wm.optimizer.state_dict()["state"].items()})
 
 
@@ -125,9 +126,9 @@ def main() -> int:
         ai._whole["strict"], W.SPARE = False, spare
         newest = ai.world_model.state_dict()[key].clone()
         ai.close()
-        assert W._marked(ck) == "done" and not torch.equal(torch.load(os.path.join(saves, kept[0], "world_model.pt"), map_location="cpu")[key], newest)
+        assert W._marked(ck) == "done" and not equal(torch.load(os.path.join(saves, kept[0], "world_model.pt"), map_location="cpu")[key], newest)
         ai = build(home)
-        assert torch.equal(ai.world_model.state_dict()[key], newest), "a restart laid an older whole save over newer learning"
+        assert equal(ai.world_model.state_dict()[key], newest), "a restart laid an older whole save over newer learning"
         ai._save_checkpoint(replay=False)
         assert W._named(saves) != kept and W._marked(ck) == ""
         ai.close()
@@ -141,14 +142,14 @@ def main() -> int:
         w = torch.load(os.path.join(cc, "world_model.pt"), map_location="cpu")
         w[key] = sealed + 5.0
         torch.save(w, os.path.join(cc, "world_model.pt"))
-        assert W.wake(cs, cc) and torch.equal(read(cc), sealed) and torch.equal(read(os.path.join(copy, "rescued", "0001_unsealed")), sealed + 5.0)
+        assert W.wake(cs, cc) and equal(read(cc), sealed) and equal(read(os.path.join(copy, "rescued", "0001_unsealed")), sealed + 5.0)
         print("[D] a full drive is told, and a restart keeps the newest learning; the strict way stops, and moves a newer copy aside: PASS")
 
         torch.save(w, os.path.join(cc, "world_model.pt"))
         W._mark(cc, "done")
         W.begin(cc, cs, True)                                      # cut off right after it began, over learning that was never sealed
         assert W._marked(cc) == "over" and W.wake(cs, cc, strict=False)
-        assert torch.equal(read(cc), sealed) and torch.equal(read(os.path.join(copy, "rescued", "0002_unsealed")), sealed + 5.0)
+        assert equal(read(cc), sealed) and equal(read(os.path.join(copy, "rescued", "0002_unsealed")), sealed + 5.0)
         W.begin(cc, cs, True)                                      # cut off over a sealed one: nothing of it is new
         assert W._marked(cc) == "half" and W.wake(cs, cc, strict=False) and len(os.listdir(os.path.join(copy, "rescued"))) == 2
         W.begin(cc, cs, True)
@@ -166,13 +167,13 @@ def main() -> int:
             pass
         finally:
             W.shutil.rmtree = real_rm
-        assert W.wake(cs, cc, strict=False) is None and torch.equal(read(cc), sealed) and not W._marked(cc)
+        assert W.wake(cs, cc, strict=False) is None and equal(read(cc), sealed) and not W._marked(cc)
         W.wake(cs, cc)
         assert not os.path.exists(cc + ".gone")
 
         open(os.path.join(ck, "whole.pt"), "w").close()
         b = build(home)
-        assert torch.equal(b.world_model.state_dict()[key], newest)
+        assert equal(b.world_model.state_dict()[key], newest)
         try:
             W.give_back(b, os.path.join(ck, "whole.pt"))
             raise AssertionError("the strict way woke from an unreadable save")
@@ -196,7 +197,7 @@ def main() -> int:
         newer = {k: v.clone() for k, v in off.world_model.state_dict().items()}
         off.close()
         on = build(home)
-        assert torch.equal(on.world_model.state_dict()[key], newer[key]), "an older whole save was laid over newer learning"
+        assert equal(on.world_model.state_dict()[key], newer[key]), "an older whole save was laid over newer learning"
         on._save_checkpoint()
         assert W._marked(ck) == "" and W.faults(W.newest_whole(saves)[0]) == []
         on.close()
@@ -205,11 +206,11 @@ def main() -> int:
         w[key] = w[key] + 1.0
         torch.save(w, os.path.join(ck, "world_model.pt"))
         b = build(home)
-        assert not len(b.replay_buffer) and torch.equal(b.world_model.state_dict()[key], w[key]), "what was changed on purpose was undone"
+        assert not len(b.replay_buffer) and equal(b.world_model.state_dict()[key], w[key]), "what was changed on purpose was undone"
         b.close()
         open(os.path.join(ck, "world_model.pt"), "w").write("torn"), W._mark(ck, "half")
         b = build(home)
-        assert len(b.replay_buffer) and torch.equal(b.world_model.state_dict()[key], newer[key]), "a torn copy was not replaced"
+        assert len(b.replay_buffer) and equal(b.world_model.state_dict()[key], newer[key]), "a torn copy was not replaced"
         print("[E] off and on again, or changed on purpose: kept; cut off half written: the sealed save: PASS")
 
         count, luck = int(b.world_model.updates), b.__dict__.get("_whole_random")
