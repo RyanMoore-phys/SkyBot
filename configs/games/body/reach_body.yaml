@@ -1,0 +1,18 @@
+# GOV-037 5.6 A2: SkyBot's own loop in the two-joint reach world. A TEST of the learner on throwaway brains, never the continuing one.
+# Run through tools/brain_portability.py with PORT_GAMES_DIR=configs/games/body, PORT_IMAGE=64 and diagnostic.enabled.
+game:
+  name: reach_body
+  env_name: Body-Reach-v0
+  backend: plugin
+  adapter: tools.devworld.reach_body:ReachBody
+  body: true                 # joints, not buttons (environments/universal.py UniversalBodyWrapper)
+  action_mode: target
+  timing: synchronous
+  streams: 2
+  audio: {enabled: false, sample_rate: 22050}
+  controller:
+  - {}
+  diagnostic_reward: {native: 1.0}
+primary:
+  policy: {continuous_draw: tanh}
+  skills_as_options: {enabled: false}      # skill slots are copies of button policies; they have no meaning for joints yet

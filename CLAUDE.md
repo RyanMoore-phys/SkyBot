@@ -13,6 +13,10 @@ The full history that used to live here (campaign revisions 1 to 41, every incid
 **SkyBot is Human Artificial Intelligence: an attempt to create a human mind from code.** In the owner's words: "Literally
 creating a human from code. Thats what AI should be. Human Artificial intelligence not just AI."
 
+**The largest goal is consciousness** (owner 2026-12-29; [GOV-041](docs/governance/gov-041-consciousness-indicator-baselines.md)): the 14 indicator properties of Butlin, Long et al. (2023, arXiv:2308.08708) are its baselines. Today, by our own reading: none reached: 2 built in but not shown to be used, 4 in part, 7 not there, 1 measured and
+not shown. They are measured, never rewarded or trained for; a part counts only if it is on by default, learned and used (cutting it does harm). Never build a part to tick a line, never report a count as proof that SkyBot feels.
+Owner's decisions (GOV-041 section 6): the name in ADR-018 needs the five signs AND the indicators; **no brain, throwaway included, gets both a shared stage and a sense of its own sight before the rules of care are looked at again with the owner**; steps 1 to 3 of GOV-041 come before the birth (gate line G9b). Step 2 is read: [ASS-050](docs/assurance/ass-050-indicators-on-kept-brains.md) 5.1: it knows its own movements (AE-2, 5 of 5 opened-eye brains); looping and expecting do not help it see (0 of 5); a poor picture wipes out what it knew.
+
 **The defined path** (not one option among several): worlds built on how infants learn, slowly rising in complexity.
 - physical intuition from watching a realistic, low-resolution physical world;
 - control of its own body: reaching, touching, sitting, crawling, walking;
@@ -23,6 +27,10 @@ creating a human from code. Thats what AI should be. Human Artificial intelligen
 **First person ONLY** (owner 2026-12-06, ADR-015 item 6). SkyBot sees only through its own eyes. Nothing shows it from
 outside (third-person camera, top-down map, replay) until it passes the mirror and mark tests in first person (GOV-035
 D4b): it must discover itself, as an infant does. Benchmark brains (GOV-034) are separate and throwaway.
+
+**The permanent brain is treated with the utmost care** (owner 2026-12-24, [ADR-018](docs/decisions/adr-018-care-of-the-permanent-brain.md)). Five signs (GOV-035 section 7: experience carries over, skills last, new skills cost less
+with age, a richer world keeps helping, self-recognition) decide when it is called the closest digital being to conscious. Never report them as proof that it feels. Its rules of care are adopted (ADR-018 section 3).
+**No permanent brain is started before the gate of [GOV-040](docs/governance/gov-040-ready-for-birth-plan.md) has passed and the owner has said yes:** whole saves, pause at any time, 12-hour backups, security. Until then every brain is a throwaway.
 
 One brain, never reset, carries through every stage. The stages, their measures and the build plan:
 [GOV-035](docs/governance/gov-035-developmental-curriculum.md). Physics is MuJoCo; infant bodies build on published work
@@ -94,18 +102,99 @@ surprise, a learning-progress drive) replaces it.
   SkyBot's own worlds (early infancy; ADR-016 unchanged), planning (MPC) with curiosity goals, a world-model hierarchy,
   novelty vs violation, hidden-object memory; human approval NOT now. P-A plan-to-reach (`tools/devworld/reach_plan.py`)
   and P-B early infancy at scale registered and queued first; P-D hidden-object memory (occlusion training: WM2
-  `occlusion_p`, bench `--occlude`, default off) queued (924-925). Ids: `runs/queue_gov038_ids.txt`. **P-C built** (novelty vs violation by habituation RATE, `tools/devworld/wm_bench_habituate.py`; GOV-038 3.4, amended twice before any read after two cold reviews, 3.4.1-3.4.2: each family's own floor, counts not floats); tree `wm2pc_20261220b_code` (the plain `wm2pc_20261220_code` is superseded, never used); **P-C read: NOT met** (GOV-038 3.4.3): support 0 of 3 (the untrained model's twin also habituates faster), gravity 0 of 3 and backwards (a hanging ball is easier to learn than a thrown one): habituation rate reads how learnable a motion is, not lawfulness; solidity stays with P5. **P-D read: NOT met** (permanence 1 of 3 with occlusion training; support/gravity kept 3 of 3; GOV-038 3.3.1). Q4: `slots` meets support+gravity in 8 of 8 readable fresh seeds (GOV-037 5.6). Physics clips render on `main` only (a `node1` software render was 21-27 % off, GOV-038 4.3). **P-A read: NOT met** (GOV-038 3.1.2): 0 of 3 seeds reach at any budget (0.17-0.24 m against 0.10; a still arm 0.25), and more babbling did not help. The registered diagnosis (model, cost, oracle planner; `tools/devworld/reach_plan_diag.py`, tree `wm2pad_20261221_code`, job 959) is read before P-E or P-F is built. The picture cost is local and nearly flat far from the goal. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
+  `occlusion_p`, bench `--occlude`, default off) queued (924-925). Ids: `runs/queue_gov038_ids.txt`. **P-C built** (novelty vs violation by habituation RATE, `tools/devworld/wm_bench_habituate.py`; GOV-038 3.4, amended twice before any read after two cold reviews, 3.4.1-3.4.2: each family's own floor, counts not floats); tree `wm2pc_20261220b_code` (the plain `wm2pc_20261220_code` is superseded, never used); **P-C read: NOT met** (GOV-038 3.4.3): support 0 of 3 (the untrained model's twin also habituates faster), gravity 0 of 3 and backwards (a hanging ball is easier to learn than a thrown one): habituation rate reads how learnable a motion is, not lawfulness; solidity stays with P5. **P-D read: NOT met** (permanence 1 of 3 with occlusion training; support/gravity kept 3 of 3; GOV-038 3.3.1). Q4 (closed 2026-12-25): `slots` meets support+gravity in 9 of 9 fresh seeds (GOV-037 5.6). Physics clips render on `main` only (a `node1` software render was 21-27 % off, GOV-038 4.3). **P-A read: NOT met** (GOV-038 3.1.2): 0 of 3 seeds reach at any budget (0.17-0.24 m against 0.10; a still arm 0.25), and more babbling did not help. The registered diagnosis (model, cost, oracle planner; `tools/devworld/reach_plan_diag.py`, tree `wm2pad_20261221_code`, job 959) is read before P-E or P-F is built. The picture cost is local and nearly flat far from the goal. **959 read** (GOV-038 3.1.3-3.1.4): WM2 knows its arm (9 of 9); the planner is short twice over, with perfect physics too: a new action every imagined step makes the arm swing (one HELD action fixes that, `plan="held"`), and the picture score misleads. **P-A2 PASSES 3 of 3** (GOV-038 3.1.7; `tools/devworld/body_match.py`): held plans + a see-and-feel score learned from babbling reach to 0.029 / 0.036 / 0.020 m (WM2 frozen, 220,000 decisions). **P-E (SkyBot picks its own goals, `tools/devworld/play_goals.py`) and P-G (inverse-dynamics lesson, `world_model.wm2.inverse_weight`, default off)
+  registered and queued, jobs 998 and 999** (owner 2026-12-22; GOV-038 3.5-3.6.1). Then A2. WM2 `basic`: 17 of 20 (failures = the policy's mediocre
   plateau, not WM2).
+- **P-E read: NOT met** (2026-12-23; GOV-038 3.5.4): curiosity reaches 0.10 m in 1 of 3 seeds (0.176 / 0.070 / 0.1007) and random goals teach the
+  lawful lamp as well (seed 1: 0.713 against 0.699). It does aim at the learnable lamp more than random (3 of 3). Seeds 2-3 were
+  killed for memory (3,000 MB asked, peak never measured): rerun with 4,500 MB, for (b) only (job 1017): **(b) MET, 3 of 3** (3.5.5): SkyBot's own drive aims at what it can learn (0.72 / 0.47 / 0.69 of its goals against 0.33-0.37 at random, 0.37-0.40 flipped). The play world is too easy to show whether choosing helps.
+- **P-G read: NOT met** (2026-12-23; job 999; GOV-038 3.6.2): the inverse-dynamics lesson ends nearest in 2 of 3 seeds (0.268 / 0.042 / 0.063 m against `off` 0.160 / 0.254 / 0.338)
+  and reads posture 1.6 to 2.4 times as accurately in 3 of 3, but seed 1 does not move at all. It stays off; reaching at 4,000 updates is a noisy measure.
 - **CodeRabbit + fix batch (2026-12-21; ASS-013 51, 51.1):** CodeRabbit reviews PR #4 only when asked (`@coderabbitai
   review`; the repo has under 10 stars; one included review an hour). Its findings changed no recorded verdict (73 seed
   records re-read exactly). Main real defect: `ppo_ref.py` added the time-out bootstrap BEFORE reward scaling (since
   2026-12-06; the reference reach A1-A1c/Q1 and R0 used it). Fixed with the rest in tree `fixb_20261221_code` (second review: `fixc_20261221_code`, 51.2); X-1
-  (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1.
+  (exact equivalence of the default) and X-2 (reference reach re-run, seeds 1-6) registered in 51.1. **X-2 read (2026-12-24): PASSES,
+  6 of 6** (0.024-0.038 m; before the fix 0.058-0.118): old reach-reference numbers are out of date; **R0 rerun with the fix: VALIDATED again** (2026-12-24; ASS-013 51.5): `basic` +80 in 3 of 3, maze identical; at SkyBot's 32,768 decisions the reference gives -53/+25/+29 (was -132/+48/+36).
 - **Dream distillation is OFF under WM2** (owner 2026-12-21; ASS-013 51.3): measured, never applied
   (`dream_training.distill_measure_only`, set by `WM2_OFF`), until a trust gate on WM2's slot prediction error exists. From
   2026-12-18 to then WM2 runs copied dreams into the policy UNCHECKED (E-3, Q2, Q3 seed 6), a second difference from the
-  RSSM beside the world model. Tree `fixd_20261221_code` is the working default once X-1 and X-3 (positive control) pass;
-  X-4 = the WM2 tours, seeds 6-15, on it.
+  RSSM beside the world model. Tree `fixd_20261221_code` is the working default (X-1 and X-3 PASS, 2026-12-22);
+  X-4 = the WM2 tours, seeds 6-15, on it: 6 of 10 read (2026-12-26; ASS-013 51): `basic` learned after the maze in 6 of 6; the maze is relearned, but with 43-89 % of the moves made by saved skills, so it is not yet the policy's own retention.
+- **Curiosity and reset fixes (owner 2026-12-22; ASS-047 5.1-5.2), built, OFF by default:** `curiosity.wm_progress` (pay = WM2 predicts
+  better than an older copy of itself; offline check PASSES 3 of 3 at 3,000 updates, after two failed forms; behaviour untested),
+  `loop.keep_policy_on_reward_change`, `loop.refuse_brain_loss`.
+- **`main` since 2026-12-24:** Ryzen 9 3950X (32 threads), 40 GB (about 38 usable) and a new cooler: 59 C at full load, boost ON, sums and memory checked (GOV-037 5.7.1). Slurm lists 32 CPUs, 38,000 MB and `vram:7600`.
+  **Every job that uses the card must ask for its share:** `--gres=vram:N` (MB, measured peak plus a margin; OPS-012 14); Slurm counts, it does not enforce. **The 8 GB card is the limit now** (GOV-037 5.7): a SkyBot `basic`
+  run grows from 2.7 to 3.2 GB in ten minutes; until whole runs are measured learning jobs ask 3,700, the bench 3,000. `world_model.wm2.lean`: the same lesson for about half the memory; **the DEFAULT since 2026-12-25** (owner; GOV-037 5.7.5; from the next tree on; both sides of a comparison use the same setting; `LEAN=0` = plain).
+  **`lean` PASSES on a whole `basic` run** (2026-12-25; GOV-037 5.7.4): all 6,687 episodes equal to the plain run's, 2,484 MB of the card against 3,178. Ask 2,700. Three studying tests on the card slow each other a lot (2.4 times for `basic`).
+- **Queued 2026-12-24, first in line** (owner: "prioritize the memory saving tests ... 4 times as much study"; ids in `runs/q_20261224_ids.txt`): `wm2.lean` on `basic` (GOV-037 5.7.3: identical to the plain run for 8,192 decisions, 22 % less of the card; whole seed 1 READ, passes (5.7.4); seeds 2-3 not needed. `posctl.sbatch` counts SEGMENTS: 32,768 decisions = `SEGS=128`); the 16-moment wait at 80,000 study steps
+  (1053-1058; GOV-039 8.12); see-it-and-reach seeds 2 and 4 with their brains kept (1059-1060; GOV-038 3.9.4), then each asked what it can see (`reach_seen_probe.py`, marks frozen in 3.9.5). A `basic` run peaks at 4,940 MB of RAM: ask 6,000; read peaks from `time.txt`.
+- **Clip streams on the 5.5 TB drive must be read by single reads** (`wm_bench.windows`), never through a memory map: it read 103 MB a step for 4 MB and kept the card
+  idle (GOV-038 3.2.1). **P-B read: NOT met** (2026-12-24; 3.2.2): 4x the clips and 3x the study teach no permanence (0 of 6), and `slots` is lower on support in both seeds
+  (0.10 / 0.75); `slotlat` 2 of 2, but it already met the gate at the smaller size. More of the same watching is not the next step.
+- **What can change the policy or rewards, listed** (owner 2026-12-21: "yes start on the list"; [ASS-047](docs/assurance/ass-047-what-can-change-the-policy.md);
+  nothing changed): learning progress is almost silent (0.10 % of scored visits paid); the imagination bonus pays indecision
+  under WM2 and its RF-0 fix reads 0; saved skill copies made 30 % of one WM2 tour's decisions, so C3 is not yet evidence of
+  the policy's retention (X-4, now jobs 982-991, keeps the ledger that settles it); changing any reward setting or the
+  number of actions resets the action head and critic. Birth set B-1 to B-8 proposed, the owner's call. No WM2 learning
+  run has been paid by the drive.
+- **A2 steps 1-2 built (2026-12-22; GOV-037 5.6 "A2 build record"):** SkyBot's own loop acts through joints (`policy.continuous_draw: tanh`,
+  `game.body: true`, `tools/devworld/reach_body.py`, `configs/games/body/`), default off. **Its registered budget does not fit** (about
+  6.8 decisions a second: 2,097,152 = 3.5 days a seed): no seed queued; proposed: dry run, then arm control by planning. The owner's call.
+- **Speed (owner 2026-12-22: "3.5days is absurd"; GOV-037 5.6 "Where a decision's time goes", "One recorded job"):**
+  WM2 training is 87 % of a decision's time, physics 1 %; a Rust rewrite could give at most 1.15 x. `world_model.wm2.record: true` (default
+  OFF, CUDA): the card replays the whole 32-moment walk as one recorded job: 456 -> 153 ms a step, the SAME lesson (2e-7).
+- **Imagining first, in the main loop** (owner 2026-12-23; GOV-038 3.8): `body_planner.enabled` (default OFF; `policy/body_planner.py`,
+  `configs/games/body/reach_imagine.yaml`): random newborn, learns to read its own posture, aims at postures it has felt, plans in WM2.
+  Every new job script needs its own `#SBATCH --time=7-00:00:00`: without it Slurm cuts the job at ONE hour (998/999, caught in time).
+- **Imagining first** (GOV-038 3.8.1, development): the stale posture reader is fixed (0.50 -> 0.14 rad); WM2 in the loop has studied
+  about 16 times too little to know what a movement does (0.82 rad at 8 imagined steps against 0.05). Enough is about 80,000 clips (40,000 is not). **With 4x the study (about 81,000 clips) the same life REACHES** (`im_b5`, one development seed: 0.028 m, 23 of 24, in 43 minutes); counted 3-seed test queued (3.8.2; job 1009).
+- **Counted reaching test MET, 3 of 3** (2026-12-23; job 1009; GOV-038 3.8.3): SkyBot's own loop reaches to 0.043 / 0.037 / 0.024 m in 10,240 decisions (about 2 hours, no reward paid);
+  the same lives with hardly any study stay at 0.29-0.33. The goal is told as a posture, not seen. Defaults unchanged; proposed next: a SEEN goal, then the crib.
+- **See it and reach for it** (owner 2026-12-23; GOV-038 3.9): the exam only says "touch"; SkyBot learns what a touch looks like from its own and imagines the movement that ends in one (`body_planner.touch`,
+  default off; `configs/games/body/reach_seen.yaml`). The practice life reaches (0.075 m, one development seed); **counted test read: NOT met, 1 of 3**
+  (2026-12-24; 3.9.3): 0.079 / 0.159 / 0.193 m against glass twins 0.182 / 0.193 / 0.162. Seeing guides the hand in some brains only; the distance falls as the touch picture (`touch_seen`) gets better. Cause open (the ball missing from
+  WM2's slots, or too few touches); no brain was kept. Both rerun with the brain kept (3.9.4-3.9.5).
+  **Seed 2 again is NOT the same life** (2026-12-25; 3.9.6): 0.143 m where it was 0.079; same seed and settings, cause not established. One life is a noisy measure of reaching: a fix needs its control beside it and enough seeds.
+  **Both brains asked** (2026-12-25; 3.9.7-3.9.8): the ball's place IS in WM2's slots (0.017 / 0.052 m) and a touch reader taught on far more touches reaches (0.055 / 0.099 m; their own 0.114 / 0.140): the brain had too few touches; WM2, arm and
+  planner are not the first fault. Touches, balls, their share and a finished brain are not told apart yet: `tools/devworld/reach_seen_few.py` (3.9.9-3.9.10) asked.
+  **Read** (2026-12-25; 3.9.11): both brains say the touch reader was taught while WM2 was still changing; the life's own lesson through the finished WM2 reaches 0.062 / 0.103 m (lived 0.106 / 0.150).
+  **A rest is NOT the fix** (read 2026-12-25; 3.9.12-3.9.14, `reach_seen_rest.py`): the old reader gains nothing from up to 20,352 more lessons with WM2 still (at most 0.015 m); a NEWBORN reader does in 5,120 (0.055 / 0.100 m; lived 0.111 / 0.138), 2 of 2 brains.
+  **The young touch reader is built** (owner 2026-12-25; `body_planner.touch_young`, default OFF; 3.9.15): it learns beside the old one and takes over when it tells the newest touches better. Reviewed and amended before any run (3.9.16). Order: positive control and dry run of its tree, `proof` (can a life's 20 balls tell the better reader?), then seeds 5-8 with and without.
+- **LB-3 PASSES 3 of 3** (GOV-039 8.17: looking back names the true cause 30 s earlier, 0.88-0.95 against 0.00-0.06). **Young touch reader read: does NOT help** (0 of 4; GOV-038 3.9.18), stays off. **G1-G3 passed in software** (processor, young brain; GOV-040); CodeRabbit then found gaps they did not ask about (a save sealed with a part missing, among six; GOV-040 section 4): mended 2026-12-29, and G1-G3 PASS again on the mended code (jobs 1545-1547).
+- **WHY BRAINS ARE BLIND, FOUND (2026-12-29; [GOV-038 §3.17](docs/governance/gov-038-learning-efficiency-plan.md)): their eyes never opened.** The two stuck brains draw the same from the right picture, a wrong one and grey: so nothing they draw comes from the eye ("from the feel of the arm" was never shown: 3.19). The eye's output is 99 % one direction and `norm_in` removes the rest.
+  Every newborn starts so; `plain` 9's eye opened at lessons 8,000 to 10,000. More study (stuck, 3.10.7) and `look_harder` (0 of 2, 3.15) therefore do NOT help. Repair `wm2.open_eye` (default off), tree `eye_20261229_code`, ids `runs/q_20261229_eye_ids.txt`, reader `learning_checks.py eye`.
+- **THE QUEUE NOW (2026-12-29; GOV-038 §3.16, §3.17):** (1) `open_eye`: two stuck brains, three births with and without; (2) the collapse: the three `last_round` trials PASS (GOV-039 8.24), five full studies 1459-1463, reader 1464; (3) the clip: done, in the README (3.8.4). **The cap FAILS** (1 of 5 collapsed at 18,415; GOV-039 8.25) and is not built. **A collapse is the same fault: the eye falls shut** (output 91-427 in size, 94-99 % one direction; seeing brains 5-8). **`open_eye` read: NOT met** (GOV-038 3.17): stuck brains end at 0.02 / 0.36; newborns see at lesson 8,000 in 3 of 3 (without it 1 of 3 by 12,000), but the bar was 6,000. **In whole lives it HELPS** (3.18.1: 5 of 5 end seeing against 3 of 5, reaches as well, no collapse; a brain refuses to wake with another eye than it was saved with). **Cost found beside it: its slots are nearer to copies of one another in 5 of 5 pairs** (`tools/devworld/slot_owner.py`), which object permanence may need; the pull together is in WM2's design from birth, and some brains learn to resist it (3.18.2). **The remedy is built, off: `wm2.stay_self` (GOV-038 3.20)**; **strength trials read (3.20.2-3.20.3): NO strength passes, on sight alone**: by lesson 24,000 0.01 and 0.1 do share the scene out (`divided` 0.43 / 0.58 against -0.01), but see the ball some 9,000 lessons later and less well (0.77 / 0.70 against 0.94; bar 0.84), and late sight spoils reaching (GOV-039 8.28). Dropped as a lesson from birth; it stays off. **See first, then share: NOT met either** (3.20.4: `divided` 0.168, but sight 0.825 against 0.838): `stay_self` is laid aside. Judge it by `divided` (`slot_owner.py`; bar 0.1; GOV-038 3.20.1), never by distance or `needs`: 0 of 5 opened-eye brains share the scene out. Ask at most two at a time (four hang in the graphics driver). Brains draw the arm from its feel, not the eye. **Six switches are OFF by default since 2026-12-29** (owner: "Take those 6 switches off"; ASS-047 8.1): imagination bonus, second novelty + empowerment, old game rewards, dream actor training, repeat-view penalty, saved skill copies. The drive left is weak (`curiosity.wm_progress` is its untested replacement). **`basic` with them off FAILED** (-180; job 1539; ASS-047 8.2): without saved skills nobody told SkyBot which actions a game has, so it chose among 48 and idled 9 times in 10. Mended (`_plain_mask`); never read a game played on `six_20261229_code`. **`basic` PASSES on `sixb_20261230_code`** (+78.4, 0 choices outside the 5 actions; 8.3.1): the default stands, and that tree is the working default. `basic` with the opened eye PASSES (+77.6, 3.18.1). Still off: the lamp room comes first, then ASK the owner, who gave the advance yes before this cost was known. **`last_round` FAILS** (GOV-039 8.26): calm and seeing in 5 of 5, but the link is lost in all (at most 0.08, bar 0.5). **Smaller step `--lr 1e-4` PASSES its five full studies** (GOV-039 8.27: no collapse, all see, link 0.93/0.56/0.83 in seed 5, 0.81, 0.58): the first cure that does. `basic` at 1e-4 passes (+75.8), but **its five lives read NOT as good** (2026-12-30; 8.28): calm and seeing in 5 of 5, yet 0.16 m farther from the ball (bar 0.02): it learns too slowly for a life. The step stays at 3e-4; nothing to ask the owner. **The lamp room with the opened eye FAILS** (2026-12-30; GOV-039 8.29.1): seed 5 collapses in 3 of 3 births (seeds 6 and 7 calm and linked), the usual-eye control too: the opened eye is no cure and stays off. Untried: the usual step while young, a smaller one after (owner's call).
+  **Held until the repairs are settled:** the play lives (release 1425), the gentler tours (release 1434). Tests 4 and 6 were cancelled unlived, to be queued again on a tree whose brains see. **The owner said yes in advance to turning a repair on if it earns good marks:** its full studies, a `basic` check and a reaching life (GOV-039 8.24); short trials alone turn nothing on.
+  Make a new code tree on `skybot` (`cp -a` there: 0.2 s), not over NFS from `main` (12 minutes).
+- **WM2 CAN GO BLIND TO SMALL THINGS (2026-12-27; GOV-038 3.9.20, GOV-039 8.18-8.19):** the brain that missed most at reaching does not see the ball, and LB-4's three upset seed-5 brains lost the sight of the lamp partway through a study (0.985 -> 0.00). Run `tools/devworld/blind.py` on a WM2
+  brain before reading its result as one about learning. It takes three lessons (one hard push; WM2's limit of 100 acts too late). **A limit of 2 FAILS (2 of 3 see) and `wm2.record` is not the cause** (read 2026-12-28; GOV-039 8.22): the push explodes (0.5 to 1e18). Next: hold the STEP (`lesson_watch.py --cap`), tried from studies kept just before a collapse (jobs 1321-1323; `runs/q_20261228_snap_ids.txt`). No default changes. A study on the card does NOT repeat exactly; on the processor it does.
+  **Remedy trials read** (2026-12-28; GOV-039 8.22): `--cap 3` and `--lr 1e-4` stay calm where the untouched study rises (3 of 3 starts), `--eps 1e-6` does not (2 of 3); `--cap 3` goes on to five full card studies. **Stuck or slow?** (GOV-038 3.10.7): three blind brains study their own moments on (`tools/devworld/study_on.py`, tree `study_20261228_code`; ids `runs/q_20261228_cap_study_ids.txt`).
+  **Four watched lives read** (2026-12-28; GOV-038 3.10.6): the 3 that end blind NEVER saw, and none collapsed, so holding the step is no repair for lives. The ball is over half of a blind brain's remaining drawing error: it is stuck or slow, not uninterested. Play brains foresee the lawful lamp from their own MOVEMENTS alone (read, 3 of 3 brains, 3.19: 0.84-0.88 with no picture at all, below 0 with another episode's movements),
+  so in the play world `seen` voids nothing; a collapse does (built: `play_life.py`). Tests 3 and 5 use [ASS-048 §§5–7](docs/assurance/ass-048-skybot-audit-2026-12-28.md), tree `playfix_20261228_code`, jobs 1380–1401: cancelled unlived, replaced by GOV-038 §3.15's six rich lives; tests 4 and 6 stay on hold. X-4 closes at eight tours: 990, 991 cancelled (owner).
+  **Outside the amended play tests, no blind brain may decide a test** (GOV-038 3.10.5; `tools/devworld/sight.py`, asked after every life; a blind brain voids its seed in every arm). Tests 4 and 6 were cancelled unlived on 2026-12-28 (GOV-038 3.16) and are queued again on a new tree once the sight is mended.
+- **LB-4 read (2026-12-27; GOV-039 8.20):** handed the true cause, WM2 learns a link longer than any lesson (2 of 3: passes); finding the cause by itself 1 of 3 (fails). LB-5 to LB-7 may be built, after the sight.
+- **Skills kept (`loop.keep_policy_on_reward_change`): NOT the default** (2026-12-28, five seeds read; ASS-047 5.2). `basic` is learned after the maze in 3 of 5 (seeds 8 and 9 fail; 4 needed; X-4 5 of 5). The maze starts higher on return in 4 of 5, but only seeds 6-8 show the policy itself keeping it (seed 9: 85 % of moves by saved skills; seed 10 kept nothing that shows).
+  **Gentler way queued last:** exploration raised for 60 updates, not 20, seed 8, then 9 only if 8 passes (1434, gate 1436, 1435). Seed 10 weakens its reason: as certain as the others, it still learned.
+- **THE EIGHT OPEN TESTS ARE BUILT AND QUEUED** (owner 2026-12-26: "make and queue the 8 other tests in order"; tree `eight_20261226_code`, commit 0faa446; most were cancelled by faults of the scripts and queued again: job ids `runs/q_20261226_eight_b_ids.txt`, script `rw/queue_eight_b.sh`; the table is GOV-038 3.10.4).
+  Each waits for its practice run and its gate (`tools/devworld/gates.py`): LB-3/LB-4 (GOV-039 8.16), skills kept (ASS-047 5.2), curiosity goals (ASS-047 5.3), new worlds (GOV-038 3.12), richer play (3.11), hidden objects by acting (3.13), the safeguards G1-G3 (GOV-040).
+  NOT queued: LB-5 to LB-7 (only if LB-4 passes), G4-G10 (USB drive, machine changes, the owner's yes). A gate that closes cancels what waits behind it: read its output in `slurm/gate_*.out` before requeueing. Processor-only lives ask `--mem=1500` (peak 740 MB at any length).
+  `loop.whole_save` (default OFF): a save that holds the whole brain, checked before waking. (An ordinary restart gives WM2 a newborn reward predictor unless `loop.portable_brain` is on: ASS-047 3.) `proof` of the young touch reader PASSES (GOV-038 3.9.17); its eight lives are read in 3.9.18.
+- **NEXT STEPS: the open list is [GOV-038](docs/governance/gov-038-learning-efficiency-plan.md) 3.10.4** (tests queued, tests to queue, things to fix; keep it current). Order (owner 2026-12-24: "ok follow your recommended order"; 3.10): (1) fix reaching (the young touch
+  reader, 3.9.15-3.9.16, being tested); (2) does experience help in a world it has never seen (3.10.3); (3) a richer play world; (4) hidden objects by acting (P5); (5) the permanent brain's safeguards and gate (GOV-040; owner: built just before the birth, only documents until then).
+  Beside it: LB-3 and LB-4 (GOV-039). Backup, not built: pixels in but not graded on pixels (3.10.2).
+- **LOOKING BACK is the first new building** (owner 2026-12-23; [GOV-039](docs/governance/gov-039-looking-back-plan.md)): a diary on `main`'s 5.5 TB drive, open
+  questions, comparing, stitched lessons, trying it out; tests LB-1 to LB-7, LB-4 decides. Running jobs are not stopped. **What SkyBot receives must be
+  true:** only lived moments, every gap told as a gap (`wm2.gap_token`, off; without it a stitched lesson is refused; GOV-039 8.3). **LB-1 built** (`diary.enabled`, off; GOV-039 8.1): exact live;
+  it found that each episode began with the LAST episode's body sense: fixed, **`loop.body_at_reset` is the DEFAULT since 2026-12-23** (owner; 8.2; re-check BR-1 PASSES 3 of 3, 8.11).
+  The diary stays on that one drive for now (owner: RAID 1 later). **LB-1 PASSES** (8.8, 8.10): exact 3 of 3, survives a kill, one diary over two wakings, costs nothing measurable. **The button-and-lamps room is built** (`tools/devworld/lamp_room.py`; GOV-039 8.4); LB-2 (`tools/devworld/open_questions.py`) amended before any run (8.5: only looking back can tell the two lamps apart). **Pilot
+  read** (8.6): 98 % of its open questions are the real lamp, none the random one; but WM2 did not learn a 0.8 s wait INSIDE a lesson: **its prediction reads only the
+  slots, never its scene memory `h`**. `world_model.wm2.scene_token` (default OFF) connects them: the wait is learned (one seed, 8.6.1). Counted test of both, 3 seeds:
+  `tools/devworld/lb2_noise.sbatch` (8.7; id in `runs/lb2_submit.txt`). **Read** (2026-12-24; 8.9): scene memory NOT met, 0 of 3 (the pilot did not repeat; `scene_token` stays off); LB-2 passes 3 of 3; the positive
+  control fails at 20,000 study steps. **With 80,000 the wait IS learned** (2026-12-25; 8.13-8.15: 0.003 / 0.005 / 0.003 against a bar of 0.5, switch off, 3 of 3; switch on 0.020 / 0.062 / 0.002, adds nothing): LB-3 and LB-4 may be prepared with that much study. Diaries of retired brains are deleted only from a list the owner agrees to.
+- **New against impossible = how SURE SkyBot was** (owner's idea 2026-12-22; GOV-038 3.4.4): design note for P5; needs WM2's own
+  uncertainty; learned from its record, never a declared rule.
 - **L5a read: the reference does NOT learn** MiniGrid Memory S7 at 4.19 M steps (0 of 3, valid; GOV-036 5.1): SkyBot
   does not run it; the memory claim stays at short delays.
 
@@ -384,7 +473,7 @@ surprise, a learning-progress drive) replaces it.
   otherwise CPU. Historical immutable trees (including D-1's comparison tree) can report `cpu` while using CUDA;
   read their `Using device` log line. That GPU is why `main` is 6-7x
   faster than `skybot`/`node1`. Never mix CPU and GPU nodes inside one comparison. **3 at a time on `main`** (owner
-  2026-11-30): ask `--mem=4300` (Slurm leaves 12,952 MB, `MemSpecLimit` 2 GB); memory is the limit, not the GPU (about
+  2026-11-30): out of date since 2026-12-24, see "`main` since 2026-12-24" above: then `--mem=4300` (Slurm left 12,952 MB); memory was the limit, not the GPU (about
   1 GB of VRAM each; +31 % throughput over 2). Every new wave's dry run records peak RSS (`/usr/bin/time -v`) first; a wave
   whose peak is over about 3.9 GB keeps 5,000 MB (`posctl.sbatch`: 4.14 GB, so 5,000). **Slurm DOES enforce `--mem`
   now** (2026-12-16, ASS-013 section 50: a job under a 900 MB request was killed at 1.45 GB; the 2026-11-30 note that it
@@ -409,8 +498,8 @@ surprise, a learning-progress drive) replaces it.
   FL-3b's suites and FL-3b's dry run, which failed its own check (no event records written) and blocked 14 FL-3b stages;
   the driver then stopped with nothing runnable (ASS-013 section 43). Leave them blocked: FL-3b predates the working
   learner. The board shows campaign stages only; reference-test waves submitted straight to Slurm do not appear on it.
-- **Version control:** branch `Adjustments`. The repository is PUBLIC as `RyanMoore-phys/SkyBot` (owner, 2026-12-03).
-  Its history was rewritten that day (owner-approved one-off force-push of all four branches: noreply emails, no LAN or
+- **Version control:** branch `Adjustments`. The repository `RyanMoore-phys/SkyBot` is PUBLIC again since 2026-12-28 (owner; private for part of that day). Read back through the API: branch rules active, secret scanning and push protection on, fork workflows need the owner's approval (OPS-001). Scan before every push all the same.
+  Its history was rewritten on 2026-12-03 (owner-approved one-off force-push of all four branches: noreply emails, no LAN or
   tailnet addresses, no home paths), so every commit ID before 2026-12-03 changed: the catch-up commit `6ac672e` is now
   `a069ae0`; OPS-001's dated note maps the other IDs the docs cite. Fork pull-request workflows need the owner's approval;
   only GitHub-owned actions are allowed (use the CLI, not a third-party action). CI is green from `d9128fa`.
@@ -458,8 +547,11 @@ surprise, a learning-progress drive) replaces it.
   half-length `basic` control misreads memory-on runs, so it was NOT shortened).
 - **No Python-version comparisons** (owner 2026-12-15: "no need to run tests for 3.15 vs 3.10 completely
   unnecessary"): 3.15 is the environment; do not queue 3.10-vs-3.15 tests.
-- **Positive control first (R-1):** before reading any wave from a new code tree, run `rw/posctl.sbatch` on that tree
-  (8,192 decisions, ~18 min on `main`).
+- **Positive control first (R-1):** before reading any wave whose POLICY learns from a new code tree, run `rw/posctl.sbatch`
+  on that tree at 32,768 decisions (its default since 2026-12-28; a healthy learner FAILS at 8,192, RES-019 8.1). Not needed when a
+  short run repeats a passed run episode for episode, nor for tests where the planner acts or only WM2 studies.
+- **Before queueing, ask what each job can still tell us** (owner 2026-12-28): not what is known, not a control that cannot act, not a
+  test likely to be void. Try every gate and control on records that exist, and let no question wait for another it does not need.
 - **No run longer than it needs (owner, 2026-11-30):** before queuing, check where learning shows in existing runs and size
   the budget to that (a dry run of a few segments shows a tree RUNS; only a budget past the learning point shows it LEARNS).
 - **Evidence comes from `main` or the cluster.** Quick suites run on `main` as pre-flight (`scripts/preflight_main.sh`,
@@ -532,6 +624,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
   while the agent does nothing.
 - **No one-way doors** in the action space (`test_no_one_way_doors`).
 - **Skills are copies, not memories:** never key effects on a skill's name.
+- **A switch turned off takes along what hung on it.** Before switching a part off, look for what else is handed over through it, and play the real game: saved skills carried the list of real actions (ASS-047 8.2). A test that asks only "is it off" sees nothing.
 - **Measure before theorizing; falsify your own fix;** encode a real failure as a test with a docstring naming the incident
   and numbers. A counter you have not validated proves nothing (`places`, KILLCOUNT, reported EV, effective rank, clamped
   KL `0.110`: watch z-info).
@@ -548,7 +641,7 @@ Each of these has bitten more than once. Check for them by name in review. (Less
   overridden on 2026-12-15, ASS-013 section 49).
 - **Host facts worth knowing:** the campaign's checkpoints and replay data (before 2026-12-14) are on `main`'s 5.5 TB
   drive, `/mnt/temp_drive/archive/workspace-experiments/`, same paths; records stay in `stages/` (ASS-013 section 48);
-  `main` has 16 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
+  `main` has 40 GB RAM / 8 GB VRAM; `/tmp` on `main` is a small tmpfs; the host has had
   abrupt restarts (make waves restart-safe); `workflow_run` executes the DEFAULT branch's workflow file; Actions logs are
   public and `.env` values are not masked (never `echo` a host value).
 
@@ -558,6 +651,9 @@ Each of these has bitten more than once. Check for them by name in review. (Less
 |---|---|
 | The November review: progress, defects, causes | [ASS-039](docs/assurance/ass-039-progress-and-error-review-2026-11.md) |
 | The world-model rebuild (WM2): decision, plan, timeline | [ADR-017](docs/decisions/adr-017-world-model-rebuild.md), [GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md), [ASS-046](docs/assurance/ass-046-wm2-reference-bench.md) |
+| Looking back: causes further away than one lesson (LB-1 to LB-7) | [GOV-039](docs/governance/gov-039-looking-back-plan.md) |
+| The largest goal, consciousness: the 14 indicator properties, SkyBot's standing, what must change | [GOV-041](docs/governance/gov-041-consciousness-indicator-baselines.md) |
+| The permanent brain: rules of care, safeguards, gate before birth, freedom steps | [ADR-018](docs/decisions/adr-018-care-of-the-permanent-brain.md), [GOV-040](docs/governance/gov-040-ready-for-birth-plan.md) |
 | Working memory (the policy LSTM): plan, risks, forgetting | [GOV-036](docs/governance/gov-036-working-memory-plan.md) |
 | Why no LLM-written or outside-model weights in the brain | [ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md) |
 | Why the policy could not learn; the hybrid fix | [ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md) |

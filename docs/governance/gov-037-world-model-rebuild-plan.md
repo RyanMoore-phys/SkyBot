@@ -155,6 +155,8 @@ The order is the build order. A change is listed with the phase (section 5) that
 - **Benefit:** learning and memory organised by events, not fixed windows; efficient replay of what was surprising.
 - **Cost:** another interacting mechanism; boundaries can be noisy.
 - **Reason:** people remember in events; boundaries at prediction errors are a robust finding.
+- **Carried out by [GOV-039](gov-039-looking-back-plan.md)** (owner 2026-12-23): a diary of the whole life, searched backwards from what stays unexplained.
+  Its tests LB-1 to LB-4 do not wait for P5; LB-5 (trying it out) and LB-7 (peekaboo, the permanence gate of 5.1) belong to P5.
 
 ### C-8. The learning-progress drive: seek learnable surprise (P5; owner-approved 2026-12-16)
 
@@ -225,6 +227,7 @@ watching alone at this scale (ASS-046 8.3, 8.5, 9.2). Permanence therefore moves
 - **No further watching-only permanence variants** run without the owner.
 - What P2 builds is chosen by the amended gate on fresh seeds (ASS-046 9.3): the re-read of seeds already seen is
   post hoc, so it proposes a design but does not pick it.
+- **2026-12-24:** three times the study on four times the clips taught no permanence either (GOV-038 3.2.2). P5's hidden objects come after reaching and a richer play world (order: GOV-038 3.10).
 
 ### 5.2 Status against the timeline (2026-12-17)
 
@@ -433,6 +436,10 @@ Then games and robots, the same brain (GOV-035 D5 onward).
 
 **Order from here:** P2 (WM2 in SkyBot, ViZDoom `basic` positive control) -> the action interface and B0's world, each
 with its reference -> B0 with the continuing brain; the benchmark P3/P4 in parallel.
+
+*Amended 2026-12-24 (owner):* between B0's world and "B0 with the continuing brain" stands the gate of
+[GOV-040](gov-040-ready-for-birth-plan.md): whole saves, pause at any time, 12-hour backups, security, a dress rehearsal and
+the owner's yes. Until it has passed, every brain in the crib is a throwaway.
 
 ### 5.5 Owner decisions on the body (2026-12-17)
 
@@ -723,6 +730,13 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
   - Bench job 960 runs with unchanged settings (`rw/requeue_wmbd_s9.sh`), then re-read 961 (`runs/wmbd_reread82.json`).
   - It runs on `main` right after the P-A diagnosis (GOV-038 3.1.2). `rw/pa_diag_reorder2.sh` holds the pending
     tours and P-B tasks until 960 starts, and releases them after 6 h regardless.
+  - **960 never trained (found 2026-12-22; my defect).** It exited in 0.1 s: `wm_bench.sbatch` had gained `--occlude 0` for P-D,
+    which tree `wm2def_20261218_code` does not know. The job still ended normally, and 961 then failed on the missing file
+    (and on my archived results file, whose name matched its search). The script now passes the option only when it is not 0;
+    the archives are renamed (`archive_wmbd_reread82_without_s9_20261220.json`; two `wmbd_slots_s9_requeued_*` folders).
+    Requeued unchanged: bench 996, re-read 997.
+  - **Seed 9 read (2026-12-25; 996, 997): it meets the amended gate too:** support 0.95, gravity 1.00, untrained 0.00 with a real surprise scale (0.053). So Q4 is 6 of 6, and `slots` meets
+    support + gravity in 9 of 9 readable fresh seeds (4-12). Permanence 0 of 6 (rel -0.10 in seed 9): watching does not teach it; it stays with P5. Q4 is closed.
 - **Dream distillation OFF under WM2** (owner 2026-12-21; ASS-013 51.3). The plan above replaced the RSSM's trust gate with
   "the slot prediction error if dreams stay on"; dreams stayed on and the replacement was never built. Until it is,
   `dream_training.distill_measure_only: True` under `kind: wm2` measures the copying and never applies it.
@@ -732,10 +746,224 @@ exploration, not WM2.** Q3 tours 6-7 finished (unread); Q4 bench seeds 7-8 finis
   - **Q3 moves to the real default** as X-4 (`fixd_20261221_code`, seeds 6-15, `fxwm2d_tour32k_s<seed>`), after X-1 (exact
     repeat) and X-3 (positive control). The nine pending Q3 tours are cancelled; seed 6's old run stays as a pair.
 
+**What can change the policy, listed before the birth (2026-12-21; owner: "yes start on the list"):**
+[ASS-047](../assurance/ass-047-what-can-change-the-policy.md). Nothing was changed. The drive has no evidence that it
+points at anything, C-8 (learning progress on WM2) is almost silent as wired today, and a changed reward or a new joint
+would erase the action head. Its section 5 proposes the birth set (B-1 to B-8), each the owner's call.
+
 **Gate rule (owner):** "we cannot move ... onto another step without proven equivalence or satsifactory results from the
 new brain for specific changes". Equivalence is checked by exact-repeat comparison where nothing should change (GPU runs
 repeat per seed); satisfaction by the registered rule of each phase. A failed gate stops that line of work and records
 the null.
+
+**A2 build record (2026-12-22; owner: "Okay perfect otherwise, please keep going").** Steps 1 and 2 of the plan above are built.
+- **Step 1, the squashed draw** (`policy.continuous_draw: tanh`, default `gauss` = unchanged; `_squashed_action_smoke` A-F pass).
+  - Buttons and the old Gaussian are identical to the commit before in 8 of 8 settings (actions, weights, random state).
+  - The first form of contract D failed and was changed only after measuring why: a target that JUMPS between -0.9 and 0.9 parks
+    0.55 of the best guesses at the bound (plain Gaussian 0.8), a smooth one 0.00. An entropy bonus that counts the squash
+    lowered 0.56 to 0.29 at weight 0.03 but aimed worse (0.19 against 0.16), so it was not added.
+- **Step 2, a body in the loop** (`tools/devworld/reach_body.py`, `configs/games/body/reach_body.yaml`, `game.body: true`;
+  `_reach_body_smoke` A-D and `life` pass). SkyBot's real loop runs start to finish on two joints: no button table, skill slots
+  off, WM2 trained on the movements, imagined movements drawn from the same head, no traceback at DEBUG level.
+  - Found on the way: the loop steps worlds from a pool, and a renderer belongs to the thread that made it (the first run
+    stalled); a dropped world's renderer hung on the wrong thread. Each body world now lives and closes on its own thread.
+  - Button games, old tree against new on the laptop: the same to 6 digits. That is not exact there, because the old tree also
+    differs from itself by as much (three runs each); the exact check belongs on `main`.
+- **The registered budget does not fit (open, the owner's call).** SkyBot's loop makes about 6.8 decisions a second on `main`
+  (65,536 over two streams in 2 h 40 min, `posctl` seeds 18-23); the reference makes about 240. A2's 2,097,152 decisions would be
+  about 3.5 days a seed, 524,288 about 21 hours. No seed is queued at that size. P-A2 reached 0.020-0.036 m from 220,000 of its
+  own movements by planning (GOV-038 3.1.7), so the proposal is: a dry run of the head, then arm control in the main brain
+  through planning first, with the policy head learning beside it.
+
+**Where a decision's time goes (2026-12-22; owner: "3.5 days per seed is quite alot ... explore ways where we can increase the number
+of movements per second, either by refining, shirking code or by potentially rewritting in rust?").** Measured on `main` beside three
+benches, boost off, the real loop on the reach body, `posctl`'s settings (development tree, not evidence; ratios, not absolutes).
+
+| Form | Decisions a second | Note |
+|---|---|---|
+| As it is | 7.0 | WM2 training is 87 % of the time: 240 steps for 1,024 decisions, 0.53 s each |
+| WM2 trained a quarter as often | 19.4 | effect on learning unknown |
+| Eight arms, almost no WM2 training yet | 82 | then out of GPU memory; acting speed only |
+
+- **Inside one WM2 step** (about 445 ms alone): walking through the 32 moments is 278 ms, and there the processor's time to SEND the work
+  equals the whole time, so the card waits. Decoding pictures is real card work.
+- **Compiling the moment** (`torch.compile`): 445 -> 324 ms, gradients equal to 1.6e-7 (plain against itself 1.1e-9). Compiling the whole
+  walk gave the same 324 ms. Removing the per-moment question to the card gained nothing; the processor alone took 2,065 ms.
+- **Rust:** physics and pictures are 1 % of the time and everything but WM2 training is 13 %, so rewriting all of it could give at most
+  1.15 x. WM2's own work already runs in compiled code; the waste is in how it is sent, which compiling and larger batches address.
+- **Learning to reach by imagining needs far fewer movements:** P-A2's method on 50,000 decisions reached 0.013-0.029 m (3 of 3, development,
+  GOV-038 3.5) with 20,000 WM2 steps.
+- Not measured: larger batches (the card's memory is taken by the benches), and any effect on learning.
+
+**Walking the moments side by side (2026-12-22; owner: "Is there a way we not walk through 32 moments one by one, but by doing them all at
+once, like parallelized training?").** Yes, in part. Each moment needs the one before it, because that is how WM2 knows an object is still
+the same object. `world_model.wm2.stride: 8` first walks the clip once in order without learning (cheap), which gives the true state at every
+cut, then learns from the four pieces of 8 side by side. `world_model.wm2.compile_step: true` compiles one moment. Both default OFF.
+
+| One training step, 8 clips x 32 moments, `main` | ms |
+|---|---|
+| As it is | 443 |
+| Pieces of 8 / of 4 | 300 / 278 |
+| Pieces of 8, compiled | 244 |
+| The same, and the three look-aheads side by side | 183 |
+
+- **Same numbers:** the losses agree to nine digits; starting the pieces from nothing instead of the true state changes them (falsifier).
+- **Not the same lesson:** nothing learned in one piece reaches back into the piece before it. On random clips the gradient keeps its
+  direction only in part (cosine 0.74 at pieces of 4), so it needs a learning check: GOV-038 3.7. Compiling alone is the same lesson (6e-7).
+- Doing ALL moments at once would mean giving up the slots' step-by-step tracking, a different model: not proposed.
+- Tests: `tests/world_model/_wm2_speed_smoke.py`.
+
+**One recorded job: the full lesson, faster still (2026-12-23; owner: "If there are better options for the lesson being short than 8 moments,
+that would be best, otherwise learning would be extremely hurt in the future for longer lessons").** `world_model.wm2.record: true`
+(default OFF) replaces `stride` and `compile_step`, which are removed; no run ever used them. The card records the whole walk through a clip,
+forward and backward, once (`torch.cuda.make_graphed_callables`), then replays it, so the thousands of small jobs are sent as one.
+
+| One training step, 8 clips x 32 moments, `main`, beside three benches | ms | Longest lesson |
+|---|---|---|
+| As it is | 456 | 32 moments |
+| Pieces of 8, compiled, look-aheads side by side (removed) | 183 | 8 moments |
+| Recorded walk | 222 | 32 moments |
+| **Recorded walk and look-aheads** | **153** | **32 moments** |
+
+- **The same lesson:** gradients 2e-7 apart; after 40 updates the weights are 4e-4 of the distance moved apart (the plain walk against itself:
+  2e-4). The last moment still teaches the first. So no learning test is needed, and P-S (GOV-038 3.7) is withdrawn.
+- **It cannot go stale:** a recording is tied to the addresses of the weights. Loaded weights are followed, moved or copied ones recorded again;
+  with that guard blinded the lesson is wrong by a factor of 2 (falsifier). A reset or hidden frames inside a clip: the plain walk.
+- **Limits:** CUDA only; at most 4 clip shapes; the longest lesson is still the clip, 32 moments. Longer clips are now affordable in time,
+  not yet in memory. Memory for the recording: about 0.2 GB.
+- Tests: `tests/world_model/_wm2_speed_smoke.py` (A to F, C to F on the card).
+
+**Independent review of A2 steps 1-2 (2026-12-22), to fix before any counted run.** The squashed PPO was found exact and buttons unchanged. Open:
+(1) nothing measures the registered best-guess distance; the episode log is the sampled one, and a perfect aim with spread 0.5 would read
+0.116 m; (2) the 50-step limit is stored as a death, the reference bootstraps it; (3) a crash before `close()` can hang the process;
+(4) the entropy bonus counts the draw before the squash (weight 0.03; the reference uses 0 for joints); (5) `rssm_v1` crashes on a body when
+its flow head is on; (6) targets repeat after a rebuild; (7) the options-off path hands the policy no body sense; (8) the `life` test cannot
+see a drive that died quietly; (9) the dream actor is not squashed; (10) the curiosity gate's "idle" is mid-range, not holding still;
+(11) the draw type is not saved with the brain; (12) misleading readouts.
+Fixed 2026-12-22: (3), (5), (11), and the running total in (12). Open, and required before the policy head is judged on the arm: (1), (2),
+(4), (6)-(10). None of them touches reaching by imagining, which uses neither the policy head nor the end-of-episode label.
+
+### 5.7 Using all of `main`: graphics memory, RAM and processor (owner 2026-12-23)
+
+Owner, after fitting 32 GB (about 38 GB usable; 32 threads since 2026-12-22): "include the graphics memory limit in the slurm update. Move smaller jobs to the processor, and if we could measure how
+much jobs actually use so we could potentially trim their vram usage ... Redoing some scratch work instead of storing on vram would be great as well, even if they run slightly slower ... Careful
+not to cut quality learning ... test the graphics usage first then set limits". **Order: measure, trim, then limit.** Slurm's file is changed once, after the new cooler is in.
+
+**Where the memory goes** (`tools/perf_vram.py`, `main`, one lesson of 4 clips x 32 moments, beside two other jobs). The weights are about 5 MB. A lesson draws about a thousand pictures (5 slots x every moment, three
+times over) and keeps every half-drawn one until the end.
+
+| Setting | Memory needed | Held by PyTorch | Whole process | Time a lesson |
+|---|---|---|---|---|
+| plain | 916 MB | 934 MB | 1,182 MB | 568 ms |
+| `lean` | **484 MB** | 534 MB | 782 MB | 602 ms |
+| `record` | 930 MB | 1,206 MB | 1,566 MB | 174 ms |
+| `record` + `lean` | **469 MB** | 878 MB | 1,238 MB | 122 ms |
+
+Times share a busy card (`record` + `lean` faster than `record` is noise): read them as "no large cost". About 250 MB of every process is the card's own overhead.
+
+- **`world_model.wm2.lean`** (default OFF): the pictures' workings are let go and drawn again on the way back. The lesson is the same: loss and weights equal to the last bit on the processor (contract O of
+  `_wm2_smoke.py`); on the card the losses are equal and the weights differ in the ninth digit, as they do between the other settings.
+- **Never trimmed to save memory:** clips a lesson, moments a clip, amount of study, precision (half precision has rounded the picture away before, GOV-038 3.5.2).
+- **Seen whole:** a SkyBot `basic` run grows from 2.7 to 3.2 GB in its first ten minutes. Two of them and a reaching life do not fit in 8 GB; a limit set from the first minutes would be wrong.
+
+**Next:** (1) the true peak of each kind of whole run, with and without `lean`; (2) one `basic` run with `lean` against a known run, number for number, before any counted job uses it; (3) Slurm: memory and threads
+as they are now, and the card shared out by measured need; (4) scoring, readers and small checks as processor jobs, timed first. One comparison never mixes the two.
+
+#### 5.7.1 The new cooler, and Slurm's one update (2026-12-24)
+
+- **Cooler** (fitted by the owner): every thread at full load for 150 s reached 59 C with boost on, all cores at about 4.1 GHz; the old cooler hit the 95 C limit. 167,240 sums compared, 0 wrong. About 32 GB
+  of memory in use for two minutes, 142 rounds of patterns written and read back, 0 wrong. **Boost stays on; own checks on `main` need not be kept light any more.**
+- **Slurm** (`homelab-infra`, its Slurm role alone): `main` is now 32 CPUs, 38,000 MB (35,952 for jobs) and a countable `vram:7600`. A job asks for its share with `--gres=vram:N` (MB). Slurm counts it and does not
+  enforce it: **a job that shares the card and does not ask is invisible to the count.** Proven: two jobs of 3,000 run and a third waits; 9,000 is refused.
+- **Until whole runs are measured** learning jobs ask for 3,700 and the bench 3,000, so two share the card. A read-only recorder notes each job's real use every 20 s
+  (`/workspace/experiments/vram_20261223/use.csv`); the requests come down to the measured peaks plus a margin.
+- The card is the limit, not the processor: two learning jobs keep it 99 % busy with 8 of 32 threads.
+
+#### 5.7.2 The processor and the spare RAM (2026-12-24; owner: "can't we use the cpu memory + other threads for more jobs, even if they are learning?", then "yes go ahead")
+
+**What fills a lesson.** 4 clips x 32 moments, counted once per block of memory: 855 MB kept, of which 761 MB is drawing, 66 MB looking, 27 MB the rest; the weights are 4.3 MB. A lesson draws 348 scenes (128 to check what was seen, 124 the
+next moment, 96 further ahead) x 5 slots = 1,740 small pictures, and each keeps its half-drawn stages (about 0.45 MB) until the way back.
+
+**One lesson, measured beside two learning tests:** the card 186 to 251 ms (`record` + `lean`). The processor: 1,247 ms on 4 threads, 974 ms on 8, and 3,170 to 3,700 ms each when six run at once, about twice the work of one: more threads
+do not help much further. Bigger batches on the card save at most a fifth (8 clips 354 ms, 16 clips 856 ms), so several brains in one batch is not worth building.
+
+- **Moving weights between RAM and the card, as local language models do, is not worth building:** the weights are 4.3 MB. The scratch work is what is large, and `lean` halves it without moving anything.
+- **Learning on the processor** is about 5 to 6 times slower: fit for tests nobody waits for. A comparison stays on one kind of hardware.
+- **X-2 learns on the processor but draws on the card:** `ppo_ref.py` has no CUDA path, and its MuJoCo pictures take 729 MB of the card a run. Found by starting three at once (2026-12-24): the card stood at 6,985 MB with 812 free beside
+  two counted lives that were still growing. Two were stopped within four minutes, their started folders kept as `..._stopped_20261224`; no life was hurt. One (job 1031) goes on. The other five are resubmitted with the registered settings
+  (ASS-013 51.1) and `--gres=vram:800` (ids in `runs/x2_ids.txt`). **Lesson: "learns on the processor" is not "does not use the card": read `nvidia-smi` for graphics (G) processes too.** The recorder's own list
+  (`--query-compute-apps`) leaves them out; the total it notes includes them.
+- Slurm does not cleanly take back a `vram` request once a job has one: cancel it and submit it again.
+- **The 27.5 GB clip stream** is read once into spare RAM from outside the job when a watching test starts (a job's own reads count against its memory limit). The clips a job gets are the same.
+- **Next:** a third test on the card once a whole life's peak is known.
+- **Whole runs, measured (2026-12-24):** a see-it-and-reach life peaks at 2,545 MB of the card (next ones ask 2,800, not 3,700); the watching bench at 2,794 MB (asks 3,000). `basic` and the tours are not measured to the end yet: they keep 3,700.
+- **The clip stream read once into spare RAM** (166 s; bench seed 2, job 1010): 2,000 steps at 787 s and 6,000 at 2,181 s, against 2,576 s and 7,328 s for seed 1: about 3.3 times faster. Seed 1 ran on an older tree that read
+  through a memory map, and beside other jobs, so the single reads and the spare RAM are not told apart.
+- **`basic`, measured to the end (2026-12-24, jobs 1006-1008):** 3,178, 2,950 and 3,178 MB of the card and about 4,000 MB of RAM (next ones ask 3,400). Two such runs leave about 1,400 MB, so a third test on the card has to be a small one,
+  or learning runs need `lean`. The tours are not measured yet: they keep 3,700.
+
+- **Correction (2026-12-24, same day): the RAM figure for `basic` above is wrong.** About 4,000 MB is what the recorder caught every 20 s; the runs' own record says a peak of 5,057, 5,020 and 5,048 thousand kB, about 4,940 MB, under
+  a limit of 5,000 that Slurm enforces by killing the job. `posctl.sbatch` now asks 6,000. **Read the peak from the run's `time.txt`, not from the recorder.**
+
+#### 5.7.3 Does SkyBot learn as well with `lean`? Registered 2026-12-24 before it runs (owner: "Could we prioritize the memory saving tests?")
+
+Tree `lean_20261224_code` (a commit's full archive). `tools/reftest/posctl.sbatch`, everything as BR-1 (GOV-039 8.11): `basic`, 32,768 decisions, seeds 1-3. BR-1's tree has no `lean`, so step 1 ties the two trees together.
+
+1. **The new tree changes nothing by itself** (`NAME=short`, `lean` off, seed 1, 3 segments): its episodes equal the first ones of `posctl_body_20261223_code_s1`, return for return. If not, the three runs of step 2 are compared with
+   nothing and a plain run of the new tree comes first.
+2. **`lean` on, seeds 1-3, whole runs.** It passes when ALL hold:
+   - at least 2 of 3 learn `basic` (last tenth above -50), the rule BR-1 used. Without `lean` 20 of 23 WM2 seeds did;
+   - the card's peak falls by at least 15 % against the same seed's plain run (3,178 / 2,950 / 3,178 MB). This is also the proof that the switch acted.
+- Reported, not judged: the episode at which each run first differs from its plain twin (the weights differ in the ninth digit on the card, so they must part at some point); when each begins to score; hours a run.
+- **What a pass allows:** `lean` in counted runs on throwaway brains, and a third test on the card where the sums allow it. It does not change the default, which is the owner's. **What it cannot show:** a small loss of learning; three seeds are too few.
+
+**First read, and a fault of mine (2026-12-24; jobs 1049, 1050).**
+- **Step 1 passes:** the new tree with `lean` off repeats BR-1's seed 1, all 43 episodes of the check. (Its line `POSCTL FAIL` only says that 768 decisions are too few to learn in.)
+- **The fault, recorded before its fix:** I submitted the whole runs with `SEGS=32`, which is 8,192 decisions, not the registered 32,768 (`SEGS=128`). Job 1050 therefore ends at -106.9 and is marked FAIL. **It says nothing about `lean`:**
+  the plain run of the same seed stands at -106.90 at the same point. It is kept as `runs/posctl_lean8k_...`; jobs 1051 and 1052 were cancelled before they started.
+- **What it does show:** with `lean` on, SkyBot lived the same life as without it, all 400 episodes of 8,192 decisions, return for return, learning included. The card's peak was 2,482 MB against 3,178 (22 % less). 42.3 minutes against 38.1 to decision 8,000,
+  beside other jobs in both.
+
+**Amended before the whole runs start.** Seed 1 runs first, 32,768 decisions; seeds 2 and 3 are held.
+- If seed 1 repeats BR-1's seed 1 return for return to its end, `lean` changes nothing SkyBot does. Then it passes on that and on step 2's memory bar, and seeds 2 and 3 are not run: they would repeat known runs.
+- If it parts from its twin anywhere, seeds 2 and 3 run and step 2's rule is read as first written.
+
+#### 5.7.4 `lean` on a whole run: PASSES (read 2026-12-25; job 1061)
+
+Rule: 5.7.3 as amended.
+
+| `basic`, seed 1, 32,768 decisions | Plain (BR-1) | `lean` |
+|---|---|---|
+| Episodes | 6,687 | 6,687, the same ones: every return and length equal, stream by stream, to the end |
+| Last tenth | +78.72 | +78.72 |
+| Peak of the card (MB) | 3,178 | 2,484 (21.8 % less; bar 15 %) |
+| Peak of RAM (MB, `time.txt`) | 4,939 | 4,894 |
+| Hours | 2.7 | 6.4 |
+
+- **`lean` changes nothing SkyBot does in this run.** Seeds 2 and 3 (1062, 1063) are not run and were cancelled before they started.
+- **What it allows:** `lean` in counted runs on throwaway brains, asking 2,700 MB. The default is unchanged and the owner's. Shown for `basic` only: a body run with `lean` first repeats a known one.
+- **The hours are not a price of `lean` as such.** Job 1050, the same switch, tree and seed, took 42.3 min to decision 8,000; this run took 103 min to 8,192. What differed is what shared the card: here two tests that study without
+  pause. What `lean` costs by itself was not isolated (5.7.3: 42.3 min against 38.1, beside other jobs in both).
+- **For planning:** a third test that fits in the card's memory is not free. Beside two studying tests `basic` ran about 2.4 times as slowly as beside two `basic` runs. Put tests that study all the time beside each other only when nobody waits.
+
+#### 5.7.5 `lean` is the DEFAULT (2026-12-25; owner: "Can we turn on the memory saver by default? Does the memory saver influence results?")
+
+`configs/universal.yaml`: `world_model.wm2: {lean: true}`. It takes effect from the first code tree built after this change; jobs already running or queued use older trees and are not touched. `LEAN=0` in `posctl.sbatch` is now the plain control.
+
+- **Does it influence results? Not in anything measured.** On the processor the lesson is the same to the last bit; contract O of `_wm2_smoke.py` now also shows it with SkyBot's 13 body feelings, and beside `scene_token`, the inverse lesson and hidden
+  frames. On the card the losses are equal and the weights differ in the ninth digit (5.7). A whole `basic` run was the same, episode for episode (5.7.4).
+- **Not shown:** a whole BODY life. 5.7.4 asked that one first repeat a known life; that cannot be done, because a body life does not repeat itself even without `lean` (GOV-038 3.9.6). The lesson-level evidence stands in for it.
+- **The rule that follows:** both sides of a comparison use the same setting. A new result is not set against an old plain body life as if only the thing under test differed.
+- **Its price is time,** 602 ms a lesson against 568 on a busy card (5.7); what a whole run pays was not isolated. A job that has the card to itself may turn it off.
+- **Before the first wave of a tree with this default:** its positive control (R-1), which should repeat the known `basic` run.
+- **Tools that build WM2 themselves** (`play_goals.py`, `reach_plan.py`, the bench) do not read this config and stay plain.
+- **Checked:** the 55 suites that read the shipped configs. 50 pass (`_replay_mix_smoke` only when given more than seven minutes). Five fail, and fail alike without the change: `_reward_fixes_rf0_smoke`, `_config_keys_smoke` (`body_planner` and
+  `diary` are not declared optional), `_fast_learner_smoke`, `_hybrid_policy_smoke` (G) and `_ta_grpo_smoke`. They are older faults, to be repaired on their own.
+- **The older faults repaired (2026-12-26):** these five and four more old failures (`_async_wm_smoke`, `_consequence_smoke`, `_scout_reward_smoke`, `_streaming_loop_smoke`) now pass, 9 of 9. Every one was the test that had fallen behind, none a fault in
+  SkyBot: stand-ins without a newer setting (four), a default changed by the owner (one), a renamed or undeclared key (two), a check of the old form of the code (two). `_streaming_loop_smoke` is stricter than before: the state a segment starts from must
+  equal the one the last ended with, value for value. `_fast_learner_smoke` H measures speed and fails when many suites run beside it.
+- **The positive control of the first tree with this default (read 2026-12-26; job 1082, `young_20261226_code`): the same run.** All 400 episodes of its 8,192 decisions equal those of the known `basic` run (209 and 191, in order, on both streams). Its own verdict reads
+  "fail" (last tenth -106.9) only because the run is a quarter as long as the learning needs; the known run stood at the same place.
 
 ## 6. What the change affects, and how each is re-checked
 
@@ -795,3 +1023,9 @@ Owner: "Lets try to run multiple tests during individual runs to save time if we
 - Every phase registers its protocol before its runs (ASS-046 for P1) and appends its results there.
 - CLAUDE.md section 1 carries the current phase.
 - Each new code tree on the cluster names this plan in its `SNAPSHOT_NOTE`.
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md): The care of SkyBot's permanent brain
+<!-- backlinks:end -->

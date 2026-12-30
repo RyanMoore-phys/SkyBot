@@ -91,5 +91,6 @@ Arms, hypotheses, predictions and the attempt count are written in [GOV-016](../
 
 - [ASS-023](ass-023-world-model-changes-pilot-and-ab-protocol.md): World-model objective and structure changes: pilot and A/B protocol
 - [GOV-019](../governance/gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
+- [GOV-041](../governance/gov-041-consciousness-indicator-baselines.md): The largest goal: consciousness, and the baselines SkyBot would have to reach
 - [RES-011](../research/res-011-world-model-math-critique-and-human-like-options.md): The world model's math: a critique, and options that reflect human-like learning
 <!-- backlinks:end -->

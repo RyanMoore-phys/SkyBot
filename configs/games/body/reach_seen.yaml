@@ -1,0 +1,23 @@
+# GOV-038 3.9: SkyBot sees a ball and reaches for it: it imagines which movement would end in the feeling of touching (policy/body_planner.py).
+# Throwaway brains only: "touch it" is an exam. No reward is paid: the distance goes to game.return_log, for the evaluator.
+game:
+  name: reach_seen
+  env_name: Body-Reach-v0
+  backend: plugin
+  adapter: tools.devworld.reach_body:ReachBody
+  body: true
+  body_sense: true
+  exam_every: 5
+  touch: true
+  exam: touch                              # it is only asked to touch the ball: where it is, it has to see
+  action_mode: target
+  timing: synchronous
+  streams: 2
+  audio: {enabled: false, sample_rate: 22050}
+  controller:
+  - {}
+primary:
+  policy: {continuous_draw: tanh}
+  skills_as_options: {enabled: false}
+  async_wm: {enabled: false}               # the reader learns beside WM2, on one thread
+  body_planner: {enabled: true, touch: 6}

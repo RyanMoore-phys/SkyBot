@@ -330,6 +330,12 @@ runs are replayed, so their partial logs (copied to `results/` only at the end o
 | 2026-12-10 | **Python 3.15 pin, Mac pre-flight** (owner: "I want you to pin skybot and the lab to 3.15 python"): unit and contract tiers of `tests/run_all.py`, once under the new 3.15 venv (from `requirements-py315.lock.txt` minus the Linux CUDA packages) and once under the old 3.10 venv, same checkout with `tests/__init__.py` | about 25 min each | Per-suite outcomes IDENTICAL: unit all pass under both; contract fails only `_incident_bundle_smoke` under both (the known Mac-only red, no `flock`). The Mac's `venv` is now 3.15; the 3.10 one is kept as `venv310` (gitignored). A pre-flight, not evidence; `main`'s tiers are rerun on the next tree. |
 | 2026-12-10 | **GOV-036 L1 pre-flight on `main`** (owner: "Follow through with the L0-L4 plan"): `tests/policy/_policy_memory_smoke.py` and the unit tier under `venv_py315`, from a copy of tree `mem_20261210_code` (`/workspace/experiments/mem_preflight`), nice 19, GPU visible | about 20 min | Unit tier ALL SUITES PASS. The L1 suite FAILED at R-4 on its first run: the TEST compared a CUDA tensor with numpy (`h_end.numpy()`; the Mac, CPU only, never exercises it); the learner itself ran on CUDA. Defect in the test (written by the L1 build), fixed (`.cpu().numpy()`, the only such call in the suite); rerun on `main`: ALL PASS, live re-run KL 2.1e-9 (`hybrid`) and 3.7e-9 (`rssm`) on CUDA, R-4 and R-5 in all three bodies pass. The tree's copy of the suite keeps the old line (trees are immutable; waves do not run it). |
 | 2026-12-10 | **Default `policy.arch: hybrid`, Mac checks** (owner: "okay make hybrid the default together with the LSTM", then "Hybrid now, LSTM later"; GOV-036 6.2): `configs/minecraft_skybot.yaml` `arch: rssm` -> `hybrid`. `tests/loop/_skybot_boot_smoke.py` (CI core gate), then CI's core list, the unit and the contract tiers, Python 3.15, CPU | minutes each | The boot suite FAILED twice on assumptions in the TEST written for `rssm`: it fed a hybrid skill its slot's perception width (conv + latent, 512) where the loop hands a hybrid skill the live latent (256, `_feats_for_act`), and it called a hybrid skill's encoder without the latent (`RuntimeError: arch='hybrid' needs the world model's latent`). Fixed to feed what production feeds; then all 7 steps pass. Unit tier passes. My first run of the core list was void (zsh passed all 31 paths as one argument); rerun suite by suite: 30 of 31, then `_throughput_wave_smoke` A2i fixed (it required the encoder-feature carry ON for every arch but `rssm`; `hybrid` also reads the live latent and the loop forces the carry off for both) -> 31 of 31. Contract tier: `_incident_bundle_smoke` (the known Mac-only red) and `_foundation_ab_verify_smoke`, whose checks all pass but whose own 60 s runtime bound did not (60.6-64.4 s; the Mac's load average was 73-104 from a long-running virtual machine using about 4.4 cores, not a test); CI's clean runner decides that bound. |
+| 2026-12-22 | **`main` got a new CPU, on purpose** (owner: "Ive got a new cpu in the main computer"; Ryzen 5 5500 -> Ryzen 9 3950X, 16 cores / 32 threads; boot 03:19 UTC). Not a fault. Slurm marked `main` DOWN (`Node unexpectedly rebooted`) | 1.5 h of queue time, plus the lost work of three P-B runs (10 h 44 min, 8 h 54 min, 8 h 54 min; requeued from zero) | Checked: 33,327 rounds of self-checking work on all 32 threads, one digest, no hardware errors logged. **It runs at its 95 C limit, also under the normal jobs alone (load about 4 to 9), so it slows itself down: a cooling matter, the owner's.** Slurm's `slurm.conf` still says 12 CPUs (system change, the owner's call). `main` returned to service (`scontrol update nodename=main state=resume`); 912 held behind 959, 960, 970, 971 (`rw/hold6.sh`). GPU runs still repeat exactly on it: X-1 (970), 47 of 47 episodes identical |
+| 2026-12-28 | ASS-048 Mac preflight with repo Python and PYTHONPATH=. Six suites passed on first run (lesson_watch, gates, new_world and campaign, campaign_board, campaign_driver_release). The play_life fixture raised IndentationError at line 76 (§52). After correction play_life passed A–I in 27 s and the extended lesson_watch passed A–E in 31 s. |
+| 2026-12-28 | ASS-048 Slurm on main. Job 1374 stopped at copy (6 s). Job 1375 ran scripts/preflight_main.sh with 3.15, nice 19 and the same seven suites as above. DONE in 97 s, seven passed. Job 1376 stopped at the short level assertion (2 s). 1377 verified retained records and replay history (3 s). Job 1378 exhausted memory during the policy pay test (§52). Job 1379 passed tests/policy/_body_planner_smoke.py pay in 141 s with two workers. |
+| 2026-12-28 | §53 Mac preflight, repo Python with PYTHONPATH=. All seven passed (learning_checks, study_on, sight, lesson_watch, campaign, campaign_board, campaign_driver_release). Rechecked the reader after independent review with a 624-lesson dry fixture, missing records and a deliberately excessive move. |
+| 2026-12-28 | §53 main, Slurm 1402. scripts/preflight_main.sh with Python 3.15, nice 19, isolated tree. Seven suites passed in 79 s (81 s including setup). Slurm 1403, retained producer records, 3 s, passed. |
+| 2026-12-29 | CodeRabbit's 31 comments on pull request #5: 28 taken, 3 declined (`knows_lamps` with `scene_token` already stops with an error; two old queue scripts are records and stay as they ran). Every suite that names a changed part (226 with the planner's), split over the Mac and `main` (processor, nice 19), old code beside new. New cases fail on commit `a5013ef`. The graphics card's part of `_wm2_speed_smoke` passes on `main`. | The changed parts pass. **Old failures, the same on the old code and not run by CI:** `_brain_upgrades`, `_individuation_wave`, `_semantic_novelty`, `_lifelong`, `_persistence_fixes`, `_working_set_paging`, `_perception_unblock`, `_vision_scaffold`, `_junk_goal_fix`, `_goal_broadcast`, `_nested_options`, `_lifelong_memory_loop`; `_craftax` needs a package the Mac lacks; `_body_planner_smoke.py pay` fails on the Mac (0.36 against a limit of 0.2 from chance) and passes on `main`; `_wm_upgrade` prints PROBLEM (its reward reader does not tell goals apart, on the old code to the same digit) and still ends with exit code 0, so a runner counts it as a pass. Not looked into. An independent cold review found one fault of the mending itself: whole saves made before it could never wake. Mended, with a case for it. A second look by CodeRabbit gave five small ones, all taken (rescued weights written through to the drive; a study that fades its step fades on from the right place when taken up again; one reading of the lesson count; a test with a fixed date; the order of the board's two halves, OPS-004). |
 
 ## 10. Results read on 2026-10-30
 
@@ -1731,6 +1737,148 @@ built and tested; then the row goes.
   X-3 pass. Seed 6 is also a pair with `fxwm2_tour32k_s6` (copying on): descriptive, one pair.
 - The three failed `basic` seeds are NOT re-run as a test: WM2 passes 20 of 23, so three fresh draws would all pass about
   two times in three with no effect at all.
+
+**X-4 resubmitted, unchanged except that it keeps its ledger (2026-12-21; [ASS-047](ass-047-what-can-change-the-policy.md)
+3.3).** Jobs 972-981 were cancelled while pending and replaced by 982-991: same tree, seeds 6-15, budget and dependency
+on X-3 (971). `fx_tour.sbatch` now hard-links `learning.jsonl` into the run folder, because the tour deletes its brain
+folder at the end and with it the record of who chose each action. **Added reading, registered before any of these runs:**
+per leg, the share of decisions made by saved skills. C1-C3 are read as before. If skills made more than 10 % of the
+third leg's decisions, that seed's C3 is reported as "relearned with skill copies acting", not as the policy's retention.
+
+**X-1 read (2026-12-22; job 970): PASSES.** 47 of 47 episodes identical to `posctl_wm2def_20261218_code_s1` on both streams;
+`measure_only` true, `distill_steps` 0. It ran on `main`'s new CPU.
+
+**X-3 read (2026-12-22; job 971): PASSES.** `basic` last tenth +77.9 over 32,767 decisions (first tenth -145.7; E-3's seed 2: +76.6);
+`distill_steps` 0, `measure_only` true. **`fixd_20261221_code` is the working default tree**, and the tours X-4 (982-991) may be read.
+
+**X-4, the first two of ten tours (read 2026-12-26; jobs 982, 983; both complete, rc 0; 9 h 01 and 7 h 57).** `fx_check.py` at 32,768; the share of moves made by saved skills from `learning.jsonl`, both streams.
+
+| Seed | Maze first (last tenth; C1) | `basic` after it (last tenth; C2) | Maze again (first / last tenth; C3) | Moves made by saved skills, leg 1 / 2 / 3 |
+|---|---|---|---|---|
+| 6 | 0.709; passes | +74.0; passes | 0.249 / 0.893; passes | 13 % / 12 % / **52 %** |
+| 7 | 0.780, after a dip to 0.476; **fails** | +27.9, still rising; passes | -0.013 / 0.937; passes | 22 % / 16 % / **43 %** |
+
+- **By the rule registered above, C3 is "relearned with skill copies acting" in both,** not the policy's own retention: skills made far more than 10 % of the third leg's moves.
+- **The maze is largely gone when it comes back** (first tenth 0.249 and -0.013; at the end of leg 1 0.709 and 0.780) and is then won back within three to four tenths.
+- Seed 7 learned the maze to 0.99, then lost much of it before leaving it. Skills made 65 % of the moves in the tenth after the dip began; whether they caused the dip is not established.
+- Two of ten: no verdict on X-4 yet.
+- **Third tour, seed 8 (read 2026-12-26; job 984; complete, 7 h 56):** all three pass. Maze 0.996, `basic` after it +76.4, maze again 0.542 in the first tenth and 0.994 in the last. Moves made by saved skills: 9 % / 22 % / **62 %**, so C3 is again
+  "relearned with skill copies acting". Three of ten.
+- **Fourth tour, seed 9 (read 2026-12-26; job 985; complete):** all three pass. Maze 1.00, `basic` after it -20.0 and still rising (first tenth -225), maze again 0.917 in the first tenth and 0.983 in the last: the first tour in which the maze was
+  hardly forgotten. Moves made by saved skills: 7 % / 43 % / **81 %**, so C3 is again "relearned with skill copies acting", and how much of the 0.917 is the policy's own is not known. Four of ten: `basic` after the maze learned in 4 of 4.
+- **Fifth and sixth tours, seeds 10 and 11 (read 2026-12-26; jobs 986, 987; complete, 8 h 23 and 8 h 15):** all three pass in both. Six of ten: `basic` after the maze learned in 6 of 6.
+
+| Seed | maze, last tenth | `basic` after it, last tenth | maze again, first tenth | maze again, last tenth | skill share, legs 1 / 2 / 3 |
+|---|---|---|---|---|---|
+| 10 | 0.986 | +47.0 and still rising | 0.699 | 0.978 | 9 % / 39 % / **64 %** |
+| 11 | 0.985 | +73.9 | 0.407 | 0.867 | 9 % / 12 % / **89 %** |
+
+  C3 is again "relearned with skill copies acting" in both. Seed 11, where skills made the most moves of any tour so far, ends its last leg lowest of these two and below its own first leg; one seed, no claim. Four tours to go; no verdict yet.
+
+**X-2 read (2026-12-24; jobs 1031, 1037-1041, `fixb_20261221_code`): PASSES, 6 of 6 within 0.10 m** (rule: 2 of 3 of seeds 1-3; 3 of 3).
+Best-guess final distance, metres, the same settings and seeds before and after the fix of the time-out bootstrap (51.1):
+
+| Seed | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| before (A1c, Q1) | 0.118 | 0.058 | 0.081 | 0.092 | 0.117 | 0.082 |
+| after | 0.028 | 0.037 | 0.032 | 0.034 | 0.038 | 0.024 |
+| reached, before | 7.5 % | 35 % | 20 % | 22.5 % | 5 % | 25 % |
+| reached, after | 80 % | 62.5 % | 77.5 % | 60 % | 67.5 % | 85 % |
+| at the bound, before | 56 % | 3 % | 13 % | 17 % | 36 % | 23 % |
+| at the bound, after | 10 % | 6 % | 6 % | 7 % | 4 % | 1 % |
+
+- **Closer in 6 of 6 seeds; within 0.10 m 6 of 6 against 4 of 6.** Every episode of the reach world ends by time-out, so this is where the
+  defect cost most. The old and new trees also differ in the rest of the fix batch; that the bootstrap alone did it is likely, not isolated.
+- **Consequence:** the reference reaches at 524,288 steps, not only at 2,097,152 (Q1's budget curve, GOV-037 5.6, was measured with the
+  defect). Any comparison of SkyBot with the old reach reference is out of date.
+- **By the registered branch the change is material, so R0 (`basic`, the reference) should be re-run next: the owner's call.**
+- Two first attempts of seeds 2 and 3 were stopped after 4 minutes to protect the card's memory; their folders end in `_stopped_20261224`.
+
+### 51.4 The reference learner's `basic` again, with the time-out fix: registered 2026-12-24 before it runs (owner: "Rerun the standard learner's basic game")
+
+- **Why:** until 2026-12-21 `ppo_ref.py` added the time-out bootstrap before the reward was scaled (51). R0 (GOV-034 8) was read with that fault; X-2 showed how much it cost on reaching.
+- **What:** `tools/reftest/ppo_ref.sbatch`, array 0-5 (ViZDoom `basic`, seeds 1-3, 100,000 decisions; and the maze, seeds 1-3, about 3 minutes each), `ppo_ref.py` of tree `lean_20261224_code`, `TAG=bootfix_`. Processor only. The old runs are kept.
+- **Rule, as registered for R0:** validated when the mean return of episodes ending in decisions 90,000 to 100,000 is above +50 in at least 2 of 3 seeds. Before: +76.1, +80.1, +80.2.
+- Reported beside it: the mean return in each tenth of the run, old and new. The old runs were made under Python 3.10, so a change in speed is not the fix's alone.
+- The maze comes along because a maze trial can run out of steps too, and the registered checker reads both together. Its rule: last tenth above +0.5 in 2 of 3.
+
+### 51.5 Read (2026-12-24; job 1043): the reference is VALIDATED again; no earlier conclusion from it changes
+
+`basic` 3 of 3, maze 3 of 3 (`runs/ppo_ref_bootfix/r0.json`). About 11 minutes a `basic` run, six runs side by side on the processor.
+
+| `basic`, mean return | Seed 1, old / fixed | Seed 2, old / fixed | Seed 3, old / fixed |
+|---|---|---|---|
+| Decisions 90,000-100,000 (bar +50) | +76.1 / **+80.3** | +80.1 / **+80.2** | +80.2 / **+80.0** |
+| First tenth of the run above zero | 8th / 4th | 3rd / 4th | 4th / 4th |
+| SkyBot's budget (decisions 29,490-32,768) | -132 / -53 | +48 / +25 | +36 / +29 |
+
+- **`basic` hardly noticed the fault,** unlike reaching (X-2). The end level is the same. Seed 1, the slow one, is now as fast as the others; seeds 2 and 3 are no faster. Three seeds do not show that the fix speeds `basic` up.
+- **The maze is the same to the last digit,** every trial of every seed, under another Python too: no trial there felt the fault.
+- **Beside SkyBot:** wherever a document quotes the reference at SkyBot's budget as -132 / +48 / +36 (RES-019 8.3 and 8.5, OPS-012 12), the fixed reference gives -53 / +25 / +29. SkyBot under WM2 ended BR-1 at +79 / +57 / +79
+  (GOV-039 8.11), so it is still ahead of the reference at that budget.
+
+## 52. Play score revision (2026-12-28)
+
+Owner request, “fix the issues identified in the audit, starting with the scoring defects.” [ASS-048](ass-048-skybot-audit-2026-12-28.md) reproduced an inactive level pass, a mixed identity pass, a rich ceiling pass, a false rejection at 30/100 versus 20/100 and 100 early hand samples. Replay padding looked like a collapse at zero. Held pending dry job 1353 before any counted life started. The replacement uses the reference harness only. The campaign driver stays untouched.
+
+Preflight finding, before staging — a fixture edit also inserted an indented config writer into the archived-life helper. The independent read caught the syntax error and missing coverage of legacy restart files.
+
+Independent review also found that a nonfinite descriptive sight value or truncated archived requeue could prevent writing a valid comparison. Preserve those diagnostics without letting them decide the experiment.
+
+Stage lint stopped on the replay summary opening its own just-written compressed NPZ. This file is produced and read in the same process before pruning. Use the documented plain-log annotation at that read only.
+
+Slurm 1374 failed in six seconds before suites started. The main preflight filesystem rejected permission preservation by cp -a. Use a fresh local copy with ordinary recursive copying, keeping the original job output.
+
+Retained-data check 1376 reproduced both hand shares then stopped. The historical short level run paid for 0 of 50 goals. Inspect the paid history and exercise the replay check separately. An inactive control must never release counted runs on its own.
+
+Job 1378 exhausted its 2,500 MB allocation when the pay suite sized its worker pool from host CPU count. Limit Python to the allocated two CPUs and request 4,000 MB. No change to cases, seeds or thresholds.
+
+**Replacement verified.** Job 1375 passed all seven suites, 1377 reproduced the retained records and 1379 passed the policy control. Delta `3e4c420..f198352`, tree `playfix_20261228_code`. Replacement 1380–1401 verified against the controller. Series 1353–1373 cancelled while pending. See [ASS-048 §7](ass-048-skybot-audit-2026-12-28.md) for the receipt and decisions.
+
+## 53. Ordered stability, sight, curiosity and reach checks (2026-12-28)
+
+Owner requested those four actions in order. At inspection 1340–1348 had no dependencies, and 1381 depended only on its positive control. Held pending 1340, 1342, 1344, 1346 and 1381 while building the registered result checks in [GOV-038 §3.14](../governance/gov-038-learning-efficiency-plan.md). No trainer stopped. Retain the Slurm reference harness and immutable snapshots.
+
+**Independent review before staging.** The first fixtures allowed a truncated lamp exam and omitted loss series. A missing record could erase the rest of the pair report. The reader used rounded sight instead of the original blindness flag and accepted invalid touch counts. The dry check lacked an effect test and the bound falsifier also changed the treatment. Require producer-shaped records, check the computed link, preserve arm-specific errors, distinguish ties, test both dry arms and falsify the move bound independently.
+
+Stage lint excluded the reader itself from its search for producers. The five reported keys are constructed inside the same reader. Marked only those local lookups with the documented key annotation. External result keys remain checked.
+
+**Staging and tests.** Built `ordered_20261228_code` from `playfix_20261228_code` plus the five changed files at `a303a3d` (implementation `3a0c172`). Verified parent parity before applying the patch, then stage lint, hashes and the remote diff. Only those five files and the snapshot note differed. The recorder now counts actual step shortening. The reach script uses the snapshot's recorder and adds a final sight question and treatment record with `CHECK_TRANSFER=1`. No training defaults changed.
+
+Job 1402 passed all seven suites. Job 1403 reproduced the watched reach contrast (seed 6 final sampled sight 0.0000, seed 9 0.7391), verified five historical links and found 43 cap matches in the CPU replay. No new learning claim. The first retained-job draft had an unterminated shell delimiter and was never submitted. The checked version was `rw/ordered_retained_v2.sbatch`.
+
+**Queue.** `rw/q_20261228_ordered_v2.sh` wrote `runs/q_20261228_ordered_ids.txt`. Verified all 20 listed jobs and dependencies on the controller twice. All temporary holds were released. No running jobs cancelled, no duplicate lives and no changes to the campaign driver. [GOV-038 §3.14.1](../governance/gov-038-learning-efficiency-plan.md) lists the reading order, output files and decisions.
+
+## 54. The queue repaired: jobs that could tell nothing were taken out (2026-12-28)
+
+Owner: "make sure we are not queuing tests that give unnecessary results or prove something that we already know". Reasons, evidence and what runs instead: [GOV-038 §3.15](../governance/gov-038-learning-efficiency-plan.md).
+
+- **Cause 1, the second time in two days:** the learning check `posctl.sbatch` still had its length of November (8,192 decisions), at which the calm learner of 2026-12-07 fails when healthy. On 2026-12-26 the same gate cost most of a queue (GOV-038 3.10.4). Then only the gate was removed, and the default and the rule in `CLAUDE.md` were left as they were, so it came back. Both are changed now: 32,768.
+- **Cause 2:** a control (`level`) was required to do what its own rule prevents. Replaying it on four kept records took a minute and showed it.
+- **Changed:** 36 waiting jobs cancelled, 18 queued (1419 to 1436). Nothing running was touched. The lab's `rw/posctl.sbatch` is now the repository's; the old one is `rw/posctl.sbatch.before_20261228`.
+- **Independent cold review before queueing:** no wrong verdict and no crash found; small faults fixed (a missing record in the ceiling gate, `WAY=level` not refused, the switch not written into the study's record). Its two reservations are in §3.15.
+- **Checks:** on the Mac `_look_harder`, `_wm2`, `_wm2_speed`, `_scene_token`, `_gap_token`, `_play_life`, `_learning_checks`, `_study_on` and `_gates` pass; the card's own check of the recorded walk runs in job 1419, before anything that depends on it. The gate of the gentler tours was tried on three finished tours: open for seed 7, closed for 8 and 9.
+- Receipt: `experiments/look_20261228/queue_receipt_v1.json`.
+- **Job 1419 passes (2026-12-28):** nine suites on `main`, the card's recorded walk included. In 100 lessons from the same start, the first lesson is the same with and without `look_harder` 8 (drawing error 0.002431); with it the drawing weighs 6.1 times as much, and the middle push is 7.5 against 3.5 (largest 24.6 against 8.5). A lesson takes as long (0.46 s). The harder push is watched in the four studies: a collapse there would be the cost of this repair.
+
+## 55. The two repairs first: `wm2.last_round` tried, the rest put off (2026-12-28)
+
+Owner: "yes queue those three trials ... place these fixes and test at a higher importance". Registered: [GOV-039 §8.24](../governance/gov-039-looking-back-plan.md); the order: [GOV-038 §3.16](../governance/gov-038-learning-efficiency-plan.md).
+
+- **A failed step, before anything used it:** the first copy of the tree `round_20261228_code` got none of its changed files (a list of names in one unquoted zsh variable is one word, a known trap), so its suites tested the parent. Found by reading the output; the tree was then the parent to the byte, and was filled and tested again.
+- **Independent cold review of the switch:** no fault in it. Changed because of it: calm is judged against the trial's own pushes too, learning is judged beside calm, and two checks of the new suite that could not fail now can.
+- **The reader tried on kept records before the trials:** opens for `--cap 3`, closes for `--eps 1e-6` and for the untouched studies.
+- **Checks:** `_last_round`, `_wm2`, `_lesson_watch` and `_learning_checks` pass on `main`'s processor in the tree, the first, third and fourth on the Mac in their final form. **Not yet run:** the switch in the card's recorded walk (contract E). It runs before any study with it on the card.
+- **Changed:** 3 jobs queued (1439 to 1441), 38 cancelled unlived, 2 held (1425, 1434; seven more wait behind them), asked memory cut on 6.
+
+## 56. The closed eye found, `open_eye` queued (2026-12-29)
+
+[GOV-038 §3.17](../governance/gov-038-learning-efficiency-plan.md) has the finding, the repair and the registered test.
+
+- **A lesson about our own tests:** `seen` asked about the ball only, so a brain that looked at nothing was filed as blind to small things, and two repairs were tried that could not reach the fault. Ask first whether the drawing changes with the picture at all.
+- **Independent cold review:** no fault in the switch. Changed because of it: a collapsed twin can no longer give a pass, the reader checks seed and life, a study goes on with the switch it was saved with. Not yet done: a brain saved with the switch and woken without it is not refused.
+- **A wrong claim of mine, removed:** the new suite said that no push at all comes back through a closed eye. It was never checked, and did not hold in the made-up case. What is measured in real brains stands (about 0.001 against 1).
+- **Checks:** seven suites pass on `main`'s processor in `eye_20261229_code`; the card's recorded walk is checked by the first job, before any study. Job 1458, the same check for `last_round`, passes.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

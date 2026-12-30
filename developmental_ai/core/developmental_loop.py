@@ -138,6 +138,50 @@ _RESUME_ENCODER_KEYED = ("perception", "familiarity",
                          "dream_actor_full")
 
 
+class BrainLossRefused(RuntimeError):
+    """`loop.refuse_brain_loss`: a stored brain did not come back whole, so the run stops before it can overwrite it."""
+
+
+def _refuse_brain_loss(loop, checkpoint_dir, ok, skipped) -> None:
+    """`loop.refuse_brain_loss` (ASS-047 B-6; default off; for the continuing SkyBot, which is never reset): when a stored
+    world model or policy did not come back whole, STOP before anything trains or saves. Without it a mismatch (one
+    more joint, a changed size, a torn file) is a warning, and the next checkpoint overwrites the old brain with a
+    fresh one. What re-opens it: restore the configuration the brain was saved with, or switch this off on purpose."""
+    if not bool((loop.config.get("loop", {}) or {}).get("refuse_brain_loss", False)):
+        return
+    lost = [n for f, n in (("world_model.pt", "world_model"), ("policy.pt", "policy_full"))
+            if os.path.exists(os.path.join(checkpoint_dir, f)) and n not in ok]
+    if "policy_full" not in lost and getattr(loop, "_policy_resume_mode", None) == "features":
+        lost.append("policy_full (feature layers only: its action head and critic are fresh)")
+    if lost:
+        raise BrainLossRefused(f"refusing to continue: the brain in {checkpoint_dir} would lose {lost} (skipped: {skipped}). "
+                               f"Nothing was written. Restore the matching configuration, or set loop.refuse_brain_loss "
+                               f"false to accept the loss.")
+
+
+def _refuse_other_eye(loop, checkpoint_dir) -> None:
+    """A brain wakes with the eye it was saved with (`world_model.wm2.open_eye`; GOV-038 3.17). The switch has no weights, so a brain woken without it would
+    load without a word and see another world. Always on: it stops before anything is loaded or saved. What re-opens it: the setting the brain was saved with."""
+    eye = getattr(getattr(loop.world_model, "rssm", None), "open_eye", None)
+    if eye is None or not os.path.exists(os.path.join(checkpoint_dir, "world_model.pt")):
+        return
+    record = os.path.join(checkpoint_dir, "world_model_arch.json")
+    try:
+        with open(record) as f:
+            kept = json.load(f)
+    except FileNotFoundError:
+        from developmental_ai.world_model.growth import _kind_of_weights
+        kept = {"kind": _kind_of_weights(os.path.join(checkpoint_dir, "world_model.pt")) if eye else None}      # older than the record: older than the switch
+    except (OSError, ValueError) as e:
+        raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: {record} cannot be read ({e!r}), so nobody knows with which eye it was saved. "
+                               f"The saved brain is untouched. Put the record back from a whole save or a backup.")
+    if kept.get("kind") == "wm2" and type(kept.get("open_eye", False)) is not bool:
+        raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: {record} says open_eye {kept['open_eye']!r}, neither true nor false. The saved brain is untouched.")
+    if kept.get("kind") == "wm2" and bool(kept.get("open_eye", False)) != bool(eye):
+        raise BrainLossRefused(f"refusing to wake {checkpoint_dir}: it was saved with world_model.wm2.open_eye {bool(kept.get('open_eye', False))} and would wake with "
+                               f"{bool(eye)}. The saved brain is untouched. Set the switch as it was saved.")
+
+
 class _ResumePreflightRefusal(RuntimeError):
     """A restore refused BEFORE any tensor was copied.
 
@@ -1107,6 +1151,8 @@ class DevelopmentalAI:
         import threading as _threading
         self._use_async_wm = self.config.get("async_wm", {}).get(
             "enabled", False)
+        if self._use_async_wm and getattr(self.world_model, "record", False):      # the card allows no other work while it records
+            raise ValueError("world_model.wm2.record needs async_wm off: a recording and the acting thread would share the card")
         self._wm_trainer_thread = None
         self._wm_ticket = _queue.Queue(maxsize=1)
         self._wm_trainer_stop = _threading.Event()
@@ -1439,7 +1485,8 @@ class DevelopmentalAI:
                 # ACTION-CONDITIONAL: pay only for surprise the agent's own
                 # action accounts for. False = off = byte-identical.
                 action_conditional=cur_cfg.get("action_conditional", False),
-                null_action=cur_cfg.get("null_action", 0),
+                # a body has no idle button: past the last joint = the all-zeros action (learning_progress.py)
+                null_action=(cur_cfg.get("null_action", 0) if self.is_discrete else int(self.action_dim)),
                 # PERSPECTIVE FROM MOTION: weight of the world model's flow
                 # residual against the forward-model error when the two are
                 # summed for BUCKETING. Only has an effect when a flow head
@@ -1469,6 +1516,14 @@ class DevelopmentalAI:
                     100.0 * float(cur_cfg["lp_abs_frac"]))
         else:
             self.curiosity = IntrinsicCuriosityModule(**_cur_kwargs).to(self.device)
+        # The learnable-surprise drive on WM2's own error (GOV-037 C-8; ASS-047 B-1). Default off = None = unchanged.
+        from developmental_ai.curiosity.wm_progress import from_config as _wmp_from_config
+        self._wmp = _wmp_from_config(cur_cfg, self._wm_kind)
+        if self._wmp is not None and not (self._lifelong or self._use_parallel_envs):
+            raise ValueError("curiosity.wm_progress needs parallel_envs with num_envs >= 2: the single-stream body never pays it")
+        if self._wmp is not None:
+            logger.info("WM PROGRESS DRIVE ON: pay = WM2 now against its own copy %d-%d updates older (dead zone %.3f); the "
+                        "bucketed learning-progress gate pays nothing", self._wmp.lag, 2 * self._wmp.lag, self._wmp.dead_zone)
 
         # ---- BATCHED CURIOSITY TRAINING (2026-08-23) ---------------------
         # MEASURED: `curiosity.train_step` is 1519 aten ops per call and runs
@@ -2126,6 +2181,7 @@ class DevelopmentalAI:
             kl_check_every=int(pol_cfg.get("kl_check_every", 32) or 32),
             # RES-019 T-3, T-6, F-4/F-5 (default off: the policy unchanged)
             logit_bound_mode=str(pol_cfg.get("logit_bound_mode", "rescale")),
+            continuous_draw=str(pol_cfg.get("continuous_draw", "gauss")),   # GOV-037 A2; buttons never read it
             adv_norm_scope=str(pol_cfg.get("adv_norm_scope", "all")),
             ppo_telemetry=bool((pol_cfg.get("telemetry") or {}).get("ppo_extra", False)),
             advantage=pol_cfg.get("advantage"),          # RES-015 IMP-49; absent / source gae = the critic, unchanged
@@ -2867,7 +2923,7 @@ class DevelopmentalAI:
         try:
             from developmental_ai.infra.stack import InfraStack
             self.infra = InfraStack(self.config.get("infra", {}) or {},
-                                    action_dim=int(self.action_dim))
+                                    action_dim=int(self.action_dim), continuous=not self.is_discrete)
             self.infra.configure_autoscaler(
                 int(self.config.get("world_model", {}).get("deterministic_size", 512)),
                 int(self.config.get("parallel_envs", {}).get("num_envs", 1) or 1))
@@ -3017,10 +3073,22 @@ class DevelopmentalAI:
         # 0.02 -> 0.14 -> 0.38 -> 0.53 was re-run from zero after every deploy.
         _rc = [str(x) for x in (self.config.get("loop", {}).get(
             "resume_components") or [])]
+        self._unsaved = []
+        self._whole = self._whole_save_cfg()                      # GOV-040 B1/B2 (loop.whole_save; default off: None, nothing below runs)
+        if self._whole:
+            from developmental_ai.infra.whole_save import wake
+            wake(self._whole["saves"], self._whole["ckpt"])
         if _rc:
             self._resume_components(
                 self.config.get("loop", {}).get(
                     "log_dir", "./logs") + "/checkpoints", _rc)
+        else:                                                     # nothing asked for is the surest way to lose a stored brain (`loop.refuse_brain_loss`; default off)
+            _refuse_brain_loss(self, os.path.join(self.config.get("loop", {}).get("log_dir", "./logs"), "checkpoints"), [], ["loop.resume_components is empty"])
+        if self._whole and os.path.exists(os.path.join(self._whole["ckpt"], "whole.pt")):
+            if "world_model" not in (getattr(self, "_resumed_ok", None) or []):
+                raise BrainLossRefused("loop.whole_save: this brain has a whole save, but its world model was not restored from it; nothing was written")
+            from developmental_ai.infra.whole_save import give_back
+            give_back(self, os.path.join(self._whole["ckpt"], "whole.pt"))
 
     @property
     def lifetime_timesteps(self) -> int:
@@ -3084,6 +3152,8 @@ class DevelopmentalAI:
         for _k in ("e3b", "control_progress"):          # RW terms (ASS-038): hashed only while on, so today's fingerprint is unchanged
             if not ((_cur_fp.get(_k) or {}).get("enabled", False)):
                 _cur_fp.pop(_k, None)
+        if not ((_cur_fp.get("wm_progress") or {}).get("enabled", False)):      # ASS-047 B-1: hashed only while on
+            _cur_fp.pop("wm_progress", None)
         payload = {
             "schema": 1,
             "curiosity": _cur_fp,
@@ -3141,12 +3211,15 @@ class DevelopmentalAI:
             logger.info("resume: no checkpoint dir at %s — starting fresh",
                         checkpoint_dir)
             return
+        if "world_model" in names:
+            _refuse_other_eye(self, checkpoint_dir)
         # LIFETIME CLOCK (2026-10-18): total_timesteps restarts at 0 in every
         # process (budget, cadence); the brain's age carries on from here.
         try:
             with open(_os.path.join(checkpoint_dir, "loop_meta.json")) as _f:
-                self._lifetime_base = max(0, int(
-                    (json.load(_f) or {}).get("lifetime_timesteps", 0)))
+                _lm0 = json.load(_f) or {}
+                self._lifetime_base = max(0, int(_lm0.get("lifetime_timesteps", 0)))
+                self._brain_id_saved = _lm0.get("brain_id")
             logger.info("resume: lifetime clock at %d timesteps",
                         self._lifetime_base)
         except (OSError, ValueError, TypeError):
@@ -3432,6 +3505,7 @@ class DevelopmentalAI:
             # every tensor fits. Anything else falls back to the
             # features-only path, boost included, and says why.
             _why = None
+            _kept = False
             _fp_now, _ = self._reward_fingerprint()
             _meta = None
             try:
@@ -3441,7 +3515,12 @@ class DevelopmentalAI:
                 _why = "no readable policy_meta.json (checkpoint predates it)"
             if _meta is not None:
                 _fp_old = str(_meta.get("reward_fingerprint") or "")
-                if _fp_old != _fp_now:
+                # ASS-047 B-6 (owner 2026-12-22: "fix the reset problem"; default off): a retuned reward or another game does
+                # not erase what the policy can do. Head and critic stay; exploration is still boosted, which is the way
+                # out of an optimum the new reward no longer pays (the reason the head used to be thrown away).
+                _kept = bool(_fp_old and _fp_old != _fp_now
+                             and (self.config.get("loop", {}) or {}).get("keep_policy_on_reward_change", False))
+                if _fp_old != _fp_now and not _kept:
                     _why = (f"reward fingerprint changed ({_fp_old[:12] or 'none'}"
                             f" -> {_fp_now[:12]}): the stored optimum is for a "
                             f"different reward")
@@ -3476,6 +3555,15 @@ class DevelopmentalAI:
                 except ValueError as e:
                     _why = f"shapes do not fit ({e})"
                 else:
+                    if _kept:
+                        _pf = (self.config.get("loop", {}) or {}).get("policy_features_boost", {}) or {}
+                        fac, upd = float(_pf.get("factor", 3.0)), int(_pf.get("updates", 20))
+                        self.policy.start_entropy_boost(fac, upd)
+                        self._policy_resume_mode = "kept"
+                        logger.info("resume: policy KEPT WHOLE across a changed reward (%s -> %s) %s; exploration boost "
+                                    "entropy x%.1f decaying over %d PPO updates; mixer schedule fresh", _fp_old[:12],
+                                    _fp_now[:12], plan, fac, upd)
+                        return
                     _mx = (_meta or {}).get("mixer")
                     if isinstance(_mx, dict):
                         self.reward_mixer.load_state_dict(_mx)
@@ -3636,7 +3724,11 @@ class DevelopmentalAI:
                     "model, prefer restarting with that component removed "
                     "from loop.resume_components.",
                     _n, type(_e).__name__, _e)
+        _refuse_brain_loss(self, checkpoint_dir, _ok, _skip)
         self._resumed_ok = list(_ok)      # GOV-032 FL-3a: what this trainer restored, readable by the harness
+        _bp = _os.path.join(checkpoint_dir, "body_planner.pt")      # GOV-038 3.8: read in WM2's slots, so only with that WM2
+        self._planner_from = _bp if "world_model" in _ok and _os.path.exists(_bp) else None
+        self._brain_id = getattr(self, "_brain_id_saved", None) if "world_model" in _ok else None      # a fresh world model is another brain
         logger.info("RESUMED %s from %s%s", _ok or "nothing", checkpoint_dir,
                     f" | skipped: {', '.join(_skip)}" if _skip else "")
         if "world_model" in _ok:
@@ -3703,6 +3795,8 @@ class DevelopmentalAI:
         if hasattr(self, "_bg_sampler") and self._bg_sampler is not None:
             self._bg_sampler.close()
         # After the trainer (it reads the memory): flush partial chunks, stop the writer, save the index.
+        if getattr(self, "_diary", None) is not None:
+            self._diary.close()
         if getattr(self, "_lifelong_memory", None) is not None:
             try:
                 self._lifelong_memory.close()
@@ -4795,7 +4889,7 @@ class DevelopmentalAI:
                 self.policy.store_transition(
                     obs, action, mixed_reward, done,
                     policy_info["log_prob"], policy_info["value"],
-                    knowledge=kv_np, feats=self._feats_row(0),
+                    knowledge=kv_np, feats=self._feats_row(0), raw_action=policy_info.get("raw_action"),
                 )
 
             # ---- 7. TRAIN CURIOSITY MODULE ----
@@ -4987,7 +5081,7 @@ class DevelopmentalAI:
         return make_env(**kw)
 
     def _install_stream_masks(self) -> None:
-        """Per-stream controller masks -> the option executor.
+        """Per-stream controller masks -> the option executor, or, with saved skills off, `_plain_mask`.
 
         Each game marks which of SkyBot's controller slots it maps. The
         executor ANDs that into every decision mask it builds, so a Doom
@@ -5369,6 +5463,10 @@ class DevelopmentalAI:
         everything else is stored exactly as before."""
         row = dict(row)
         row["stream"] = int(stream)
+        if "action_mask" not in row:                      # skills off: learn over the actions it chose among (ASS-047 8.2)
+            _m = self._plain_mask(int(stream))
+            if _m is not None:
+                row["action_mask"] = _m
         if getattr(self.policy, "mem_lstm", None) is not None and "mem" not in row:
             row["mem"] = self.policy.mem_take(int(stream))      # GOV-036: the state this decision was acted from
         if getattr(self, "_fast_advice", None):           # GOV-032 FL-3a: used once, never carried to a later decision
@@ -5689,7 +5787,7 @@ class DevelopmentalAI:
         timeout = float(pcfg.get("reset_timeout_s", 300))
         try:
             envs[i] = self._make_one_env(i)
-            o = self._env_pool.submit(envs[i].reset).result(timeout=timeout)[0]
+            o, _hi = self._env_pool.submit(envs[i].reset).result(timeout=timeout)[:2]
         except Exception as ex:
             logger.error("env %d: heal failed (%s) — next try after %d more "
                          "failed steps", i, ex, int(pcfg.get("heal_after_failures", 3)))
@@ -5701,6 +5799,7 @@ class DevelopmentalAI:
         if getattr(self, "_viewer_env", None) is old:
             self._viewer_env = envs[i]
         logger.warning("env %d: dead stream REBUILT (%d heal(s) this hour)", i, len(hist))
+        self._body_at_reset(i, _hi)
         return np.asarray(o, dtype=np.float32)
 
     def _parallel_reset(self, envs):
@@ -5772,7 +5871,7 @@ class DevelopmentalAI:
                 try:
                     envs[i] = self._make_one_env(i)
                     rf = self._env_pool.submit(envs[i].reset)
-                    o = rf.result(timeout=timeout)[0]
+                    o, self._first_info[i] = rf.result(timeout=timeout)[:2]
                     if i == 0:
                         # SELF.ENV FOLLOWS SLOT 0 (2026-10-11). `envs` IS
                         # self._parallel_envs, so a slot-0 rebuild replaced the
@@ -5790,11 +5889,13 @@ class DevelopmentalAI:
             return np.zeros(self.obs_dim, dtype=np.float32)
 
         obs_list = [None] * len(envs)
+        self._first_info = {i: {} for i in range(len(envs))}      # what each body felt as its world began ({} = not felt)
         futs = {i: self._env_pool.submit(e.reset) for i, e in enumerate(envs)}
         for i, f in futs.items():
             try:
-                obs_list[i] = np.asarray(f.result(timeout=timeout)[0],
-                                         dtype=np.float32)
+                _r = f.result(timeout=timeout)
+                obs_list[i] = np.asarray(_r[0], dtype=np.float32)
+                self._first_info[i] = _r[1]
             except _FTimeout:
                 logger.warning("env %d reset exceeded %.0fs — rebuilding "
                                "(abandoning the hung one)", i, timeout)
@@ -5804,6 +5905,8 @@ class DevelopmentalAI:
                 logger.warning("env %d reset error (%s) — rebuilding", i, ex)
                 _reap(envs[i], i)
                 obs_list[i] = _bounded_rebuild(i)
+        for i, info in self._first_info.items():
+            self._body_at_reset(i, info)          # no memory of a body yet: applied when that memory is made
         return obs_list
 
     def _drain_goal_paging(self) -> None:
@@ -5917,6 +6020,8 @@ class DevelopmentalAI:
             curiosity SCOUTS that widen world-model coverage and first-break
             discovery without perturbing the policy update.
         """
+        if ((self.config.get("body_planner") or {}).get("enabled", False)):        # GOV-038 3.8: refused, never silently ignored
+            raise ValueError("body_planner needs the continuous life (lifelong)")
         self._ensure_parallel_envs()
         n = self._num_envs
         envs = self._parallel_envs
@@ -6169,6 +6274,8 @@ class DevelopmentalAI:
                     and (self._wm_proprio_prev is None
                          or len(self._wm_proprio_prev) != n)):
                 self._wm_proprio_prev = [None] * n
+                for _e, _i in getattr(self, "_first_info", {}).items():
+                    self._body_at_reset(_e, _i)
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
@@ -6408,6 +6515,7 @@ class DevelopmentalAI:
                 obs_t, _ex_tensor, next_obs_t, extra_error=_fr,
                 ended=dones, invalid=[bool(restarted[i]) or bool(
                     (step_infos[i] or {}).get("env_restarted")) for i in range(n)])
+            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t, step_infos)
             # ICM BASE SCALE (infra #13): the raw-error term is damped by
             # config so it seasons rather than dominates. Since 2026-10-05
             # paired progress is MEASUREMENT ONLY and pays nothing, so this
@@ -6626,7 +6734,7 @@ class DevelopmentalAI:
                         # from the GAP between the command and the outcome,
                         # so the command half has to come from the action
                         # actually issued to the primary body.
-                        self._is_move_action(int(_ex_actions[0])))
+                        self.is_discrete and self._is_move_action(int(_ex_actions[0])))
                 # THE MEMORY IS REFRESHED EVEN WHILE DREAMING, deliberately.
                 # The senses above are for ACTING and a dreaming agent is not
                 # acting, but the cache is a fact about which frame the next
@@ -7087,7 +7195,7 @@ class DevelopmentalAI:
                         done=dones[0], log_prob=primary_pol["log_prob"],
                         value=primary_pol["value"],
                         knowledge=primary_kv, feats=self._feats_row(0),
-                        is_weight=primary_pol.get("is_weight")))
+                        is_weight=primary_pol.get("is_weight"), raw_action=primary_pol.get("raw_action")))
 
             # REAL-TIME CREDIT: pay the primary's pending PPO row for the
             # interval just observed (core/realtime_credit.py).
@@ -7124,8 +7232,9 @@ class DevelopmentalAI:
                         # finish together). Just carry the obs; it's discarded.
                         obs_list[e_i] = next_obs_list[e_i]
                     else:
-                        o, _ = envs[e_i].reset()
+                        o, _ri = envs[e_i].reset()
                         obs_list[e_i] = np.asarray(o, dtype=np.float32)
+                        self._body_at_reset(e_i, _ri)
                         # Reset that env's latent row to the initial state.
                         rssm_state["h"][e_i] = 0.0
                         rssm_state["z"][e_i] = 0.0
@@ -7303,6 +7412,11 @@ class DevelopmentalAI:
         # take the real-time streams back from the standby actor (if it was
         # playing them while the loop learned) BEFORE reading the carry
         self._standby_end()
+        self._body_plan(n)                        # GOV-038 3.8: built, or refused, before the first decision (default off: None)
+        self._open_diary(n)                       # GOV-039 LB-1 (default off: nothing is opened)
+        if self.__dict__.get("_whole_random"):    # GOV-040 B1: the random numbers go on where they stopped (default off: never set)
+            from developmental_ai.infra.whole_save import set_random
+            set_random(self.__dict__.pop("_whole_random"))
         envs = self._parallel_envs
         rssm_state = self._ll.rssm_state          # carried; observe_step mutates
         obs_list = self._stream_obs               # carried between segments
@@ -7319,6 +7433,8 @@ class DevelopmentalAI:
         primary_pol = None
 
         for _seg_i in range(segment_len):
+            if _seg_i and getattr(self, "_whole", None) and self._ll_ctrl.should_stop():
+                break                              # GOV-040 B2: a pause waits for this movement, not for the segment (default off)
             _pt = time.perf_counter()          # phase clock (see _phase_mark)
             obs_t = torch.from_numpy(np.stack(obs_list)).to(self.device)
 
@@ -7406,6 +7522,11 @@ class DevelopmentalAI:
                         verify_feats=self._verify_enc_feats)
                     primary_pol = (self.option_executor._primary_primitive
                                    or {"log_prob": 0.0, "value": 0.0})
+                elif self._body_plan(n) is not None:
+                    # GOV-038 3.8 (default off): the movement is imagined, not drawn from the policy head: no row for PPO
+                    with self._wm_param_lock:
+                        env_actions = list(self._planner.act(self.world_model.rssm, rssm_state))
+                    self._noopt_pol, primary_pol = [None] * n, {"log_prob": 0.0, "value": 0.0, "planned": True}
                 else:
                     env_actions = []
                     # SCOUT DECISIONS ARE KEPT HERE TOO (2026-09-01). This
@@ -7484,6 +7605,8 @@ class DevelopmentalAI:
                     and (self._wm_proprio_prev is None
                          or len(self._wm_proprio_prev) != n)):
                 self._wm_proprio_prev = [None] * n
+                for _e, _i in getattr(self, "_first_info", {}).items():
+                    self._body_at_reset(_e, _i)
             for e_i, f in enumerate(futs):
                 _rst = False
                 try:
@@ -7734,6 +7857,7 @@ class DevelopmentalAI:
                 obs_t, _ex_tensor, next_obs_t, extra_error=_fr,
                 ended=dones, invalid=[bool(restarted[i]) or bool(
                     (step_infos[i] or {}).get("env_restarted")) for i in range(n)])
+            intrinsic = self._wm_progress_reward(intrinsic, _fr, _ex_tensor, next_obs_t, step_infos)
             # ICM BASE SCALE (infra #13): the raw-error term is damped by
             # config so it seasons rather than dominates. Since 2026-10-05
             # paired progress is MEASUREMENT ONLY and pays nothing, so this
@@ -7827,6 +7951,9 @@ class DevelopmentalAI:
                 )
                 latent = self.world_model.rssm.get_latent(rssm_state)
                 self._fl_obs = (next_obs_t, encoded_next)   # GOV-032 FT-2: the fast learner's frame key (references only)
+                if getattr(self, "_planner", None) is not None:      # GOV-038 3.8: what it sees now, what it feels now
+                    self._planner.observe(self.world_model.rssm, rssm_state, self._wm_proprio_batch(step_infos, n), dones,
+                                          [(i or {}).get("told_goal") for i in step_infos], pay=getattr(self, "_wmp_paid", None))
                 self._rt_check_h(rssm_state, step_infos)
             # LIFELONG carry fix: observe_step RETURNS A NEW dict, so the local
             # rssm_state diverges from self._ll.rssm_state (which otherwise stays
@@ -7947,7 +8074,7 @@ class DevelopmentalAI:
                         # from the GAP between the command and the outcome,
                         # so the command half has to come from the action
                         # actually issued to the primary body.
-                        self._is_move_action(int(_ex_actions[0])))
+                        self.is_discrete and self._is_move_action(int(_ex_actions[0])))
                 # THE MEMORY IS REFRESHED EVEN WHILE DREAMING, deliberately.
                 # The senses above are for ACTING and a dreaming agent is not
                 # acting, but the cache is a fact about which frame the next
@@ -8912,13 +9039,13 @@ class DevelopmentalAI:
                                 action_mask=_pp["mask"],
                                 proprio=_pp.get("proprio"),
                                 feats=_pp.get("feats"), is_weight=_pp.get("is_weight")))
-                else:
+                elif not primary_pol.get("planned"):
                     self._ppo_store(0, dict(
                         obs=obs_list[0], action=env_actions[0], reward=mixed,
                         done=dones[0], log_prob=primary_pol["log_prob"],
                         value=primary_pol["value"],
                         knowledge=primary_kv, feats=self._feats_row(0),
-                        is_weight=primary_pol.get("is_weight")))
+                        is_weight=primary_pol.get("is_weight"), raw_action=primary_pol.get("raw_action")))
 
             # ---- 5b. SCOUT STREAMS FEED PPO TOO (2026-09-01) -------------
             # Every scout decision is the SHARED policy choosing under a
@@ -8954,7 +9081,7 @@ class DevelopmentalAI:
                         reward=_sc_mixed[_e], done=dones[_e],
                         log_prob=_pi["log_prob"], value=_pi["value"],
                         knowledge=None, tau=1,
-                        feats=self._feats_row(_e), is_weight=_pi.get("is_weight")))
+                        feats=self._feats_row(_e), is_weight=_pi.get("is_weight"), raw_action=_pi.get("raw_action")))
             elif (not use_dream_actor and self.option_executor is not None
                     and self._scouts_in_ppo and n > 1):
                 _sc_closed = self.option_executor.observe_scouts(
@@ -9099,8 +9226,9 @@ class DevelopmentalAI:
                         # BOUNDED so a hung reset cannot freeze the whole fleet.
                         try:
                             _rf = self._env_pool.submit(envs[e_i].reset)
-                            o = _rf.result(timeout=_reset_to)[0]
+                            o, _ri = _rf.result(timeout=_reset_to)[:2]
                             obs_list[e_i] = np.asarray(o, dtype=np.float32)
+                            self._body_at_reset(e_i, _ri)
                         except Exception as _re:
                             logger.warning(
                                 "env %d bounded reset failed (%s) — carrying "
@@ -9569,6 +9697,7 @@ class DevelopmentalAI:
                         )
                     if _lm is not None:
                         self._lm_after_step(_wm, seq_len)
+                    self._planner_lesson(_wm, batch)
                     self._lt_wm_step(batch)     # telemetry: read-only
                     self._wm_frames_trained += int(batch["observations"].shape[0]
                                                    * batch["observations"].shape[1])
@@ -9595,6 +9724,7 @@ class DevelopmentalAI:
                     )
                 if _lm is not None:
                     self._lm_after_step(_wm, seq_len)
+                self._planner_lesson(_wm, batch)
                 self._lt_wm_step(batch)         # telemetry: read-only
                 # autoscaler replay ratio: frames trained / frames collected
                 self._wm_frames_trained += int(batch["observations"].shape[0]
@@ -10347,6 +10477,8 @@ class DevelopmentalAI:
                       if _ikv is not None else None)
                 _aug = self.policy._augment(
                     _lat, _k, self._cur_proprio_t(stream))
+                if self.policy.continuous:
+                    return self.policy.imagined_action(_aug)
                 _lg = self.policy.actor.action_head(
                     self.policy.actor.shared(_aug))
                 _a = torch.distributions.Categorical(
@@ -10362,6 +10494,8 @@ class DevelopmentalAI:
             # prospection/distill sites bypassed the trunk).
             _aug = self.policy._augment(   # latent= read only by arch 'hybrid' (ASS-037 3.6)
                 self.policy._encode(_obs, latent=_lat), _k, self._cur_proprio_t(stream))
+            if self.policy.continuous:
+                return self.policy.imagined_action(_aug)
             _lg = self.policy.actor.action_head(
                 self.policy.actor.shared(_aug))
             _a = torch.distributions.Categorical(
@@ -10482,6 +10616,8 @@ class DevelopmentalAI:
                                     aug = self.policy._augment(   # latent=: arch 'hybrid' only
                                         self.policy._encode(obs_hat, latent=latent), _kvK,
                                         self._cur_proprio_t())
+                                if self.policy.continuous:
+                                    return self.policy.imagined_action(aug)
                                 feats = self.policy.actor.shared(aug)
                                 # options-aware: primitive slice only (the WM
                                 # was built P-wide; slot logits cancel)
@@ -11202,11 +11338,20 @@ class DevelopmentalAI:
         if replay:
             self._save_replay_buffer()
         # The lifelong memory's chunks are already on disk as they are written; this saves its index (and the archive's).
+        if getattr(self, "_diary", None) is not None:
+            self._diary.save()
         if getattr(self, "_lifelong_memory", None) is not None:
             try:
                 self._lifelong_memory.save()
             except Exception as _le:
+                self._unsaved.append("lifelong_memory")
                 logger.warning("lifelong memory: index save failed (%s); the next open rebuilds it from the chunk files", _le)
+        if getattr(self, "_whole", None) and self._unsaved:       # parts of two different moments are not one brain
+            logger.error("whole save: NOT sealed, not written this time: %s. The last whole save stays; the next save tries again", self._unsaved)
+        elif getattr(self, "_whole", None):        # GOV-040 B1 (default off): the rest of the brain, then the whole folder sealed in one step
+            from developmental_ai.infra.whole_save import next_name, rest_of, seal
+            torch.save(rest_of(self), os.path.join(self._whole["ckpt"], "whole.pt"))
+            logger.info("whole save: sealed %s", seal(self._whole["ckpt"], self._whole["saves"], next_name(self._whole["saves"]), self._whole["keep"]))
 
     def _replay_persist_cfg(self):
         """(enabled, path, max_transitions_per_stream) or (False, ..) if off."""
@@ -11248,12 +11393,14 @@ class DevelopmentalAI:
                 "(a relaunch now resumes with this experience instead of an "
                 "empty buffer)", _n, time.time() - _t0, _dir)
         except Exception as _e:
+            self._unsaved.append("replay_buffer")
             logger.warning(
                 "replay buffer save FAILED (%s: %s) — continuing; the run is "
                 "unaffected but a crash would lose this experience",
                 type(_e).__name__, _e)
 
     def _save_checkpoint_locked(self) -> None:
+        self._unsaved = []                                        # what this save could not write: a whole save is sealed only when it stays empty
         checkpoint_dir = os.path.join(
             self.config.get("loop", {}).get("log_dir", "./logs"),
             "checkpoints",
@@ -11278,25 +11425,36 @@ class DevelopmentalAI:
                                getattr(self.world_model, "kind", "") or "rssm_v1")
         except OSError as _ke:
             _wm_write = False
+            self._unsaved.append("world_model")
             logger.error("world model NOT saved this time: another kind's world model could not be moved aside (%r); "
                          "the next save retries", _ke)
         if _wm_write:
             # ...the architecture that reads it (stage D: tools/grow_brain.py rebuilds this model from the checkpoint)
+            _wm_name = "world_model_without_record.pt"         # weights without the record that reads them do not wake as a brain (ASS-049): the last pair stays, these are kept beside it
             try:
                 from developmental_ai.world_model.growth import save_arch
                 save_arch(self.world_model, checkpoint_dir)
-            except Exception as _ae:                       # pragma: no cover
-                logger.warning("world_model_arch.json not written: %r", _ae)
-            torch.save(
-                self.world_model.state_dict(),
-                os.path.join(checkpoint_dir, "world_model.pt"),
-            )
+                _wm_name = "world_model.pt"
+            except Exception as _ae:
+                if getattr(self.world_model, "kind", "") != "wm2":
+                    _wm_name = "world_model.pt"                # an RSSM is known by its weights
+                self._unsaved.append("world_model_arch")
+                logger.error("world_model_arch.json not written: %r. The weights go to %s; the next save tries again", _ae, _wm_name)
+            torch.save(self.world_model.state_dict(), os.path.join(checkpoint_dir, _wm_name))
+            _beside = os.path.join(checkpoint_dir, "world_model_without_record.pt")
+            if _wm_name == "world_model.pt" and os.path.exists(_beside):
+                os.remove(_beside)                             # this save holds newer weights, with their record
 
         # Save curiosity module
         torch.save(
             self.curiosity.state_dict(),
             os.path.join(checkpoint_dir, "curiosity.pt"),
         )
+
+        if getattr(self, "_planner", None) is not None:
+            _pp = os.path.join(checkpoint_dir, "body_planner.pt")
+            torch.save(self._planner.state_dict(), _pp + ".tmp")
+            os.replace(_pp + ".tmp", _pp)
 
         # SIDECARS (2026-10-05): atomic (tmp + fsync + os.replace) so a
         # crash mid-write cannot leave a torn file for the next boot, and
@@ -11310,6 +11468,7 @@ class DevelopmentalAI:
                     os.path.join(checkpoint_dir, "curiosity_visits.pkl"),
                     self.curiosity.visit_state_dict())
             except Exception as _e:
+                self._unsaved.append("curiosity_visits")
                 logger.warning("curiosity_visits.pkl save failed: %s", _e)
         if getattr(self, "_progress", None) is not None:
             try:
@@ -11317,6 +11476,7 @@ class DevelopmentalAI:
                     os.path.join(checkpoint_dir, "progress_probes.pkl"),
                     self._progress.state_dict())
             except Exception as _e:
+                self._unsaved.append("progress_probes")
                 logger.warning("progress_probes.pkl save failed: %s", _e)
         # exploration's career cell set (telemetry, evaluator-only): a
         # restart must not re-count every visited cell as new.
@@ -11326,6 +11486,7 @@ class DevelopmentalAI:
                     os.path.join(checkpoint_dir, "exploration_cells.pkl"),
                     self._explore_tracker.state_dict())
             except Exception as _e:
+                self._unsaved.append("exploration_cells")
                 logger.warning("exploration_cells.pkl save failed: %s", _e)
 
         # Save policy
@@ -11355,8 +11516,10 @@ class DevelopmentalAI:
                 "saved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             })
             _atomic_json("loop_meta.json", {
-                "schema": 1, "lifetime_timesteps": int(self.lifetime_timesteps)})
+                "schema": 1, "lifetime_timesteps": int(self.lifetime_timesteps),
+                **({"brain_id": self._brain_id} if getattr(self, "_brain_id", None) else {})})
         except Exception as _e:
+            self._unsaved.append("policy_optim, policy_meta or loop_meta")
             logger.warning("policy_meta/policy_optim/loop_meta not written: %s", _e)
 
         # options: record the head layout so a resumed run can fail LOUD on
@@ -11380,6 +11543,7 @@ class DevelopmentalAI:
                                "action_dim": int(self.action_dim),
                                "slots": _slot_tbl}, _f)
             except Exception as _e:
+                self._unsaved.append("options_state")
                 logger.warning("options_state save failed: %s", _e)
 
         # Save symbolic decoder (absent on pixel envs — no-op stub)
@@ -11413,6 +11577,7 @@ class DevelopmentalAI:
                 torch.save(self.symbolizer.state(),
                            os.path.join(checkpoint_dir, "symbolizer.pt"))
             except Exception as _e:
+                self._unsaved.append("symbolizer")
                 logger.warning("symbolizer checkpoint failed: %s", _e)
 
         # FAMILIARITY (2026-08-10): the count-based "what have I already
@@ -11432,6 +11597,7 @@ class DevelopmentalAI:
                     self, "_symbol_sight_counts", {}) or {}),
             }, os.path.join(checkpoint_dir, "familiarity.pt"))
         except Exception as _e:
+            self._unsaved.append("familiarity")
             logger.warning("familiarity checkpoint failed: %s", _e)
 
         # MAGNET curiosity memory (2026-08-17): what the agent is curious
@@ -11445,6 +11611,7 @@ class DevelopmentalAI:
                 torch.save(self.vision_scaffold.state(),
                            os.path.join(checkpoint_dir, "magnet.pt"))
             except Exception as _e:
+                self._unsaved.append("magnet")
                 logger.warning("magnet checkpoint failed: %s", _e)
 
         # CONSEQUENCE state: the banked evidence that lets the frontier
@@ -11454,7 +11621,7 @@ class DevelopmentalAI:
             if self.consequence is not None:
                 self.consequence.save(getattr(self, "_consequence_path",
                                               "runlogs/consequence_state.json"))
-        except Exception as _e:
+        except Exception as _e:                                   # kept outside the checkpoint folder, so it does not make a whole save incomplete
             logger.warning("consequence checkpoint failed: %s", _e)
 
         # ANTICIPATION state: same "restart amnesia recreates the bootstrap
@@ -11465,13 +11632,14 @@ class DevelopmentalAI:
                 self.anticipation.save(getattr(
                     self, "_anticipation_path",
                     "runlogs/anticipation_state.json"))
-        except Exception as _e:
+        except Exception as _e:                                   # outside the folder too
             logger.warning("anticipation checkpoint failed: %s", _e)
 
         logger.debug(f"Checkpoint saved to {checkpoint_dir}")
 
     def load_checkpoint(self, checkpoint_dir: str) -> None:
         """Load component states from a previous checkpoint."""
+        _refuse_other_eye(self, checkpoint_dir)
         # Load knowledge graph
         kg_path = os.path.join(checkpoint_dir, "knowledge_graph.json")
         if os.path.exists(kg_path):
@@ -11829,6 +11997,9 @@ class DevelopmentalAI:
         off this is None and reduces to the obs-only path. (Previously hardcoded
         None, which silently RuntimeError'd the whole distill whenever symbolic was
         on — the dream-augment never actually trained the policy.)"""
+        if self.policy.continuous:              # the teacher is a choice among buttons; a body has none to copy (GOV-037 A2)
+            return {"dream_distill_loss": 0.0, "dream_distill_gate_frac": 0.0, "dream_distill_eff_weight": 0.0,
+                    "dream_distill_skipped": True, "dream_distill_memory_skip": 1.0}
         if getattr(self.policy, "mem_lstm", None) is not None and self._memory_distill == "skip":
             # GOV-036 R-7: replay rows carry no working memory; 'skip' leaves the actor to PPO alone
             if not self._memory_distill_logged:
@@ -12448,6 +12619,27 @@ class DevelopmentalAI:
                 self._curiosity_boundary([i])
         return result
 
+    def _wm_progress_reward(self, base, err_now, action_t, next_obs_t, step_infos=None):
+        """`curiosity.wm_progress` (default off: returns `base` itself): the base drive becomes WM2's progress against its own
+        older copy. `err_now` is WM2's surprise at this transition, None when no previous frame is known (a fleet reset)."""
+        wmp = getattr(self, "_wmp", None)
+        if wmp is None:
+            return base
+        self._wmp_paid = torch.full_like(base, float("nan"))      # what the planner's goals read (body_planner.goals): not a number = the drive cannot say
+        if err_now is None:
+            wmp.reset()
+            return torch.zeros_like(base)
+        valid = torch.as_tensor(np.asarray(self._curiosity_valid_rows, dtype=bool), device=next_obs_t.device)
+        if self._flow_prev_valid is not None:
+            valid = valid & self._flow_prev_valid.bool()
+        with self._wm_param_lock:
+            learner = self._wm_train if self._wm_train is not None else self.world_model     # the copy whose optimizer steps
+            wmp.sync(self.world_model.rssm, learner.updates)
+            body = None if step_infos is None else self._wm_proprio_batch(step_infos, len(next_obs_t))      # the older copy feels what WM2 feels
+            paid = wmp.pay(self.world_model, err_now, action_t, next_obs_t, valid, body).to(base.dtype)
+            self._wmp_paid = torch.where(wmp.last_scored, paid, self._wmp_paid)
+            return paid
+
     def _curiosity_train(self, obs_t, action_t, next_obs_t) -> Dict[str, float]:
         """One curiosity gradient step, optionally BATCHED across env steps.
 
@@ -12778,7 +12970,7 @@ class DevelopmentalAI:
             else:
                 pp = primary_pol
                 sc = getattr(self, "_noopt_pol", None)
-            if pp:
+            if pp and not pp.get("planned"):                  # GOV-038 3.8: an imagined movement was not the policy's choice
                 out[0] = (float(pp["log_prob"]), float(pp["value"]))
             if sc:
                 for e in range(1, min(n, len(sc))):
@@ -13230,10 +13422,27 @@ class DevelopmentalAI:
         return self._explore.decide(e_i) if self._explore is not None else None
 
     def _act_kw(self, e_i: int) -> Dict:
-        """The no-options path's kwarg: {} when neither the explore drive nor the fast learner is on (unchanged)."""
+        """The no-options path's kwargs: the game's real actions (_plain_mask), the stream's memory, and the explore drive or fast
+        learner when one is on."""
+        m = self._plain_mask(e_i)
+        kw = {**({} if m is None else {"action_mask": m}), **self._mem_kw(e_i)}
         if self._explore is None and getattr(self, "_fast", None) is None:
-            return self._mem_kw(e_i)
-        return {"explore": self._act_provider(e_i), **self._mem_kw(e_i)}
+            return kw
+        return {"explore": self._act_provider(e_i), **kw}
+
+    def _plain_mask(self, e_i: int) -> Optional[np.ndarray]:
+        """Which of the head's columns stream `e_i`'s game really has, for the path WITHOUT saved skills; None = no such list (skills on:
+        the executor applies it itself; a body; a game that maps every slot). Until 2026-12-29 only the executor got the list: with
+        skills off SkyBot chose among all 48 columns of a 5-action game and stood idle nine times in ten (ASS-047 8.2)."""
+        sm = getattr(self, "_stream_masks", None)
+        if not sm or self.option_executor is not None or not self.is_discrete or int(e_i) >= len(sm) or sm[int(e_i)] is None:
+            return None
+        a = np.asarray(sm[int(e_i)], dtype=bool).reshape(-1)
+        out = np.zeros(int(self.policy.actor.action_head.out_features), dtype=bool)
+        k = min(len(a), len(out))
+        out[:k] = a[:k]
+        out[0] = True                                             # the no-op, every game
+        return out
 
     def _mem_kw(self, e_i: int) -> Dict:
         """GOV-036: which stream's working memory a decision steps; {} under memory 'none' (the call is as before)."""
@@ -13405,6 +13614,8 @@ class DevelopmentalAI:
                 _o = self.world_model.decoder(_lat)
                 _in = self.policy._encode(_o.flatten(1) if self.pixel_obs else symexp(_o), latent=_lat)
             _aug = self.policy._augment(_in, None if kn is None else kn.to(_lat.device), None if pp is None else pp.to(_lat.device))
+            if self.policy.continuous:
+                return self.policy.imagined_action(_aug)
             _lg = self.policy.actor.action_head(self.policy.actor.shared(_aug))
             _a = torch.distributions.Categorical(logits=_lg[..., :_P]).sample()
             return torch.nn.functional.one_hot(_a, _P).float()
@@ -14737,6 +14948,76 @@ class DevelopmentalAI:
                 out.extend(float(x) for x in flat)
         return out
 
+    def _action_code(self, action) -> int:
+        """One whole number per kind of action, for the monitors that count repeats: the button itself, or for a body each joint's
+        third of its range (low, middle, high), first four joints (GOV-037 A2; infra/stack.py sizes its bins the same way)."""
+        if self.is_discrete:
+            return int(action)
+        code = 0
+        for x in np.asarray(action, np.float32).reshape(-1)[:4]:
+            code = 3 * code + int(np.clip((float(x) + 1.0) * 1.5, 0, 2))
+        return code
+
+    def _body_at_reset(self, e_i: int, info) -> None:
+        """GOV-039 section 3 (`loop.body_at_reset`; on by default since 2026-12-23, the owner): the first picture of a new life goes with the body of that life. Without it
+        the replay pairs that picture with the last thing the body felt in the life before (found by the diary's live check, 2026-12-23)."""
+        if self._wm_proprio_prev is not None and e_i < len(self._wm_proprio_prev) and (self.config.get("loop") or {}).get("body_at_reset", False):
+            info = info or {}
+            self._wm_proprio_prev[e_i] = info.get("sensors") if info.get("sensors") is not None else info.get("proprio")
+            self._bodies_at_reset = getattr(self, "_bodies_at_reset", 0) + 1
+
+    def _open_diary(self, n: int) -> None:
+        """GOV-039 LB-1 (`diary.enabled`, default off): every moment lived from here on is kept on disk, in this brain's own folder."""
+        c = self.config.get("diary") or {}
+        if not c.get("enabled", False) or getattr(self, "_diary", None) is not None:
+            return
+        if not self.pixel_obs:                                    # a page holds a picture's bytes: numbers below 0 or above 1 would be lost without a word
+            raise ValueError("diary.enabled needs environment.pixel_obs: the diary keeps pictures, and other observations would not come back as they were")
+        from developmental_ai.world_model.diary import Diary, new_brain_id
+        self._brain_id = getattr(self, "_brain_id", None) or new_brain_id()
+        self._diary = Diary(str(c["root"]), self._brain_id, n, home=os.path.abspath(_os_path_join_checkpoints((self.config.get("loop") or {}).get("log_dir", "./logs"))), min_free_gb=float(c.get("min_free_gb", 200)))
+        for i, s in enumerate(self.replay_buffer.streams):
+            s.diary_tap = (self._diary, i)
+        logger.info("DIARY ON: %s", self._diary.line())
+
+    def _whole_save_cfg(self):
+        """`loop.whole_save: {enabled, keep}` (GOV-040 B1/B2; infra/whole_save.py): None when off."""
+        c = (self.config.get("loop") or {}).get("whole_save") or {}
+        if not bool(c.get("enabled", False)):
+            return None
+        if self._wm_kind != "wm2" or self._use_async_wm:
+            raise ValueError("loop.whole_save needs world_model.kind wm2 studying in step with acting (async_wm off): anything else was never shown to be saved whole")
+        root = (self.config.get("loop") or {}).get("log_dir", "./logs")
+        return {"keep": max(2, int(c.get("keep", 3))), "ckpt": os.path.join(root, "checkpoints"), "saves": os.path.join(root, "saves")}
+
+    def _planner_lesson(self, wm, batch) -> None:
+        """GOV-038 3.8: the planner's reader learns from the batch WM2 just replayed (default off: no planner, nothing runs)."""
+        p = getattr(self, "_planner", None)
+        if p is not None and batch.get("proprio") is not None:
+            b = batch["proprio"]
+            p.lesson(wm.last_posts, b if torch.is_tensor(b) else torch.as_tensor(b, device=self.device))
+
+    def _body_plan(self, n: int):
+        """The planner that acts by imagining (GOV-038 3.8; policy/body_planner.py), built at the first decision; None = off."""
+        if not hasattr(self, "_planner"):
+            from developmental_ai.policy.body_planner import from_config
+            self._planner = from_config(self.config, self.world_model, self._wm_kind, self.is_discrete, self.option_executor is not None,
+                                        self.action_dim, n, self.device, seed=int(self.config.get("seed", 0) or 0),
+                                        background=bool(self._use_async_wm))
+            if self._planner is not None:
+                logger.info("BODY PLANNER ON: movements are imagined (newborn for %d decisions); the policy head neither acts nor learns",
+                            self._planner.birth)
+                p = getattr(self, "_planner_from", None)
+                if p:
+                    self._planner.load_state_dict(torch.load(p, map_location=self.device))
+                    logger.info("body planner resumed: %s", self._planner.lines()[0])
+                whole = self.__dict__.pop("_whole_planner", None)
+                if whole is not None:                             # GOV-040 B1: the very same one, its memory's order and its random numbers too
+                    from developmental_ai.infra.whole_save import same_settings
+                    same_settings(whole, self._planner)
+                    self._planner = whole
+        return self._planner
+
     def _is_move_action(self, action_idx: int) -> bool:
         """Does this macro command forward translation?
 
@@ -15276,7 +15557,7 @@ class DevelopmentalAI:
             # just above (review finding: a farm running ON empowerment or
             # progress income would have been invisible to its own police)
             self.infra.on_step(
-                step=self.total_timesteps, action=int(action), events=ev,
+                step=self.total_timesteps, action=self._action_code(action), events=ev,
                 # the farm cell (infra.farm_key: engine = adapter world cell,
                 # view = perceptual cell of the frame — no engine read)
                 cell=self._farm_cell(0, wi), position=pos,
@@ -15474,7 +15755,7 @@ class DevelopmentalAI:
             # FARM DAMP on this stream's own cell and income
             if action is not None:
                 _ldi = float(self.infra.stream_farm_damp(
-                    e_i, self._farm_cell(e_i, _w), int(action),
+                    e_i, self._farm_cell(e_i, _w), self._action_code(action),
                     _int + _ext, self.total_timesteps))
                 if _ldi < 1.0:
                     _lpi["damp_farm"] = _int * (_ldi - 1.0)

@@ -2,7 +2,7 @@
 
 # SkyBot
 
-**Human Artificial Intelligence: one brain meant to grow the way a human does, from an infant's physical world up to games and, one day, robots, and keep learning.**
+**An attempt to grow a human mind from code: one brain that starts like an infant, learns only from what it lives through, and never stops learning.**
 
 [![CI](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml/badge.svg)](https://github.com/RyanMoore-phys/SkyBot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -10,9 +10,11 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
 [![Status: research](https://img.shields.io/badge/status-active%20research-orange.svg)](#where-it-stands)
 
-No demonstrations, no scripted skills, no reading of the game's memory. It sees the screen, presses buttons and
-has to find out what they do.
+No demonstrations, no scripted skills, no pretrained weights. It sees through its own eyes, moves, and has to find
+out what its movements do.
 
+[The goal](#the-goal) ·
+[Highlights](#highlights) ·
 [Where it stands](#where-it-stands) ·
 [Architecture](docs/architecture/arc-001-architecture.md) ·
 [November review](docs/assurance/ass-039-progress-and-error-review-2026-11.md) ·
@@ -27,6 +29,8 @@ has to find out what they do.
 ## Contents
 
 - [The goal](#the-goal)
+- [Highlights](#highlights)
+- [Results we overturned ourselves](#results-we-overturned-ourselves)
 - [Where it stands](#where-it-stands)
 - [Principles](#principles)
 - [Architecture](#architecture)
@@ -45,20 +49,35 @@ has to find out what they do.
 
 ## The goal
 
-**Human Artificial Intelligence: creating a human mind from code** ([ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md)).
-SkyBot learns the way an infant does. It starts in a realistic, low-resolution physical world (MuJoCo), with only the
-senses a human body has, and climbs from there:
-- physical intuition;
-- control of its own body;
-- acting on objects;
-- games;
-- one day robots.
+**Create a human mind from code.** Most AI is given what people already know, by reading what they wrote. SkyBot gets
+none of that: it is meant to grow the way a child does, by living in a world, acting in it and learning from what
+happens. We call this *Human Artificial Intelligence*
+([ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md)).
 
-The stages are in [GOV-035](docs/governance/gov-035-developmental-curriculum.md).
+**The largest goal is consciousness.** No test can prove it, so we use the most careful yardstick we know: 14 properties
+that scientific theories tie to consciousness, collected by Butlin, Long and colleagues in *Consciousness in Artificial
+Intelligence: Insights from the Science of Consciousness* ([2023](https://doi.org/10.48550/arXiv.2308.08708)). By our own
+reading, SkyBot today has 2 of them by the way it is built, 4 in part, 7 not, and 1 has never been measured. **We do not
+claim that SkyBot is conscious,** and the paper is clear that having all 14 would not prove it. Each property, where
+SkyBot stands and what would have to change:
+[GOV-041](docs/governance/gov-041-consciousness-indicator-baselines.md).
 
-Underneath sits the same aim the project always had: an agent that learns forever, at the best quality it can, in any
-environment. One brain, never reset, carries through every stage, and the same learning process runs in each one.
-Benchmarks and checkpoints measure it; they are never the reward.
+One brain, never reset, is meant to climb through every stage:
+
+| stage | what it has to learn |
+|---|---|
+| Watching | how a physical world behaves: things fall, things need support |
+| Its own body | reaching, touching, sitting, crawling, walking |
+| Objects | picking up, pushing, using; that a hidden thing is still there |
+| Games | using what it already knows in worlds it has never seen |
+| One day, robots | the same mind in the real world |
+
+Today it is at the start: watching, and learning to reach. It sees only in first person, and has only the senses a
+human body has. The stages and their measures are in
+[GOV-035](docs/governance/gov-035-developmental-curriculum.md).
+
+On the way there, the aim is an agent that learns forever, at the best quality it can, in any environment. The same learning
+process runs in every stage. Benchmarks and checkpoints measure it; they are never the reward.
 
 A change is judged by four things:
 
@@ -71,6 +90,52 @@ The project started as a Minecraft agent. Games, Minecraft included, are now lat
 Until then they serve as benchmarks that check the learner works, each beside a known-good reference learner
 ([GOV-034](docs/governance/gov-034-reference-anchored-foundation-ladder.md)). Evidence is read bottom-up
 ([ADR-010](docs/decisions/adr-010-learning-evidence-is-read-bottom-up.md)).
+
+---
+
+## Highlights
+
+### It teaches itself to reach, with no reward
+
+<img src="assets/readme/reaching-first-person.gif" width="688" alt="Two views through SkyBot's own eye. Left, its first four told reaches: the hand ends 17 to 42 cm from the red ball. Right, its last four in the same life: the hand ends 1 to 2 cm from the ball.">
+
+*What SkyBot sees, at the speed it lived. Left: the first four reaches of one life. Right: the last four of the same life,
+about 10,000 movements later. This is one extra life recorded for this page, and the reaches were not picked by how they went.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/reaching-dark.png">
+  <img src="assets/readme/reaching-light.png" width="760" alt="Chart: SkyBot's hand ends 30 cm from the target at birth and 2 cm away after 9,000 movements. The same life with hardly any study stays near 30 cm.">
+</picture>
+
+SkyBot is born knowing nothing about its arm. It moves at random, studies what it lived, and then *imagines* what a
+movement would do before making it. After 10,240 movements, under two hours, its hand ends 2 to 4 cm from the target.
+The same life with hardly any study stays at about 30 cm. This held in 3 of 3 seeds
+([GOV-038 §3.8.3](docs/governance/gov-038-learning-efficiency-plan.md)).
+
+### What else holds up
+
+| result | numbers | evidence |
+|---|---|---|
+| **It remembers what it no longer sees.** A cue is shown once, then hidden, and it must act on it later | Right about 99 % of the time in the seeds that learn; without the memory, always at chance (50 %) | **4 of 5 seeds: a full claim, independently audited** ([GOV-036](docs/governance/gov-036-working-memory-plan.md)) |
+| **It finds a cause 30 seconds back.** It looks through a diary of its own life | Its first guess is right 88 to 95 % of the time; the most recent, the most surprising or a random event is right 0 to 6 % | 3 of 3 seeds, a screen ([GOV-039 §8.17](docs/governance/gov-039-looking-back-plan.md)) |
+| **It learns some physics just by watching.** Impossible events surprise it more than possible ones it has never seen | It expects things to fall and to need support; an untrained model expects neither | 9 of 9 fresh seeds ([GOV-037 §5.6](docs/governance/gov-037-world-model-rebuild-plan.md)) |
+
+**Read these with their limits.** The arm has two joints, and the target is told to SkyBot as a posture to feel for, not
+found by eye. When SkyBot looks back, what it notices is learned, but the way it counts causes is a fixed method we wrote.
+A screen of three seeds is an early result, not proof. All of it runs on one 8 GB graphics card.
+
+## Results we overturned ourselves
+
+- **"It understands physics": 94 to 100 % on our first test.** We then added a fairer comparison, events that are possible
+  but new. Most of the result was surprise at anything unfamiliar
+  ([ASS-045](docs/assurance/ass-045-d0b-novelty-control.md)). The world model was rebuilt, and the table above uses the
+  fairer test.
+- **Months of "failed" experiments.** A standard reference learner, run beside SkyBot on the same game, showed that SkyBot's
+  default policy could not learn at all. Every behaviour result before 26 November 2026 was withdrawn as unmeasurable
+  ([ASS-037](docs/assurance/ass-037-default-path-audit-and-reference-test.md)).
+- **"Progress" that was being paid for nothing:** staring at the sky, sitting in a trade menu, or attacking a tree it could not
+  reach. Changes are now judged by what SkyBot does, never by its reward
+  ([November review](docs/assurance/ass-039-progress-and-error-review-2026-11.md)).
 
 ---
 
@@ -89,11 +154,19 @@ As of December 2026, written plainly:
 - **The learner's instability was found and fixed** (December). Too many large update steps per sample flipped
   learned choices; calmer settings (minibatch 256, 4 epochs) hold what is learned, confirmed in 5 of 5 seeds over a
   maze, then `basic`, then the maze again ([RES-019](docs/research/res-019-ppo-code-audit-2026-12.md) section 8).
-- **Memory is the current question.** On a maze where a cue shows only at the start, SkyBot's world model stores
-  the cue, but its policy does not use it ([ASS-043](docs/assurance/ass-043-forced-walk-memory-screen.md) sections
-  7-8). A standard recurrent learner (an LSTM trained by reward) solves the same maze in 3 of 3 seeds (section 9),
-  so SkyBot is being given such a working memory, `policy.memory: lstm`: built and tested, off by default, and
-  being tested step by step before it is turned on ([GOV-036](docs/governance/gov-036-working-memory-plan.md)).
+- **Memory works over short delays.** The working memory (`policy.memory: lstm`) has been the default since 15 December.
+  Longer delays are not solved yet ([GOV-036](docs/governance/gov-036-working-memory-plan.md)).
+- **A new world model, WM2, is the default** (18 December). It sees the world as a few things that persist, and learns
+  only by predicting. It has not learned that a hidden thing is still there; that is now to be learned by acting
+  ([GOV-037](docs/governance/gov-037-world-model-rebuild-plan.md)).
+- **Reaching for a ball it has to find by eye** works in some brains only
+  ([GOV-038](docs/governance/gov-038-learning-efficiency-plan.md) section 3.9).
+- **Learning from its own guesses about causes** works in 1 of 3 seeds: with less study, a third to two thirds of its
+  guesses are wrong ([GOV-039](docs/governance/gov-039-looking-back-plan.md) section 8.20).
+- **The current problem is sight.** About one brain in three never comes to see something small, such as the ball, and
+  very long studies sometimes collapse. These are two separate faults, both under test (GOV-038 sections 3.10.6 to 3.15).
+- **No permanent brain exists yet.** Every brain so far is a throwaway. The first one that is kept waits for its
+  safeguards: whole saves, a pause at any time, backups and security ([GOV-040](docs/governance/gov-040-ready-for-birth-plan.md)).
 - **No outside knowledge in the brain:** weights written by a language model or any other outside model are never
   used in a SkyBot brain ([ADR-016](docs/decisions/adr-016-no-llm-written-weights-in-skybot.md)).
 - **Firm findings so far:**
@@ -101,16 +174,6 @@ As of December 2026, written plainly:
   - replay windows that cross episode boundaries help;
   - a brain that has toured other games learns a new one worse because of its old replay memory, not its
     weights.
-
-Most of the project's historical "progress" was the agent finding a way to get paid for doing nothing:
-
-- staring at the sky;
-- sitting in a trade menu;
-- holding attack against a tree it could not reach.
-
-The rest came from a learner that could not learn. Changes are judged by behaviour on a learner that works, never
-by the reward number. The [November review](docs/assurance/ass-039-progress-and-error-review-2026-11.md) covers
-the errors and their causes in full.
 
 ---
 
@@ -144,7 +207,7 @@ are used only for evaluation: the agent is never handed a label it did not earn.
 flowchart LR
   ENV["Game<br/>pixels · sound · buttons"]
   SENS["Senses + spatial memory<br/><i>report, never classify</i>"]
-  WM["RSSM world model<br/>DreamerV3-style"]
+  WM["WM2 world model<br/>things that persist, several steps ahead"]
   RB["Replay memory"]
   DRV["Intrinsic drives<br/>curiosity · learning progress · appraisal"]
   REW["Reward assembly<br/>channel-gated"]
@@ -163,9 +226,10 @@ One loop, `developmental_ai/core/developmental_loop.py`, owns stepping, reward a
 
 | piece | where | role |
 |---|---|---|
-| RSSM world model | `world_model/rssm.py` | predicts the next latent; its two cores are selectable ([ADR-007](docs/decisions/adr-007-two-selectable-world-model-cores.md)) |
+| WM2 world model | `world_model/wm2.py` | predicts what its slots, the picture and the body do next ([ADR-017](docs/decisions/adr-017-world-model-rebuild.md)); the older RSSM (`world_model/rssm.py`) is kept as the control |
 | Replay memory | `world_model/`, `memory/` | what the world model trains from |
-| PPO actor-critic | `policy/` | chooses actions; default `policy.arch: hybrid` (own CNN beside the detached latent); working memory `policy.memory: lstm` built, off by default ([GOV-036](docs/governance/gov-036-working-memory-plan.md)) |
+| PPO actor-critic | `policy/` | chooses actions; default `policy.arch: hybrid` (own CNN beside the detached latent); working memory `policy.memory: lstm`, on by default ([GOV-036](docs/governance/gov-036-working-memory-plan.md)) |
+| Body planner | `policy/body_planner.py` | moves the body by imagining first; off by default |
 | Curiosity and learning progress | `curiosity/` | intrinsic drives |
 | Affect | `affect/` | learned appraisal of events ([ADR-012](docs/decisions/adr-012-affective-memory-principles.md)) |
 | Senses and spatial memory | `sensors/`, `spatial/` | transducers that report, never classify |
@@ -180,7 +244,9 @@ Paths are relative to `developmental_ai/`.
 
 - Every new behaviour sits behind a switch that is off by default. Each change makes one difference.
 - **A dry run first.** It checks that the switch had its effect, using a counter, not just that it was configured.
-- **A positive control.** Before a wave is read, a control run on the same code tree must still learn.
+- **A positive control.** Before a wave that teaches the policy is read, a control run on the same code must still learn.
+- **Every job must be able to tell something new.** Gates and controls are tried on existing records before anything waits
+  for them.
 - **A three-seed screen.** Arms that don't lean favourably stop for futility. Seeds 4 and 5 run only for an arm
   that does.
 - **An A/A twin.** The same arm on other seeds measures how much runs differ by chance.
@@ -194,6 +260,7 @@ Paths are relative to `developmental_ai/`.
 
 | environment | where | used for |
 |---|---|---|
+| Small physical worlds in MuJoCo: a reaching arm, a play world, a room of buttons and lamps | `tools/devworld/` | the developmental path: body, curiosity, looking back |
 | ViZDoom scenarios: `basic`, `defend_the_center`, `my_way_home` | `tools/reftest/vizdoom_scenario_env.py` | the reference ladder, run against a stable-baselines3 reference learner |
 | Cue T-maze | `tools/reftest/cue_tmaze_env.py` | the memory question |
 | Gym games shown as pixels: CartPole, FrozenLake, CliffWalking, Taxi and others | `configs/games/gym/` | memory and replay findings |
@@ -249,11 +316,11 @@ Training and the reference tests do not run on a laptop. See
 
 All of this runs on a small home lab:
 
-- **One training host:** an 8 GB GPU and 16 GB of RAM. It runs the GPU work and real-time Doom.
+- **One training host:** an 8 GB GPU, 32 threads and 40 GB of RAM. It runs the GPU work and real-time Doom.
 - **A Slurm cluster:** four machines, the training host included, that run CPU work and the reference-test waves
   ([OPS-012](docs/operations/ops-012-slurm-cluster.md)).
 
-Memory, not the GPU, limits how many runs fit at once (about 3.5 to 5 GB each), and runs are sized to where
+The GPU's 8 GB limits how many runs fit at once (about 1.5 to 3.7 GB each), and runs are sized to where
 learning shows rather than run long by default. When a change needs more compute, the order is: shrink the model,
 then the number of streams, then the stepping rate
 ([ADR-005](docs/decisions/adr-005-compute-pressure-order.md)).
@@ -288,7 +355,7 @@ and why each rule exists. Its full history to 30 November 2026 is kept in
 ```
 developmental_ai/     the agent
   core/               the loop that owns everything
-  world_model/        RSSM and replay
+  world_model/        WM2, the RSSM (control) and replay
   policy/             PPO actor-critic
   curiosity/ affect/  intrinsic drives and appraisal
   sensors/ spatial/   senses and spatial memory
@@ -299,6 +366,7 @@ tests/                standalone unit and contract suites, by group
 scripts/              provisioning, deploy, launch
 docker/               CI runner and monitoring stacks
 docs/                 controlled documents (see above)
+assets/               pictures used by this file and the documents
 legacy/               retired code and records, kept for reference
 roms/                 game files (gitignored; README only)
 ```
@@ -324,9 +392,26 @@ bugs here than any other.
 ```bibtex
 @software{moore_skybot,
   author = {Moore, Ryan},
-  title  = {SkyBot: one brain that learns any game from pixels},
+  title  = {SkyBot: growing a human mind from code},
   year   = {2026},
   url    = {https://github.com/RyanMoore-phys/SkyBot}
+}
+```
+
+The baselines of the largest goal come from this report. Please cite it, not SkyBot, for the indicator properties:
+
+```bibtex
+@misc{butlin2023consciousness,
+  title         = {Consciousness in Artificial Intelligence: Insights from the Science of Consciousness},
+  author        = {Butlin, Patrick and Long, Robert and Elmoznino, Eric and Bengio, Yoshua and Birch, Jonathan and
+                   Constant, Axel and Deane, George and Fleming, Stephen M. and Frith, Chris and Ji, Xu and
+                   Kanai, Ryota and Klein, Colin and Lindsay, Grace and Michel, Matthias and Mudrik, Liad and
+                   Peters, Megan A. K. and Schwitzgebel, Eric and Simon, Jonathan and VanRullen, Rufin},
+  year          = {2023},
+  eprint        = {2308.08708},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  doi           = {10.48550/arXiv.2308.08708}
 }
 ```
 

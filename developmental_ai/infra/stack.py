@@ -60,8 +60,10 @@ class InfraStack:
     """Bundle of general monitors with graceful per-piece degradation."""
 
     def __init__(self, cfg: Optional[dict], action_dim: int,
-                 log_dir: str = "runlogs"):
+                 log_dir: str = "runlogs", continuous: bool = False):
         cfg = dict(cfg or {})
+        self.continuous = bool(continuous)       # a body's joints instead of buttons (GOV-037 A2)
+        self._emp_kw = {"continuous": True} if self.continuous else {}
         self.enabled = bool(cfg.get("enabled", True))
         self.log_dir = str(cfg.get("log_dir", log_dir))
         self._cfg = cfg
@@ -259,7 +261,7 @@ class InfraStack:
 
     def _mk_drift(self, action_dim: int):
         from developmental_ai.infra.monitors import BehaviorDrift
-        return BehaviorDrift(n_bins=int(action_dim))
+        return BehaviorDrift(n_bins=3 ** min(int(action_dim), 4) if self.continuous else int(action_dim))   # loop._action_code
 
     def _mk_stuck(self):
         from developmental_ai.infra.monitors import StuckMonitor
@@ -608,11 +610,11 @@ class InfraStack:
                     return 0.0
                 try:
                     score = self._empowerment_fn(world_model, start,
-                                                 action_dim)
+                                                 action_dim, **self._emp_kw)
                 finally:
                     wm_lock.release()
             else:
-                score = self._empowerment_fn(world_model, start, action_dim)
+                score = self._empowerment_fn(world_model, start, action_dim, **self._emp_kw)
             self._emp_last_score = float(score)
             phi = self._empowerment_pot.update(float(score))
             if self._emp_phi_prev is None:
@@ -663,11 +665,11 @@ class InfraStack:
                 if not wm_lock.acquire(blocking=False):
                     return 0.0
                 try:
-                    score = self._empowerment_fn(world_model, start, action_dim)
+                    score = self._empowerment_fn(world_model, start, action_dim, **self._emp_kw)
                 finally:
                     wm_lock.release()
             else:
-                score = self._empowerment_fn(world_model, start, action_dim)
+                score = self._empowerment_fn(world_model, start, action_dim, **self._emp_kw)
             phi = st["pot"].update(float(score))
             if st["phi"] is None:
                 st["phi"] = phi

@@ -273,6 +273,76 @@ def policy_full_contract(src: str) -> None:
     assert c2.policy._ent_boost_left == 5 and c2.reward_mixer.intrinsic_weight == 0.7, \
         "fallback: boost on, mixer NOT restored (it belongs to the old reward)"
 
+    # ---- 7. ASS-047 B-6 (owner 2026-12-22: "fix the reset problem"), both switches default off (c2 above IS the off case)
+    from developmental_ai.core.developmental_loop import BrainLossRefused
+
+    def on(c, **kw):
+        c["loop"].update(kw)
+        return c
+    k2 = stub(on(cfg(ep=0.05), keep_policy_on_reward_change=True), seed=5)
+    DevelopmentalAI._resume_components(k2, ck, ["world_model", "policy_full"])
+    assert k2._policy_resume_mode == "kept" and eq(k2.policy.actor.state_dict(), w.policy.actor.state_dict()) \
+        and eq(k2.policy.critic.state_dict(), w.policy.critic.state_dict()), "a changed reward erased the action head or critic"
+    assert k2.policy.optimizer.state_dict()["state"] and k2.policy._ent_boost_left == 5 \
+        and k2.reward_mixer.intrinsic_weight == 0.7, "kept: Adam back, exploration boosted, mixer fresh"
+    k3 = stub(on(cfg(), keep_policy_on_reward_change=True), seed=6)
+    DevelopmentalAI._resume_components(k3, ck, ["world_model", "policy_full"])
+    assert k3._policy_resume_mode == "full" and k3.policy._ent_boost_left == 0, "an unchanged reward resumes as before"
+
+    def refuses(st, d=ck, names=("world_model", "policy_full")):
+        try:
+            DevelopmentalAI._resume_components(st, d, list(names))
+        except BrainLossRefused as e:
+            return str(e)
+        return None
+    files = {f: open(os.path.join(ck, f), "rb").read() for f in os.listdir(ck)}
+    assert "action head" in (refuses(stub(on(cfg(ep=0.05), refuse_brain_loss=True), seed=7)) or ""), "a lost head must stop the run"
+    assert "policy_full" in (refuses(stub(on(cfg(), refuse_brain_loss=True), obs_dim=14, seed=8)) or ""), "a reshaped policy must stop it"
+    wide = stub(on(cfg(), refuse_brain_loss=True), seed=9)
+    wide.world_model = torch.nn.Linear(4, 3)                      # one more joint: the stored world model does not fit
+    assert "world_model" in (refuses(wide) or ""), "a world model that does not fit must stop the run"
+    assert files == {f: open(os.path.join(ck, f), "rb").read() for f in os.listdir(ck)}, "a refusal must not touch the brain"
+    both = dict(refuse_brain_loss=True, keep_policy_on_reward_change=True)
+    assert refuses(stub(on(cfg(ep=0.05), **both), seed=10)) is None and refuses(stub(on(cfg(), **both), seed=11)) is None
+    assert refuses(stub(on(cfg(), **both), seed=12), tempfile.mkdtemp()) is None, "a birth (no stored brain) is not a loss"
+    print("  7. keep_policy_on_reward_change: head, critic and Adam survive a changed reward, exploration boosted; "
+          "refuse_brain_loss: a lost head, a reshaped policy or world model stops the run with the brain untouched, a "
+          "birth does not")
+
+    # ---- 8. GOV-038 3.18: a brain wakes with the eye it was saved with (the switch has no weights, so nothing else would notice)
+    from developmental_ai.world_model.growth import save_arch
+    from developmental_ai.world_model.wm2 import WM2WorldModel
+
+    def seeing(open_eye, seed, **kw):
+        s = stub(on(cfg(), **kw), seed=seed)
+        s.world_model = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=4, image_size=64, open_eye=open_eye)
+        return s
+    for saved in (False, True):
+        e = tempfile.mkdtemp()
+        b = seeing(saved, 20)
+        save_arch(b.world_model, e)
+        torch.save(b.world_model.state_dict(), os.path.join(e, "world_model.pt"))
+        held = {f: open(os.path.join(e, f), "rb").read() for f in os.listdir(e)}
+        other, same = seeing(not saved, 21), seeing(saved, 22)
+        newborn = {k: v.clone() for k, v in other.world_model.state_dict().items()}
+        assert "open_eye" in (refuses(other, e, ["world_model"]) or ""), "a brain woke with another eye (and refuse_brain_loss is off here)"
+        assert eq(newborn, other.world_model.state_dict()) and held == {f: open(os.path.join(e, f), "rb").read() for f in os.listdir(e)}, "a refusal copies and writes nothing"
+        try:
+            DevelopmentalAI.load_checkpoint(other, e)
+            raise AssertionError("load_checkpoint let another eye through")
+        except BrainLossRefused:
+            pass
+        assert refuses(same, e, ["world_model"]) is None and eq(same.world_model.state_dict(), {**same.world_model.state_dict(), **{
+            k: v for k, v in b.world_model.state_dict().items() if "reward" not in k}}), "the same eye wakes as before"
+        os.remove(os.path.join(e, "world_model_arch.json"))       # older than the record: never saved with the switch
+        assert (refuses(seeing(True, 23), e, ["world_model"]) is not None) and refuses(seeing(False, 24), e, ["world_model"]) is None
+        json.dump({"kind": "wm2", "open_eye": "false"}, open(os.path.join(e, "world_model_arch.json"), "w"))
+        assert "neither true nor false" in (refuses(seeing(saved, 27), e, ["world_model"]) or "")
+        open(os.path.join(e, "world_model_arch.json"), "w").write("{torn")
+        assert "cannot be read" in (refuses(seeing(saved, 25), e, ["world_model"]) or "")
+    assert refuses(seeing(True, 26), tempfile.mkdtemp(), ["world_model"]) is None, "a birth is not a waking"
+    print("  8. a brain saved with wm2.open_eye wakes only with it, and one saved without only without; nothing copied or written on a refusal")
+
     # same reward, other shapes -> both paths refuse; nothing copied
     d = stub(cfg(), obs_dim=14, seed=3)
     before = {k: v.clone() for k, v in d.policy.actor.state_dict().items()}

@@ -169,47 +169,118 @@ def cost_check(episodes: int, poses: int, seed: int = EVAL_SEED, goal_shuffle: b
             "goal_pose_cost_max": float(np.max(goal_cost))}
 
 
+# --------------------------------------------------------------------------- a distance in WM2's own terms
+def slot_states(wm, frames, dev, settle: int = 3, chunk: int = 256):
+    """WM2's slots after looking at each still picture for `settle` steps from a fresh start, no action, no body sense
+    (a goal picture has none). uint8 [N, 64, 64, 3] -> [N, K, D]."""
+    import torch
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(frames), chunk):
+            x = RP.to_rows(frames[i:i + chunk]).to(dev)
+            e = wm.embed(x, torch.zeros(len(x), RP.P_DIM, device=dev))
+            st, a = wm.rssm.initial_state(len(x), dev), torch.zeros(len(x), 2, device=dev)
+            for _ in range(settle):
+                st, _ = wm.rssm.observe_step(st, a, e)
+            out.append(wm.rssm.slots_of(st).cpu())
+    return torch.cat(out)
+
+
+def slot_distance(a, b) -> np.ndarray:
+    """Mean squared distance between slot sets [N, K, D] and [K, D] under the BEST pairing: slots carry no fixed order."""
+    import itertools
+    import torch
+    c = ((a[:, :, None] - b[None, None]) ** 2).mean(-1)                              # [N, K, K]
+    k = c.shape[1]
+    perms = torch.tensor(list(itertools.permutations(range(k))))                      # 120 for 5 slots
+    return c[:, torch.arange(k)[None], perms].mean(-1).min(1).values.numpy()
+
+
+def latent_check(runs, dev, episodes: int, poses: int, seed: int = EVAL_SEED) -> dict:
+    """cost_check with WM2's slots in place of the picture; same targets and poses (GOV-038 3.1.5)."""
+    rng, env = np.random.default_rng(12345), R.ReachWorld(seed=0)
+    goals, frames, dist = [], [], np.zeros((episodes, poses))
+    for i in range(episodes):
+        env.reset(seed=10 ** 6 + seed * 1000 + i)
+        goals.append(RP.goal_frame(env))
+        qs = np.stack([rng.uniform(*R.J1, poses), rng.uniform(*R.J2, poses)], 1)
+        for j, q in enumerate(qs):
+            set_pose(env, q)
+            frames.append(env._obs())
+            dist[i, j] = env.distance()
+    env.close()
+    goals, frames = np.stack(goals), np.stack(frames)
+    g32, f32 = pool32(goals), pool32(frames).reshape(episodes, poses, 3, 32, 32)
+
+    def table(score):
+        out = {}
+        for name, order in (("goal", np.arange(episodes)), ("other_goal", np.roll(np.arange(episodes), 1))):
+            c = np.stack([score(i, order[i]) for i in range(episodes)])
+            far = [spearman(c[i][dist[i] > 0.15], dist[i][dist[i] > 0.15]) for i in range(episodes)]
+            best = dist[np.arange(episodes), c.argmin(1)]
+            out[name] = {"rho": float(np.median([spearman(c[i], dist[i]) for i in range(episodes)])),
+                         "rho_far": float(np.median(far)), "cheapest_dist": float(best.mean()),
+                         "cheapest_within_010": float((best <= 0.10).mean())}
+        return out
+
+    res = {"picture": table(lambda i, g: ((f32[i] - g32[g]) ** 2).mean((1, 2, 3)))}
+    for run in runs:
+        wm = load_wm(run, dev)
+        z = slot_states(wm, frames, dev).view(episodes, poses, wm.rssm.K, wm.rssm.D)
+        zg = slot_states(wm, goals, dev)
+        res[os.path.basename(os.path.normpath(run))] = table(lambda i, g: slot_distance(z[i], zg[g]))
+    return res
+
+
 # --------------------------------------------------------------------------- oracle
-def oracle_plan(env, scratch, goal32, horizon, candidates, elite, iters, rng, mean0, init_std=0.6):
-    """reach_plan.cem_plan with the TRUE simulator as the model (same sampling, clipping, cost, elite refit)."""
+def oracle_plan(env, scratch, goal32, horizon, candidates, elite, iters, rng, mean0, init_std=0.6, score="picture", plan="free"):
+    """reach_plan.cem_plan with the TRUE simulator as the model (same sampling, clipping, cost, elite refit). `score`
+    "distance" replaces the picture cost by the true hand-to-target distance: a DIAGNOSTIC only (GOV-038 3.1.3), to tell a
+    short cost from a short search; it reads the simulator, so nothing in SkyBot may ever use it."""
     import mujoco
     m = env.model
-    mu = np.zeros((horizon, 2)) if mean0 is None else mean0.copy()
-    sd = np.full((horizon, 2), init_std)
+    k = RP.plan_steps(plan, horizon)
+    mu = np.zeros((k, 2)) if mean0 is None else mean0.copy()
+    sd = np.full((k, 2), init_std)
     for _ in range(iters):
-        seqs = np.clip(mu[None] + sd[None] * rng.standard_normal((candidates, horizon, 2)), -1, 1)
+        seqs = np.clip(mu[None] + sd[None] * rng.standard_normal((candidates, k, 2)), -1, 1)
         cost = np.zeros(candidates)
         for n in range(candidates):
             mujoco.mj_copyData(scratch.data, m, env.data)
             for t in range(horizon):
-                scratch.data.ctrl[:2] = R.to_ctrl(seqs[n, t])
+                scratch.data.ctrl[:2] = R.to_ctrl(seqs[n, min(t, k - 1)])
                 for _ in range(R.FRAME_SKIP):
                     mujoco.mj_step(m, scratch.data)
                 if t >= horizon // 2:
-                    cost[n] += ((pool32(scratch._obs()) - goal32) ** 2).mean()
+                    cost[n] += (scratch.distance() if score == "distance"
+                                else ((pool32(scratch._obs()) - goal32) ** 2).mean())
         best = np.argsort(cost)[:elite]
         mu, sd = seqs[best].mean(0), seqs[best].std(0) + 0.05
     return mu[0], np.concatenate([mu[1:], mu[-1:]], 0)
 
 
 def oracle_check(episodes: int, candidates: int, horizon: int = HORIZON, elite: int = 32, iters: int = 3,
-                 seed: int = EVAL_SEED, steps: int = R.T) -> dict:
+                 seed: int = EVAL_SEED, steps: int = R.T, score: str = "picture", first: int | None = None, plan: str = "free") -> dict:
+    """`first` runs targets first..first+episodes-1, each with its own search noise, so parts can run side by side; None is
+    the original single stream (job 959)."""
     rng = np.random.default_rng(seed)
     env, scratch = R.ReachWorld(seed=0), R.ReachWorld(seed=0)
     res, start = [], []
-    for i in range(episodes):
+    for i in range(first or 0, (first or 0) + episodes):
+        if first is not None:
+            rng = np.random.default_rng([seed, i])
         env.reset(seed=10 ** 6 + seed * 1000 + i)
         start.append(env.distance())
         g32 = pool32(RP.goal_frame(env))
         mean0, info = None, {"dist": env.distance(), "reached": False}
         for _ in range(steps):
-            act, mean0 = oracle_plan(env, scratch, g32, horizon, candidates, min(elite, candidates), iters, rng, mean0)
+            act, mean0 = oracle_plan(env, scratch, g32, horizon, candidates, min(elite, candidates), iters, rng, mean0, score=score, plan=plan)
             _, _, _, _, info = env.step(act)
         res.append((info["dist"], info["reached"]))
     env.close()
     scratch.close()
     d = np.array([r[0] for r in res])
-    return {"episodes": episodes, "candidates": candidates, "horizon": horizon, "steps": steps,
+    return {"plan": plan, "score": score, "first": first, "episodes": episodes, "candidates": candidates, "horizon": horizon, "steps": steps,
             "final_dist_mean": float(d.mean()), "final_dist_median": float(np.median(d)),
             "reached_share": float(np.mean([r[1] for r in res])), "start_dist_mean": float(np.mean(start)),
             "final_dist_all": d.tolist()}
@@ -228,10 +299,26 @@ def main() -> int:
     pc.add_argument("--episodes", type=int, default=40)
     pc.add_argument("--poses", type=int, default=200)
     pc.add_argument("--out", required=True)
+    pl = sub.add_parser("latent", help="does the distance between WM2's slots point at the target? (GOV-038 3.1.5)")
+    pl.add_argument("runs", nargs="+")
+    pl.add_argument("--episodes", type=int, default=40)
+    pl.add_argument("--poses", type=int, default=200)
+    pl.add_argument("--out", required=True)
     po = sub.add_parser("oracle")
     po.add_argument("--episodes", type=int, default=10)
     po.add_argument("--candidates", type=int, default=256)
+    po.add_argument("--elite", type=int, default=32, help="keep it well under --candidates, or the search barely selects")
     po.add_argument("--steps", type=int, default=R.T)
+    po.add_argument("--first", type=int)
+    po.add_argument("--plan", choices=("free", "held"), default="free")
+    pr = sub.add_parser("replan", help="P-A's evaluation of a SAVED model, on fresh targets, with either plan")
+    pr.add_argument("run")
+    pr.add_argument("--episodes", type=int, default=40)
+    pr.add_argument("--target-seed", type=int, required=True)
+    pr.add_argument("--plan", choices=("free", "held"), required=True)
+    pr.add_argument("--gpu-share", type=float, default=0.15, help="hard cap, so a full card fails THIS job and no other")
+    pr.add_argument("--out", required=True)
+    po.add_argument("--score", choices=("picture", "distance"), default="picture")
     po.add_argument("--out", required=True)
     a = ap.parse_args()
     t0 = time.time()
@@ -245,17 +332,30 @@ def main() -> int:
             res[name] = model_check(load_wm(run, dev), dev, F, A, P)
             print(json.dumps({name: res[name]["summary"]}), flush=True)
         out = {"check": "model", "fresh_seed": FRESH_SEED0, "episodes": int(F.shape[0]), "runs": res}
+    elif a.cmd == "replan":
+        import torch
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        if dev == "cuda":
+            torch.cuda.set_per_process_memory_fraction(a.gpu_share)
+        out = {"check": "replan", "run": os.path.basename(os.path.normpath(a.run)), "plan": a.plan,
+               "target_seed": a.target_seed, **RP.evaluate(load_wm(a.run, dev), dev, a.episodes, a.target_seed, {"plan": a.plan})}
+    elif a.cmd == "latent":
+        import torch
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        out = {"check": "latent", "scores": latent_check(a.runs, dev, a.episodes, a.poses)}
+        for k, v in out["scores"].items():
+            print(k, json.dumps({n: {q: round(x, 3) for q, x in t.items()} for n, t in v.items()}), flush=True)
     elif a.cmd == "cost":
         out = {"check": "cost", "real": cost_check(a.episodes, a.poses),
                "falsifier_goal_shuffle": cost_check(a.episodes, a.poses, goal_shuffle=True)}
         print(json.dumps({k: out[k]["rho_median"] for k in ("real", "falsifier_goal_shuffle")}), flush=True)
     else:
-        out = {"check": "oracle", **oracle_check(a.episodes, a.candidates, steps=a.steps)}
+        out = {"check": "oracle", **oracle_check(a.episodes, a.candidates, elite=a.elite, steps=a.steps, score=a.score, first=a.first, plan=a.plan)}
     out["seconds"] = round(time.time() - t0)
     out["host"] = os.uname().nodename
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1)
-    print(json.dumps({k: v for k, v in out.items() if k not in ("runs", "real", "falsifier_goal_shuffle")}), flush=True)
+    print(json.dumps({k: v for k, v in out.items() if k not in ("runs", "real", "falsifier_goal_shuffle", "scores")}), flush=True)
     return 0
 
 

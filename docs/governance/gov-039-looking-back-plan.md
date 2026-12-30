@@ -1,0 +1,746 @@
+# Looking back: how SkyBot learns causes that are further away than its lesson
+
+> **Document control:** [GOV-039](../README.md#governance) · Governance / program plan · **State:** Adopted (owner, 2026-12-23); LB-1 and LB-2 passed (8.9, 8.10); WM2 learns a 16-moment wait with four times the study (8.13), so LB-3 and LB-4 may be prepared · **Custodian:** Repository maintainer · Revision history: Git.
+
+Builds on [GOV-037](gov-037-world-model-rebuild-plan.md) (WM2; this is how its C-7, events and memory, is carried out),
+[GOV-038](gov-038-learning-efficiency-plan.md) (goals and planning), [GOV-025](gov-025-human-like-long-term-memory-plan.md)
+(replay) and [ASS-030](../assurance/ass-030-lifelong-memory-protocol.md) (the disk store).
+
+## 1. Why
+
+- One lesson is 32 moments: 1.6 s in the arm world (20 decisions a second), about 3.7 s in Doom. A cause further back than that, with
+  nothing in between that connects it, sends no learning signal to its effect.
+- Lengthening the lesson does not solve it: one hour in the arm world is 72,000 moments, about 500 GB of graphics memory at roughly 7 MB each
+  (an estimate); `main` has 8 GB.
+- Choosing moments as they happen does not solve it either: surprise marks the EFFECT. The cause looked ordinary at the time.
+- Owner, 2026-12-23: "by looking back, like how humans do it"; then "write out the documents for this test and include these tests in the
+  implementation plan ... bring these tests to top priority without stopping current tests ... Make sure that what skybot is receiving is truthful".
+
+## 2. The mechanism
+
+| Step | When | What happens |
+|---|---|---|
+| **Diary** | awake | every moment is kept: picture, movement, what the body felt, how surprised SkyBot was |
+| **Open question** | awake | a surprise beyond what is usual THERE, and still there after the last lesson was restudied, is noted |
+| **Compare** | asleep | the moment is set beside the most similar moments that ended as expected; what differed BEFOREHAND is a suspect |
+| **Check** | asleep | a suspect counts only if remembering it makes the surprise smaller |
+| **Stitched lesson** | asleep | 16 moments around the suspect, the TRUE time gap, 16 around the effect: still one lesson of 32 |
+| **Try it** | next life | the best guess becomes a goal: bring the suspect about again, and also leave it out |
+| **Recall** | awake | the present calls up the memory that matters, so that the link can be used while living |
+
+**Telling noise from a mystery.** (a) SkyBot learns how unpredictable each thing usually is, and only surprise beyond that counts. (b) The same
+situation tried again with different outcomes is chance, or a cause it cannot see. (c) A question has a limited number of tries, then is parked
+and comes back later: parked, never deleted, so the guard cannot become a latch. Learning speed alone is NOT enough: P-C (GOV-038 3.4.3) showed it
+reads how easy a motion is, not whether it is lawful.
+
+**Hidden objects.** When a hidden thing comes back, the diary holds where it went in. Looking back gives SkyBot its own evidence that it was there
+all along. Permanence is still not learned today (GOV-038 3.3.1: 1 of 3).
+
+## 3. Truthfulness: rules every part must meet
+
+1. **Only what was lived.** The diary holds SkyBot's own senses and movements, exactly as they were (lossless). Never an imagined, repaired or
+   invented moment. Imagination is never written into it.
+2. **A gap is always told as a gap.** A stitched lesson states the true elapsed time and never poses as 32 moments in a row.
+   **Known defect, to fix before LB-4:** WM2 accepts `elapsed` today and ignores it (`wm2.py`, `compute_loss`), so a stitched lesson would look continuous.
+   Fixed 2026-12-23, section 8.3.
+3. **Order is kept.** The earlier moment is shown earlier.
+4. **A moment without a body reading** (a crashed step) is stored as missing, never as zeros.
+5. **Nothing from the evaluator.** Which lamp is lawful, what the true cause was and any told goal are kept outside the diary, for scoring only.
+6. **The worlds do not lie.** A law of a test world never changes in secret; a random lamp is truly random.
+7. **Control arms** that study the "wrong" memory still show two real moments of that life with their true gap. They run on throwaway brains only.
+8. **No reward** for an open question, an answer or a recall (GOV-035 section 2).
+
+## 4. The diary: where it lives and when it goes
+
+- **Built on what exists:** `world_model.lifelong_memory` (default off) already stores the replay losslessly on disk from a background thread.
+  New: keep everything (no eviction), store the body sense, the surprise and the time of each moment, one folder a brain, and an index.
+- **Place:** `main`'s 5.5 TB drive (4.9 TB free on 2026-12-23), `/mnt/temp_drive/skybot_diary/<brain id>/`. At most about 12 KB a moment before
+  compression, about 0.9 GB for an hour of arm-world time. That drive is slow at jumping about, so the index lives on the fast disk.
+- **Index:** a small fingerprint for each moment, made from WM2's slots. WM2 keeps learning, so old fingerprints go stale (the posture reader failed
+  exactly this way, GOV-038 3.8.1): sleep refreshes them, and the pictures stay the truth.
+- **Each brain has its own diary.** It records which brain lived it and is never read by another brain.
+- **Deleting** (owner: "delete diaries if they have not been experienced by an active brain"): a diary whose brain is retired goes on a list with its
+  size and last use. It is deleted after the owner agrees to that list. The continuing brain's diary is never on it.
+- **One copy only, for now** (owner, 2026-12-23: "keep the diary only there for right now, I will buy another drive at a certain point to do a simple
+  raid 1 system with 2 drives"). A failed drive loses it. RAID 1 guards against a dead drive, not against a deletion or a bad write.
+- **The permanent brain's diary is backed up from its first day** (owner, 2026-12-24): with the brain, every 12 hours, to `node1` and `node2`, and to a USB drive kept elsewhere ([GOV-040](gov-040-ready-for-birth-plan.md) B4). The lab's nightly
+  backup does not cover this drive today. Its real growth is measured before the birth. Diaries of throwaway brains stay on the one drive; RAID 1 stays "later".
+
+## 5. The tests, in order
+
+Every test: throwaway brains, development pilot first, exact numbers frozen in this document BEFORE the counted run, 3 seeds, a falsifier in its
+suite. "Passes" means 2 of 3 seeds unless it says otherwise.
+
+| Test | Question | Must beat | Passes when |
+|---|---|---|---|
+| **LB-1** Diary | Is the life kept exactly, and cheaply? | the live record | every sampled moment comes back identical, also after a kill and restart; living is at most 5 % slower; another brain's diary is refused |
+| **LB-2** Noise | Does SkyBot ask about the mystery and not the flicker? | picking surprises by size alone | among its open questions the lawful lamp's share is higher than under size alone, and at least 0.75 |
+| **LB-3** Finding | Does it find the true cause? | the newest, the most surprising and a random memory | the true cause is among its first 5 suspects in at least half of the cases, and more often than under all three |
+| **LB-4** Learning | **Does studying the pair teach the link?** | the same number of lessons stitched to a wrong memory; ordinary lessons | on life never studied, the lamp is foreseen better than under BOTH controls |
+| **LB-5** Trying | Does trying it out drop false causes? | the same time only watching | a decoy that merely came along before is dropped, the true cause is kept, in 3 of 3 |
+| **LB-6** Sleep | Is it better asleep, between lives? | the same number of lessons while awake | LB-4's gain at least as large, and living no slower |
+| **LB-7** Peekaboo | Does it help with hidden things? | the same life without looking back | GOV-037 5.1's permanence gate, tested by moving the screen aside |
+
+- **LB-4 decides the program.** If wrong memories teach as well as right ones, the search is not what helps (IMP-50's shuffled bandit did nearly as
+  well as the real one, ASS-040). Then stop and say so; LB-5 to LB-7 are not run.
+- **LB-4 has two parts.** 4a: the memory is handed over (does the link get learned at all?). 4b: SkyBot recalls it by itself.
+- **Positive control:** a delay inside one lesson. If ordinary lessons cannot learn that one, the world or the model is at fault, and nothing else is read.
+
+### 5.1 The world for LB-2 to LB-6: button and lamps
+
+One small MuJoCo room, first person, 64 x 64, 20 decisions a second. A button; a lamp that lights a fixed time after it is pressed; a second lamp that
+lights at random equally often; a decoy that often, but not always, moves shortly before a press. Delays: 16 moments (inside one lesson, the
+positive control), 100 (5 s), 600 (30 s) and 2,400 (2 minutes). For LB-2 to LB-4 the button is pressed at random times, so these tests do NOT wait
+for reaching. LB-5 and LB-7 do: SkyBot must press the button and move the screen itself.
+
+## 6. Order of work and priority
+
+1. **LB-1 to LB-4 come first of all new building** (owner 2026-12-23), ahead of P-F (hierarchy) and the policy head on the arm.
+2. **Reaching goes on beside them** (GOV-038 3.8), because LB-5 and LB-7 need it.
+3. **Running jobs are not stopped.** When a test is ready it is submitted, and waiting jobs of lower priority are held behind it (Slurm is
+   first-in-first-out). P-E and P-G (998, 999) keep their place: LB-5 uses SkyBot's own choice of goals.
+4. Then LB-6, LB-5 and LB-7.
+
+## 7. Risks
+
+| Risk | What is done about it |
+|---|---|
+| A recalled memory is not used (SkyBot's policy once held a cue and ignored it, ASS-043) | LB-4a before 4b |
+| With enough memories something always fits by luck | the "check" step on other moments, then LB-5 |
+| Noise fills the list of questions | LB-2; limited tries; parking |
+| Stale fingerprints | refreshed asleep; pictures are kept |
+| Sleep takes time from living | LB-6 counts the total |
+
+## 8. Records
+
+Results are appended below, never edited into the rules above.
+
+### 8.1 LB-1 built (2026-12-23; development, not evidence)
+
+**Built:** `developmental_ai/world_model/diary.py`, `diary.enabled` (default OFF, `configs/universal.yaml`), `tools/diaries.py` (whose diaries are there;
+delete one only with the owner's agreement). A module of its own, not a mode of the disk store of section 4: that store writes zeros where the body was
+not read, drops short stretches, keeps no time and deletes files it cannot read (rules 1, 2 and 4). Its lossless page format is reused. No reward is kept.
+- A brain now has a name (`brain_id` in `loop_meta.json`), kept only while its world model is kept.
+- Suite `tests/world_model/_diary_smoke.py` A-F: exact; SIGKILL and waking; gaps never joined; not felt is not zero; another's life refused; deleting.
+- A drive that is too full at the start is refused. First live try: every page was refused by the free-space guard and the run went on; now it does not start.
+
+**Live check** (`tools/devworld/diary_live.py`: the world's own record against the diary; 1,024 moments, CPU, two streams): every picture exact and in
+order, every movement right, nothing lost, about 3.6 KB a moment.
+- **Found: at the first moment of every episode SkyBot was given the body of the episode BEFORE** (11 of 11, both streams), so its replay paired a new
+  picture with an old body. Older than the diary, in every game whose body sense is not empty.
+- **Fixed behind `loop.body_at_reset`** (default OFF; on in `reach_imagine.yaml`): 1,024 of 1,024 right. **Making it the default is the owner's call**:
+  it changes what every game's world model is trained on.
+
+**LB-1's counted run, frozen before it runs:** `main` (GPU), `reach_imagine`, diary on the 5.5 TB drive, seeds 1-3, 4,096 decisions each.
+1. `diary_live.py` says PASS in 3 of 3 (pictures, movements, body; nothing lost).
+2. One more life is killed with SIGKILL past its half and woken: everything on disk is exact, at most 64 moments a stream are missing, and the
+   second session does not continue the first.
+3. The same seeds with the diary off, one after the other on the same machine: the median time of a segment is at most 5 % longer with it on.
+
+**Amended before any counted run (2026-12-23):** (2) the harness cannot wake a killed run, so the two are read on two lives: one killed past its half, and
+one brain that lives through two legs (two wakings of one brain: two sessions of one diary). (3) is read as the median time of an EPISODE, which the
+world itself writes down. Job script `tools/devworld/lb1_diary.sbatch`; both cases pass in a small CPU dry run (killed: 27 moments a stream missing).
+
+### 8.2 `loop.body_at_reset` is the default (2026-12-23; owner: "yes turn the body-feeling fix on everywhere")
+
+- `configs/universal.yaml`: `true`. Every path that starts a life hands its body over: both stepping bodies, the first reset, a rebuilt client, a healed
+  stream; a world that never came up is "not felt". `tests/infra/_body_at_reset_smoke.py` (falsifier: off, the last life's body stays).
+- Live check with no setting of its own: 1,024 of 1,024 moments right, 22 lives begun with their own body.
+- **What earlier results are affected:** any run whose game has a body sense had one wrong pairing an episode. Not re-run; read them with that in mind.
+- **Re-check, registered before it runs (BR-1):** `rw/posctl.sbatch`, ViZDoom `basic`, the new tree, everything at its default, 32,768 decisions, seeds
+  1-3. **Passes when at least 2 of 3 learn it** (last tenth above -50; under WM2 before: 17 of 20 fresh seeds). If the last tenths equal the earlier
+  tree's to the digit, `basic` has no body sense to correct and nothing changed there.
+
+### 8.3 Skipped time is told, or the lesson is refused (2026-12-23)
+
+`world_model.wm2.gap_token` (default OFF: no weight more, the same loss to the bit). A lesson may say how many moments were skipped before each frame.
+- The model is told how long the gap was, in the place where it is otherwise told its movement.
+- The first moment after a gap is not scored, nor is a look-ahead over one: nobody could have foreseen it. The movement before a gap is not blamed for it.
+- **Switch off, a stitched lesson is refused**, and so is `elapsed`, which was swallowed in silence before. Time running backwards is refused.
+- `tests/world_model/_gap_token_smoke.py` A-E pass, on `main`'s card too (recorded and plain walk 3e-07 apart).
+- The replay's own lessons never cross an episode's end, so nothing trained so far was given a hidden gap this way.
+
+Queued: LB-1 = job 1005; BR-1 = 1006-1008; both behind P-E (998). (1001-1004 were cancelled before they started: LB-1 waited for 2.6 GB of the card, and a life
+with lessons of 8 clips takes about 2.8 GB, as the development life `im_b4` showed by running out of memory.) `rw/lb_guard.sh` keeps the lower-priority jobs held until these have started.
+
+### 8.4 The button-and-lamps room is built (2026-12-23)
+
+`tools/devworld/lamp_room.py`, tests `tests/devworld/_lamp_room_smoke.py` A-F (pass on the Mac, and on `main` with real pictures). Development, no brain yet.
+- **The law:** any press of the button, by a stick or by SkyBot's own hand, lights the lawful lamp exactly `delay` moments later (16, 100, 600, 2,400).
+  Nothing else lights it. The next press waits until that lamp has gone out, so each lighting has one cause.
+- **The random lamp** has its own clock of the same kind: 163 +- 105 moments between lightings against 170 +- 106 (delay 16). It falls on the
+  lawful lamp's moment as often as chance: 203 times against 195 expected, 40 fresh seeds.
+- **The decoy** is pushed 10 to 19 moments before a press in 307 of 380 presses, and 92 times on its own. It lights nothing.
+- Side and colour change with the seed (8 layouts), so no place or colour means "cause".
+- One unbroken life, no episodes. `--truth` writes what really happened to a file of its own; the diary never holds it.
+- **Seen in the pictures alone** (one life read back from its diary, delay 100, 5,000 moments): one lamp lit exactly 100 moments after a press in 20
+  of 20 lightings, the other in 0 of 22; every press and every decoy push was visible.
+- Cost: about 100 moments a second on `main` beside other jobs, 0.2 KB a moment.
+- The card may draw the same life a few pixels apart, by 1 step of 255. The diary keeps exactly what was seen; the test compares with that.
+- **Known limits, for the pilot to watch:** the lamps are small (about 43 of 4,096 pixels change), so WM2 may overlook them: the 16-moment positive
+  control is read first. A raised or falling stick can hide part of the lamp behind it.
+
+Next: LB-2 (what is usually surprising, and the list of open questions), pilot first; its numbers are frozen here before the counted run.
+
+### 8.5 LB-2 amended before any run (2026-12-23), and a fault in the room
+
+**The room had a second law nobody announced.** In 8.4 the next press waited until the lamp had gone out, so the lamp truly foretold the press, while
+section 5.1 says presses come at random times. The search below found it on known lives. Fixed: presses, the random lamp and the lone decoy
+pushes each follow a clock of their own that looks at nothing else. Every lighting still has exactly one cause, `delay` moments earlier; with long
+delays several presses can now be waiting for their lamp. The figures in 8.4 for the decoy and for the time between lightings are of the older room;
+the test prints the new ones. No brain had studied that room.
+
+**LB-2 as written in section 5 cannot be passed honestly.** Beyond one lesson the two lamps are the same to SkyBot at the moment they light: same look,
+same length, same kind of clock. Neither the size of a surprise nor how usual it is there can tell them apart; that takes looking back. So:
+- "The noise test" now asks whether **looking back** keeps the mystery and drops the flicker. Learning what is usually surprising stays, for things that
+  flicker all the time.
+- `tools/devworld/open_questions.py`: surprises that look alike are one kind of thing (SkyBot's own kinds). For each kind it searches the first half of
+  the life for what, and how long ago (further back than a lesson), foretells it better than its own rhythm does. It is asked about only if that holds on
+  the second half, by more than the same search ever finds when the thing's times are slid round the clock (40 times).
+- This moves LB-3's comparing into LB-2. LB-3 keeps its own question: the right single memory for a given moment.
+- The pass mark stays: the lawful lamp's share of the open questions at least 0.75, and higher than under size alone. The remaining numbers are frozen
+  after the pilot, before the counted run.
+
+On known lives (no brain, `tests/devworld/_open_questions_smoke.py`): the lawful lamp was asked about in 8 of 8, delays 100 and 600, each time with the
+button that long ago as the suspect; the random lamp in none. Where nothing causes anything, 1 of 48 things was asked about.
+
+### 8.6 The LB-2 pilot read, and the prediction that cannot see its own memory (2026-12-23)
+
+Development, one brain a delay, the same room lived twice (20,000 moments each), 20,000 study steps of 4 clips. A pilot is not evidence.
+
+**The lamps are seen.** Lighting up surprises SkyBot 280 to 390 times more than a quiet moment, a decoy push 30 times, a press 12 to 16 times.
+
+**First reading: nothing was asked about, through two faults of the asking tool.**
+- `happenings` stopped at the first surprise that lay beside a bigger one, where it should have skipped it: 13 and 32 happenings kept, of about 500.
+  The known lives of the test never had two so close in that order. Fixed; the test now holds such a pair.
+- Where nothing moves, the everyday spread of surprise is nil (0.01 %), so ripples of 1 % counted as standing out. What stands out must now also be at
+  least 3 times the everyday surprise. In the pilot nothing lies between 1.1 and about 9 times, so any mark in between gives the same list.
+
+**Read again from the same saved surprises (no new run):**
+
+| Room | Lawful lamp's share of the open questions | Under size alone | Random lamp | Suspect named for the lawful lamp |
+|---|---|---|---|---|
+| 100 moments (5 s) | 0.98 | 0.73 | 0 | the button, 97 to 112 moments earlier (gain 1.08 a happening, chance at most 0.02 to 0.06) |
+| 16 moments (0.8 s) | 0.98 | 0.75 | 0 | the decoy, 34 to 40 earlier (gain 0.053, bar 0.05: barely) |
+
+The tool was corrected on these lives, so they prove nothing about it: the counted run uses fresh seeds and other layouts. The mark of 3 is frozen here.
+
+**The positive control FAILS: the 16-moment wait is not learned.** Cause and effect lie inside one lesson, yet the lawful lamp surprises as much as the
+random one (393 against 391 times quiet). It also explains the second row above: the lamp should not have been a mystery there, and the suspect
+is a thing that goes with the cause, not the cause. LB-4 stands on this: a stitched lesson can only teach what an ordinary lesson can.
+
+**A gap in WM2's design, found by reading the code.** WM2 keeps two memories: the slots (the things it tracks) and the scene memory `h`. The prediction of
+the next moment reads the slots and the action only. `h` never reaches it, and only the reward and continue heads teach `h`. Read from the pilot's
+states just before the lamp lights (linear reader, first half of the life to second half): a press 16 moments ago is told from no press at 0.99 from
+`h` and 0.82 from the slots (0.5 is a guess). So SkyBot holds the press, best in the place its prediction cannot look. That this is the cause of
+the failure is NOT shown.
+
+**Registered before it runs (development): `world_model.wm2.scene_token`**, default off: `h` is one more token the prediction attends to, in the walk, in the
+looks ahead and in imagination. Off, WM2 trains the same to the bit as before (three settings). Test: `tests/world_model/_scene_token_smoke.py`.
+- Same diary, seed, steps and batch as the pilot's 16-moment brain; the only difference is the switch.
+- It helps if the lawful lamp's middle surprise falls to half the random lamp's or less.
+- If it does not, the next single change is 4 times the study with the switch off, then on. Lamps are not enlarged: they are seen.
+- Whatever it shows, it is one seed. The default stays off until a counted test, and the owner decides.
+
+#### 8.6.1 The scene memory read: the wait is learned (2026-12-23; development, one seed)
+
+| 16-moment room, same diary, seed and study | Lawful lamp, times quiet | Random lamp | Asked about the lawful lamp |
+|---|---|---|---|
+| `scene_token` off (the pilot) | 393 | 391 | yes (it should not be a mystery there) |
+| `scene_token` on | **65** | 383 | no |
+
+Registered bar: half the random lamp's or less; read 0.17: **it helps.** 105 of 129 lightings are foreseen. The other 24 are nearly all those where the random
+lamp lit within the 24 moments before: still a surprise in 88 % of such cases, 3 % otherwise. A flash during the wait makes it lose count.
+
+**Independent review before anything counted (cold).** No leak of the answer into the prediction, and off is unchanged. Three findings, all fixed first:
+- The repaired `happenings` counted the slope of one long, fading surprise as several. A happening must now be the peak of the whole score around it.
+  Read again, the pilot's shares in 8.6 are the same (0.98 and 0.98).
+- The test never ran the looks ahead as training scores them off the card. It does now, and a build with the memory one moment late fails it.
+- The test of the 3-times mark could not fail. It now shows that without the mark the ripples stand out.
+
+Known limits: in looks ahead the scene memory moves on with a body sense of zeros, as `imagine_step` always did. A brain saved without the switch does not
+go on with it: the world model starts afresh, and says so.
+
+### 8.7 LB-2 and the scene memory, counted: registered 2026-12-23 before it runs
+
+`tools/devworld/lb2_noise.sbatch`, tree `lb2_20261223_code`. Fresh brains, seeds 2, 3, 4, rooms 2, 3, 4 (the pilot was room 1), delays 16 and 100. Each brain lives
+twice in its room (20,000 moments, new clocks); WM2 studies the first life (20,000 steps of 4 clips) with `scene_token` off and on, and the second life
+is walked and asked about. One difference between the arms. Everything in `open_questions.py` is frozen as in that tree.
+
+- **The scene memory is needed and works** when, in the 16-moment room, the lawful lamp's middle surprise is at most half the random lamp's with the switch
+  on AND more than half with it off, in 2 of 3 seeds.
+- **LB-2 passes** for an arm when, in the 100-moment room, the lawful lamp's share of the open questions is at least 0.75 and higher than under size alone, in 2 of 3
+  seeds. Both arms are read and reported; the arm that counts for LB-3 and LB-4 is `on` if the scene memory passes, else `off`.
+- **The positive control** (section 5) is the first bullet's `on` arm: if it fails, LB-3 and LB-4 wait.
+- Reported beside: is the lawful lamp still asked about in the 16-moment room (it should not be with the switch on)?
+- Passing does not turn the switch on by default. That needs the reaching and `basic` checks with it on, and the owner.
+
+A dry run of the script went through every line (1,500 moments, 20 steps; not a result).
+
+### 8.8 LB-1 read (2026-12-23; job 1005): exact and cheap; the waking life crashed on a full graphics card and is still to be read
+
+| Rule (8.1) | Result |
+|---|---|
+| 1. The life is kept exactly | **PASS 3 of 3:** 4,096 moments a stream, two streams a seed; every picture, movement and body right; nothing lost |
+| 2a. Killed without warning past its half | **PASS:** 1,280 moments a stream exact on disk, 1 moment a stream missing (at most 64 allowed) |
+| 2b. One brain, two wakings, one diary | **not read:** the life crashed after 20 seconds, before its first page |
+| 3. It costs little | **PASS:** episode time +2.1 %, -3.6 %, -0.5 % with the diary on; median -0.5 % (at most +5 %) |
+
+- **The crash is not the diary's:** `CUDA out of memory`. P-E's seed 3 held 3.3 GB of the card, the noise test 1.4 GB, this life 2.7 GB and growing. The
+  script waits for 3.4 GB free before a life starts, but a neighbour that started a minute earlier had not grown to its full size yet.
+- **A fault in my checker, found by this:** it printed `LB1 PASS` for the crashed life, whose diary holds nothing: with no session to compare, nothing could
+  fail. The job still ended in failure because the life's own exit was counted. The seven streams that did pass were compared moment by moment, so they stand.
+- **Fixed after this record:** a stream the world showed and the diary does not hold is a FAIL, and the number of wakings expected can be stated
+  (`--sessions 2`). `tests/devworld/_diary_live_smoke.py`: an empty diary, a missing stream and a missing waking must each fail.
+- **The rerun:** only the life with two wakings (`ONLY=twice`), same seed, settings and rule. LB-1 passes if it passes; the parts above are not repeated.
+
+### 8.9 LB-2 and the scene memory, counted: read (2026-12-24; jobs 1013 and 1020)
+
+Rule: 8.7. Seeds 2 and 3 come from job 1013. The owner shut `main` down on purpose for new memory during its seed 4, so seed 4 was run again from the beginning
+as job 1020, same tree and settings. All three are scored together with the script's own scoring code (`runs/lb2_noise_all/`).
+
+| Seed | 16-moment room: lawful lamp's surprise over the random lamp's, switch off / on (bar 0.5 with it on) | 100-moment room: lawful lamp's share of the open questions, off / on (bar 0.75) | The same share under size alone, off / on |
+|---|---|---|---|
+| 2 | 0.961 / 0.965 | 0.982 / 0.983 | 0.275 / 0.325 |
+| 3 | 0.962 / 0.966 | 1.000 / 1.000 | 0.250 / 0.000 |
+| 4 | 1.045 / 1.045 | 0.986 / 0.986 | 0.975 / 0.975 |
+
+- **The scene memory: NOT met, 0 of 3.** With `scene_token` on, the lawful lamp surprises as much as the random one, exactly as with it off. The pilot's 0.17 (8.6.1, room 1, one seed)
+  did not come back in any fresh brain. The switch stays off.
+- **The positive control FAILS**, so by 8.7 **LB-3 and LB-4 wait**: WM2 does not learn a wait of 16 moments even inside a lesson, and a stitched lesson can only teach what an ordinary lesson can.
+- **LB-2: passes, 3 of 3, in both arms.** Looking back picks the lamp that has a cause and never the random one. In seed 4 size alone does nearly as well (0.975), so only
+  seeds 2 and 3 show that looking back adds something.
+- In the 16-moment room the lawful lamp is not asked about in any arm (share 0), although its wait was not learned. Why is not established.
+- **Not established:** why the pilot's brain learned the wait and these did not. 8.6 names the next single change: 4 times the study, switch off, then on. Not queued.
+
+### 8.10 LB-1's last part read: LB-1 PASSES (2026-12-24; job 1018)
+
+Rule: 8.8's rerun (`ONLY=twice`, seed 4, two wakings expected, the corrected checker that fails an empty or missing stream).
+
+- **One brain, two wakings, one diary: PASS.** Both sessions sit under the one brain, 1,024 moments a stream in each, two streams: every picture, movement and
+  body right, in one unbroken stretch, nothing lost. The life finished normally; the job took about 7 minutes and ran beside a `basic` run.
+- **With 8.8's parts LB-1 passes whole:** the life is kept exactly (3 of 3), survives a kill, continues over a second waking, and costs nothing measurable.
+- **What it does not show:** that looking back helps SkyBot learn. That is LB-4's question, and LB-3 and LB-4 still wait for the 16-moment wait (8.9).
+- The diary stays OFF by default. The life's 4,096 moments take 12 MB on the drive.
+
+**The check made stricter (2026-12-29; CodeRabbit on pull request #5).** `diary_live.py check` did not notice when a normal life went on after its last kept page, so a drive that filled up near the end could pass. In the ten streams of jobs 1005 and 1018 exactly one shown moment follows the last kept one (a life's last picture is not lived), also between two wakings; more is now a failure, except after a kill, where a page may be lost. All five kept diaries were asked again and pass: LB-1 stands.
+
+### 8.11 BR-1 read: PASSES, 3 of 3 (2026-12-24; jobs 1006-1008)
+
+Rule: 8.2. ViZDoom `basic`, tree `body_20261223_code` with every default, 32,768 decisions; learned = last tenth above -50, 2 of 3 needed.
+
+| Seed | First tenth | Last tenth | First average above zero (of 16 equal parts of the run) |
+|---|---|---|---|
+| 1 | -103.0 | **+78.7** | 7th |
+| 2 | -147.2 | **+57.0** | 15th |
+| 3 | -98.6 | **+79.4** | 7th |
+
+- **SkyBot still learns `basic` with `loop.body_at_reset` on.** It stays the default.
+- **Seed 2 learned late:** the same seed on `fixd_20261221_code` was above zero in the 8th part and ended at +77.9. It is later than every WM2 seed of 4-23 that learned
+  (the latest two, 22 and 23, crossed in the 14th). Seeds 1 and 3 are among the early ones, so there is no sign of a general slowdown; three seeds cannot exclude a small one.
+- **The registered "nothing changed there" does not hold:** seed 2's numbers differ from the earlier tree's, so this tree does change `basic`. The runs do not say
+  whether the body fix or another difference between the trees did it.
+
+### 8.12 Four times the study for the 16-moment wait: registered 2026-12-24 before it runs (owner: "prioritize ... the tests where we give SkyBot 4 times as much study")
+
+`tools/devworld/lb2_wait4.sbatch`, tree `lb2_20261223_code` (8.7's own). The three brains, their two lives in the 16-moment room, the seeds, the lessons and the reading tool are those of 8.7. **One
+difference: 80,000 study steps, not 20,000.** The first 20,000 lessons are the very same ones. `scene_token` off, then on (8.6's order). Nothing lives again; the diaries are only read.
+
+- **An arm learns the wait** when the lawful lamp's middle surprise is at most half the random lamp's in at least 2 of 3 brains. 8.9 read 0.961 to 1.045 at 20,000 steps.
+- **`off` learns it:** too little study was the cause. The positive control is met without the switch; LB-3 and LB-4 may be prepared with this much study.
+- **Only `on` learns it:** the prediction needs the scene memory AND more study. LB-3 and LB-4 then run with it on.
+- **Neither:** more study up to this amount is not the remedy. LB-3 and LB-4 go on waiting, and the way the lesson teaches a wait is looked at next.
+- Why it is worth trying: at 20,000 steps the loss was still falling (seed 2: 0.057, 0.026, 0.019 at 12,000, 16,000 and 20,000). That does not show that the wait would come.
+- The same lives are read a second time, so this answers "does more study teach the wait", not LB-2 again.
+
+### 8.13 Four times the study, `off` arm: MET in the first two brains (read 2026-12-25; jobs 1053, 1054; seed 4 and the `on` arm still to come)
+
+Rule: 8.12. Two of three brains are enough, so `off` is met whatever seed 4 (job 1055, running) shows.
+
+| Seed | Lawful lamp's surprise over the random lamp's: 20,000 steps (8.9) / 80,000 steps (bar 0.5) | What looking back asked about at 80,000 |
+|---|---|---|
+| 2 | 0.961 / **0.003** | button 0.523, lawful lamp 0.473, decoy 0.005, random lamp 0 |
+| 3 | 0.962 / **0.005** | lawful lamp 1.000 |
+
+- **WM2 learns a 16-moment wait inside a lesson, without any new switch.** At 20,000 steps it had simply studied too little. By 8.12 the positive control is met and LB-3 and LB-4 may be prepared with this much study.
+- **It is not memorising the life.** A brain that had learned its diary by heart would expect the random lamp too; that lamp surprises it 200 to 330 times as much as the lawful one.
+- **The price:** 4 h 39 min a brain, with two to three jobs sharing the card. 40,000 steps were not tried; whether less is enough is open.
+- **Seen, not judged:** in seed 2 half of the open questions are about the button. In seed 3 the lawful lamp is still asked about although its wait is now learned. LB-2 is not read again here (8.12).
+- `scene_token` stays off. The `on` arm (1056-1058) can no longer decide whether LB-3 waits; it only shows whether the switch adds anything.
+
+### 8.14 The third brain of the `off` arm: learned too, 3 of 3 (read 2026-12-25; job 1055)
+
+Seed 4: the lawful lamp surprises it 0.003 times as much as the random one (bar 0.5; 20,000 steps: 0.961 to 1.045 over the three brains, 8.9). The random lamp surprises it about 300 times as much as the lawful one. All its open questions are about the
+lawful lamp, as in seed 3. 3 h 26 min, 3,026 MB of RAM. 8.13's reading is unchanged.
+
+### 8.15 The `on` arm: learned too, 3 of 3, and `scene_token` adds nothing here (read 2026-12-25; jobs 1056-1058)
+
+| Seed | Lawful lamp's surprise over the random lamp's at 80,000 steps: `off` / `on` (bar 0.5) | Open questions about the lawful lamp, `on` |
+|---|---|---|
+| 2 | 0.003 / 0.020 | 1.000 |
+| 3 | 0.005 / 0.062 | 0.983 |
+| 4 | 0.003 / 0.002 | 0.990 |
+
+- **Both arms learn the wait in every brain.** The study was what was missing, not the scene memory in the prediction. `on` is further from zero in two of three; no rule was set for comparing the arms, so that is seen, not judged.
+- `scene_token` stays off. LB-3 and LB-4 are prepared with 80,000 study steps and the switch off, as 8.13 says. The extra-study test is complete.
+
+### 8.16 LB-3 and LB-4: registered 2026-12-26 before any counted run (owner 2026-12-26: "Can you make and queue the 8 other tests in order")
+
+Tools: `tools/devworld/look_back.py` (`find`, `learn`, `foresee`), `tools/devworld/lb34.sbatch`, contracts `tests/devworld/_look_back_smoke.py`. Throwaway brains, the button-and-lamps room, nothing told to SkyBot that it did not live.
+
+**What a development pilot and a cold review changed first.** Neither is evidence.
+- **Pilot of finding,** on 8.7's saved brains (seeds 2, 3, 4; delay 100): the first suspect is the true press in 0.667, 0.657 and 0.681 of the cases, but the newest five moments of its kind hold it in 0.924, 0.836 and 0.884. **At that delay section 5's rule ("among its first 5
+  suspects") cannot be told from "whatever came last".** So the first suspect is judged, and the room is the 600-moment one (30 s), where other events come in between.
+- **The gap was told too coarsely to be of use:** one moment more or less moved the code by 0.001, and a reader asked for the moment did no better than chance (0.077). It now also carries 16 clock hands; the same reader finds the moment every time (1.0). `wm2.gap_token` stays off by
+  default and no saved brain has ever used it.
+- **The first design could have been passed by a brain that learned only "a gap, then a lamp".** Half of all stitched lessons are now QUIET ones: a true memory without a press, the same gap, and the lamp rightly stays dark. What counts is the difference, `link`: how much of the lamp is
+  foreseen after a memory of the press, less how much after a quiet memory. The review's five broken brains score 0.0, a knowing one 1.0.
+- All arms are now born with the same new weights; a lesson is 12 moments of memory and 20 of now, not 16 and 16 (section 2).
+
+**LB-3, finding.** Fresh seeds 5, 6, 7. Each lives twice, 60,000 moments each, in its own room with a wait of 600; WM2 studies the first life for 20,000 steps and `find` reads the second. The relation is learned from the first half of what it noticed and asked about on the second.
+- **Passes** when in at least 2 of 3 brains the FIRST suspect is the true press in at least half of the cases, and in at least 0.2 more of them than for each of: the newest candidate, the most surprising one, a random one.
+- 20,000 steps and not 80,000: finding needs a brain that notices the button and the lamp, not one that already knows the wait (the pilot's brains had 20,000).
+
+**LB-4, learning.** The same three seeds, a wait of 100 moments: longer than any lesson (32), so no ordinary lesson can show it. Two lives of 20,000 moments. One brain a seed studies the first life for 20,000 steps; four copies then study 20,000 more:
+`ordinary` (the same life as before), `right` (half the lessons stitched to the press that caused the lamp, handed over: 4a), `wrong` (the same, but the press of another lamp), `own` (the memory SkyBot finds by itself: 4b). All four are then asked about the second life, never studied.
+- **4a passes** when in at least 2 of 3 seeds `right` has a `link` of at least 0.5 and is at least 0.25 above both `wrong` and `ordinary`. **4b** is the same for `own`. 4b decides whether SkyBot can do this alone; 4a whether the lesson works at all.
+- `wrong` differs from `right` in its gaps too (they do not match the law), so it tests a matched memory against an unmatched one. `ordinary` has never met a gap; it says what the question itself gives away.
+- About 140 pairs a brain are used again and again; the second life is what shows it learned the rule and not the pairs.
+- **A gate first:** a pilot on seed 2's saved brain, `right` and `wrong`. Below a `link` of 0.25 in `right`, or less than 0.1 above `wrong`, the counted LB-4 is held and the lesson is looked at again. LB-3 does not wait for it.
+- **If 4a fails with a working gate:** by section 5, LB-5 to LB-7 are not built.
+
+### 8.17 LB-3 read: PASSES, 3 of 3 (2026-12-26; jobs 1127, 1131, 1135 and their studies 1128, 1132, 1136). LB-4's pilot opens its gate
+
+Rule: 8.16. The true press is 600 moments (30 s) before the lamp. How often the FIRST suspect is the true press:
+
+| Seed | Cases | Looking back | The newest candidate | The most surprising | A random one |
+|---|---|---|---|---|---|
+| 5 | 52 | **0.942** | 0.019 | 0.000 | 0.025 |
+| 6 | 51 | **0.882** | 0.059 | 0.020 | 0.025 |
+| 7 | 55 | **0.945** | 0.000 | 0.018 | 0.023 |
+
+- **From its own surprises alone, SkyBot's record names the cause of something that happened 30 seconds later,** about 19 times as far back as one lesson reaches.
+- A case the brain did not notice counts as a miss. "Among the newest five" would have scored 0.615 to 0.909: judging the first suspect, as 8.16 chose, is what tells them apart.
+- **Not shown:** that studying the pair teaches WM2 the link (LB-4), or that it works where many things have several causes. The relation is counted by a fixed method over what SkyBot noticed; the noticing is learned, the counting is not.
+- **LB-4's pilot** (seed 2, development; jobs 1104, 1105): `link` 0.837 after `right`, 0.105 after `wrong`. By 8.16's gate the counted LB-4 runs.
+- **LB-4 looked at before it was complete** (2026-12-27 03:00 UTC; said here because the rule must not move after it; 8.16 stands unchanged). Seed 5: `link` 0.000 `ordinary`, 0.000 `right`, 0.000 `wrong`, 0.000 `own`. Seed 6: -0.001 `ordinary`, **0.840** `right`; `wrong` and `own` running. Seed 7 not done.
+  So 4a now rests on seed 7 (and on seed 6's `wrong`), and 4b on seeds 6 and 7 together. Seed 5's `right` brain had its lessons upset partway (error 0.02, then 0.55 at step 8,000); whether that is why it learned nothing is not established.
+
+### 8.18 Upset lessons: registered 2026-12-27 before any run (owner: "please look into their reliability issue")
+
+**What is known.** In LB-4's seed 5 the one-step error rose 15-fold between lessons 4,000 and 8,000 in `right`, and ended 4.5 and 3.3 times its best in `wrong` and `own`; `ordinary` of the same seed stayed calm, and so did all five studies of seeds 6 and 7 read so far. The log holds one lesson in 4,000.
+WM2 learns with one step size to the end (Adam, 3e-4), and a lesson's push is limited at 100. In 25 lessons on the processor the pushes were 2.8 in the middle and 21 at most, so that limit may never act. A cause is not established.
+
+**The tool.** `tools/devworld/lesson_watch.py` runs LB-4's own study and writes down every lesson: its errors, its push, how far it moved the brain. It changes nothing, to the last bit (`tests/devworld/_lesson_watch_smoke.py`). An upset = the mean one-step error of 200 lessons at 5 times the best such mean before it.
+
+1. **The same upset, seen lesson by lesson** (the card; seed 5, `right`, the first 8,000 lessons). Valid only if it repeats the first run: 0.0205 / 0.000073 at lesson 4,000 and 0.5453 / 0.001091 at 8,000. Read: does it start at one lesson or creep in; how large was the push there beside the middle one (10 times or more = "one hard push"); did the limit act.
+2. **How often, and does it cost the link** (the processor; seeds 5, 6, 7, `right`, the full 20,000 lessons, then `foresee`). Another machine rounds otherwise, so these are three new draws of the same studies. Told: upsets, and `link` beside them.
+3. **A remedy** (a tighter limit, or a step size that fades) is chosen from 1 and registered here before it runs, against 2's studies as its control. WM2's defaults do not change without the owner.
+
+**LB-4 is not touched by this:** its verdict is read by 8.16 from its own twelve studies, whatever is found here.
+
+### 8.19 What the upset did: those brains went BLIND to the lamp (2026-12-27; not registered, a look at saved brains, so a lead)
+
+Asked of LB-4's saved brains (`tools/devworld/blind.py lamp`): once the lamp IS lit, how much of its light is in the brain's own drawing? 40 lightings of the second life; 1 = sees it, 0 = blind.
+
+| Seed | The brain all four start from | `ordinary` | `right` | `wrong` | `own` |
+|---|---|---|---|---|---|
+| 5 | 0.985 | 0.993 | **0.000** | **0.004** | **0.001** |
+| 6 | 0.945 | 0.985 | 0.974 | 0.991 | 0.859 |
+
+- **The three upset brains lost a sight they had.** In `wrong` one slot now holds the whole picture. A brain that cannot see the lamp cannot foresee it, so seed 5's `link` of 0 says nothing about looking back, for or against. 8.16's rule counts it as a miss all the same, and stays as it is.
+- Seed 6 came through all four studies with its sight.
+- A see-it-and-reach life can end blind to its ball as well (GOV-038 3.9.20). Two tests, one fault: **WM2 can lose, or never win, the sight of something small.** What sets it off is asked in 8.18.
+- From here on every WM2 study is asked whether it still sees, before its result is read as an answer about learning.
+
+### 8.20 LB-4 read (2026-12-27; jobs 1216-1228): studying the pair TEACHES the link (4a passes, 2 of 3); finding it alone does not yet (4b, 1 of 3)
+
+Rule: 8.16, unchanged. The wait is 100 moments; a lesson shows 32. `link` on a second life, never studied:
+
+| Seed | `ordinary` | `right` (the true cause handed over) | `wrong` | `own` (the cause it finds itself) | True causes among its own pairs |
+|---|---|---|---|---|---|
+| 5 | 0.000 | 0.000 | 0.000 | 0.000 | 0.42 |
+| 6 | -0.001 | **0.840** | 0.133 | -0.000 | 0.32 |
+| 7 | -0.001 | **0.803** | 0.118 | **0.645** | 0.68 |
+
+- **4a PASSES:** 2 of 3 (needed 2). A cause further away than any lesson can be learned from a stitched one, and ordinary study learns nothing of it.
+- **4b FAILS:** 1 of 3. Seed 7 did it all by itself, for the first time. Seed 6 sees the lamp (0.86) but two in three of its own pairs were untrue; seed 7 had one in three untrue. So the weak part is the guess, after 20,000 lessons and at this wait. Three brains: a lead, not a law.
+- **Seed 5's misses are blindness, not looking back** (8.19). They count as misses.
+- **LB-5 to LB-7 may be built** (8.16 stops them only if 4a fails). First the sight (8.21), or their brains can be lost the same way.
+
+### 8.21 How a brain goes blind (8.18 part 1, read 2026-12-27; job 1311), and a remedy registered before it runs
+
+- **Part 1 is NOT valid as a replay:** lesson 4,000 reads 0.0185 / 0.000055, not 0.0205 / 0.000073. A study on the card does not repeat exactly; 8.18 and the tool's text were wrong to say so. It is one more draw of the same study, and it was upset too, so what follows is a lead.
+- **It takes three lessons.** The push is 0.58 in the middle. At lesson 4,771 it is 6.6, then 17, 51, 60; the drawing's error rises from 0.000024 to 0.0043 and settles at eight times its old value for good. One of those lessons moved the brain by 0.36, against 0.03 before. After it the pushes are small (0.44): it does not try to get back.
+- **The limit of 100 acted twice, 40 lessons too late.**
+- **The registered counter called this "no upset"** (the mean of 200 lessons rose 4-fold, not 5). The counter was badly set. From here on sight is asked directly (`blind.py lamp`).
+- **On the card seed 5's stitched studies were upset 4 times of 4;** seeds 6 and 7, 0 of 6. On the processor all three seeds are calm after 11,000 of 20,000 lessons, seed 5 too. So there are two suspects: the step, and `wm2.record`, which only the card uses.
+
+**Registered (the card, one at a time; seed 5 `right` unless said, the full 20,000 lessons, `lesson_watch.sbatch`):**
+1. **A limit of 2 instead of 100,** three draws (2 is near the 99th hundredth of calm pushes: 1.6 to 3.4). **It keeps the sight** if `lamp_seen` is at least 0.8 in all three (without it 0 of 3 saved brains). **It does no harm** if seeds 6 and 7, `right`, with the same limit, still have a `link` of at least 0.5.
+2. **Without the recorded walk,** two draws, the limit at 100. If both keep their sight, `wm2.record` is suspected and is checked lesson against lesson before anything else is read. If either goes blind, it is not the cause.
+3. Part 2's studies on the processor go on as registered.
+
+If 1 passes, the limit is tried on lives, where the blind ball was found, before any default is proposed. The default is the owner's.
+
+### 8.22 The remedy of 8.21 FAILS, the recorded walk is not the cause, and what the collapse is (read 2026-12-28; jobs 1308-1310, 1312-1318)
+
+| Study (`right`) | seed | upset at lesson | hardest push | `lamp_seen` | `link` |
+|---|---|---|---|---|---|
+| limit 2, A | 5 | 12,113 | 1e18 | **0.00** | 0.000 |
+| limit 2, B | 5 | 6,918 | 3e10 | 0.99 | 0.486 |
+| limit 2, C | 5 | 4,715 | 1e16 | 0.99 | 0.710 |
+| limit 2 | 6 | none | 16 | 0.97 | 0.914 |
+| limit 2 | 7 | short rises | 44 | 0.98 | 0.888 |
+| without the recorded walk, A | 5 | 8,931 | 2e5 | **0.00** | 0.000 |
+| without the recorded walk, B | 5 | 6,309 | 8e9 | 1.00 | -0.003 |
+| processor | 5 | 15,734 | 1e4 | 1.01 | -0.002 |
+| processor | 6 | none | 16 | 0.93 | 0.787 |
+| processor | 7 | none | 44 | 0.94 | 0.083 |
+
+- **A limit of 2 does not keep the sight:** 2 of 3, where 3 of 3 was the rule. It does no harm (0.914 and 0.888). It may help: seed 5 learned a link in 2 of 3, never with the limit of 100. Two draws, a lead and not a result.
+- **`wm2.record` is not the cause:** one brain without it went blind, and the processor, which never uses it, was upset too.
+- **Seed 5 was upset in all 7 watched studies** (with 8.21's), at a different lesson each time; seeds 6 and 7 not once like that. So it is in what that brain studies, or in how it was before, not in the machine.
+- **It is an exploding push.** A middle lesson pushes 0.5. At the collapse the push jumps to 5 to 27 within one lesson, with at most one hard push in the 2,000 lessons before (in 6 of 7), and later reaches up to 1e18. Likely, not shown: something small grows at every one of the 32 moments of a lesson.
+- **Why a limit does not stop it** (reasoning, tested next): WM2's optimiser, Adam, divides a push by the size of the recent ones, so after a long calm even a shortened push becomes a big step. With the limit of 2 one lesson still moved a brain by 0.31 to 0.57, against 0.02 in the middle. What must be held is the step.
+- **An upset is not always blindness:** 4 of the 6 upset brains in the table see at the end, two of those without a link. Seed 7 on the processor sees, was calm, and still learned almost no link (0.803 and 0.888 on the card): not explained.
+
+**Next, registered before it runs.** The processor repeats itself exactly, so the collapse can be kept and gone back to. `lesson_watch.py --snap 500` keeps the whole study every 500 lessons, `--from` goes on from there with the very same lessons (tested to the last bit).
+1. Seed 5 again on the processor (job 1321) and two draws on the card (1322, 1323).
+2. From the last kept study at least 100 lessons before each rise, 1,500 lessons on the processor, once as it is and once with each remedy: **`--cap 3`** (no lesson moves the brain more than 3 times the middle of the last 200), **`--lr 1e-4`**, **`--eps 1e-6`**. A start counts only if the study as it is rises there again (20 lessons in a row above 5 times the middle of the 300 before).
+3. **A remedy goes on** if it never rises where the untouched study does, in every start that counts (at least 2). If none does, the walk itself is the next place to look.
+4. The one that goes on is studied in full on the card: seed 5 three times, seeds 6 and 7 once. **It holds** if `lamp_seen` is at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7. Then lives, where the blind ball was found, seed 6 among them, beside lives without it. The default is the owner's.
+
+LB-5 to LB-7 wait for this: their brains would be lost the same way.
+
+**The two card studies, read, and the starts chosen from them** (2026-12-28 07:45 UTC; before any trial was read). Seed 5 was upset again in both (jobs 1322, 1323), so in 9 of 9 watched studies; neither learned the link.
+
+| Study | rise at lesson | hardest push | `lamp_seen` | `link` | start |
+|---|---|---|---|---|---|
+| A | 19,214 | 4e15 | 0.61 | -0.002 | 19,000 (to the study's end, 20,000) |
+| B | 9,855 | 1e4 | 0.98 | -0.000 | 9,500 |
+| B, again | 17,627 | 4e4 | | | 17,500 |
+
+Twelve trials on the processor, jobs 1328-1339 (`runs/q_20261228_remedy_ids.txt`): three starts, each untouched and with `--cap 3`, `--lr 1e-4`, `--eps 1e-6`. The processor's own study (1321) adds a fourth start when it ends.
+
+**Read** (2026-12-28 12:30 UTC; all twelve ended). Rises, by the rule above; the hardest push in brackets:
+
+| Start | as it is | `--cap 3` | `--lr 1e-4` | `--eps 1e-6` |
+|---|---|---|---|---|
+| A 19,000 | **rises at 19,457** (38) | none (7.7) | none (0.5) | none (1.2) |
+| B 9,500 | **rises at 10,540** (3e6) | none (2.8) | none (0.9) | none (1.7) |
+| B 17,500 (does not count) | none (1.9) | none (5.9) | none (4.0) | none (6.8) |
+
+- **Two starts count, and none of the three remedies rises in either:** all three pass step 3. For one remedy two calm starts are weak (an untouched study was calm in 1 of 3, so by luck alone about 1 in 9); for the three together, 6 of 6 is not luck.
+- The rises came 200 to 700 lessons later than on the card: the processor does not repeat the card's study.
+- **`--cap 3` goes on alone first,** the choice made on what it does, not on these numbers: it touches only the few lessons that move the brain too far, where the other two change every lesson. If it fails step 4, `--eps 1e-6` is next.
+
+**A fourth start** (2026-12-28 16:00 UTC, before its trials were read): the processor's study with kept states (1321) repeats the earlier one (1308) in every one of its 16,500 lessons, the rise at 15,734 included. Four trials from its lesson 15,500 (`rem_C15500_*`).
+
+**The fourth start, read** (jobs 1349-1352, 17:35 UTC). The untouched trial is the study it came from, lesson for lesson, so it counts:
+
+| Start | as it is | `--cap 3` | `--lr 1e-4` | `--eps 1e-6` |
+|---|---|---|---|---|
+| processor 15,500 | **rises at 15,734** (1e4) | none (1.5) | none (0.4) | **rises at 16,787** (58) |
+
+- **`--eps 1e-6` fails step 3:** it only put the rise off. `--cap 3` and `--lr 1e-4` are calm in 3 of 3 starts that count.
+- **So the second choice is now `--lr 1e-4`,** not `--eps 1e-6` as said above.
+- The cap acted in about 50 of these 1,500 lessons (3 %): seldom, though more often than "a few".
+
+**Step 4, registered:** `--cap 3` from birth on the card, seed 5 three times, seeds 6 and 7 once. The bar is step 4's: `lamp_seen` at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7. Told beside it: rises, how many lessons were shortened, `link` in seed 5.
+
+### Replay history check following §8.22 (2026-12-28)
+
+[ASS-048 §6](../assurance/ass-048-skybot-audit-2026-12-28.md) records the recorder repair. In job 1377, restoring the actual parent pushes through index 15,499 and writing the saved tails reproduced 15,734 untreated and 16,787 for epsilon. No onset was detected for cap or smaller learning rate. This is a file reconstruction check on existing trials. It contributes zero new starts. The push vector covers parent and child. Slice the other metrics at the stored resume index. Use the new tree's lesson script for future studies.
+
+### 8.23 Full stability decision and transfer to lives (registered 2026-12-28)
+
+Owner request, “go ahead with those four recommendations in order, starting with stabilizing the world model.” The five full cap studies in §8.22 were pending at registration. Preserve their seeds, treatment and exact criteria. Check all 20,000 pushes, step lengths and exam outputs per draw. Report collapse onset and seed 5 links separately. Estimate the number shortened by comparing the recorded move to three times the median of up to 200 preceding moves after 50 warm-up lessons. A boundary match at float32 precision is an estimate. A step exceeding the bound beyond rounding tolerance invalidates the treatment. An incomplete record cannot pass.
+
+Only a passing cap screen authorizes the next stage. On a measured failure the next candidate is 1e-4 on the same five starts, not epsilon. On a recording failure repair the record first. The result is a development screen only. Keep WM2 defaults unchanged. The subsequent order is in [GOV-038 §3.14](gov-038-learning-efficiency-plan.md).
+
+**Implementation and queue, 2026-12-28.** [The reader](../../tools/devworld/learning_checks.py) validates each link against the right and quiet predictions and records each trial. Stability job 1406 requires controls 1404 and 1405 and studies 1341, 1343, 1345, 1347 and 1348. Its output is `runs/ordered_20261228/stability.json`. A passing screen requires finite lesson data as well as the registered bars. The old recorder supplied move lengths. New paired lives also record the actual number of shortened steps.
+
+Retained-data job 1403 found 43 cap-bound matches in the 1,500-lesson CPU replay starting at 15,500. It also verified the links on the five earlier limit studies. This verifies the measurement only. No new full treatment result was available at queue verification.
+
+**Order changed, 2026-12-28.** The five cap studies, their criteria and the reader (job 1406) are unchanged. They no longer wait for a learning check, and the sight studies no longer wait for them: lives that ended blind never collapsed, so these are two faults. The reaching lives with the cap were cancelled unlived. Reasons in [GOV-038 §3.15](gov-038-learning-efficiency-plan.md). A cap life is worth living once lives see reliably.
+
+### 8.24 A second cure for the collapse: the lesson flows back through the last round only (registered 2026-12-28 before any of it runs)
+
+Owner, 2026-12-28: "letting a lesson flow back through the last round of sorting", then "yes queue those three trials ... If they pass with good marks, please place them as on".
+
+- **Why.** At every moment WM2's slots sort the picture in two rounds, and a lesson flows back through both, 64 rounds in a row. Slot attention taught through all its rounds is known to grow unstable, with exploding gradients (arXiv 2207.00787); its cure
+  is to teach through the last round only. 8.22 suspected something that grows at each of the 32 moments. This may be the cause; the cap only holds what it does.
+- **The switch:** `world_model.wm2.last_round`, default off, `tests/world_model/_last_round_smoke.py`. Everything seen and foreseen is the same to the bit; only what a lesson changes differs.
+- **The price, known beforehand:** in a newborn, a change in the slots comes back over 32 moments with strength 5 today and almost 0 with the switch. So a lesson hardly teaches the slots to carry something along. Staying calm is not enough: it must learn as well.
+- **Thrown away before any run:** a version that handed the lesson straight on to the moment before. In a newborn it came back 640 times as strong as today.
+
+**The three trials** (processor only). The starts that count in 8.22: study A from lesson 19,000 (to 20,000), B from 9,500 and the processor's from 15,500 (1,500 lessons each), with the very same lessons as their untouched twins, which collapse at 19,457, 10,540 and 15,734.
+They pass (`learning_checks.py last_round`) when
+1. all three stay calm: no collapse by 8.22's rule, judged against the whole history AND against the trial's own pushes alone, and no push of 10 or more (calm remedies had at most 7.7, the untouched ones at least 38);
+2. they learn as well: the middle one of the three ratios of one-step error, trial over twin, is at most 1.10, over the same lessons from the 100th to the twin's collapse. How far a lesson moves the brain is told beside it.
+
+A trial is void unless its first lesson gives the same loss as its twin's and its record says that the switch was on. Tried on the kept records first: it opens for `--cap 3`, closes for `--eps 1e-6` (which 8.22 rejected) and for the untouched studies.
+
+**What passing means** (second cold review, before any result): "learns as well" here says only that the brain is no worse in the short run. Over so few lessons a brain that had stopped learning could pass too. Whether it still learns is answered by the full studies' `link` alone.
+The same review found two faults in the full studies' reader, mended before any use: it refused a record without a cap, and it did not ask whether the switch had been on.
+
+**Read** (2026-12-29; jobs 1439-1441): **the three trials PASS.** The first losses are the same in all three pairs, and the switch was on.
+
+| Start | The untouched study | With `last_round`: hardest push | One-step error, trial over twin | Movement of the brain, trial over twin |
+|---|---|---|---|---|
+| A, 19,000 | rises at 19,457, to 38 | 1.4 | 1.02 | 0.93 |
+| B, 9,500 | rises at 10,540, to 3 million | 2.0 | 0.89 | 0.72 |
+| C, 15,500 | rises at 15,734, to 11,137 | 1.3 | 1.02 | 0.72 |
+
+- It is calmer than the cap was from the same starts (hardest 7.7), and nothing is shortened. This speaks for the cause suspected in 8.22: the way back through both rounds.
+- It also moves the brain about a quarter less in two of the three. Part of the calm may come from that.
+- The five full studies are queued: jobs 1459-1463, behind a check of the card's recorded walk (1458), reader 1464. The first check (1442) crashed in the TEST: Python freed one recorded model while the next was being recorded. The five studies behind it were cancelled unlived, as meant, the test mended, and all queued again.
+
+**Then, only if they pass, five full studies on the card:** seed 5 three times, seeds 6 and 7 once, the switch on from the first lesson. The bars of 8.22 step 4, and no collapse: `lamp_seen` at least 0.8 in all five, `link` at least 0.5 in seeds 6 and 7. The link is where the price would show.
+
+**On by default (the owner's yes, given in advance for good marks).** For each of the three repairs, `last_round`, the cap (8.22) and `look_harder` (GOV-038 3.15), "good marks" means: its own full studies pass as registered, and afterwards a `basic` learning check on the new
+tree (last tenth above +50, as the default's) and one reaching life that is not worse than its kind. If both `last_round` and the cap pass, `last_round` alone goes on if it holds by itself, and the cap stays ready. Short trials alone turn nothing on.
+
+### 8.25 The cap read: it does not hold; and what a collapse is (2026-12-29)
+
+**The five full studies with the cap** (jobs 1341, 1343, 1345, 1347, 1348; reader 1406, `runs/ordered_20261228/stability.json`): **the bars of 8.22 step 4 are NOT met.**
+
+| Study | Collapse | `lamp_seen` (bar 0.8) | `link` (bar 0.5, seeds 6 and 7) |
+|---|---|---|---|
+| seed 5, A | **at lesson 18,415** | **0.00** | 0.00 |
+| seed 5, B | none | 1.00 | 0.91 |
+| seed 5, C | none | 0.99 | 0.48 |
+| seed 6 | none | 0.98 | 0.89 |
+| seed 7 | none | 0.96 | 0.94 |
+
+Four of five are whole, and where nothing broke the link was learned. But a step held to three times the usual does not prevent the fall, it can only slow it. The cap is not built as a switch. 8.22's next in line, a smaller step size (`--lr 1e-4`), waits for the five full studies of 8.24: that repair acts on a likely cause.
+
+**A collapse is the eye falling shut** (looked at afterwards, 40 moments at which the lamp lights; `runs/eye_20261228/lampeye.py`; the same fault as GOV-038 3.17):
+
+| Brains of seed 5 | Size of the eye's output | Share in one direction | Difference from picture to picture that the slots get |
+|---|---|---|---|
+| before the study; `ordinary`; caps B and C (all see) | 5.5 to 8.1 | 0.52 to 0.75 | 0.12 to 0.24 |
+| cap A; LB-4's `right`, `wrong`, `own` (all lost the lamp) | **91 to 427** | **0.94 to 0.99** | 0.0004 to 0.018 |
+
+So the two faults of GOV-038 3.15 end in one state: some eyes never open, and a hard push can throw an open one shut. A brain in this state cannot find its way back by study (GOV-038 3.10.7).
+
+### 8.26 `last_round`, read early: calm, but it does not learn the link (2026-12-29)
+
+Two of 8.24's five full studies are done (jobs 1459, 1460); the other three run on, and reader 1464 gives the full table.
+
+| Study | Collapse | Hardest push | `lamp_seen` (bar 0.8) | `link` (bar 0.5, seeds 6 and 7) |
+|---|---|---|---|---|
+| seed 5, A | none | 20 | 0.98 | 0.04 |
+| seed 6 | none | 16.5 | 0.99 | **0.08** |
+
+- **The bars can no longer be met:** seed 6 needed 0.5. The same seed learned the link without the switch (0.84, LB-4's `right`) and with the cap (0.89).
+- This is the price written down in 8.24 before any run: a lesson that flows back through one round hardly teaches the slots to carry something along. The brain stays calm and sees the lamp, and does not connect it with its cause.
+- **`last_round` therefore stays off.** The rest of the studies still tell whether the calm holds on other runs and whether seed 7 loses the link too.
+- Of the repairs for the collapse, the cap (8.25) and `last_round` have now both failed. Next in line by 8.22 is the smaller step size, `--lr 1e-4`; not queued yet.
+
+**All five read** (2026-12-29; reader 1464, `runs/ordered_20261228/round.json`): `open: false`. No study collapsed, all five see the lamp (0.96 to 1.01), and **none learned the link**: 0.04, 0.01, 0.03 (seed 5), 0.08 (seed 6), 0.01 (seed 7). So the calm is real and so is the price. `last_round` stays off.
+
+### 8.27 The third cure for the collapse: a smaller step (registered 2026-12-29 before any of it runs)
+
+Owner, 2026-12-29: "yes go ahead" to the five full studies with smaller steps, 8.22's next in line.
+
+- **The change:** `--lr 1e-4` in place of 3e-4, from the first lesson, and nothing else. Seed 5 three times, seeds 6 and 7 once, on the card: `lesson_watch/lrA_s5`, `lrB_s5`, `lrC_s5`, `lr_s6`, `lr_s7`. Tree `round_20261228c_code`, whose recorder made the studies above.
+- **It passes** with the bars of 8.22 step 4 and no collapse: `lamp_seen` at least 0.8 in all five, `link` at least 0.5 in seeds 6 and 7. Reader: `learning_checks.py small_step`, which refuses a study whose steps were not all 1e-4.
+- **The price to watch:** a third of the step may learn a third as fast. If it stays calm and sees but misses the link, it may only have been too slow in 20,000 lessons; that is then said, and is a miss all the same.
+- **Passing turns nothing on by itself.** Every WM2 brain would learn with the smaller step, so the `basic` check and a reaching life of 8.24 come first. The owner's yes in advance named three repairs, and this is not one of them: the default is asked for.
+
+**8.27, how it is read (clarified 2026-12-29 before any study had ended; the bars are unchanged; [ASS-049](../assurance/ass-049-skybot-learning-audit-2026-12-29.md)).** The reader runs from tree `eyelife3_20261229_code` (`report_small` in `runs/q_20261229_eyelife3_ids.txt`; first 1493, then 1507) and reports even if a study is cut off. A study whose numbers break down fails the test; a study that is missing or was not studied at this step leaves it open. `verdict` says what was found; `advance` is a separate field.
+
+**Read** (2026-12-29; jobs 1475-1479, reader 1521; the table was worked out a second time from the raw records, same numbers): **it PASSES.** Every one of the 20,000 lessons in each was studied at 1e-4.
+
+| Study | Collapse | Hardest push | Pushes above 10 | `lamp_seen` (bar 0.8) | `link` (bar 0.5, seeds 6 and 7) |
+|---|---|---|---|---|---|
+| seed 5, A | none | 15 | 1 | 1.00 | 0.93 |
+| seed 5, B | none | 5 | 0 | 1.00 | 0.56 |
+| seed 5, C | none | 152 | 2 | 1.00 | 0.83 |
+| seed 6 | none | 4 | 0 | 0.98 | **0.81** |
+| seed 7 | none | 14 | 2 | 0.97 | **0.58** |
+
+- **The first of the three cures that keeps the sight and the link.** The cap lost one brain (8.25); `last_round` lost the link in all five (8.26).
+- **Seed 5 is the strong part.** At 3e-4 it was upset in 9 of 9 watched studies without a cure (8.22) and learned the link in 2 of them, both with the limit of 2. Now: calm in 3 of 3, and the link in 3 of 3.
+- **It was not too slow.** At the end the drawing error and the error of what is foreseen are those of the calm studies at 3e-4 (0.19 to 0.20 against 0.18 to 0.21 ten-thousandths, seed 5).
+- **What is weaker:** seed 7's link is 0.58, where 3e-4 gave 0.80 to 0.94. One draw, near the bar.
+- **Still a hard push now and then:** 152 once in study C. It passed by itself. The step makes a collapse rarer; five studies cannot show that it never comes.
+- **Nothing is turned on.**
+
+### 8.28 The smaller step outside the lamp room (registered 2026-12-29 before any of it runs)
+
+8.27 asks for a `basic` check and a reaching life before the owner is asked about the default. One life is a noisy measure of reaching (GOV-038 3.9.6), and this default would touch every WM2 brain, so it is five lives beside their twins.
+
+1. **`basic`** (`posctl.sbatch` with `LR=0.0001`, tree `eyelife3_20261229_code`, 32,768 decisions, seed 1): last tenth above +50. The default itself misses that in 3 of 20 seeds, when the policy settles on a mediocre way (GOV-037 5.6). So if seed 1 misses, seeds 2 and 3 are run and both must pass.
+2. **Five lives** at 1e-4, seeds 21 to 25, as in GOV-038 3.18 and with the eye that test chooses. Their twins at 3e-4 are the lives of 3.18 themselves: nothing is lived twice. They are queued when 3.18 has been read. Reader: `learning_checks.py small_life`.
+   - **As good:** no life with it collapses; the mean distance is at most 0.02 m above the twins'; at most one brain fewer ends seeing.
+   - **The risk to watch:** in lives the eye opened at lessons 8,000 to 10,000. A third of the step may open it later, or too late for a life of 20,352 lessons.
+3. **Then the owner is asked.** If `basic` or the lives fail, the default stays at 3e-4.
+
+**The eye is chosen, before any of the five runs (2026-12-29): the opened one** (GOV-038 3.18.1: 5 of 5 end seeing, reaches as well). Asked beside the bars, deciding nothing: do the slots divide the picture more, or less, than in the twins (`slot_owner.py`)? With the opened eye they are nearer to copies of one another, and whether a gentler step changes that is not known.
+
+**Cold review of the reader and the life script, before any of the five ran (2026-12-29).** It found no way for a failed bar to pass. Four faults, all mended; the bars do not change.
+- The reader did not check that a life and its twin differ in nothing but the step: five lives from other code, with other switches on, read "as good". It now compares all that each life wrote down about how WM2 was made and taught. The lives run on the twins' own tree, `eyelife3_20261229_code`; the script and the reader come from `eyelife4_20261229_code`.
+- An ignored step size would have shown only in the report. The life itself now fails if WM2 did not learn at the step it was asked, and the first life's record is looked at early.
+- A test whose sight bar had already failed read "undecided" when a distance was missing. It now reads "not as good".
+- The risk named above was not reported. `first_seen` now tells, for both arms, the first of the brains kept every 1,000 lessons that sees. It decides nothing.
+
+**1 read (2026-12-29; job 1522): `basic` PASSES at 1e-4,** last tenth +75.8 (bar +50; the control's own seeds reach +73 to +79). By tenths: -151, -158, -159, -157, -144, -13, +68, +75, +76, +75.
+- **Weak point of the record:** the run threw its brain away and with it the number that says at which step WM2 was born. What there is: the job's own overlay, the same setting shown to act in WM2 by the reader's cold review, and a run that leaves the usual one (two earlier trees, identical to each other for 400 episodes) at episode 16. `posctl.sbatch` now keeps that record. The five lives are checked from their own.
+- **2 has begun:** lives 1524 and 1525 run since 19:55 UTC.
+
+**2 read (2026-12-30; jobs 1524-1528, reader 1529; distances, sight and step size worked out a second time from the raw records, same numbers): NOT as good. WM2's step stays at 3e-4.** No life collapsed and all five see, but every one reaches worse than its twin: 0.16 m farther on average, against the 0.02 m allowed.
+
+| Seed | Distance at 3e-4 (m) | Distance at 1e-4 (m) | Within 0.10 m, of 120 | Sees from lesson (3e-4 / 1e-4) | Sight at the end | `divided` (3e-4 / 1e-4) |
+|---|---|---|---|---|---|---|
+| 21 | 0.056 | 0.204 | 109 / 21 | 8,000 / 11,000 | 0.79 / 0.88 | -0.01 / 0.04 |
+| 22 | 0.051 | 0.212 | 111 / 20 | 12,000 / 14,000 | 0.69 / 0.71 | -0.12 / 0.00 |
+| 23 | 0.079 | 0.314 | 86 / 19 | 9,000 / 17,000 | 0.81 / 0.85 | -0.05 / **0.31** |
+| 24 | 0.070 | 0.183 | 101 / 18 | 9,000 / 16,000 | 0.69 / 0.78 | -0.14 / -0.02 |
+| 25 | 0.058 | 0.209 | 103 / 25 | 7,000 / 16,000 | 0.72 / 0.76 | 0.00 / -0.15 |
+
+- **The risk named beforehand came true: it learns too slowly for a life of 20,352 lessons.** The eye opens 2,000 to 9,000 lessons later. At the end the drawing error is 0.0018 to 0.0021 against 0.0011 to 0.0013, about what the twins had at lesson 10,000 (0.0016 to 0.0018).
+- **Why the hand misses is likely, not shown:** the touch reader learned on a WM2 that saw the ball only in the last 3,000 to 9,000 lessons. Whether a longer life at 1e-4 catches up was not asked, and would cost every life more time.
+- **8.27 stands:** in the lamp room the smaller step is still the only cure that passed. It is a cure for that study, not a default.
+- **Beside the bars** (`slot_owner.py`, tree `stay3_20261230_code`, `runs/small_life_read/slots`): with the smaller step the slots are less alike in 5 of 5 pairs (distance between them 0.39 to 0.84 against 0.00 to 0.33), and seed 23 is **the first opened-eye life whose slots share the scene out**: ball in two slots, arm in the other three. It is also the one that reaches worst. One of five, and these brains are less far in their learning, so this does not say that the step is the reason.
+- **No default is asked for.** The collapse needs another answer that keeps the usual step. First: does it still come in the lamp room when the eye is born open? A collapse is the eye falling shut (GOV-038 3.17), and none of the ten lives of 3.18 and this test with the opened eye had one.
+
+### 8.29 The lamp room, born with the opened eye (registered 2026-12-30 before any of it runs)
+
+Owner, 2026-12-30: "yes queue both, let me know when they finish". A collapse is the eye falling shut (8.25). `wm2.open_eye` gives what the eye says one loudness, whatever its size, so it may take that fault away, at the usual step.
+
+- **Born with it.** The studies of 8.21 to 8.27 began from LB-4's brains, which had studied 20,000 lessons with the usual eye. Here WM2 is born with the opened eye, studies the same first life (20,000 lessons, `open_questions.py study --open-eye`), and then goes through the same `right` study (20,000 lessons). Lives, diary, windows, batch and step (3e-4) are LB-4's own.
+- **Five brains:** seed 5 born and studied three times, seeds 6 and 7 once. Seed 5 was upset in 9 of 9 watched studies.
+- **It passes** if, in both studies of all five, no lesson's numbers break and nothing collapses, and at the end `lamp_seen` is at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7 (8.22 step 4). Told beside: `lamp_seen` after the birth, `link` in seed 5, the hardest push and how many were above 10 (the rule for a collapse asks for 20 hard pushes in a row and can miss a shorter upset, GOV-038 3.20.3).
+- **One control, deciding nothing:** seed 5 born once more with the usual eye, then the same study. All nine upsets came from one starting brain. If this second one is upset too, the room is hard for the usual eye and a pass says more; if it is calm, part of a pass may only be another birth. One brain cannot settle that, and will not be said to.
+- **It passes:** the opened eye has its full studies, its `basic` (GOV-038 3.18.1) and its lives. The owner is then asked about the default, with what is known of its cost, slots that are nearer to copies.
+- **It fails:** the opened eye stays off as a cure for the collapse; which bar was missed says what comes next.
+- **Code:** `tools/devworld/lamp_eye.sbatch`, `lesson_watch.py --birth`, reader `learning_checks.py lamp_eye`, tests `tests/devworld/_lamp_eye_smoke.py`; tree `lampeye_20261230_code`; ids `runs/q_20261230_lampeye_ids.txt`.
+- **Cold review of the readers, before any study had ended (2026-12-30).** The studies were found to differ from LB-4's in the eye and the recorder alone. Five faults of the readers, all mended with a test each; no bar changed: an infinite number counted as seeing; a result exactly on a bar could be refused by the machine's rounding; `stay_long` could miss a collapse at the very first lesson (GOV-038 3.20.3 read again with the mended reader: same verdict); the second study was not checked to be the `right` one; `stay_after` did not tell the lessons between. The readers run from tree `lampeye2_20261230_code`, the studies from `lampeye_20261230_code`.
+- **A practice run of 20 lessons before that** stopped at the second study: the parent tree carried an older `look_back.py` than its recorder needs. Mended before anything was queued.
+
+#### 8.29.1 Read (2026-12-30; jobs 1553-1558, reader 1560): it FAILS. The opened eye does not cure the collapse
+
+All six pairs of studies are whole, and the collapses were checked in the raw records (`runs/lamp_eye/read.json`).
+
+| Brain | Birth: collapse at lesson | `lamp_seen` after birth | `right`: collapse at lesson | `lamp_seen` at the end | `link` |
+|---|---|---|---|---|---|
+| seed 5, first | none | 0.98 | 3,008 | 0.01 | 0.00 |
+| seed 5, second | 12,743 | 0.94 | 4,239 | 1.00 | 0.00 |
+| seed 5, third | 16,581 | 0.00 | none | 0.97 | 0.64 |
+| seed 6 | none | 0.97 | none | 0.98 | 0.94 |
+| seed 7 | none | 0.93 | none | 0.98 | 0.85 |
+| *control: seed 5, usual eye* | 19,067 | 0.02 | 10,613 | 0.00 | 0.00 |
+
+- **The bars:** calm in 2 of 5 (5 needed); seeing at the end in 4 of 5 (5 needed); `link` in seeds 6 and 7 is met. The hardest pushes again reach 1e9 to 1e18.
+- **The opened eye stays off as a cure for the collapse, and its default does not come up.** The advance yes asks for good full studies (8.24), and these are not. What it did for sight in whole lives stands (GOV-038 3.18.1).
+- **The upsets do not come from one starting brain.** Four births from seed 5, with either eye, all came to grief in one study or the other; seeds 6 and 7 never did. What the four share is seed 5's life (its diary and the order of its lessons) and its seed. Which of these does it is not known.
+- **Seen beside it, not a claim:** with the opened eye, sight came back after three of four collapses (seed 5's second brain twice, its third by the end of the second study); with the usual eye after none of two. Too few to say it helps recovery.
+
+<!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
+## Referenced by
+
+- [ASS-013](../assurance/ass-013-unattended-test-campaign.md): Unattended test campaign
+<!-- backlinks:end -->

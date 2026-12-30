@@ -255,5 +255,6 @@ Read from `stages/seam_20261109_report/report.md` (ended 16:35 UTC). Late target
 - [GOV-028](../governance/gov-028-simple-to-doom-transfer-and-replay-fix.md): Simple world to Doom: MEM-1 transfer A/B, the replay fix, and MEM-1 on in the continuous run
 - [GOV-029](../governance/gov-029-implementation-plan-from-ass-033.md): Implementation plan from the ASS-033 audit
 - [GOV-033](../governance/gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)
+- [GOV-039](../governance/gov-039-looking-back-plan.md): Looking back: how SkyBot learns causes that are further away than its lesson
 - [RES-018](../research/res-018-affective-memory-and-learning.md): Affective memory and learning: what SkyBot has, what is missing, and the system it should become
 <!-- backlinks:end -->

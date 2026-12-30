@@ -304,8 +304,7 @@ def main() -> int:
         "option rows": 'not in ("rssm", "hybrid"):   # hybrid' in opt,
         "skill registry": '_ENC_ARCHS = ("conv", "wm", "hybrid")' in sbk,
         "consolidation": 'policy.arch in ("rssm", "hybrid")' in con,
-        "default unchanged": ((uni.get("policy") or {}).get("arch") is None
-                              and (base.get("policy") or {}).get("arch") == "rssm"),
+        "default is hybrid (owner 2026-12-10)": ((uni.get("policy") or {}).get("arch") or (base.get("policy") or {}).get("arch")) == "hybrid",
     }
     check("G", all(wiring.values()), f"{[k for k, v in wiring.items() if not v] or 'all sites'}")
 

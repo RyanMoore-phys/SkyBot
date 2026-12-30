@@ -32,6 +32,7 @@ def make_stub(train_fn):
     stub._wm_param_lock = threading.RLock()
     stub._wm_metrics_box = None
     stub._train_world_model = train_fn
+    stub._wm_inference_copy, stub._wm_train = False, None    # one world model, acting and training: the default
     return stub
 
 

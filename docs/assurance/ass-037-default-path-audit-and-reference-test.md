@@ -223,6 +223,7 @@ The reward census this audit explains: [RES-015](../research/res-015-ppo-investi
 
 - [ASS-038](ass-038-reward-repair-quick-ab-protocol.md): Reward repair: quick A/B protocol
 - [ASS-039](ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-047](ass-047-what-can-change-the-policy.md): What can change SkyBot's policy or rewards: the list before the permanent brain is born
 - [ADR-017](../decisions/adr-017-world-model-rebuild.md): A new world model for SkyBot: objects, abstract prediction, learned from its own experience
 - [GOV-033](../governance/gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)
 - [GOV-037](../governance/gov-037-world-model-rebuild-plan.md): WM2: rebuilding SkyBot's world model after the infant mind

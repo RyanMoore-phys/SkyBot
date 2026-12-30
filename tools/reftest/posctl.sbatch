@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=posctl
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=5000
+#SBATCH --mem=6000
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=7-00:00:00
@@ -27,7 +27,7 @@
 set -euo pipefail
 B=/srv/openmc/skybot/reftest_20261123
 CODE=${CODE:?set CODE to a tree under /srv/openmc/skybot/code}
-seed=${SEED:-1}; SEGS=${SEGS:-32}; SCEN=basic; NB=3
+seed=${SEED:-1}; SEGS=${SEGS:-128}; SCEN=basic; NB=3      # 32,768 decisions since 2026-12-28 (GOV-038 3.15): the calm learner of 2026-12-07 fails at 8,192 when it is healthy (RES-019 8.1)
 # ARCH (GOV-036 section 6.1; owner 2026-12-10: "yes, queue the rssm check after the LSTM reference"): the policy arch
 #   under test. Unset = hybrid, the control exactly as before (same overlay, same output folder). ARCH=rssm: the
 #   latent-only default; output runs/posctl_rssm_<CODE>_s<seed>.
@@ -37,6 +37,23 @@ case $ARCH in hybrid) TAG="" ;; rssm) TAG=rssm_ ;; *) echo "ARCH must be hybrid 
 #   policy.memory lstm; output runs/posctl_<TAG>lstm_<CODE>_s<seed>.
 MEMX=""
 case ${MEM:-} in "") ;; lstm) MEMX=',"memory":"lstm"'; TAG=${TAG}lstm_ ;; *) echo "MEM must be lstm"; exit 2 ;; esac
+# WM (GOV-037 5.3 E-1..E-3, 2026-12-17): unset = no world_model key in the overlay (the control exactly as before).
+#   WM=wm2 adds world_model.kind wm2; output runs/posctl_<TAG>wm2_<CODE>_s<seed>.
+WMX=""
+case ${WM:-} in "") ;; wm2) WMX=',"world_model":{"kind":"wm2"}'; TAG=${TAG}wm2_ ;; *) echo "WM must be wm2"; exit 2 ;; esac
+# LEAN (GOV-037 5.7.3, 2026-12-24): unset = the control exactly as before. LEAN=1 adds world_model.wm2.lean (the pictures' workings drawn again
+#   instead of kept); output runs/posctl_<TAG>lean_<CODE>_s<seed>. NAME=x puts x_ in front of the folder's code name, so a short check never
+#   overwrites a whole run.
+# Since 2026-12-25 `lean` is the DEFAULT (configs/universal.yaml): on a tree from then on, unset = lean, and LEAN=0 is the plain control (.._plain_..).
+case ${LEAN:-} in "") ;; 0) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
+  WMX=',"world_model":{"wm2":{"lean":false}}'; TAG=${TAG}plain_ ;; 1) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; exit 2; }
+  WMX=',"world_model":{"wm2":{"lean":true}}'; TAG=${TAG}lean_ ;; *) echo "LEAN must be 0 or 1"; exit 2 ;; esac
+# LR (GOV-039 8.28) and OPEN (GOV-038 3.18), 2026-12-29: unset = the control exactly as before. LR=0.0001 is WM2's own step size, OPEN=1 a brain born with
+#   wm2.open_eye; output runs/posctl_<TAG>[lr0.0001_][open_]<CODE>_s<seed>.
+[ "${OPEN:-0}" = 1 ] || { [ "${OPEN:-0}" = 0 ] || { echo "OPEN must be 0 or 1"; exit 2; }; OPEN=; }
+if [ -n "${LR:-}${OPEN:-}" ]; then [ -z "$WMX" ] || { echo "LR and OPEN do not mix with LEAN or WM"; exit 2; }
+  WMX=',"world_model":{"wm2":{'"${LR:+\"learning_rate\":$LR}${LR:+${OPEN:+,}}${OPEN:+\"open_eye\":true}"'}}'; TAG=${TAG}${LR:+lr${LR}_}${OPEN:+open_}; fi
+TAG=${NAME:+${NAME}_}$TAG
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/posctl_XXXX)
 cp -r /srv/openmc/skybot/code/$CODE $W/code
@@ -66,12 +83,13 @@ $CTRL
   return_log: $out/returns.jsonl
 primary: {}
 EOG
-OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}'"$MEMX"'}}'
+OVL='{"diagnostic":{"enabled":true,"label":"posctl"},"policy":{"extrinsic_reward_weight":1.0,"intrinsic_reward_weight":0.0,"arch":"'$ARCH'","hybrid":{"latent":true,"latent_dropout":0.0}'"$MEMX"'}'"$WMX"'}'
 echo "posctl host $(hostname) code $CODE seed $seed segs $SEGS"
 cd $W/code
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \
 PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO PORT_OVERLAY="$OVL" \
-/usr/bin/time -v -o $out/time.txt $PY $W/probe.py tour --order ref_${SCEN} --seed $seed --out $out/tour
+/usr/bin/time -v -o $out/time.txt $PY $W/probe.py tour --order ref_${SCEN} --seed $seed --out $out/tour --keep
+cp $out/tour/brain/logs/checkpoints/world_model_arch.json $out/ && rm -rf $out/tour/brain      # how WM2 was born stays (its step, its eye); the brain is a throwaway (2026-12-29)
 grep -E "Maximum resident" $out/time.txt > $out/peak_rss.txt || true
 gzip -f $out/tour/run.log || true
 rc=0; $PY $B/rw/posctl_check.py --run $out --code $CODE --seed $seed --decisions $(( SEGS * 256 )) || rc=$?

@@ -54,4 +54,5 @@ SkyBot's memory is frames and windows selected uniformly or by age; its only lon
 
 - [ASS-038](../assurance/ass-038-reward-repair-quick-ab-protocol.md): Reward repair: quick A/B protocol
 - [ADR-014](adr-014-two-learning-systems.md): Two learning systems: a fast learner that acts directly, in front of the slow one
+- [ADR-018](adr-018-care-of-the-permanent-brain.md): The care of SkyBot's permanent brain
 <!-- backlinks:end -->

@@ -369,6 +369,7 @@ At 4 and 6 visits all three are L1 (nulls 1.3 % and 2.4 %).
 - [ASS-037](../assurance/ass-037-default-path-audit-and-reference-test.md): Cold audit of the default path, and the reference test
 - [ASS-038](../assurance/ass-038-reward-repair-quick-ab-protocol.md): Reward repair: quick A/B protocol
 - [ASS-039](../assurance/ass-039-progress-and-error-review-2026-11.md): Progress and error review, November 2026
+- [ASS-047](../assurance/ass-047-what-can-change-the-policy.md): What can change SkyBot's policy or rewards: the list before the permanent brain is born
 - [GOV-027](gov-027-continuous-run-plan.md): One long continuous run with evaluation-only checkpoints: plan and record
 - [GOV-029](gov-029-implementation-plan-from-ass-033.md): Implementation plan from the ASS-033 audit
 - [GOV-033](gov-033-training-memory-plan.md): Training memory: a world-model trainer that remembers what helped (IMP-50 to IMP-53)

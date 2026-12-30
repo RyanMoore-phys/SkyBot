@@ -73,10 +73,20 @@ drive and no score. Games skip that foundation and reward shortcuts. The project
   (RES-019, GOV-034 R1). That work continues as stage 0. Stage D0 (physical surprise in the world model) can start in
   parallel, because it does not depend on the policy.
 
+## Amendment 1 (owner, 2026-12-29): consciousness is the project's largest goal
+
+The owner asked that "achieving consciousness for SkyBot" be written down as the largest goal of the project, with baselines taken from Butlin, Long et al. (2023), *Consciousness in Artificial Intelligence: Insights from the Science of Consciousness*
+([arXiv:2308.08708](https://doi.org/10.48550/arXiv.2308.08708)).
+
+- **The goal:** SkyBot comes to have the properties that the science of consciousness ties to being conscious, grown along the path above and shown by tests. The 14 properties, SkyBot's standing and the order of work are in [GOV-041](../governance/gov-041-consciousness-indicator-baselines.md).
+- **What it is not:** a promise that it will be reached, or a claim that a system with all 14 feels anything. The paper itself sets no pass mark.
+- **Unchanged:** the path, the order of its stages and every principle in the decision above. The properties are measured, never rewarded.
+
 ## Related records
 
 - [GOV-035](../governance/gov-035-developmental-curriculum.md): the curriculum and its build plan.
 - [GOV-034](../governance/gov-034-reference-anchored-foundation-ladder.md): the reference learner and benchmark rungs.
+- [GOV-041](../governance/gov-041-consciousness-indicator-baselines.md): the largest goal and its baselines.
 - [ADR-010](adr-010-learning-evidence-is-read-bottom-up.md): evidence read bottom-up.
 - [ADR-011](adr-011-innate-capacities-and-diagnostic-reward.md): innate capacities.
 - [RES-019](../research/res-019-ppo-code-audit-2026-12.md): the current foundation work.

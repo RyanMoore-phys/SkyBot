@@ -71,12 +71,12 @@ def to_rows(frames):
     return x.movedim(-1, -3).reshape(*frames.shape[:-3], -1)
 
 
-def train_wm(F, A, P, steps: int, dev, seed: int, batch: int = 16, log=print):
+def train_wm(F, A, P, steps: int, dev, seed: int, batch: int = 16, log=print, **speed):
     import torch
     from developmental_ai.world_model.wm2 import WM2WorldModel
     torch.manual_seed(seed)
     np.random.seed(seed % 2 ** 32)  # WM2's loss draws its open-loop starts from NumPy's global generator (ASS-013 51)
-    wm = WM2WorldModel(obs_dim=3 * R.SIZE * R.SIZE, action_dim=2, image_size=R.SIZE, proprio_dim=P_DIM).to(dev)
+    wm = WM2WorldModel(obs_dim=3 * R.SIZE * R.SIZE, action_dim=2, image_size=R.SIZE, proprio_dim=P_DIM, **speed).to(dev)
     rng = np.random.default_rng(seed)
     E = F.shape[0]
     hist = []
@@ -111,23 +111,34 @@ def goal_frame(env) -> np.ndarray:
     return img
 
 
-def cem_plan(wm, state, goal32, dev, horizon=8, candidates=256, elite=32, iters=3, init_std=0.6, rng=None, mean0=None):
+def plan_steps(plan: str, horizon: int) -> int:
+    """How many separate actions a plan holds: one per step ("free") or a single held one ("held")."""
+    if plan not in ("free", "held"):
+        raise ValueError(f"plan must be free|held, got {plan!r}")
+    return horizon if plan == "free" else 1
+
+
+def cem_plan(wm, state, goal32, dev, horizon=8, candidates=256, elite=32, iters=3, init_std=0.6, rng=None, mean0=None,
+             plan="free"):
     """Cross-entropy method over action sequences inside WM2's imagination. Cost of a sequence: the mean squared error
     between the imagined decoded frame and the goal frame over its last half (32 x 32). Returns the first action and the
-    refined mean shifted by one step (a warm start for the next step)."""
+    refined mean shifted by one step (a warm start for the next step).
+    `plan` "free" (P-A): a new action every imagined step. "held" (GOV-038 3.1.4): one action held for the whole horizon.
+    The arm is springy, so a free plan's step-to-step jitter keeps it swinging past the target."""
+    k = plan_steps(plan, horizon)
     import torch
     rng = rng or np.random.default_rng(0)
-    mu = np.zeros((horizon, 2)) if mean0 is None else mean0.copy()
-    sd = np.full((horizon, 2), init_std)
+    mu = np.zeros((k, 2)) if mean0 is None else mean0.copy()
+    sd = np.full((k, 2), init_std)
     g = torch.as_tensor(goal32, device=dev)
     with torch.no_grad():
         for _ in range(iters):
-            seqs = np.clip(mu[None] + sd[None] * rng.standard_normal((candidates, horizon, 2)), -1, 1)
+            seqs = np.clip(mu[None] + sd[None] * rng.standard_normal((candidates, k, 2)), -1, 1)
             st = {k: v.expand(candidates, -1).clone() for k, v in state.items()}
             cost = torch.zeros(candidates, device=dev)
             a = torch.as_tensor(seqs, dtype=torch.float32, device=dev)
             for t in range(horizon):
-                st = wm.rssm.imagine_step(st, a[:, t])
+                st = wm.rssm.imagine_step(st, a[:, min(t, k - 1)])
                 if t >= horizon // 2:
                     img = wm.rssm.decode(wm.rssm.slots_of(st))
                     cost += ((img - g) ** 2).mean((1, 2, 3))
@@ -174,6 +185,7 @@ def main() -> int:
     ap.add_argument("--candidates", type=int, default=256)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--record", action="store_true", help="WM2 speed setting (GOV-037 5.6): the walk as one recorded job")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=False)
     dev = "cuda" if torch.cuda.is_available() and not a.cpu else "cpu"
@@ -182,11 +194,11 @@ def main() -> int:
     F, A, P = babble(a.babble, a.seed)
     log(json.dumps({"babble_episodes": int(F.shape[0]), "decisions": int(F.shape[0] * R.T),
                     "seconds": round(time.time() - t0)}))
-    wm = train_wm(F, A, P, a.steps, dev, a.seed, log=log)
+    wm = train_wm(F, A, P, a.steps, dev, a.seed, log=log, record=a.record)
     t1 = time.time()
     ev = evaluate(wm, dev, a.eval, a.seed, {"horizon": a.horizon, "candidates": a.candidates})
     out = {"experiment": "P-A plan-to-reach (GOV-038)", "seed": a.seed, "babble_decisions": int(F.shape[0] * R.T),
-           "wm_steps": a.steps, "horizon": a.horizon, "candidates": a.candidates, "device": dev,
+           "wm_steps": a.steps, "recorded_batches": wm.recorded_batches, "horizon": a.horizon, "candidates": a.candidates, "device": dev,
            "eval": ev, "seconds_train": round(t1 - t0), "seconds_eval": round(time.time() - t1),
            "host": os.uname().nodename}
     torch.save(wm.state_dict(), os.path.join(a.out, "wm.pt"))

@@ -488,6 +488,7 @@ def emp_stack(plain):
     s = InfraStack.__new__(InfraStack)
     s._empowerment_fn = lambda wm, start, ad: 0.3
     s.empowerment_weight, s.empowerment_interval = 1.0, 1
+    s._emp_kw = {}                                       # as InfraStack.__init__ leaves it for buttons
     s._emp_last_step, s._emp_phi_prev, s._emp_last_score = -1, None, 0.0
     s._emp_streams, s._empowerment_pot = {}, Pot()
     s._new_emp_pot = lambda: Pot()

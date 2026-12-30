@@ -122,7 +122,7 @@ def _agent(same=True, n=3):
                        "stop_file": os.path.join(TMP, "STOP")}
     cfg.setdefault("curiosity", {}).update({
         "novelty_weight": 0.08, "novelty_semantic": True,
-        "habituation_scale": 30.0})
+        "break_habituation_scale": 30.0})
     cfg["imagination_curiosity"] = {"enabled": True, "every": 4,
                                     "rollouts": 2, "horizon": 2}
     cfg["infra"] = {"empowerment_weight": 0.05, "empowerment_interval": 2,

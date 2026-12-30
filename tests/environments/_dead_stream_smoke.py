@@ -97,6 +97,9 @@ class Loop:
             raise RuntimeError("cannot start engine")
         return Env(f"new{i}")
 
+    def _body_at_reset(self, i, info):
+        """GOV-039: the body of the new life; this stand-in has none."""
+
     def heal(self, i, force=False):
         return DevelopmentalAI._maybe_heal_stream(self, self.envs, i, force=force)
 

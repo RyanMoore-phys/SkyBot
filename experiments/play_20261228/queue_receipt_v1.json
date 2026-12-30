@@ -1,0 +1,200 @@
+{
+  "protocol": "ASS-048 sections 5\u20136",
+  "snapshot": "playfix_20261228_code",
+  "parent": "play_20261228_code",
+  "delta": "3e4c420..f1983528d4ccb3b6c1090822a9d72e4e30e70b19",
+  "preflight": 1375,
+  "retained": 1377,
+  "policy": 1379,
+  "queue": "rw/q_20261228_playfix.sh",
+  "ledger": "runs/q_20261228_playfix_ids.txt",
+  "supersedes": "1353\u20131373",
+  "jobs": [
+    {
+      "id": 1380,
+      "name": "posctl",
+      "afterok": []
+    },
+    {
+      "id": 1381,
+      "name": "playdry",
+      "afterok": [
+        1380
+      ]
+    },
+    {
+      "id": 1382,
+      "name": "lamps_progress",
+      "afterok": [
+        1381
+      ],
+      "seed": 11
+    },
+    {
+      "id": 1383,
+      "name": "lamps_level",
+      "afterok": [
+        1381
+      ],
+      "seed": 11
+    },
+    {
+      "id": 1384,
+      "name": "lamps_random",
+      "afterok": [
+        1381
+      ],
+      "seed": 11
+    },
+    {
+      "id": 1385,
+      "name": "lamps_progress",
+      "afterok": [
+        1381
+      ],
+      "seed": 12
+    },
+    {
+      "id": 1386,
+      "name": "lamps_level",
+      "afterok": [
+        1381
+      ],
+      "seed": 12
+    },
+    {
+      "id": 1387,
+      "name": "lamps_random",
+      "afterok": [
+        1381
+      ],
+      "seed": 12
+    },
+    {
+      "id": 1388,
+      "name": "lamps_progress",
+      "afterok": [
+        1381
+      ],
+      "seed": 13
+    },
+    {
+      "id": 1389,
+      "name": "lamps_level",
+      "afterok": [
+        1381
+      ],
+      "seed": 13
+    },
+    {
+      "id": 1390,
+      "name": "lamps_random",
+      "afterok": [
+        1381
+      ],
+      "seed": 13
+    },
+    {
+      "id": 1391,
+      "name": "steers",
+      "afterok": [
+        1382,
+        1383,
+        1384,
+        1385,
+        1386,
+        1387,
+        1388,
+        1389,
+        1390
+      ]
+    },
+    {
+      "id": 1392,
+      "name": "rich_progress",
+      "afterok": [
+        1391
+      ],
+      "seed": 11
+    },
+    {
+      "id": 1393,
+      "name": "rich_level",
+      "afterok": [
+        1391
+      ],
+      "seed": 11
+    },
+    {
+      "id": 1394,
+      "name": "rich_random",
+      "afterok": [
+        1391
+      ],
+      "seed": 11
+    },
+    {
+      "id": 1395,
+      "name": "rich_progress",
+      "afterok": [
+        1391
+      ],
+      "seed": 12
+    },
+    {
+      "id": 1396,
+      "name": "rich_level",
+      "afterok": [
+        1391
+      ],
+      "seed": 12
+    },
+    {
+      "id": 1397,
+      "name": "rich_random",
+      "afterok": [
+        1391
+      ],
+      "seed": 12
+    },
+    {
+      "id": 1398,
+      "name": "rich_progress",
+      "afterok": [
+        1391
+      ],
+      "seed": 13
+    },
+    {
+      "id": 1399,
+      "name": "rich_level",
+      "afterok": [
+        1391
+      ],
+      "seed": 13
+    },
+    {
+      "id": 1400,
+      "name": "rich_random",
+      "afterok": [
+        1391
+      ],
+      "seed": 13
+    },
+    {
+      "id": 1401,
+      "name": "rich_score",
+      "afterok": [
+        1392,
+        1393,
+        1394,
+        1395,
+        1396,
+        1397,
+        1398,
+        1399,
+        1400
+      ]
+    }
+  ]
+}

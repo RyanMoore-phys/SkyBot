@@ -90,12 +90,17 @@ echo "$OVL" > $out/overlay.json
 "$PY" -c 'import torch; print("versions torch", torch.__version__)'
 echo "fx host $(hostname) code $CODE seed $seed segs per leg $SEGS"
 cd $W/code
+# The tour deletes its brain folder when it ends, and with it the ledger of who chose each action (policy or saved skill;
+# ASS-047 3.3). A second hard link keeps that one file; it never touches the run.
+LED=$out/tour/brain/paths/runlogs/learning.jsonl
+( while [ ! -e "$LED" ]; do sleep 20; done; ln "$LED" "$out/learning.jsonl" ) & LINKER=$!
 rc=0
 PROBE_OUT=$out/probe.jsonl PYTHONPATH=$W/code:$W:$W/code/tools PORT_GAMES_DIR=$W/games PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 \
 PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO PORT_OVERLAY="$OVL" \
 /usr/bin/time -v -o $out/time.txt $PY $W/probe.py tour --order ref_maze_a,ref_basic,ref_maze_b --seed $seed --out $out/tour || rc=$?
 grep -E "Maximum resident" $out/time.txt > $out/peak_rss.txt || true
 gzip -f $out/tour/run.log || true
+kill "$LINKER" 2>/dev/null || true
 rm -r "$W"
 echo "rc=$rc"
 exit $rc

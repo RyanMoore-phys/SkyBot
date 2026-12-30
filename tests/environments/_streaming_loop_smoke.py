@@ -99,9 +99,16 @@ def test_stream_carries_and_no_reset():
     resets_after_start = resets["n"]
     assert resets_after_start >= 1, "stream start never reset the envs"
 
+    # the state the second segment starts from is the one the first ended with, value for value (the loop may build a new dict each step)
+    end, first, rssm = {k: v.clone() for k, v in rssm_obj.items() if torch.is_tensor(v)}, [], ai.world_model.rssm
+    step, fresh = rssm.observe_step, []
+    new = rssm.initial_state
+    rssm.observe_step = lambda st, *a, **k: (first.append({x: y.clone() for x, y in st.items() if torch.is_tensor(y)}), step(st, *a, **k))[1]
+    rssm.initial_state = lambda *a, **k: (fresh.append(1), new(*a, **k))[1]
     m2 = ai._collect_segment()
-    # SAME rssm_state object -> state carried, not re-initialised
-    assert ai._ll.rssm_state is rssm_obj, "RSSM state was re-created (not carried)"
+    del rssm.observe_step, rssm.initial_state
+    assert first and float(end["h"].abs().sum()) > 0, "nothing was carried to compare"
+    assert all(torch.equal(first[0][k], v) for k, v in end.items()), "RSSM state was re-created (not carried)"
     # zero further resets across the second segment (pure continuous stream)
     assert resets["n"] == resets_after_start, (
         f"env.reset called after stream start: "
@@ -161,7 +168,9 @@ def test_wm_cadence_and_bootstrap():
     assert ai._last_wm_metrics is not None, "WM metrics not captured for run()"
     # the PPO update fired with a real (non-None) bootstrap value
     assert boot["last_value"] is not None, "segment PPO update never fired"
-    assert isinstance(boot["last_value"], float), "bootstrap not a float V(s)"
+    v = boot["last_value"]                       # one V(s) for every stream (its own rollout's end), or one for the only stream
+    v = list(v.values()) if isinstance(v, dict) else [v]
+    assert v and all(isinstance(x, float) and np.isfinite(x) for x in v), f"bootstrap not a float V(s): {boot['last_value']}"
     print(f"  6/8. WM step-cadence ({wm_calls['n']} trains) + PPO bootstrap ok")
 
 

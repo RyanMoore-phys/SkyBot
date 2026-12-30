@@ -119,6 +119,8 @@ def main() -> int:
     s4 = types.SimpleNamespace(_fast=None, _explore=None)
     for s in (s1, s2, s3, s4):
         s._act_provider = types.MethodType(Loop._act_provider, s)
+        s.policy, s._mem_kw = None, types.MethodType(Loop._mem_kw, s)      # GOV-036: no working memory, so no kwarg of its own
+        s.option_executor, s._plain_mask = None, types.MethodType(Loop._plain_mask, s)      # ASS-047 8.2: no stream list, so no kwarg
     check("F", Loop._act_provider(s1, 0) == (1.0, 3) and Loop._act_provider(s2, 0) == (0.3, 1)
           and Loop._act_provider(s3, 0) is None and Loop._act_kw(s4, 0) == {} and Loop._act_kw(s1, 0) == {"explore": (1.0, 3)},
           "fast acts -> (1.0, a); else the explore drive; else None; both off -> {}")

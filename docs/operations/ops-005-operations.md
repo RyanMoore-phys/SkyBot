@@ -257,6 +257,14 @@ under `runlogs/`. Restoring a backup whose paths differ silently starts the
 break memory *empty* rather than erroring — and an agent with empty break
 memory re-opens every mastered block tier at full reward.
 
+*Correction, 2026-12-24.* "Nothing automates copying these" is out of date. The
+lab's nightly encrypted backup (homelab-infra ADR-0010) copies `/workspace` on
+the training host to `node1` and `node2` and keeps 7 daily, 4 weekly and 6
+monthly copies. **Not covered:** the 5.5 TB drive, which holds the diaries
+(GOV-039) and the archived stages. No SkyBot brain has been restored from these
+backups as a test. The permanent brain gets its own 12-hour backups and restore
+tests before it is born ([GOV-040](../governance/gov-040-ready-for-birth-plan.md)).
+
 ## Start at boot (WP-17, built, untested)
 
 `scripts/systemd/skybot-supervisor.service.template` is a systemd unit that starts
