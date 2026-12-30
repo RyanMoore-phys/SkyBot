@@ -1863,6 +1863,21 @@ Owner, 2026-12-30: "yes queue both, let me know when they finish". Development, 
 - **It passes:** the order was the trouble, not the lesson. Next is how SkyBot itself could tell when it sees well enough for the lesson to begin, by a signal it has (its own drawing error), never a count written in by us. That is designed and registered before anything longer runs; nothing is switched on.
 - **It does not pass:** `stay_self` is laid aside, and the copies are looked at from another side.
 
+**Read (2026-12-30; job 1552, reader 1559): NOT met, on sight alone and narrowly.**
+
+| Lesson | `seen` | `divided` |
+|---|---|---|
+| 12,000 (start) | 0.82 | -0.09 |
+| 15,000 | 0.88 | -0.06 |
+| 18,000 | 0.94 | 0.00 |
+| 21,000 | 0.87 | 0.08 |
+| **24,000** | **0.825** (bar 0.838) | **0.168** (bar 0.1) |
+| control at 24,000, without the lesson | 0.94 | -0.01 |
+
+- No collapse, no broken numbers; the hardest push was 42, and 16 of 12,000 were above 10 (`lessons.npz`).
+- **What it says:** starting later spares most of the sight (0.825, against 0.77 when the same strength ran from birth), and the slots do begin to share the scene out. But from lesson 18,000 on, sight goes down as sharing goes up. One brain, one study: a miss of 0.013 is within what another brain could differ by, and the bar is not moved for it.
+- **As registered, `stay_self` is laid aside,** off. What is left to explain is why sharing costs sight: whether five slots are too few or too narrow for a scene with an arm, a ball and a room, or whether the pull together in WM2's own prediction has to be loosened rather than fought with a second lesson. Neither is built or queued.
+
 ### 3.21 Unfinished goals, chosen by curiosity (an idea for later; owner 2026-12-29)
 
 Owner: "Fix slots then possibly try to let SkyBot keep unfinished goals and have curiosity choose which to work on."

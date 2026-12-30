@@ -404,6 +404,7 @@ Off by default in `configs/universal.yaml`, the file that wins in every game and
 - **Test:** `tests/policy/_plain_mask_smoke.py`. Without the list, 346 of 400 choices fall on actions the game lacks and the entropy is 3.86; with it 0 of 400 and 1.60 (ln 5 is 1.61).
 - **The check of 8.1 again,** same game, seed, length and bar (last tenth above -50), on tree `sixb_20261230_code` = what pull request 5 would merge (job 1561, `runs/q_20261230_sixb_ids.txt`). Also asked, from `probe.jsonl`: no choice outside the game's 5 actions in any update.
 - **What each outcome means.** Pass: the new default stands, and waves on it may be read. Fail with every choice inside the 5: one of the six does harm for another reason; the six go back on by the owner's word until it is found. One seed cannot tell a small harm: under the old settings 3 of 20 fresh WM2 brains failed this game too (GOV-037 5.6).
+- **Practice game** (processor, the same game on that tree, first update): 0 of 512 choices outside the game's 5 actions, entropy 1.57 (3.85 before the mend). It shows that the mend acts in the real game, not that SkyBot learns.
 - **Read cold by a second reader:** no fault in the mend. Two older gaps of the same kind, in paths no run uses now, are left and written down: the loop for a single game without parallel streams (`_run_episode`) still has no list; and imagined play (dreams, the imagination bonus; both off) draws from all 48 places, with
   skills on or off. Either must be mended before that path is used again.
 

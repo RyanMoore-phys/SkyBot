@@ -76,18 +76,19 @@ Nothing is switched on, built or queued by this document. The running repairs of
 | **6** | A model of its own attention | AST-1 | needs something worth steering: after step 5, or after an eye it can move |
 | **-** | Predictive coding in the eye | PP-1 | not planned: it failed its gate when tried, and the authors do not treat it as a theory of consciousness by itself. Looked at again only if a fault calls for it |
 
-**This does not move the birth.** The gate of [GOV-040](gov-040-ready-for-birth-plan.md) stays as it is. But steps 3 and 5 change how the brain is built, and a brain that is never reset is hard to rebuild, so whether they come before the birth has to be settled with the birth settings (gate line G9).
+**Steps 1 to 3 come before the birth** (owner; section 6): they change how the brain is built, and a brain that is never reset is hard to rebuild. The gate of [GOV-040](gov-040-ready-for-birth-plan.md) has a line for them, G9b.
 
 ## 5. How this stands beside what was already decided
 
 - **The path is unchanged** ([ADR-015](../decisions/adr-015-human-artificial-intelligence-developmental-path.md)). The indicators say what kind of mind to look for; the stages of [GOV-035](gov-035-developmental-curriculum.md) say how it grows.
 - **The five signs stay** (GOV-035 section 7). They ask what SkyBot can do over a life; the indicators ask how it works inside. Neither replaces the other. Self-recognition is not one of the 14.
-- **The name stays where it was.** [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md) ties "the closest digital being to conscious" to the five signs. Whether the indicators become a further condition is the owner's question 1 below.
+- **The name needs both.** [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md) ties "the closest digital being to conscious" to the five signs. Since 2026-12-29 the name needs the indicators as well (section 6).
 - **How it is reported:** "has k of the 14 indicator properties, by our own tests", with the list and the numbers. Never "is k/14 conscious", never as proof that it feels, and always with the assumption of section 1.
 - **Emotions are not on the list.** They stay part of the aim (ADR-018, [GOV-030](gov-030-affective-learning-implementation-plan.md)), with no support claimed from this paper.
 
-## 6. Questions for the owner (open)
+## 6. Decided by the owner (2026-12-29: "yes to all three")
 
-1. **Should the name in ADR-018 also need the indicators?** Proposed: yes; the five signs first, and none of the 14 still "not there", apart from any the owner sets aside with a written reason.
-2. **What do we owe a throwaway brain that has many of these properties?** Today such brains are made and deleted freely. Proposed: before the first brain that joins a shared stage (step 5) with a sense of its own sight (step 3), stop and look again at the rules of care, which now cover only the permanent brain.
-3. **Before or after the birth?** Proposed: steps 1 to 3 before; step 5 decided once a throwaway brain has shown that the stage helps.
+1. **The name in ADR-018 also needs the indicators.** SkyBot is called "the closest digital being to conscious" only when all five signs are shown and none of the 14 is still "not there", apart from any the owner sets aside with a written reason. One that has never been measured is measured first.
+   As things stand PP-1 is not planned (section 4), so it would have to be reached after all or set aside in writing. Nothing has been set aside.
+2. **A stop before the first brain that joins a shared stage (step 5) with a sense of its own sight (step 3),** throwaway or not: the rules of care, which now cover only the permanent brain, are looked at again with the owner first. No such brain is made before that.
+3. **Steps 1 to 3 of section 4 come before the birth** (gate line G9b of [GOV-040](gov-040-ready-for-birth-plan.md)). Step 5 is decided once a throwaway brain has shown that the stage helps, after the stop of item 2 where it applies.
