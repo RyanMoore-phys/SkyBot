@@ -104,6 +104,7 @@ class WM2Core(nn.Module):
         self.scene_norm = nn.LayerNorm(deterministic_size)
         self.open_eye = False                                     # wm2.open_eye (default off): see WM2WorldModel
         self.last_round = False                                   # wm2.last_round (default off): see WM2WorldModel
+        self.calm_sort = False                                    # wm2.calm_sort (default off): see WM2WorldModel
         self.scene_tok = None                                     # wm2.scene_token (default off): see WM2WorldModel
 
     # ------------------------------------------------------------------ the bench machinery
@@ -121,7 +122,7 @@ class WM2Core(nn.Module):
         for i in range(2):
             if i and self.last_round:                              # wm2.last_round: the same numbers, a shorter way back
                 sl = sl.detach()
-            q = self.q(self.norm_s(sl))
+            q = self.q(self.norm_s(sl.detach() if self.calm_sort else sl))   # wm2.calm_sort: the same numbers, no way back through who gets what
             logits = torch.einsum("bnd,bkd->bnk", kf, q) / math.sqrt(self.D)
             attn = torch.softmax(logits, -1) + 1e-8
             w = attn / attn.sum(1, keepdim=True)
@@ -289,7 +290,7 @@ class WM2WorldModel(nn.Module):
                  action_token: bool = True, hidden_dim: int = 256, grad_clip: float = 100.0,
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
-                 scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False,
+                 scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False, calm_sort: bool = False,
                  open_eye: bool = False, stay_self: float = 0.0,
                  **ignored):
         super().__init__()
@@ -304,7 +305,7 @@ class WM2WorldModel(nn.Module):
                                 hidden_dim=hidden_dim, grad_clip=grad_clip, kind="wm2",
                                 occlusion_p=occlusion_p, occlusion_len=occlusion_len,
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
-                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, open_eye=bool(open_eye),
+                                scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, calm_sort=bool(calm_sort), open_eye=bool(open_eye),
                                 stay_self=float(stay_self))
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
@@ -371,6 +372,11 @@ class WM2WorldModel(nn.Module):
         # With this switch SkyBot sees and foresees the same to the bit, but a lesson flows back through the last round only. The price: the slots of
         # the moment before get only what the gate leaves them, so a lesson hardly teaches the slots to carry something from moment to moment.
         self.rssm.last_round = bool(last_round)
+        # Steadiness, a finer cut, default OFF (False = the lesson exactly as before; GOV-039 8.32). What explodes is one path only: what a slot held decides which part of the
+        # picture it wins, and where two slots are nearly even a hair's breadth hands it over whole: there one moment multiplies a push by a hundred and more. With this switch
+        # SkyBot sees and foresees the same to the bit and still learns WHAT to look for, but no lesson flows back through the contest into the moments before. What a slot
+        # carries on (through `upd`, `mlp_s` and the gate) is taught through all 32 moments as before; `last_round` cut that too, and lost the link.
+        self.rssm.calm_sort = bool(calm_sort)
         # An eye that opens, default OFF (GOV-038 3.17). A newborn's eye says nearly the same at every place of every picture, and `norm_in` then takes away the little that
         # differs: some brains never learn to look at all. With this switch each of the eye's 64 numbers is told as its difference from its own middle over the 64 places of
         # that one picture, at one loudness. It has no weights, mixes no two pictures, and a kept brain can be given it. The price: how bright a whole picture is, is not told.

@@ -172,6 +172,20 @@ with tempfile.TemporaryDirectory() as td:
     with np.testing.assert_raises(ValueError):                    # an untouched study that stays calm tells nothing
         C.last_round(root)
     json.dumps((trial("B9500", "asis", jump=50.0), C.last_round(root))[1])
+    def calm(name, on=True, also=False, **k):                     # GOV-039 8.32: the same bars, and the switch is read from the study's own settings
+        trial(name, "calm", on=also, **k)
+        f = root / "lesson_watch" / f"rem_{name}_calm_s5" / "lessons.npz"
+        with np.load(f) as log:
+            z = dict(log)
+        np.savez(f, **z, how=json.dumps({"model": {"calm_sort": on}}))
+    for k in C.ROUND:
+        calm(k)
+    assert C.calm_sort(root)["open"]
+    calm("C15500", jump=50.0); assert not C.calm_sort(root)["open"]
+    for bad in (dict(on=False), dict(also=True), dict(total=2.0)):
+        calm("C15500", **bad)
+        with np.testing.assert_raises(ValueError):
+            C.calm_sort(root)
     print("E  the last round: calm AND no worse at foreseeing, the switch on, the same brain, a start that does collapse")
 with tempfile.TemporaryDirectory() as td:
     root = Path(td)
@@ -232,7 +246,7 @@ with tempfile.TemporaryDirectory() as td:
     print("G  the opened eye: both closed eyes, sooner than its twin in 3 of 3, kept to the end, no worse, no collapse, the switch on")
 with tempfile.TemporaryDirectory() as td:
     root = Path(td).resolve()                                     # the command line resolves it too
-    def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False):
+    def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False, calm=False):
         d = root / "lesson_watch" / name
         history(d, 20000, False)
         with np.load(d / "lessons.npz") as log:
@@ -240,7 +254,7 @@ with tempfile.TemporaryDirectory() as td:
         z["step_size"] = np.full(20000, step)
         if push:
             z["push"][15000:15040] = push
-        np.savez(d / "lessons.npz", **z, last_round=last_round)
+        np.savez(d / "lessons.npz", **z, last_round=last_round, how=json.dumps({"model": {"calm_sort": calm}}))
         write(d / "sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=lamp))
         mem = dict(cases=136, lamp_foreseen=.2, middle=.1, error=.001)
         write(d / "foresee.json", dict(right_memory=dict(mem, lamp_foreseen=.2 + link), quiet_memory=mem, wrong_memory=mem, link=round(link, 4)))
@@ -261,6 +275,15 @@ with tempfile.TemporaryDirectory() as td:
         small("lr_s7", **wrong)
         with np.testing.assert_raises_regex(ValueError, "small step alone"):
             C.small_step(root)
+    for name in C.CALM:
+        small(name, link=.6 if name in ("calm_s6", "calm_s7") else .1, step=3e-4, calm=True)
+    assert C.calm_study(root)["advance"]
+    for bad in (dict(link=.4), dict(lamp=.7), dict(push=50.0), dict(push=float("nan"))):
+        small("calm_s7", **{**dict(step=3e-4, calm=True), **bad}); assert not C.calm_study(root)["advance"], bad
+    for wrong in (dict(step=1e-4, calm=True), dict(step=3e-4), dict(step=3e-4, calm=True, last_round=True)):
+        small("calm_s7", **wrong)
+        with np.testing.assert_raises_regex(ValueError, "calm_sort alone"):
+            C.calm_study(root)
     print("H  the small step's full studies: its own step size, nothing else switched on, the bars of the cap")
 
     def life(arm, s, seen=.8, metres=.08, born=None, push=None, base="eye_life", n=20352):

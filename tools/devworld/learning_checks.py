@@ -90,16 +90,25 @@ def stability(root, names=CAP, capped=True):
     return {"open": passed and all(x["finite"] for x in rows.values()), "meets_bars": passed, "trials": rows}
 
 
-def last_round(root):
+def one_round(log):
+    return bool(log.get("last_round", False))
+
+
+def calmly(log):
+    """Studied with wm2.calm_sort, and with no other way back than that. A record without its settings (before 8.27) is an untouched one."""
+    return "how" in log and json.loads(str(log["how"])).get("model", {}).get("calm_sort") is True and not one_round(log)
+
+
+def last_round(root, way="round", on=one_round):
     """GOV-039 8.24: from three states kept just before a collapse, the very same lessons with wm2.last_round beside the untouched ones."""
     rows = {}
     for name, first in ROUND.items():
         logs = {}
-        for arm in ("asis", "round"):
+        for arm in ("asis", way):
             with np.load(root / "lesson_watch" / f"rem_{name}_{arm}_s5" / "lessons.npz") as log:
                 logs[arm] = {k: log[k].astype(float) for k in ("push", "kl", "total", "moved")}
-                require(bool(log.get("last_round", False)) == (arm == "round"), f"{name}: {arm} studied the wrong way")
-        a, b = logs["asis"], logs["round"]
+                require(on(log) == (arm == way) and (arm == way or not one_round(log)), f"{name}: {arm} studied the wrong way")
+        a, b = logs["asis"], logs[way]
         n = len(b["kl"])
         require(n == len(a["kl"]) == min(first + 1500, 20000) and np.isfinite(a["total"][first:]).any(), f"{name}: truncated")
         require(math.isclose(a["total"][first], b["total"][first], rel_tol=1e-5), f"{name}: not the same brain and lesson")
@@ -117,6 +126,11 @@ def last_round(root):
     return {"open": learns and all(x["calm"] for x in rows.values()), "learns": learns, "starts": rows}
 
 
+def calm_sort(root):
+    """GOV-039 8.32: the same three states and the same bars for wm2.calm_sort."""
+    return last_round(root, "calm", calmly)
+
+
 def round_study(root):
     """GOV-039 8.24, the full studies: the bars of 8.22 step 4, and no collapse."""
     for name in FULL:
@@ -127,23 +141,31 @@ def round_study(root):
     return got
 
 
-def small_step(root):
+def small_step(root, names=None, step=1e-4, on=lambda log: not one_round(log), what="the small step alone"):
     """GOV-039 8.27: five full studies with a third of the usual step size and nothing else changed. The bars of 8.22 step 4, and no collapse."""
-    broke = {}
-    for name in SMALL:                                            # every record first: a missing one is told whatever the others say
+    broke, names = {}, names or SMALL
+    for name in names:                                            # every record first: a missing one is told whatever the others say
         lamp, exam = (read(root / "lesson_watch" / name / f) for f in ("sees.json", "foresee.json"))
         require(Path(lamp["brain"]) == root / "lesson_watch" / name / "wm.pt" and lamp["cases"] == 40 and type(lamp["lamp_seen"]) in (int, float) and "link" in exam, f"{name}: wrong exam")
         with np.load(root / "lesson_watch" / name / "lessons.npz") as log:
-            require(len(log["push"]) == 20000 and np.allclose(log["step_size"], 1e-4, rtol=1e-6) and not bool(log["last_round"]), f"{name}: not studied with the small step alone")
+            require(len(log["push"]) == 20000 and np.allclose(log["step_size"], step, rtol=1e-6) and on(log), f"{name}: not studied with {what}")
             whole = all(np.isfinite(log[k]).all() for k in ("push", "total", "reconstruction", "kl", "horizon")) and np.isfinite(log["moved"][::10]).all()
             fell = collapsed(log["push"])
         if not (whole and math.isfinite(lamp["lamp_seen"])):      # an outcome, not a damaged record
             broke[name] = {"collapse": fell}
     if broke:
         return {"open": True, "complete": True, "verdict": "fails", "advance": False, "broke_down": broke}
-    got = stability(root, SMALL, False)
+    got = stability(root, names, False)
     passed = got["open"] and all(x["collapse"] is None for x in got["trials"].values())
     return dict(got, open=True, complete=True, verdict="passes" if passed else "fails", advance=passed)
+
+
+CALM = ("calmA_s5", "calmB_s5", "calmC_s5", "calm_s6", "calm_s7")
+
+
+def calm_study(root):
+    """GOV-039 8.32: five full studies with wm2.calm_sort at the usual step. The bars of 8.22 step 4, and no collapse."""
+    return small_step(root, CALM, 3e-4, calmly, "calm_sort alone")
 
 
 def ball(row, life):
@@ -558,7 +580,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)
