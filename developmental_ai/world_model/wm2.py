@@ -374,7 +374,7 @@ class WM2WorldModel(nn.Module):
         self.rssm.last_round = bool(last_round)
         # Steadiness, a finer cut, default OFF (False = the lesson exactly as before; GOV-039 8.32). What explodes is one path only: what a slot held decides which part of the
         # picture it wins, and where two slots are nearly even a hair's breadth hands it over whole: there one moment multiplies a push by a hundred and more. With this switch
-        # SkyBot sees and foresees the same to the bit and still learns WHAT to look for, but no lesson flows back through the contest into the moments before. What a slot
+        # SkyBot sees and foresees the same to the bit and still learns WHAT to look for, but no lesson flows back through the contest into what a slot held before it (the moments before, and the first of a moment's two rounds). What a slot
         # carries on (through `upd`, `mlp_s` and the gate) is taught through all 32 moments as before; `last_round` cut that too, and lost the link.
         self.rssm.calm_sort = bool(calm_sort)
         # An eye that opens, default OFF (GOV-038 3.17). A newborn's eye says nearly the same at every place of every picture, and `norm_in` then takes away the little that

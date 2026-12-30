@@ -65,9 +65,36 @@ try:                                                              # known answer
         WM2Core.attend, WM2Core.step = (lambda c, f, z, s=s: (z * s, None)), (lambda c, z, a=None, gap=None, h=None, p=p: z * p)
         got = W.gain(brain().eval(), x, a, gap)
         assert np.allclose(got, [[s * p, s, p]] * 2, rtol=1e-4), (s, p, got)
+        assert np.allclose(W.stretch(brain().eval(), x, a, gap), s, rtol=1e-4), "one moment's sorting"
 finally:
     WM2Core.attend, WM2Core.step = attend, step
 real = W.gain(brain().eval(), x, a, gap)
 assert np.isfinite(real).all() and np.allclose(real[:, 0], real[:, 1] * real[:, 2], rtol=1e-4)
 print("D gain gives back the growth that was put in, share by share: PASS")
+wm = brain().eval()                                              # beside the whole table of slopes of one moment: the largest singular value is the answer
+f = wm.rssm.features(wm._frames(x[:, 0])[0])[:1]
+z = wm.rssm.init.detach()[None] + .1
+J = torch.autograd.functional.jacobian(lambda s: wm.rssm.attend(f, s)[0], z).view(z.numel(), -1)
+real_attend, frames = WM2Core.attend, []
+WM2Core.step = lambda c, s, a=None, gap=None, h=None: z.expand(len(s), -1, -1)
+try:
+    got = W.stretch(wm, x[:1, :1].expand(1, 3, -1), a[:1, :3], gap[:1, :3], rounds=60)
+finally:
+    WM2Core.step = step
+assert np.allclose(got, float(torch.linalg.matrix_norm(J, 2)), rtol=1e-2), (got, float(torch.linalg.matrix_norm(J, 2)))
+print("E stretch is the largest singular value of one moment's sorting: PASS")
+with tempfile.TemporaryDirectory() as td:
+    _, _, _, truth = study(True, keep=(2, 3), into=td)
+    path = os.path.join(td, "lesson_2.pt")
+    got, kept = W.cuts(path), torch.load(path, weights_only=False)
+    assert abs(got["as it is"] - truth[2]) < 1e-3 * truth[2] and WM2Core.attend is attend
+    calm = WM2WorldModel(**{**kept["init"], "calm_sort": True})
+    calm.load_state_dict(kept["wm"]), np.random.set_state(kept["luck"])
+    calm.train_step(*kept["lesson"], **kept["more"])
+    assert abs(got["query"] - calm.last_step_stats["grad_norm"]) < 1e-3 * got["query"], "`query` is not wm2.calm_sort"
+    late = WM2WorldModel(**{**kept["init"], "last_round": True})
+    late.load_state_dict(kept["wm"]), np.random.set_state(kept["luck"])
+    late.train_step(*kept["lesson"], **kept["more"])
+    assert abs(got["first_round"] - late.last_step_stats["grad_norm"]) < 1e-3 * got["first_round"], "`first_round` is not wm2.last_round"
+print("F the cuts are the switches they are named after, on the very lesson: PASS")
 print("[collapse_where_smoke] ALL PASS")

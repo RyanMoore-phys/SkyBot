@@ -86,8 +86,12 @@ def main() -> int:
         c = clip("cuda")
         gc.disable()                                               # see _last_round_smoke E
         three = [model("cuda", calm_sort=on, record=r, lean=True) for on, r in ((True, False), (True, True), (False, True))]
+        with torch.no_grad():                                      # a newborn's questions are so soft that the switch moves its push by 0.0006 only (job 1593): nothing to tell on from off
+            for m in three:
+                m.rssm.q.weight.mul_(30.0)
         *g, full = [torch.cat([v.flatten() for v in push(m, c)[1].values()]) for m in three]
-        assert float((g[0] - g[1]).norm() / g[0].norm()) < 1e-3 < float((g[1] - full).norm() / full.norm()), [float((x - full).norm() / full.norm()) for x in g]
+        same, other = float((g[0] - g[1]).norm() / g[0].norm()), float((g[1] - full).norm() / full.norm())
+        assert same < 1e-3 and other > 1e-2, (same, other)
         print("[F] the recorded walk teaches the same with it: PASS")
     else:
         print("[F] skipped: no CUDA")

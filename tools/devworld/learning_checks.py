@@ -95,8 +95,16 @@ def one_round(log):
 
 
 def calmly(log):
-    """Studied with wm2.calm_sort, and with no other way back than that. A record without its settings (before 8.27) is an untouched one."""
-    return "how" in log and json.loads(str(log["how"])).get("model", {}).get("calm_sort") is True and not one_round(log)
+    """Studied with wm2.calm_sort and nothing else: another limit, floor, step, cap or switch beside it would be another cure. A record without its settings (before 8.27) is an untouched one."""
+    if "how" not in log:
+        return False
+    how = json.loads(str(log["how"]))
+    model, first = how.get("model", {}), int(log["resume"])
+    if model.get("calm_sort") is not True:
+        return False
+    alone = not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in ("open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")))
+    require(alone and how["grad_clip"] == 100.0 and [g["eps"] for g in how["adam"]] == [1e-8] and np.allclose(log["step_size"][first:], 3e-4, rtol=1e-6), "calm_sort was not the only thing changed")
+    return True
 
 
 def last_round(root, way="round", on=one_round):
@@ -164,8 +172,14 @@ CALM = ("calmA_s5", "calmB_s5", "calmC_s5", "calm_s6", "calm_s7")
 
 
 def calm_study(root):
-    """GOV-039 8.32: five full studies with wm2.calm_sort at the usual step. The bars of 8.22 step 4, and no collapse."""
-    return small_step(root, CALM, 3e-4, calmly, "calm_sort alone")
+    """GOV-039 8.32: five full studies with wm2.calm_sort at the usual step. The bars of 8.22 step 4, no collapse, and the link in two of seed 5's three:
+    seeds 6 and 7 are calm without a cure, so only seed 5 shows whether this one leaves the learning whole."""
+    got = small_step(root, CALM, 3e-4, calmly, "calm_sort alone")
+    if "trials" in got:
+        got["seed_5_linked"] = sum(x["link"] >= .5 for k, x in got["trials"].items() if k.endswith("_s5"))
+        got["advance"] = got["advance"] and got["seed_5_linked"] >= 2
+        got["verdict"] = "passes" if got["advance"] else "fails"
+    return got
 
 
 def ball(row, life):
