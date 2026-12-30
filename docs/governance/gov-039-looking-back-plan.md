@@ -799,7 +799,7 @@ The replay from C 15,500 equals the first record in all 260 lessons, the rise at
   Cutting what a slot carries on (`upd`, `mlp_s`) tames it as well, for a push needs both to grow; but that is SkyBot's memory. Ten lessons after the fall the push comes from elsewhere: that is the damage, not the cause.
 - **It feeds itself.** Moments that multiply a push by more than 10, of all moments in 48 lessons of life 5: none in the kept state 235 lessons before; 0.5 % at lesson 15,724; 1.3 % at 15,729, 3.4 % at 15,730, 7.2 % at 15,732.
 - **Why no limit saw it.** At 15,728 the sorting was pushed 27 times its middle, the whole brain 3 times. Every limit so far looked at the whole.
-- **It does not creep up over thousands of lessons.** The kept brains of seeds 5, 6 and 7, and the kept states 100 to 500 lessons before each rise, have no such moment among 1,488. The mean growth of a push a moment does rise as a brain learns to carry things (0.48 at the start, 0.8 to 0.9 later), but seed 6's is higher (0.93) than seed 5's before its rises, and seed 6 was calm. It is the same whichever life the brain is asked about.
+- **It does not creep up over thousands of lessons.** The kept states 234, 457 and 1,040 lessons before the three rises have no such moment among 1,488, nor have fourteen of the fifteen calm brains asked of seeds 5, 6 and 7 (`capB_s5`, studied under the cap: 0.3 %). The mean growth of a push a moment does rise as a brain learns to carry things (0.48 at the start, 0.8 to 0.9 later), but seed 6's is higher (0.93) than seed 5's before its rises, and seed 6 was calm. It is the same whichever life the brain is asked about.
 
 ### 8.32 A sixth cure: no way back through who gets what (registered 2026-12-30 before any of it runs)
 
