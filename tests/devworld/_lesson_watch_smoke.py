@@ -63,6 +63,10 @@ def main() -> int:
     r = np.array(study(fade=True)[2])
     assert abs(r[0, 5] - 3e-4) < 1e-9 and 3e-5 < r[-1, 5] < 6e-5 and (np.diff(r[:, 5]) < 0).all(), r[:, 5]
     assert len(study(stop=5)[2]) == 5
+    usual, slowed = study(), study(slow=(8, 1e-4))                # GOV-039 8.30: the very same study up to lesson 8, a third of the step from there on
+    a, b = np.array(usual[2]), np.array(slowed[2])
+    assert np.allclose(b[:, 5], [3e-4] * 8 + [1e-4] * 4) and np.array_equal(a[:9, :5], b[:9, :5]), "the lessons before the change must not differ"
+    assert not np.array_equal(a[9:, :5], b[9:, :5]) and not torch.equal(usual[0], slowed[0]), "the smaller step did not reach WM2"
     print("[B] limit, fade and stop do what they say: PASS")
     import look_back as B
     must = ["learn", "--moments", "9", "--truth", "t", "--delay", "4", "--out", "o"]

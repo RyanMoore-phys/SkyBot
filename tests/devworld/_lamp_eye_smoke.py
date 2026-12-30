@@ -1,6 +1,6 @@
 """GOV-039 8.29 and GOV-038 3.20.4: the readers of the lamp room with the opened eye, and of `stay_self` taught to a brain that already sees.
 A: five whole brains pass; any one bar missed in any one brain, in either of its studies, fails. B: a missing or foreign record is never a pass, and never hides a miss. C: the control decides nothing.
-D: `stay_after` keeps its three bars and refuses halves that did not meet in one brain. E: a brain born with --open-eye says so, and its later study inherits it."""
+F: `lamp_slow` (8.30) asks the same bars, the new link, and that the step changed at the very lesson. D: `stay_after` keeps its three bars and refuses halves that did not meet in one brain. E: a brain born with --open-eye says so, and its later study inherits it."""
 import json
 import os
 import sys
@@ -18,7 +18,7 @@ UPSET = CALM.copy()
 UPSET[9000:9030] = 1e6
 
 
-def brain(root, name, eye=True, push=None, seen=None, link=.9, quiet=0.0, step=3e-4, clip=100.0, seed=None, nan=None, way="right", more=(), record=True):
+def brain(root, name, eye=True, push=None, seen=None, link=.9, quiet=0.0, step=3e-4, clip=100.0, seed=None, nan=None, way="right", more=(), record=True, before=None):
     d, push, seen = Path(root) / name, push or {}, seen or {}
     d.mkdir(parents=True)
     for part, word in (("birth", "study"), ("right", "learn")):
@@ -29,10 +29,12 @@ def brain(root, name, eye=True, push=None, seen=None, link=.9, quiet=0.0, step=3
         words = [word, "--seed", seed or name[-1], "--moments", "20000", "--steps", "20000", "--out", str(d / f"{part}.pt"), *more]
         words += ["--session", "1"] if part == "birth" else ["--way", way, "--wm", str(d / "birth.pt"), "--delay", "100"]
         how = {"argv": ["w", "--log", "x", "--", *words], "grad_clip": clip, "model": {"open_eye": eye, "record": record}}
-        np.savez(d / f"{part}.npz", push=g, step_size=np.full(len(g), step, np.float32), resume=0, cap=0, last_round=False, how=json.dumps(how), **series)
+        np.savez(d / f"{part}.npz", push=g, step_size=np.broadcast_to(np.asarray(step[part] if isinstance(step, dict) else step, np.float32), len(g)), resume=0, cap=0, last_round=False, how=json.dumps(how), **series)
         (d / f"{part}_sees.json").write_text(json.dumps({"brain": str(d / f"{part}.pt"), "cases": 40, "lamp_seen": seen.get(part, .98)}))
     m = {"cases": 144, "lamp_foreseen": 0.0}
     (d / "foresee.json").write_text(json.dumps({"right_memory": {**m, "lamp_foreseen": link}, "quiet_memory": {**m, "lamp_foreseen": quiet}, "wrong_memory": m, "link": round(link - quiet, 4)}))
+    if before is not None:
+        (d / "foresee_birth.json").write_text(json.dumps({"right_memory": {**m, "lamp_foreseen": before}, "quiet_memory": m, "wrong_memory": m, "link": before}))
 
 
 def five(change=None, leave=(), control=None, **k):
@@ -115,4 +117,32 @@ with tempfile.TemporaryDirectory() as t:
         again = K.brain(f"{t}/b.pt", "cpu", gap_token=True, record=False)[0]
         assert wm.rssm.open_eye is eye and again.rssm.open_eye is eye and again.init_kwargs["open_eye"] is eye
 print("E born with it, and it stays PASS")
+
+AFTER = {"birth": np.where(np.arange(20000) < 10000, 3e-4, 1e-4), "right": 1e-4}
+
+
+def slowed(change=None, leave=(), **each):
+    with tempfile.TemporaryDirectory() as t:
+        for name in C.SLOW:
+            if name not in leave:
+                brain(t, name, **{"step": AFTER, "before": 0.0, **(change or {}).get(name, {})})
+        return C.lamp_slow(Path(t))
+
+
+got = slowed()
+assert got["verdict"] == "passes" and got["advance"] and got["calm_births"] == 5 and got["brains"]["slow_s6"]["link_before"] == 0
+for k in (dict(push={"birth": UPSET}), dict(push={"right": UPSET}), dict(seen={"right": .79}), dict(nan="birth")):
+    for name in ("slowB_s5", "slow_s7"):
+        got = slowed({name: k})
+        assert got["verdict"] == "fails" and got["missed"] == [name], (name, k, got)
+assert slowed({"slow_s6": dict(link=.49)})["missed"] == ["slow_s6"]
+assert slowed({"slowA_s5": dict(link=0.0)})["advance"], "one of seed 5's three may miss the link"
+got = slowed({"slowA_s5": dict(link=0.0), "slowC_s5": dict(link=.4)})
+assert got["verdict"] == "fails" and got["missed"] == ["slowA_s5", "slowC_s5"], "slowed, it no longer learns what is new"
+early = {**AFTER, "birth": np.where(np.arange(20000) < 9999, 3e-4, 1e-4)}
+for k in (dict(step=3e-4), dict(step=1e-4), dict(step=early), dict(step={**AFTER, "right": 3e-4}), dict(eye=False), dict(before=None)):
+    got = slowed({"slowA_s5": k})
+    assert "slowA_s5" in got["wrong"] and not got["advance"], k
+assert slowed(leave=("slow_s7",))["verdict"].startswith("inconclusive")
+print("F usual while young, smaller after: the bars, the new link, and the very lesson of the change PASS")
 print("[lamp_eye_smoke] ALL PASS")

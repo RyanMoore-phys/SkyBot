@@ -7,6 +7,7 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
 
   --clip, --lr, --eps   another limit on a lesson's push, another step size, another floor under Adam's own scaling (left out: as the study has it)
   --fade                the step size falls in a straight line to a tenth of itself over the study
+  --slow-after N --slow-lr X   from lesson N on the step size is X (GOV-039 8.30): the usual one while young, a smaller one after
   --plain               without `wm2.record`, the card's recorded walk: the same lesson sent piece by piece, about three times as slow
   --last-round          `wm2.last_round`: a lesson flows back through the last round of the slots' sorting only (GOV-039 8.24)
   --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
@@ -72,7 +73,7 @@ def collapsed(push, row=20, times=5.0, before=300):
     return None
 
 
-def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=None, snap=0, into=None, start=None):
+def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=None, snap=0, into=None, start=None, slow=None):
     """Stand around WM2's lesson. Returns (rows, undo)."""
     from developmental_ai.world_model.wm2 import WM2WorldModel
     first, rows, base = WM2WorldModel.train_step, [], {}
@@ -130,6 +131,8 @@ def watch(log, clip=None, lr=None, eps=None, fade=False, stop=0, steps=0, cap=No
             base["lr"], base["t"], base["round"] = whence or g["lr"], time.time(), getattr(getattr(wm, "rssm", None), "last_round", False)
         if fade:
             g["lr"] = base["lr"] * (1 - 0.9 * min(1.0, len(rows) / max(1, steps)))
+        if slow:
+            g["lr"] = base["lr"] if len(rows) < slow[0] else slow[1]
         look = len(rows) % 10 == 0                                # how far a lesson moves the brain, every tenth one
         old = [p.detach().clone() for p in wm.parameters()] if look or cap or snap else None
         got = first(wm, *a, **k)
@@ -167,6 +170,8 @@ def main() -> int:
     for n in ("clip", "lr", "eps", "cap"):
         ap.add_argument("--" + n, type=float)
     ap.add_argument("--fade", action="store_true")
+    ap.add_argument("--slow-after", type=int)
+    ap.add_argument("--slow-lr", type=float)
     ap.add_argument("--plain", action="store_true")
     ap.add_argument("--last-round", action="store_true")
     ap.add_argument("--stop", type=int, default=0)
@@ -177,6 +182,8 @@ def main() -> int:
     ap.add_argument("--life", action="store_true")
     a, words = ap.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+    if (a.slow_after is None) != (a.slow_lr is None) or a.slow_after is not None and (a.slow_after < 1 or a.slow_lr <= 0 or a.fade or a.start):
+        raise SystemExit("--slow-after and --slow-lr go together, above nought, and with neither --fade nor --from")
     if a.birth and (a.life or a.fade or a.plain or a.last_round or a.start):
         raise SystemExit("--birth goes with none of --life, --fade, --plain, --last-round, --from")
     if a.life:
@@ -193,7 +200,7 @@ def main() -> int:
             raise SystemExit("--last-round is for a study; a life takes world_model.wm2.last_round from its own settings")
         made = look_back.brain
         look_back.brain = lambda path, dev, **k: made(path, dev, **{**k, "last_round": True})
-    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life or a.birth else look_back.asked(words).steps, a.cap, a.snap, a.into, a.start)
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life or a.birth else look_back.asked(words).steps, a.cap, a.snap, a.into, a.start, a.slow_after and (a.slow_after, a.slow_lr))
     sys.argv = [look_back.__name__] + words
     rc = 0
     try:

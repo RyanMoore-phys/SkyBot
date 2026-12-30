@@ -466,51 +466,84 @@ def stay_after(root, n=12000):
     return {"open": True, "after": end, "control": control, "between": between, "collapse": fell, "finite": study["finite"], "hardest_push": float(push[n:].max()), "pushes_above_10": int((push[n:] > 10).sum()), "advance": bool(good)}
 
 
+USUAL = {"birth": 3e-4, "right": 3e-4}
+SLOW = ("slowA_s5", "slowB_s5", "slowC_s5", "slow_s6", "slow_s7")
 EYES = ("eyeA_s5", "eyeB_s5", "eyeC_s5", "eye_s6", "eye_s7")
+
+
+def lamp_link(path, name):
+    exam = read(path)
+    for field in ("right_memory", "quiet_memory", "wrong_memory"):
+        require(exam[field]["cases"] > 0, f"{name}: empty {field}")
+    a, b = (exam[k]["lamp_foreseen"] for k in ("right_memory", "quiet_memory"))
+    require(type(a) in (int, float) and type(b) in (int, float), f"{name}: no link")
+    require(not math.isfinite(a - b) or abs(a - b - exam["link"]) <= .0002, f"{name}: inconsistent link")
+    return round(a - b, 4)
+
+
+def lamp_brain(root, name, eye, steps):
+    """One brain's two studies in the lamp room and what it can do after them. `steps`: the step size of every lesson of each study."""
+    d, out = root / name, {}
+    for part, words in (("birth", "study"), ("right", "learn")):
+        lamp = read(d / f"{part}_sees.json")
+        require(Path(lamp["brain"]) == d / f"{part}.pt" and lamp["cases"] == 40 and type(lamp["lamp_seen"]) in (int, float), f"{name}: wrong lamp exam after {part}")
+        with np.load(d / f"{part}.npz") as log:
+            how, g = json.loads(str(log["how"])), log["push"]
+            require(len(g) == 20000 and not int(log["resume"]) and float(log["cap"]) == 0 and not bool(log["last_round"]) and np.allclose(log["step_size"], steps[part], rtol=1e-6), f"{name}: {part} is another study")
+            require(how["model"]["open_eye"] is eye and how["grad_clip"] == 100 and words in how["argv"], f"{name}: {part} was taught in another way")
+            told = how["argv"][how["argv"].index(words):]
+            given = {k: told[told.index(k) + 1] if k in told else None for k in ("--seed", "--moments", "--steps", "--out", "--batch", "--session", "--way", "--wm", "--delay")}
+            meant = {"--seed": name[-1], "--moments": "20000", "--steps": "20000", "--out": str(d / f"{part}.pt"), "--batch": None, "--session": "1" if part == "birth" else None,
+                     "--way": None if part == "birth" else "right", "--wm": None if part == "birth" else str(d / "birth.pt"), "--delay": None if part == "birth" else "100"}
+            require(given == meant and how["model"].get("record") is True, f"{name}: {part} was another lesson: " + ", ".join(k for k in meant if given[k] != meant[k]))
+            whole = all(np.isfinite(log[k]).all() for k in ("push", "total", "reconstruction", "kl", "horizon")) and bool(np.isfinite(log["moved"][::10]).all())
+        g = np.nan_to_num(g, nan=1e30, posinf=1e30)
+        out[part] = {"collapse": collapsed(g), "whole": bool(whole), "lamp_seen": lamp["lamp_seen"], "hardest_push": float(g.max()), "pushes_above_10": int((g > 10).sum())}
+    link = lamp_link(d / "foresee.json", name)
+    sees = out["right"]["lamp_seen"]                            # no finite number is an outcome here: such a brain does not see, or has no link
+    out.update(link=link, calm=all(out[p]["whole"] and out[p]["collapse"] is None for p in ("birth", "right")), sees=bool(math.isfinite(sees) and sees >= .8), linked=bool(math.isfinite(link) and link >= .5))
+    return out
 
 
 def lamp_eye(root):
     """GOV-039 8.29: five brains born in the lamp room with the opened eye, then the `right` study, both at the usual step. Every bar is asked of both studies of a brain.
     `control`: one more birth of seed 5 with the usual eye, told beside, deciding nothing."""
-    def one(name, eye):
-        d, out = root / name, {}
-        for part, words in (("birth", "study"), ("right", "learn")):
-            lamp = read(d / f"{part}_sees.json")
-            require(Path(lamp["brain"]) == d / f"{part}.pt" and lamp["cases"] == 40 and type(lamp["lamp_seen"]) in (int, float), f"{name}: wrong lamp exam after {part}")
-            with np.load(d / f"{part}.npz") as log:
-                how, g = json.loads(str(log["how"])), log["push"]
-                require(len(g) == 20000 and not int(log["resume"]) and float(log["cap"]) == 0 and not bool(log["last_round"]) and np.allclose(log["step_size"], 3e-4, rtol=1e-6), f"{name}: {part} is another study")
-                require(how["model"]["open_eye"] is eye and how["grad_clip"] == 100 and words in how["argv"], f"{name}: {part} was taught in another way")
-                told = how["argv"][how["argv"].index(words):]
-                given = {k: told[told.index(k) + 1] if k in told else None for k in ("--seed", "--moments", "--steps", "--out", "--batch", "--session", "--way", "--wm", "--delay")}
-                meant = {"--seed": name[-1], "--moments": "20000", "--steps": "20000", "--out": str(d / f"{part}.pt"), "--batch": None, "--session": "1" if part == "birth" else None,
-                         "--way": None if part == "birth" else "right", "--wm": None if part == "birth" else str(d / "birth.pt"), "--delay": None if part == "birth" else "100"}
-                require(given == meant and how["model"].get("record") is True, f"{name}: {part} was another lesson: " + ", ".join(k for k in meant if given[k] != meant[k]))
-                whole = all(np.isfinite(log[k]).all() for k in ("push", "total", "reconstruction", "kl", "horizon")) and bool(np.isfinite(log["moved"][::10]).all())
-            g = np.nan_to_num(g, nan=1e30, posinf=1e30)
-            out[part] = {"collapse": collapsed(g), "whole": bool(whole), "lamp_seen": lamp["lamp_seen"], "hardest_push": float(g.max()), "pushes_above_10": int((g > 10).sum())}
-        exam = read(d / "foresee.json")
-        for field in ("right_memory", "quiet_memory", "wrong_memory"):
-            require(exam[field]["cases"] > 0, f"{name}: empty {field}")
-        a, b = (exam[k]["lamp_foreseen"] for k in ("right_memory", "quiet_memory"))
-        require(type(a) in (int, float) and type(b) in (int, float), f"{name}: no link")
-        require(not math.isfinite(a - b) or abs(a - b - exam["link"]) <= .0002, f"{name}: inconsistent link")
-        sees, link = out["right"]["lamp_seen"], round(a - b, 4)   # no finite number is an outcome here: such a brain does not see, or has no link
-        out.update(link=link, calm=all(out[p]["whole"] and out[p]["collapse"] is None for p in ("birth", "right")), sees=bool(math.isfinite(sees) and sees >= .8), linked=bool(math.isfinite(link) and link >= .5))
-        return out
     rows, wrong, control = {}, {}, None
     for name in EYES:
         try:
-            rows[name] = one(name, True)
+            rows[name] = lamp_brain(root, name, True, USUAL)
         except ERRORS as exc:
             wrong[name] = f"{type(exc).__name__}: {exc}"
     try:
-        control = one("usual_s5", False)
+        control = lamp_brain(root, "usual_s5", False, USUAL)
     except ERRORS as exc:
         control = {"missing": f"{type(exc).__name__}: {exc}"}
     missed = [k for k, x in rows.items() if not (x["calm"] and x["sees"] and (x["linked"] or k.endswith("_s5")))]
     verdict = "fails" if missed else "inconclusive: records missing or not what they say" if wrong else "passes"
     return {"open": bool(missed) or not wrong, "complete": not wrong, "wrong": wrong, "verdict": verdict, "advance": verdict == "passes", "missed": missed, "brains": rows, "control": control}
+
+
+def lamp_slow(root):
+    """GOV-039 8.30: 8.29's five brains again, the usual step for their first 10,000 lessons and 1e-4 for every one after, the whole `right` study included. The untouched brains beside them are 8.29's own.
+    The bars of 8.29, and one for learning something new when slowed: the link, in at least two of seed 5's three brains as well."""
+    steps = {"birth": np.where(np.arange(20000) < 10000, 3e-4, 1e-4), "right": 1e-4}
+    rows, wrong = {}, {}
+    for name in SLOW:
+        try:
+            x = lamp_brain(root, name, True, steps)
+            with np.load(root / name / "birth.npz") as log:
+                m = log["moved"][::10]                            # did the smaller step reach WM2? how far a lesson moved it, just before and just after
+            x.update(link_before=lamp_link(root / name / "foresee_birth.json", name), moved=[float(np.median(m[900:1000])), float(np.median(m[1000:1100]))])
+            rows[name] = x
+        except ERRORS as exc:
+            wrong[name] = f"{type(exc).__name__}: {exc}"
+    missed = [k for k, x in rows.items() if not (x["calm"] and x["sees"] and (x["linked"] or k.endswith("_s5")))]
+    unlinked = [k for k, x in rows.items() if k.endswith("_s5") and not x["linked"]]
+    if len(unlinked) > 1:
+        missed += [k for k in unlinked if k not in missed]
+    verdict = "fails" if missed else "inconclusive: records missing or not what they say" if wrong else "passes"
+    return {"open": bool(missed) or not wrong, "complete": not wrong, "wrong": wrong, "verdict": verdict, "advance": verdict == "passes", "missed": missed,
+            "calm_births": sum(x["birth"]["collapse"] is None and x["birth"]["whole"] for x in rows.values()), "brains": rows}
 
 
 def finite(x):
@@ -523,7 +556,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)
