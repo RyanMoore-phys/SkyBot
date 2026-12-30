@@ -6,6 +6,7 @@
   D  every save damaged: refused, and the working copy is not touched. No save at all: a newborn.
   F  a file the drive cannot give back, or a list that names nothing, is damage too: the save before it is taken. Weights kept without their record outlive the waking.
   G  the planner's settings are compared under the names they are asked by; one younger than the save counts as its default.
+  H  woken and saved again before its first decision: the planner and the random numbers that still wait are saved, not lost.
   E  `keep` newest good ones stay, damaged ones stay too. The random numbers go on where they stopped.
 """
 import os
@@ -135,6 +136,13 @@ def main() -> int:
         except ValueError as e:
             assert "birth" in str(e)
         print("[G] every setting of the planner is compared; a younger setting counts as its default: PASS")
+        from types import SimpleNamespace as NS
+        wm = NS(state_dict=dict, optimizer=NS(state_dict=dict), updates=3)
+        waits = NS(world_model=wm, _reward_fingerprint=lambda: ("same", None), _whole_planner="the planner", _whole_random={"python": "as it stopped"})
+        assert W.rest_of(waits)["planner"] == "the planner" and W.rest_of(waits)["random"] == {"python": "as it stopped"}
+        lives = NS(world_model=wm, _reward_fingerprint=lambda: ("same", None), _planner="its own")
+        assert W.rest_of(lives)["planner"] == "its own" and W.rest_of(lives)["random"]["python"] == random.getstate()
+        print("[H] woken and saved before its first decision: nothing that waits is lost: PASS")
         print("[E] two good ones and both damaged ones stay; the random numbers go on: PASS")
     print("[whole-save] ALL PASS")
     return 0

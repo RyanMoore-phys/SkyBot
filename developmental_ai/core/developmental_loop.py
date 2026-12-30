@@ -3074,10 +3074,10 @@ class DevelopmentalAI:
         _rc = [str(x) for x in (self.config.get("loop", {}).get(
             "resume_components") or [])]
         self._unsaved = []
-        self._whole = self._whole_save_cfg()                      # GOV-040 B1/B2 (loop.whole_save; default off: None, nothing below runs)
+        self._whole = self._whole_save_cfg()                      # GOV-040 B1/B2 (loop.whole_save; None = off, nothing below runs)
         if self._whole:
             from developmental_ai.infra.whole_save import wake
-            wake(self._whole["saves"], self._whole["ckpt"])
+            wake(self._whole["saves"], self._whole["ckpt"], self._whole["strict"])
         if _rc:
             self._resume_components(
                 self.config.get("loop", {}).get(
@@ -3085,10 +3085,13 @@ class DevelopmentalAI:
         else:                                                     # nothing asked for is the surest way to lose a stored brain (`loop.refuse_brain_loss`; default off)
             _refuse_brain_loss(self, os.path.join(self.config.get("loop", {}).get("log_dir", "./logs"), "checkpoints"), [], ["loop.resume_components is empty"])
         if self._whole and os.path.exists(os.path.join(self._whole["ckpt"], "whole.pt")):
-            if "world_model" not in (getattr(self, "_resumed_ok", None) or []):
-                raise BrainLossRefused("loop.whole_save: this brain has a whole save, but its world model was not restored from it; nothing was written")
             from developmental_ai.infra.whole_save import give_back
-            give_back(self, os.path.join(self._whole["ckpt"], "whole.pt"))
+            if "world_model" in (getattr(self, "_resumed_ok", None) or []):
+                give_back(self, os.path.join(self._whole["ckpt"], "whole.pt"), self._whole["strict"])
+            elif self._whole["strict"]:
+                raise BrainLossRefused("loop.whole_save: this brain has a whole save, but its world model was not restored from it; nothing was written")
+            else:                                                 # as without whole saves; `loop.refuse_brain_loss` is the switch that stops a run here
+                logger.warning("whole save: the world model was not restored, so the rest that belongs to it is left out")
 
     @property
     def lifetime_timesteps(self) -> int:
@@ -7433,7 +7436,7 @@ class DevelopmentalAI:
         primary_pol = None
 
         for _seg_i in range(segment_len):
-            if _seg_i and getattr(self, "_whole", None) and self._ll_ctrl.should_stop():
+            if _seg_i and (getattr(self, "_whole", None) or {}).get("strict") and self._ll_ctrl.should_stop():
                 break                              # GOV-040 B2: a pause waits for this movement, not for the segment (default off)
             _pt = time.perf_counter()          # phase clock (see _phase_mark)
             obs_t = torch.from_numpy(np.stack(obs_list)).to(self.device)
@@ -9981,6 +9984,18 @@ class DevelopmentalAI:
                     d.copy_(v)
         self.wm_publishes += 1
 
+    def _wm_at_rest(self, wait_s: float = 600.0) -> bool:
+        """Let the background trainer end the block it is on and hand its weights over (loop.whole_save): then the weights, their momentum and what
+        is acted on are one moment's. Only the acting thread posts blocks, and it is here, so none begins meanwhile. False = it did not end in time."""
+        t = self._wm_trainer_thread
+        end = time.time() + wait_s
+        while t is not None and t.is_alive() and self._wm_ticket.unfinished_tasks:
+            if time.time() > end:
+                return False
+            time.sleep(0.02)
+        self._publish_wm()
+        return True
+
     def _ensure_wm_trainer(self) -> None:
         """Lazily start the background WM trainer (async_wm.enabled)."""
         if self._wm_trainer_thread is not None:
@@ -10025,6 +10040,7 @@ class DevelopmentalAI:
                     logger.exception("async WM trainer iteration failed")
                 finally:
                     self._wm_busy.clear()
+                    self._wm_ticket.task_done()               # what `_wm_at_rest` waits for: unlike `busy`, it has no gap between taking a ticket and starting on it
 
         self._wm_trainer_thread = threading.Thread(
             target=_loop, name="wm-trainer", daemon=True)
@@ -11328,8 +11344,16 @@ class DevelopmentalAI:
         replay=False skips only the replay-buffer write (the final checkpoint
         uses it when the buffer was already written at this exact step).
         """
+        whole = getattr(self, "_whole", None)
+        rested = not whole or self._wm_at_rest(600.0 if whole.get("strict", True) else 120.0)
+        from developmental_ai.infra.whole_save import begin, written
+        root = self.config.get("loop", {}).get("log_dir", "./logs")
+        ckpt = os.path.join(root, "checkpoints")
+        begin(ckpt, whole["saves"] if whole else os.path.join(root, "saves"), bool(whole))
         with self._wm_param_lock:
             self._save_checkpoint_locked()
+        if not rested:
+            self._unsaved.append("world_model (still studying in the background)")
         # DELIBERATELY OUTSIDE THE PARAM LOCK: the replay buffer can be many
         # GB, and holding _wm_param_lock across that write would stall the
         # ACTING thread (its per-step observe forwards take the same lock)
@@ -11346,12 +11370,21 @@ class DevelopmentalAI:
             except Exception as _le:
                 self._unsaved.append("lifelong_memory")
                 logger.warning("lifelong memory: index save failed (%s); the next open rebuilds it from the chunk files", _le)
+        written(ckpt)
         if getattr(self, "_whole", None) and self._unsaved:       # parts of two different moments are not one brain
             logger.error("whole save: NOT sealed, not written this time: %s. The last whole save stays; the next save tries again", self._unsaved)
-        elif getattr(self, "_whole", None):        # GOV-040 B1 (default off): the rest of the brain, then the whole folder sealed in one step
-            from developmental_ai.infra.whole_save import next_name, rest_of, seal
-            torch.save(rest_of(self), os.path.join(self._whole["ckpt"], "whole.pt"))
-            logger.info("whole save: sealed %s", seal(self._whole["ckpt"], self._whole["saves"], next_name(self._whole["saves"]), self._whole["keep"]))
+        elif getattr(self, "_whole", None):        # GOV-040 B1: the rest of the brain, then the whole folder sealed in one step
+            from developmental_ai.infra.whole_save import _sync as sync, next_name, rest_of, seal
+            try:
+                rest = os.path.join(self._whole["ckpt"], "whole.pt")
+                torch.save(rest_of(self), rest + ".tmp")
+                sync(rest + ".tmp")
+                os.replace(rest + ".tmp", rest)                   # there whole or not at all
+                logger.info("whole save: sealed %s", seal(self._whole["ckpt"], self._whole["saves"], next_name(self._whole["saves"]), self._whole["keep"]))
+            except Exception as e:                                # a full drive, or a part that cannot be written, must not end an ordinary life; the permanent brain's (`enabled: true`) it must stop
+                if self._whole.get("strict", True):
+                    raise
+                logger.error("whole save: NOT sealed (%s: %s). The ordinary save is written, the last whole save stays; the next save tries again", type(e).__name__, e)
 
     def _replay_persist_cfg(self):
         """(enabled, path, max_transitions_per_stream) or (False, ..) if off."""
@@ -14981,14 +15014,23 @@ class DevelopmentalAI:
         logger.info("DIARY ON: %s", self._diary.line())
 
     def _whole_save_cfg(self):
-        """`loop.whole_save: {enabled, keep}` (GOV-040 B1/B2; infra/whole_save.py): None when off."""
+        """`loop.whole_save: {enabled, keep}` (GOV-040 B1/B2; infra/whole_save.py): None when off.
+        auto (the default, owner 2026-12-30): on wherever a brain can be saved whole; where it cannot, the ordinary save and a line that says so. A save that cannot be sealed is told, and life goes on.
+        true (the permanent brain): refused where it was not shown to be exact, a pause waits for the movement and not for the segment, and a save that cannot be sealed stops the life."""
         c = (self.config.get("loop") or {}).get("whole_save") or {}
-        if not bool(c.get("enabled", False)):
+        want = c.get("enabled", False)
+        if want not in (True, False, "auto"):
+            raise ValueError(f"loop.whole_save.enabled is true, false or auto, not {want!r}")
+        if want is False:
             return None
-        if self._wm_kind != "wm2" or self._use_async_wm:
+        strict = want is True
+        if strict and (self._wm_kind != "wm2" or self._use_async_wm):
             raise ValueError("loop.whole_save needs world_model.kind wm2 studying in step with acting (async_wm off): anything else was never shown to be saved whole")
+        if self._wm_kind != "wm2":
+            logger.warning("whole save: off for this brain. A %s world model was never shown to be saved whole; the ordinary save is used", self._wm_kind)
+            return None
         root = (self.config.get("loop") or {}).get("log_dir", "./logs")
-        return {"keep": max(2, int(c.get("keep", 3))), "ckpt": os.path.join(root, "checkpoints"), "saves": os.path.join(root, "saves")}
+        return {"strict": strict, "keep": max(3 if strict else 1, int(c.get("keep", 3))), "ckpt": os.path.join(root, "checkpoints"), "saves": os.path.join(root, "saves")}
 
     def _planner_lesson(self, wm, batch) -> None:
         """GOV-038 3.8: the planner's reader learns from the batch WM2 just replayed (default off: no planner, nothing runs)."""
@@ -15014,8 +15056,13 @@ class DevelopmentalAI:
                 whole = self.__dict__.pop("_whole_planner", None)
                 if whole is not None:                             # GOV-040 B1: the very same one, its memory's order and its random numbers too
                     from developmental_ai.infra.whole_save import same_settings
-                    same_settings(whole, self._planner)
-                    self._planner = whole
+                    try:
+                        same_settings(whole, self._planner)
+                        self._planner = whole
+                    except ValueError as e:
+                        if self._whole["strict"]:
+                            raise
+                        logger.warning("%s. It wakes from its ordinary save, under the settings asked for now", e)
         return self._planner
 
     def _is_move_action(self, action_idx: int) -> bool:

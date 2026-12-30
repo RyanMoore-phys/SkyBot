@@ -138,6 +138,28 @@ Tests: `tests/infra/_whole_save_smoke.py` F and G, `tests/loop/_unrecorded_save_
 - **"Asked to pause during a save" (G2, 10 of 20) was not proved in the same way:** the request came at most moments after a half-made save was seen, and the pause always lets a save finish, so nothing is left to show it. What G2 is for, 20 of 20 saved in time and nothing lost, does not rest on it.
 - **The tool, mended for the run before the birth:** it wakes the last one too and asks for all the wakes; a kill counts as during a save only by what it leaves behind, a pause only if the save is still half made once the pause has been asked for.
 
+**The whole save is on by default (owner 2026-12-30: "can you turn the full save for the restarts on my default").** `loop.whole_save: {enabled: auto, keep: 1}` in `configs/universal.yaml`; from the next code tree on.
+It was off because every new behaviour starts off, and because it could not simply be switched on: it refused a brain that studies in the background, which is the default, so most runs would not have started.
+
+| | `auto`, every ordinary run | `true`, the permanent brain |
+|---|---|---|
+| Studying in the background | Allowed: a save waits for the block of lessons to end, so weights and momentum are one moment's | Refused, as before |
+| The old world model (`rssm_v1`) | The ordinary save, and a line that says so | Refused, as before |
+| Wakes from | Its working copy, the newest there is; from the sealed save when that copy was cut off half written or is gone | The newest sealed save, every fingerprint checked |
+| Newer learning that no whole save holds | Kept | Moved to `rescued/`, never deleted; a person decides |
+| A save that cannot be sealed (a full drive: 5 GB must stay free) | Told; life goes on | The life stops |
+| Another seed than it was saved with | The learning comes back, the random numbers and the planner's whole state do not | They come back |
+| Kept | One sealed save beside the working copy, each about 380 MB for a finished test life | At least three |
+
+Under both, the step size of the run is used, never the saved one; the momentum is the brain's.
+
+**Two cold reviews blocked it before it was committed (2026-12-30).** No brain was harmed: it had not been switched on. Found and mended: a restart laid an older whole save over newer learning after a save that could not be sealed; a kill during the save after that deleted the newer copy; a kill while an old copy was being
+deleted left a folder that looked like a brain; copies made without their replay could not wake, and a replay taken away on purpose came back; saved random numbers overrode a new seed; a new step size was ignored; an unreadable `whole.pt` stopped every restart; a brain woken and saved before its first decision lost
+its planner. Tests: `tests/loop/_whole_default_smoke.py` A to H, `tests/infra/_whole_save_smoke.py` H.
+
+**What it changes for tests:** a later leg of a tour now wakes with WM2's momentum, and with its reward predictor when the rewards are the same; both were newborn at every restart before. Compare only runs with the same setting.
+**Not proved yet:** the card, and a brain of real age and size. G1 to G3 run again on this code, and the new test on the card, before any run made on it is read.
+
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 
 ## 5. Where it stands in the order of work

@@ -268,6 +268,8 @@ def compare(a, b):
             diffs.append(("file", f, f in a, f in b))
             continue
         for k in sorted(set(a[f]) | set(b[f])):
+            if f == "whole.pt" and k.startswith((".random", ".seed", ".beside")):
+                continue                                          # a save's luck, its seed and its file's fingerprint: nothing learned; its weights and momentum are compared
             if a[f].get(k) != b[f].get(k):
                 if (f, k) in PROCESS_CLOCKS or (f == "progress_probes.pkl" and k.startswith(".state.last_event")):
                     EXCUSED.append(f"{f}{k}")

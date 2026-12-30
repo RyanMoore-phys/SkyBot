@@ -38,5 +38,5 @@ OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT
 grep -q "body planner resumed" "$L/out/run.log" || { echo "the raised brain did not carry over"; exit 1; }
 [ "$w" = table ] || grep -q '"lifted": "' "$L/returns.jsonl" || { echo "no lid was ever lifted in this life"; exit 1; }
 exam after 0; exam after_wait10 10; limit; look sight "$L" "$from"
-rm -rf "$L/out/brain/logs/checkpoints/replay_buffer"
+rm -rf "$L/out/brain/logs/checkpoints/replay_buffer" "$L/out/brain/logs/saves"
 echo HIDDEN_DONE

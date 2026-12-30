@@ -8,7 +8,7 @@ instead of the predicted +77.82. This suite reads what a run actually gets.
   A  for every gym game: policy.arch hybrid (owner 2026-12-10), policy.memory lstm (owner 2026-12-15), minibatch_size
      256 and n_epochs 4 (owner 2026-12-07), min_rows_per_update >= minibatch_size, parallel_envs.step_timeout_grace_s
      > 0 (owner 2026-12-15), world_model.kind wm2 (GOV-037 P2 step 4, 2026-12-18), world_model.wm2.lean on (owner
-     2026-12-25), in the gym games and in SkyBot's body, and still on beside a job's own wm2 settings
+     2026-12-25), loop.whole_save auto (owner 2026-12-30), in the gym games and in SkyBot's body, and still on beside a job's own wm2 settings
      The six switches the owner took off on 2026-12-29 (ASS-047 8.1) are off in every gym game and every world of the body.
   B  FALSIFIER: the same composition with universal.yaml's memory line set back to `none` yields none (the incident),
      so A would have caught it; likewise universal.yaml's `kind: wm2` set back to rssm_v1 yields rssm_v1
@@ -59,6 +59,7 @@ def main() -> int:
         assert float(cfg["parallel_envs"]["step_timeout_grace_s"]) > 0, g
         assert cfg["world_model"].get("kind") == "wm2", (g, cfg["world_model"].get("kind"))
         assert cfg["world_model"]["wm2"] == {"lean": True}, (g, cfg["world_model"].get("wm2"))
+        assert cfg["loop"]["whole_save"]["enabled"] == "auto", (g, cfg["loop"].get("whole_save"))      # owner 2026-12-30
         from developmental_ai.world_model.wm2 import wm2_config_overrides
         wm2_config_overrides(cfg)                      # what the loop applies before any component is built
         assert cfg["dream_training"]["distill_measure_only"] is True, g     # owner 2026-12-21 (ASS-013 51.3)
@@ -68,6 +69,7 @@ def main() -> int:
         assert six_still_on(cfg) == [], (g, six_still_on(cfg))
         wm = cfg["world_model"]
         assert wm.get("kind") == "wm2" and wm["wm2"].get("lean") is True, (g, wm.get("kind"), wm.get("wm2"))
+        assert cfg["loop"]["whole_save"]["enabled"] == "auto", (g, cfg["loop"].get("whole_save"))
         job = C.deep_merge(wm, {"batch_size": 4, "wm2": {"record": True, "scene_token": False}})["wm2"]     # reach_seen.sbatch's overlay
         assert job == {**wm["wm2"], "record": True, "scene_token": False} and job["lean"] is True, (g, job)
     print(f"[A] {len(games)} composed gym configs carry every owner default; the body's worlds carry the memory saver too: PASS")

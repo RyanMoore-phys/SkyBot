@@ -802,6 +802,9 @@ loop:
   # replay paired it with the last thing the body felt in the life before.
   body_at_reset: true
   log_dir: ./brain_universal/logs          # checkpoints/ lives under this
+  # The whole brain in every save (owner 2026-12-30: "turn the full save for the restarts on"; GOV-040 section 4): learning momentum, reward predictor, planner and random numbers
+  # too, sealed in one step under logs/saves. It wakes from its newest complete save; from the sealed one when that was cut off half written. auto = on wherever it can be whole; true = the permanent brain's strict way; false = the ordinary save.
+  whole_save: {enabled: auto, keep: 1}     # a kept save is a full copy of the brain and its replay beside the working one
   checkpoint_wall_minutes: 0               # WP-17: also checkpoint every N real minutes (0 = off; each save writes the replay, use 30+)
   # the base list + policy_features (lists REPLACE in the composer, so the
   # whole list is repeated). policy_features (2026-10-17): the PPO policy's

@@ -1,4 +1,4 @@
-"""The whole brain, saved in one step and checked before it wakes (`loop.whole_save`, default off; GOV-040 B1, B2).
+"""The whole brain, saved in one step and checked before it wakes (`loop.whole_save`, default auto since 2026-12-30; GOV-040 B1, B2).
 
 What the ordinary save leaves out (found 2026-12-24) goes into `whole.pt` beside it: WM2's learning momentum and its count of lessons, the random numbers' states, and
 the planner and the learning-progress drive whole. Then the folder is SEALED: copied to a new one of its own, every file written through to the drive and fingerprinted
@@ -9,6 +9,7 @@ or damaged one is passed over and named, never loaded, never deleted.
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import logging
@@ -21,7 +22,8 @@ import numpy as np
 import torch
 
 logger = logging.getLogger(__name__)
-LIST, WHOLE, LONE = "fingerprints.json", "whole.pt", "world_model_without_record.pt"
+LIST, WHOLE, LONE, LATER = "fingerprints.json", "whole.pt", "world_model_without_record.pt", "not_sealed"
+SPARE = 5 << 30                                                   # bytes left free on the drive, whatever is saved
 
 
 def _sync(path: str) -> None:
@@ -41,7 +43,7 @@ def _print(path: str) -> str:
 
 
 def _files(root: str) -> List[str]:
-    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if not f.endswith(".tmp"))
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if not f.endswith(".tmp") and f != LATER)
 
 
 def seal(src: str, saves: str, name: str, keep: int = 3) -> str:
@@ -60,6 +62,9 @@ def seal(src: str, saves: str, name: str, keep: int = 3) -> str:
     for d in os.listdir(saves):                                   # what a kill left half made: never had a name, holds nothing that is not elsewhere
         if d.startswith(".new_"):
             shutil.rmtree(os.path.join(saves, d))
+    need, free = sum(os.path.getsize(os.path.join(src, f)) for f in _files(src)), shutil.disk_usage(saves).free
+    if free < need + SPARE:
+        raise OSError(errno.ENOSPC, f"a whole save needs {need / 1e9:.1f} GB and {SPARE / 1e9:.1f} GB to spare; {free / 1e9:.1f} GB are free")
     prints = {}
     for f in _files(src):
         to = os.path.join(new, f)
@@ -75,6 +80,8 @@ def seal(src: str, saves: str, name: str, keep: int = 3) -> str:
         _sync(d)
     os.rename(new, done)
     _sync(saves)
+    if os.path.exists(os.path.join(src, LATER)):                   # sealed: the working copy holds nothing that the save does not
+        os.remove(os.path.join(src, LATER))
     good = [d for d in _named(saves) if not faults(os.path.join(saves, d))] if len(_named(saves)) > keep else []
     for d in good[:-keep]:
         shutil.rmtree(os.path.join(saves, d))
@@ -138,12 +145,58 @@ def _rescue(ckpt: str) -> Optional[str]:
     return to
 
 
-def wake(saves: str, ckpt: str) -> Optional[str]:
-    """Lay the newest whole save out as the folder the loop loads from. No save at all: None (a newborn). Saves, but none whole: refused."""
+def begin(ckpt: str, saves: str, whole: bool) -> None:
+    """Before the working copy is written over: marked as half written, and the rest of the moment before (`whole.pt`) goes, for beside newer weights it is no one's.
+    A brain without whole saves, and not asked for any, is left as it always was."""
+    if not (whole or _named(saves)):
+        return
+    os.makedirs(ckpt, exist_ok=True)
+    _mark(ckpt, "over" if _marked(ckpt) else "half")               # over: half written over learning that no whole save holds; what is left of it is never deleted
+    if os.path.exists(os.path.join(ckpt, WHOLE)):
+        os.remove(os.path.join(ckpt, WHOLE))
+
+
+def written(ckpt: str) -> None:
+    """The working copy is complete and through to the drive: the newest there is, until it is sealed too."""
+    if os.path.exists(os.path.join(ckpt, LATER)):
+        for f in _files(ckpt):
+            _sync(os.path.join(ckpt, f))
+        _mark(ckpt, "done")
+
+
+def _mark(ckpt: str, how: str) -> None:
+    new = os.path.join(ckpt, LATER + ".tmp")
+    with open(new, "w") as f:
+        f.write(how)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, os.path.join(ckpt, LATER))
+    _sync(ckpt)
+
+
+def _marked(ckpt: str) -> str:
+    try:
+        with open(os.path.join(ckpt, LATER)) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+def wake(saves: str, ckpt: str, strict: bool = True) -> Optional[str]:
+    """Make the folder the loop loads from ready. No save at all: None (a newborn). Saves are needed, but none is whole: refused.
+
+    strict (the permanent brain): the newest whole save, every fingerprint checked, is laid out. A complete but unsealed working copy is newer; it is moved to `rescued/`, never lost.
+    else (the default): the working copy itself, as it always was, for it is the newest and may have been changed on purpose (a replay taken away, another brain put there).
+    Only one that was cut off half written, or is gone, is replaced by the newest whole save; if it held newer learning, what is left of it goes to `rescued/` too."""
+    how = _marked(ckpt)
+    if not strict and how not in ("half", "over") and os.path.isdir(ckpt) and os.listdir(ckpt):
+        return None
     save, bad = newest_whole(saves)
     if bad:
         logger.error("whole save: DAMAGED, passed over: %s", bad)
     if save is None:
+        if how in ("half", "over"):
+            logger.error("whole save: this brain's only save was cut off half written, and there is no whole one to wake from")
         if bad:
             raise RuntimeError(f"every save of this brain is damaged; nothing was loaded or written: {bad}")
         return None
@@ -151,8 +204,22 @@ def wake(saves: str, ckpt: str) -> Optional[str]:
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.copytree(save, tmp, ignore=shutil.ignore_patterns(LIST))
     _rescue(ckpt)
-    shutil.rmtree(ckpt, ignore_errors=True)                       # the working copy: after a kill it may be torn, and all of it is in the save
+    gone = ckpt.rstrip("/") + ".gone"
+    shutil.rmtree(gone, ignore_errors=True)
+    if os.path.isdir(ckpt):                                       # moved in one step, then deleted: a kill halfway through deleting must not leave a folder that looks like a brain
+        if how in ("done", "over"):
+            home, n = os.path.join(os.path.dirname(os.path.abspath(ckpt)), "rescued"), 1
+            os.makedirs(home, exist_ok=True)
+            while os.path.exists(aside := os.path.join(home, f"{n:04d}_unsealed")):
+                n += 1
+            os.rename(ckpt, aside)
+            _sync(home)
+            logger.error("whole save: newer learning that no whole save holds (%s) is kept at %s; a person decides about it", "complete" if how == "done" else "cut off while it was written", aside)
+        else:
+            os.rename(ckpt, gone)
     os.rename(tmp, ckpt)
+    _sync(os.path.dirname(os.path.abspath(ckpt)))
+    shutil.rmtree(gone, ignore_errors=True)
     logger.info("whole save: woke from %s, every fingerprint holds", save)
     return save
 
@@ -163,30 +230,49 @@ def _learner(loop):
 
 
 def rest_of(loop) -> dict:
-    wm = _learner(loop)
-    return {"wm": loop.world_model.state_dict(), "reward": loop._reward_fingerprint()[0], "wm_opt": wm.optimizer.state_dict(), "wm_updates": int(getattr(wm, "updates", 0)), "wm_frames": int(getattr(loop, "_wm_frames_trained", 0)),
-            "planner": getattr(loop, "_planner", None), "drive": getattr(loop, "_wmp", None),
-            "random": {"python": random.getstate(), "numpy": np.random.get_state(), "torch": torch.get_rng_state(),
+    wm, held = _learner(loop), loop.__dict__                      # woken, but no decision made yet: the planner and the random numbers still wait for the first one, and are what must be saved
+    ckpt = os.path.join(((getattr(loop, "config", None) or {}).get("loop") or {}).get("log_dir", "./logs"), "checkpoints", "world_model.pt")
+    return {"seed": getattr(loop, "seed", None), "beside": _print(ckpt) if os.path.exists(ckpt) else None, "wm": loop.world_model.state_dict(), "reward": loop._reward_fingerprint()[0], "wm_opt": wm.optimizer.state_dict(), "wm_updates": int(getattr(wm, "updates", 0)), "wm_frames": int(getattr(loop, "_wm_frames_trained", 0)),
+            "planner": held.get("_planner") or held.get("_whole_planner"), "drive": getattr(loop, "_wmp", None),
+            "random": held.get("_whole_random") or {"python": random.getstate(), "numpy": np.random.get_state(), "torch": torch.get_rng_state(),
                        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []}}
 
 
-def give_back(loop, path: str) -> None:
+def give_back(loop, path: str, strict: bool = True) -> None:
     """After the ordinary restore. The random numbers wait until the first decision (`set_random`): building the rest of the brain draws some."""
-    d = torch.load(path, map_location=loop.device, weights_only=False)      # written by this brain and fingerprinted; never a file from elsewhere
+    try:
+        d = torch.load(path, map_location=loop.device, weights_only=False)      # written by this brain and fingerprinted; never a file from elsewhere
+    except Exception as e:
+        if strict:
+            raise
+        logger.error("whole save: %s cannot be read (%s: %s). The brain wakes from its ordinary save", path, type(e).__name__, e)
+        return
+    beside = os.path.join(os.path.dirname(path), "world_model.pt")
+    if d.get("beside") and (not os.path.exists(beside) or _print(beside) != d["beside"]):
+        if strict:
+            raise RuntimeError("whole save: the world model beside whole.pt is not the one it was saved with; nothing was written")
+        logger.warning("whole save: the world model was changed since this brain was saved, so the rest that belonged to the old one is left out")
+        return
     wm = _learner(loop)
     if d["reward"] == loop._reward_fingerprint()[0]:              # the ordinary restore leaves the reward predictor newborn at EVERY start (found by G1, 2026-12-26)
         loop.world_model.load_state_dict(d["wm"])
     else:
         logger.warning("whole save: the rewards changed since, so the world model's reward predictor starts anew")
+    asked = [{k: v for k, v in g.items() if k != "params"} for g in wm.optimizer.param_groups]
     wm.optimizer.load_state_dict(d["wm_opt"])
+    for g, a in zip(wm.optimizer.param_groups, asked):
+        g.update(a)                                               # the momentum is the brain's; the step size and the like are the settings of this run
     wm.updates, loop._wm_frames_trained = d["wm_updates"], d["wm_frames"]
     if hasattr(loop.world_model, "updates"):
         loop.world_model.updates = d["wm_updates"]
-    if d["planner"] is not None:
-        loop._whole_planner = d["planner"]
     if d["drive"] is not None and getattr(loop, "_wmp", None) is not None:
         loop._wmp = d["drive"]
         loop._wmp.reset()                                         # it wakes in a new episode: what the older copy was watching is over
+    if not strict and d.get("seed") != getattr(loop, "seed", None):          # another seed was asked for: other luck, or two lives meant to differ would be one
+        logger.warning("whole save: woken with another seed (%s, saved with %s): its random numbers, and the planner that carries some, are not brought back", getattr(loop, "seed", None), d.get("seed"))
+        return
+    if d["planner"] is not None:
+        loop._whole_planner = d["planner"]
     loop._whole_random = d["random"]
 
 

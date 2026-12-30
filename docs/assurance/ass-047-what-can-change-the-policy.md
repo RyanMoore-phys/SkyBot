@@ -360,7 +360,7 @@ Read from the composed settings (87 switches on, 99 off, game `acrobot`; the bod
 | `wm2.open_eye` | whole lives: 5 of 5 end seeing against 3 of 5 (GOV-038 3.18.1) | the slots (3.20), `basic`, the lamp room, the owner |
 | WM2's step 1e-4 | five full studies pass (GOV-039 8.27) | `basic`, five lives, the owner |
 | `wm2.record` | the same lesson (2e-7), a third of the time (GOV-037 5.6); every reaching life uses it, `basic` does not | the owner. Its price: a study on the card then no longer repeats exactly |
-| `loop.whole_save`, `loop.refuse_brain_loss`, `loop.portable_brain` | built and tested in software (GOV-040) | the permanent brain; no throwaway brain needs them |
+| `loop.whole_save`, `loop.refuse_brain_loss`, `loop.portable_brain` | built and tested in software (GOV-040) | the permanent brain; no throwaway brain needs them. **Changed 2026-12-30 (owner): `loop.whole_save` is `auto`, on by default** (GOV-040 section 4) |
 
 **Tested and failed, and truly off:** `occlusion_p`, `inverse_weight`, `look_harder`, `last_round`, `scene_token`, `touch_young`, `keep_policy_on_reward_change`. Of `world_model.wm2` only `lean` is set.
 

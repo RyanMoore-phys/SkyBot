@@ -184,7 +184,7 @@ PORT_TRAIN_ITERS=16 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEV
 /usr/bin/time -v -o $out/time.txt $PY "${driver_args[@]}" $W/probe.py tour --order ref_cue --seed $seed --out $out/tour $KEEP || rc=$?
 grep -E "Maximum resident" $out/time.txt > $out/peak_rss.txt || true
 if [ $MODE = keep ]; then   # the probe needs the weights, not the replay
-  rm -rf $out/tour/brain/logs/checkpoints/replay_buffer
+  rm -rf $out/tour/brain/logs/checkpoints/replay_buffer $out/tour/brain/logs/saves
   du -sh $out/tour/brain > $out/brain_size.txt || true
 fi
 gzip -f $out/tour/run.log || true

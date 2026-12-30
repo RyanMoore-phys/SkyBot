@@ -27,7 +27,7 @@ case $c in none) world="" ;; ball) world="world: {ball_rgb: [0.1, 0.25, 0.9]}" ;
 sed "s#^game:#game:\n  return_log: $L/returns.jsonl\n  ${world:-ball: seen}#; s#touch: 6}#touch: 6$sw}#" configs/games/body/reach_seen.yaml > "$L/games/reach_seen.yaml"
 grep -qF "touch: 6$sw}" "$L/games/reach_seen.yaml" && grep -qF "${world:-ball: seen}" "$L/games/reach_seen.yaml" || { echo "the switches are not in the life's own config"; exit 1; }
 case $w in raised) from=${RAISED:?}/${K}_s$s ;; elsewhere) from=$O/grow_${K}_s$s ;; *) from="" ;; esac
-if [ -n "$from" ]; then cp -r "$from/out/brain" "$L/out/brain" && rm -rf "$L/out/brain/logs/checkpoints/replay_buffer" || exit 1; fi      # all three study only the new world
+if [ -n "$from" ]; then cp -r "$from/out/brain" "$L/out/brain" && rm -rf "$L/out/brain/logs/checkpoints/replay_buffer" "$L/out/brain/logs/saves" || exit 1; fi      # all three study only the new world
 must=--not-blind; [ -n "${DRY:-}" ] && must=
 look() { CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONPATH=.:tools:tools/devworld $PY tools/devworld/sight.py "$2" --world-of "$3" --out "$L/$1.json" ${4:-} || { echo "this brain does not see, or could not be asked"; exit 1; }; }      # GOV-038 3.10.5
 limit() { grep -q "\"grad_clip\": ${LIMIT}[,.}]" "$L/out/brain/logs/checkpoints/world_model_arch.json" || { echo "the limit did not reach WM2"; exit 1; }; }
@@ -45,5 +45,5 @@ if [ "$w" = grow ]; then live 1; limit; look sight "$L" "$L" $must; echo NEWW_DO
 live 1; exam 1; live 2; exam 2; limit; look sight "$L" "$L"; [ "$w" = raised ] && look sight_old "$L" "$from"
 need=1; [ -n "$from" ] && need=2      # both stretches write to the one run.log: a raised brain wakes twice, a newborn once
 n=$(grep -c "body planner resumed" "$L/out/run.log"); [ "$n" = "$need" ] || { echo "the brain woke with its planner $n times, not $need"; exit 1; }
-rm -rf "$L/out/brain/logs/checkpoints/replay_buffer"
+rm -rf "$L/out/brain/logs/checkpoints/replay_buffer" "$L/out/brain/logs/saves"
 echo NEWW_DONE
