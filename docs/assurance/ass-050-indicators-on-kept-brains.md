@@ -1,6 +1,6 @@
 # Four consciousness indicators, asked of brains already kept
 
-> **Document control:** [ASS-050](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-29 before any brain that counts was asked · **Custodian:** Repository maintainer · Revision history: Git.
+> **Document control:** [ASS-050](../README.md#assurance-and-evidence) · Assurance / experiment protocol · **State:** Registered 2026-12-29 before any brain that counts was asked; read 2026-12-29: AE-2 shown, RPT-1, HOT-1 and HOT-4 not shown (section 5.1) · **Custodian:** Repository maintainer · Revision history: Git.
 
 **Authority:** [GOV-041](../governance/gov-041-consciousness-indicator-baselines.md) section 4, step 2 ("measure what exists, on brains already kept"); the owner, 2026-12-29: "yes to all three" (steps 1 to 3 come before the birth) and "yes go ahead" (this plan, with its pass marks set first).
 
@@ -81,4 +81,32 @@ Contracts, on pretend brains with known answers: `tests/devworld/_indicators_smo
 
 ## 5. Result
 
-Not run yet. Job script: `tools/devworld/indicators.sbatch` (processor only); records in `runs/indicators/`, read by `indicators.py score`.
+Job script: `tools/devworld/indicators.sbatch` (processor only); records in `runs/indicators/`, read by `indicators.py score`.
+
+### 5.1 Read (2026-12-29; job 1562, tree `ind_20261230_code`): AE-2 shown; RPT-1, HOT-1 and HOT-4 not shown
+
+All 12 records are in, nothing is void, and the verdict was checked against the raw records. Each number is a brain's mean over the two sets of scenes, less its newborn's.
+
+| Question | Brains 21 to 25 | Bar | Beyond | Blind 22, 24 |
+|---|---|---|---|---|
+| `gather` | -0.004, -0.040, -0.072, -0.020, -0.003 | 0.10 | 0 of 5 | 0.000, 0.000 |
+| `expect` | -0.003, -0.024, -0.062, -0.047, -0.020 | 0.10 | 0 of 5 | 0.000, 0.000 |
+| `mine` | 0.492, 0.487, 0.483, 0.492, 0.487 | 0.20 | 5 of 5 | not asked of it (section 2) |
+| `outside` | 0.084, 0.120, 0.088, 0.133, 0.075 | 0.05 | 5 of 5 | 0.000, 0.016 |
+| `place` | 0.689, 0.578, 0.625, 0.601, 0.669 | 0.10 | 5 of 5 | 0.000, 0.000 |
+| `dense` (at most 0.32) | 0.445, 0.442, 0.453, 0.308, 0.469 | 0.32 | 1 of 5 (4 needed) | told only |
+
+| Indicator | Verdict | In plain words |
+|---|---|---|
+| **RPT-1** | not shown | six poor glimpses tell it no more than one |
+| **HOT-1** | not shown | knowing the scene does not help it read a poor picture |
+| **AE-2** | **shown**, in the opened-eye design | it tells its own changes from another's, and knowing its own movement helps it notice a push from outside |
+| **HOT-4** | not shown | places close together outside are close together inside (smooth), but too many units are active (not sparse) |
+
+All four came out as section 4 expected. By GOV-041 rule 1 none is *reached*: the opened eye is off by default.
+
+**Seen beside it (looked for after the reading, so not a claim):**
+- **A poor picture wipes out what it knew.** After ten clear looks and three steps with the eye shut, the drawing still holds 0.61 to 0.72 of the ball. After three poor looks instead, 0.12 to 0.37. It does not know when not to trust a picture. That is what GOV-041 step 3 (HOT-2, a sense of its own sight) is about.
+- **Six clear looks are no better than one** (0.63 to 0.72 against 0.68 to 0.79, lower in 5 of 5). What it carries over does not help it see the ball, and may cost a little.
+
+**What this does not say.** Not that the loop or the expectation is useless: they hold the ball while the eye is shut. These brains never lived with poor pictures, so they had no reason to learn to weigh them. `outside` passes by a modest margin: AUC about 0.75 to 0.86 given its own movement, 0.65 to 0.74 without it.
