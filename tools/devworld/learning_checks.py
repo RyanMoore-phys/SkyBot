@@ -530,11 +530,13 @@ def lamp_slow(root):
     rows, wrong = {}, {}
     for name in SLOW:
         try:
-            x = lamp_brain(root, name, True, steps)
+            x = rows[name] = lamp_brain(root, name, True, steps)  # kept at once: what follows is told only and must not hide a miss
+            fell = x["birth"]["collapse"]
+            x["fell"] = [w for w, yes in (("birth, before the change", fell is not None and fell < 10000), ("birth, after the change", fell is not None and fell >= 10000), ("right", x["right"]["collapse"] is not None)) if yes]
             with np.load(root / name / "birth.npz") as log:
                 m = log["moved"][::10]                            # did the smaller step reach WM2? how far a lesson moved it, just before and just after
-            x.update(link_before=lamp_link(root / name / "foresee_birth.json", name), moved=[float(np.median(m[900:1000])), float(np.median(m[1000:1100]))])
-            rows[name] = x
+            x["moved"] = [float(np.median(m[900:1000])), float(np.median(m[1000:1100]))]
+            x["link_before"] = lamp_link(root / name / "foresee_birth.json", name)
         except ERRORS as exc:
             wrong[name] = f"{type(exc).__name__}: {exc}"
     missed = [k for k, x in rows.items() if not (x["calm"] and x["sees"] and (x["linked"] or k.endswith("_s5")))]

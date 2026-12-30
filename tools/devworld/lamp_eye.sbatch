@@ -7,14 +7,14 @@
 #SBATCH --time=7-00:00:00
 #SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/%x_%j.out
 # GOV-039 8.29: is WM2 calm in the lamp room when it is BORN with the opened eye? A birth study, then LB-4's `right` study, every lesson of both written down. Throwaway brains.
-#   TREE  SEED=5|6|7  NAME=eyeA|eyeB|eyeC|eye|usual  EYE=open|usual      LESSONS=20 OUT=<folder>: a few minutes, to see that every line runs; never a result.
+#   TREE  SEED=5|6|7  NAME=eyeA|eyeB|eyeC|eye|usual  EYE=open|usual      LESSONS=20 OUT=<folder>: a few minutes, to see that every line runs (with SLOW, give a SLOW below LESSONS); never a result.
 #   SLOW=10000 (8.30): the first study goes at the usual step for so many lessons and at 1e-4 after; the second at 1e-4 throughout. Left out: the usual step in both (8.29).
 # The lives are LB-4's own (runs/lb34, the diary): nothing is lived anew.
 set -uo pipefail
 T=${TREE:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python; B=/srv/openmc/skybot/reftest_20261123; N=${LESSONS:-20000}
 case ${EYE:?} in open) eye=--open-eye ;; usual) eye= ;; *) echo "EYE is open or usual"; exit 2 ;; esac
 young=; old=; [ -z "${SLOW:-}" ] || { young="--slow-after $SLOW --slow-lr 1e-4"; old="--lr 1e-4"; }
-d=$B/runs/lb34/s${s}_d100; o=${OUT:-$B/runs/lamp_eye}/${NAME:?}_s$s
+d=$B/runs/lb34/s${s}_d100; w=lamp_eye; [ -z "${SLOW:-}" ] || w=lamp_slow; o=${OUT:-$B/runs/$w}/${NAME:?}_s$s
 [ ! -e "$o" ] || mv "$o" "${o}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$o"; cd "$T" || exit 1
 export PYTHONPATH=.:tools:tools/devworld PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=3 MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True

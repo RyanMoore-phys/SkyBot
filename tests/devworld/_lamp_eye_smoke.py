@@ -26,6 +26,8 @@ def brain(root, name, eye=True, push=None, seen=None, link=.9, quiet=0.0, step=3
         series = {k: CALM.copy() for k in ("total", "reconstruction", "kl", "horizon", "moved")}
         if nan == part:
             series["total"][5] = np.nan
+        if isinstance(step, dict) and part == "birth":
+            series["moved"][10000:] = .25                          # what a smaller step does
         words = [word, "--seed", seed or name[-1], "--moments", "20000", "--steps", "20000", "--out", str(d / f"{part}.pt"), *more]
         words += ["--session", "1"] if part == "birth" else ["--way", way, "--wm", str(d / "birth.pt"), "--delay", "100"]
         how = {"argv": ["w", "--log", "x", "--", *words], "grad_clip": clip, "model": {"open_eye": eye, "record": record}}
@@ -131,6 +133,13 @@ def slowed(change=None, leave=(), **each):
 
 got = slowed()
 assert got["verdict"] == "passes" and got["advance"] and got["calm_births"] == 5 and got["brains"]["slow_s6"]["link_before"] == 0
+assert got["brains"]["slow_s6"]["moved"] == [1.0, .25] and got["brains"]["slow_s6"]["fell"] == []
+late = CALM.copy()
+late[15000:15030] = 1e6
+for g, words in ((dict(birth=UPSET), ["birth, before the change"]), (dict(birth=late), ["birth, after the change"]), (dict(birth=late, right=UPSET), ["birth, after the change", "right"])):
+    assert slowed({"slowA_s5": dict(push=g)})["brains"]["slowA_s5"]["fell"] == words, words
+got = slowed({"slow_s6": dict(push={"birth": late}, before=None)})
+assert got["verdict"] == "fails" and got["missed"] == ["slow_s6"] and not got["complete"], "a record that decides nothing hid a collapse"
 for k in (dict(push={"birth": UPSET}), dict(push={"right": UPSET}), dict(seen={"right": .79}), dict(nan="birth")):
     for name in ("slowB_s5", "slow_s7"):
         got = slowed({name: k})
