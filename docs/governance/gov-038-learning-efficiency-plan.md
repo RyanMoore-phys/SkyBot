@@ -1815,6 +1815,54 @@ A cold review of 3.20 found the lesson's code sound and its bar not. No trial ha
 
 **A trap for the queue:** four of these askers at once hang inside the graphics driver (12 worlds drawing on a nearly full card; 4 of 4 twice). One or two at a time take 12 seconds. They are now asked one at a time, with a time limit.
 
+#### 3.20.2 The strength trial read (2026-12-30; jobs 1540-1543, pick 1544): NO strength passes. Nothing is queued
+
+Development, one newborn (seed 31), 12,000 lessons each on the card. Every number below was read again from the kept snapshots and lesson logs (`runs/stay_card/`).
+
+| Strength | `seen` (bar 0.5) | `divided` (bar 0.1) | arm seen | slots apart at the end | drawing error, last 500 lessons |
+|---|---|---|---|---|---|
+| 0 | 0.82 | -0.09 | 0.21 | 0.74 | 0.0019 |
+| 0.01 | 0.01 | 0.00 | 0.39 | 1.29 | 0.0028 |
+| 0.1 | 0.13 | **0.13** | 0.50 | 1.27 | 0.0025 |
+| 1 | 0.00 | 0.00 | 0.29 | 1.27 | 0.0031 |
+
+- **The lesson does what it says and does not do what it is for.** The slots stay apart at every strength from the first few thousand lessons, but the ball is hardly drawn. Distance between slots was not to count (3.20), and this is why. No study collapsed.
+- **Late or never is not settled.** Without the lesson the ball came into sight between lessons 6,000 and 9,000 (0.05 to 0.64). At strength 0.1 it had only begun at the last look (0.005 at 9,000, 0.13 at 12,000), and the drawing error was still falling at every strength.
+- **What was seen at 0.1 is shared out as hoped:** one slot holds the ball (0.14) and another the arm (0.36), the others next to nothing of either. In the twin without the lesson one slot holds both. It is one small reading of one brain, not evidence that it works.
+- **By the rule of 3.20.1 the remedy stops here:** `stay_self` stays off and its counted studies are not queued. Whether the same brains see the ball with more study is a new question and the owner's call.
+
+#### 3.20.3 Late, or never? Registered 2026-12-30, before it runs
+
+Owner, 2026-12-30: "yes queue those three, let me know when they finish". Development again, one brain.
+
+- **What runs:** the brains of strength 0, 0.01 and 0.1 of 3.20.2 study 12,000 lessons more, each from its own `snap_12000.pt` with its Adam, its own strength, the opened eye, the same life's moments, and one new draw of windows that is the same for all three (`--seed 32`). Strength 1 is left out: it was the worst on sight and on drawing. Tree `stay3_20261230_code`, ids `runs/q_20261230_stay_long_ids.txt`.
+- **The bars are those of 3.20.1, at lesson 24,000:** `divided` at least 0.1, `seen` at least 0.5 and at most 0.1 below strength 0 at the same lesson, no collapse in either half (`learning_checks.py stay_long`, which also refuses a brain that did not begin where the first study ended). They are also asked at 15,000, 18,000 and 21,000, which decides nothing.
+- **One passes:** the lesson was only slow. The counted studies of 3.20 are then written anew for 24,000 lessons, reviewed, and queued; nothing is switched on by this.
+- **None passes:** this lesson is dropped, and another remedy for the copies is looked for. There is no third stretch.
+
+**Read (2026-12-30; jobs 1548-1550, reader 1551; checked against the raw records): none passes, on sight alone.** Each brain began as the one the first study ended with (same marks to the third digit).
+
+| Strength | `seen` at 12,000 / 15,000 / 18,000 / 21,000 / 24,000 | `divided` at the same lessons | Arm seen, end | Drawing error, last 500 | Bar on sight | Verdict |
+|---|---|---|---|---|---|---|
+| 0 | 0.82 / 0.90 / 0.86 / 0.95 / 0.94 | -0.09 / -0.02 / -0.06 / -0.04 / -0.01 | 0.41 | 0.0011 | | control |
+| 0.01 | 0.01 / 0.18 / 0.64 / 0.80 / **0.77** | 0.00 / 0.10 / 0.28 / 0.41 / **0.43** | 0.52 | 0.0010 | 0.84 | misses by 0.06 |
+| 0.1 | 0.13 / 0.00 / 0.00 / 0.00 / **0.70** | 0.13 / 0.00 / 0.00 / 0.00 / **0.58** | 0.59 | 0.0014 | 0.84 | misses by 0.14 |
+
+- **Late, not never.** Both strengths come to see the ball, and both then share the scene out: at 0.01 the ball is in one slot (0.80) and the arm mostly in two others; at 0.1 the ball is in one slot (0.93) and the arm in another. Without the lesson more study does not divide anything (never above 0.00 in 24,000 lessons).
+- **What it costs is time.** The ball comes into sight some 9,000 lessons later at 0.01. GOV-039 8.28 read the same day what late sight does to a life of 20,352 lessons: five brains that saw late all reached badly. So this lesson, taught from birth, would probably spoil reaching even if its sight had met the bar.
+- **0.1 is not calm.** Pushes of 22,000 to 8,000,000 at lessons 12,500 to 12,535 wiped out the little sight it had, for some 9,000 lessons or more. The rule for a collapse (20 hard pushes in a row) does not catch that, and says "none".
+- **By the rule above the lesson is dropped as it stands: on from birth, at a fixed strength.** `wm2.stay_self` stays off. One brain and one draw; the bar on sight compares with a single control, and it is not moved after the fact.
+- **Proposed, the owner's call, not queued: see first, then share.** The brain without the lesson sees at 12,000 (0.82). Teach it the lesson at 0.01 from there to 24,000, with the same windows: its control exists already (the row of strength 0), so it is one study of about half an hour. Same bars. It asks whether slots that already see can still be drawn apart without losing the ball.
+
+#### 3.20.4 See first, then share. Registered 2026-12-30, before it runs
+
+Owner, 2026-12-30: "yes queue both, let me know when they finish". Development, one brain, one study.
+
+- **What runs:** the brain of strength 0 from 3.20.2, as it was at lesson 12,000 (sees 0.82, `divided` -0.09), with its Adam, studies 12,000 lessons more with `--stay-self 0.01`, `--seed 32`, the opened eye. Its control is the row of strength 0 in 3.20.3: the same brain, the same windows, the same number of lessons, without the lesson. Tree `stay3_20261230_code`, `runs/stay_after/w0.01`, ids `runs/q_20261230_after_ids.txt`.
+- **The bars, at lesson 24,000:** `divided` at least 0.1, `seen` at least 0.5 and at most 0.1 below the control's 0.94 (so 0.84), and no collapse (`learning_checks.py stay_after`). Told beside them, deciding nothing: 15,000, 18,000 and 21,000, the hardest push, and how many pushes were above 10, since the rule for a collapse missed the upset of 3.20.3.
+- **It passes:** the order was the trouble, not the lesson. Next is how SkyBot itself could tell when it sees well enough for the lesson to begin, by a signal it has (its own drawing error), never a count written in by us. That is designed and registered before anything longer runs; nothing is switched on.
+- **It does not pass:** `stay_self` is laid aside, and the copies are looked at from another side.
+
 ### 3.21 Unfinished goals, chosen by curiosity (an idea for later; owner 2026-12-29)
 
 Owner: "Fix slots then possibly try to let SkyBot keep unfinished goals and have curiosity choose which to work on."

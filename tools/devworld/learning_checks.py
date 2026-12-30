@@ -414,8 +414,103 @@ def stay_pick(root, n=12000):
         require((asked[0].get("moments"), asked[0].get("stretch")) == (150, 25), f"{d}: asked in another way")
         rows[w].update({k: metric(asked[0][k]) for k in ("seen", "seen_arm", "alone", "divided", "needs", "apart_last")})
     require(len({(x["seed"], x["life"]) for x in rows.values()}) == 1, "the four are not the same newborn in the same life")
-    good = [w for w, x in rows.items() if w and x["divided"] >= .1 and x["seen"] >= max(.5, rows[0]["seen"] - .1) and x["finite"] and not x["collapse"]]
+    good = [w for w, x in rows.items() if w and x["divided"] >= .1 and x["seen"] >= max(.5, round(rows[0]["seen"] - .1, 6)) and x["finite"] and x["collapse"] is None]
     return {"open": True, "strengths": rows, "pick": good[0] if good else None, "advance": bool(good)}
+
+
+def stay_long(root, n=12000):
+    """GOV-038 3.20.3, development: three of `stay_pick`'s brains (beside it, in stay_card) taken up again for `n` lessons more. The same bars at the end; never a result."""
+    rows, first = {}, root.parent / "stay_card"
+    for w in (0, .01, .1):
+        d, old = root / f"w{w}", first / f"w{w}"
+        rows[w] = history(d, n, study=True)
+        with np.load(d / "lessons.npz") as log, np.load(old / "lessons.npz") as born:
+            require(math.isclose(float(log["stay_self"]), w) and bool(log["open_eye"]) and not bool(log["newborn"]), f"{d}: not the study it is named after")
+            require(math.isclose(float(born["stay_self"]), w) and bool(born["newborn"]) and born["push"].shape == (n,) and str(born["life"]) == str(log["life"]), f"{old}: not the first half of {d}")
+            rows[w].update(collapse=collapsed(np.concatenate((born["push"], log["push"]))), finite=rows[w]["finite"] and bool(np.isfinite(born["push"]).all()), seed=int(log["seed"]), life=str(log["life"]))
+
+        def asked(folder, at):
+            x = read(folder / f"snap_{at}.slots.json")
+            require(len(x) == 1 and x[0]["lesson"] == at and Path(x[0]["brain"]).parent.name == d.name and (x[0].get("moments"), x[0].get("stretch")) == (150, 25), f"{folder}: another brain, or asked in another way")
+            return {k: metric(x[0][k]) for k in ("seen", "seen_arm", "alone", "divided", "needs", "apart_last")}
+        was, now = asked(old, n), asked(d, n)                     # asked again before its first lesson: is it the same brain?
+        require(all(abs(was[k] - now[k]) <= .005 for k in was), f"{d}: did not begin as the brain that {old} ended as")
+        rows[w].update(asked(d, 2 * n))
+    require(len({(x["seed"], x["life"]) for x in rows.values()}) == 1, "the three were not studied alike")
+    good = [w for w, x in rows.items() if w and x["divided"] >= .1 and x["seen"] >= max(.5, round(rows[0]["seen"] - .1, 6)) and x["finite"] and x["collapse"] is None]
+    return {"open": True, "strengths": rows, "pick": good[0] if good else None, "advance": bool(good)}
+
+
+def stay_after(root, n=12000):
+    """GOV-038 3.20.4, development: the brain of strength 0 (stay_card/w0) that already sees, taught `stay_self` 0.01 for its second `n` lessons, beside its own second half without it (stay_long/w0)."""
+    d, plain, first = root / "w0.01", root.parent / "stay_long/w0", root.parent / "stay_card/w0"
+    logs = {}
+    for name, f, w, newborn in (("first", first, 0, True), ("plain", plain, 0, False), ("after", d, .01, False)):
+        with np.load(f / "lessons.npz") as log:
+            require(math.isclose(float(log["stay_self"]), w) and bool(log["open_eye"]) and bool(log["newborn"]) == newborn and log["push"].shape == (n,), f"{f}: not the study it is taken for")
+            logs[name] = {"push": log["push"], "from": (int(log["seed"]), str(log["life"]))}
+    require(logs["plain"]["from"] == logs["after"]["from"] and logs["first"]["from"][1] == logs["after"]["from"][1], "the two halves were not studied alike")
+
+    def asked(folder, at):
+        x = read(folder / f"snap_{at}.slots.json")
+        require(len(x) == 1 and x[0]["lesson"] == at and Path(x[0]["brain"]).parent == folder and (x[0].get("moments"), x[0].get("stretch")) == (150, 25), f"{folder}: another brain, or asked in another way")
+        return {k: metric(x[0][k]) for k in ("seen", "seen_arm", "alone", "divided", "needs", "apart_last")}
+    was = asked(first, n)
+    require(all(abs(was[k] - x[k]) <= .005 for x in (asked(d, n), asked(plain, n)) for k in was), "the three did not meet in one brain")
+    end, control, push = asked(d, 2 * n), asked(plain, 2 * n), np.concatenate((logs["first"]["push"], logs["after"]["push"]))
+    study = history(d, n, study=True)
+    study["finite"] = study["finite"] and bool(np.isfinite(push).all())
+    fell = collapsed(push)
+    between = {str(at): asked(d, at) if (d / f"snap_{at}.slots.json").exists() else "not asked" for at in range(n + n // 4, 2 * n, n // 4)}      # told, decides nothing
+    good = end["divided"] >= .1 and end["seen"] >= max(.5, round(control["seen"] - .1, 6)) and study["finite"] and fell is None
+    return {"open": True, "after": end, "control": control, "between": between, "collapse": fell, "finite": study["finite"], "hardest_push": float(push[n:].max()), "pushes_above_10": int((push[n:] > 10).sum()), "advance": bool(good)}
+
+
+EYES = ("eyeA_s5", "eyeB_s5", "eyeC_s5", "eye_s6", "eye_s7")
+
+
+def lamp_eye(root):
+    """GOV-039 8.29: five brains born in the lamp room with the opened eye, then the `right` study, both at the usual step. Every bar is asked of both studies of a brain.
+    `control`: one more birth of seed 5 with the usual eye, told beside, deciding nothing."""
+    def one(name, eye):
+        d, out = root / name, {}
+        for part, words in (("birth", "study"), ("right", "learn")):
+            lamp = read(d / f"{part}_sees.json")
+            require(Path(lamp["brain"]) == d / f"{part}.pt" and lamp["cases"] == 40 and type(lamp["lamp_seen"]) in (int, float), f"{name}: wrong lamp exam after {part}")
+            with np.load(d / f"{part}.npz") as log:
+                how, g = json.loads(str(log["how"])), log["push"]
+                require(len(g) == 20000 and not int(log["resume"]) and float(log["cap"]) == 0 and not bool(log["last_round"]) and np.allclose(log["step_size"], 3e-4, rtol=1e-6), f"{name}: {part} is another study")
+                require(how["model"]["open_eye"] is eye and how["grad_clip"] == 100 and words in how["argv"], f"{name}: {part} was taught in another way")
+                told = how["argv"][how["argv"].index(words):]
+                given = {k: told[told.index(k) + 1] if k in told else None for k in ("--seed", "--moments", "--steps", "--out", "--batch", "--session", "--way", "--wm", "--delay")}
+                meant = {"--seed": name[-1], "--moments": "20000", "--steps": "20000", "--out": str(d / f"{part}.pt"), "--batch": None, "--session": "1" if part == "birth" else None,
+                         "--way": None if part == "birth" else "right", "--wm": None if part == "birth" else str(d / "birth.pt"), "--delay": None if part == "birth" else "100"}
+                require(given == meant and how["model"].get("record") is True, f"{name}: {part} was another lesson: " + ", ".join(k for k in meant if given[k] != meant[k]))
+                whole = all(np.isfinite(log[k]).all() for k in ("push", "total", "reconstruction", "kl", "horizon")) and bool(np.isfinite(log["moved"][::10]).all())
+            g = np.nan_to_num(g, nan=1e30, posinf=1e30)
+            out[part] = {"collapse": collapsed(g), "whole": bool(whole), "lamp_seen": lamp["lamp_seen"], "hardest_push": float(g.max()), "pushes_above_10": int((g > 10).sum())}
+        exam = read(d / "foresee.json")
+        for field in ("right_memory", "quiet_memory", "wrong_memory"):
+            require(exam[field]["cases"] > 0, f"{name}: empty {field}")
+        a, b = (exam[k]["lamp_foreseen"] for k in ("right_memory", "quiet_memory"))
+        require(type(a) in (int, float) and type(b) in (int, float), f"{name}: no link")
+        require(not math.isfinite(a - b) or abs(a - b - exam["link"]) <= .0002, f"{name}: inconsistent link")
+        sees, link = out["right"]["lamp_seen"], round(a - b, 4)   # no finite number is an outcome here: such a brain does not see, or has no link
+        out.update(link=link, calm=all(out[p]["whole"] and out[p]["collapse"] is None for p in ("birth", "right")), sees=bool(math.isfinite(sees) and sees >= .8), linked=bool(math.isfinite(link) and link >= .5))
+        return out
+    rows, wrong, control = {}, {}, None
+    for name in EYES:
+        try:
+            rows[name] = one(name, True)
+        except ERRORS as exc:
+            wrong[name] = f"{type(exc).__name__}: {exc}"
+    try:
+        control = one("usual_s5", False)
+    except ERRORS as exc:
+        control = {"missing": f"{type(exc).__name__}: {exc}"}
+    missed = [k for k, x in rows.items() if not (x["calm"] and x["sees"] and (x["linked"] or k.endswith("_s5")))]
+    verdict = "fails" if missed else "inconclusive: records missing or not what they say" if wrong else "passes"
+    return {"open": bool(missed) or not wrong, "complete": not wrong, "wrong": wrong, "verdict": verdict, "advance": verdict == "passes", "missed": missed, "brains": rows, "control": control}
 
 
 def finite(x):
@@ -428,7 +523,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, stability=stability, last_round=last_round, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

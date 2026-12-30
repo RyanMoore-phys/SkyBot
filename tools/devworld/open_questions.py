@@ -267,6 +267,7 @@ def main():
     ap.add_argument("--batch", type=int, default=4)              # 8 does not fit beside three benches (2026-12-23)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--scene-token", action="store_true")        # the prediction reads the scene memory (wm2.scene_token)
+    ap.add_argument("--open-eye", action="store_true")           # born with wm2.open_eye (GOV-039 8.29); a later study takes it from the brain's own record
     ap.add_argument("--wm")
     ap.add_argument("--truth")
     ap.add_argument("--share", type=float, default=0.27)
@@ -279,7 +280,7 @@ def main():
         torch.cuda.set_per_process_memory_fraction(a.share)
     c = pages(a.diary, a.brain, a.session, a.moments)
     if a.cmd == "study":
-        wm = study(c, a.steps, a.seed, dev, a.batch, scene_token=a.scene_token)
+        wm = study(c, a.steps, a.seed, dev, a.batch, scene_token=a.scene_token, open_eye=a.open_eye)
         torch.save({"init": wm.init_kwargs, "state": wm.state_dict()}, a.out)
     else:
         from developmental_ai.world_model.wm2 import WM2WorldModel

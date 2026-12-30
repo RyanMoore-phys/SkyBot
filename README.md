@@ -54,6 +54,14 @@ none of that: it is meant to grow the way a child does, by living in a world, ac
 happens. We call this *Human Artificial Intelligence*
 ([ADR-015](docs/decisions/adr-015-human-artificial-intelligence-developmental-path.md)).
 
+**The largest goal is consciousness.** No test can prove it, so we use the most careful yardstick we know: 14 properties
+that scientific theories tie to consciousness, collected by Butlin, Long and colleagues in *Consciousness in Artificial
+Intelligence: Insights from the Science of Consciousness* ([2023](https://doi.org/10.48550/arXiv.2308.08708)). By our own
+reading, SkyBot today has 2 of them by the way it is built, 4 in part, 7 not, and 1 has never been measured. **We do not
+claim that SkyBot is conscious,** and the paper is clear that having all 14 would not prove it. Each property, where
+SkyBot stands and what would have to change:
+[GOV-041](docs/governance/gov-041-consciousness-indicator-baselines.md).
+
 One brain, never reset, is meant to climb through every stage:
 
 | stage | what it has to learn |
@@ -68,7 +76,7 @@ Today it is at the start: watching, and learning to reach. It sees only in first
 human body has. The stages and their measures are in
 [GOV-035](docs/governance/gov-035-developmental-curriculum.md).
 
-The end point is an agent that learns forever, at the best quality it can, in any environment. The same learning
+On the way there, the aim is an agent that learns forever, at the best quality it can, in any environment. The same learning
 process runs in every stage. Benchmarks and checkpoints measure it; they are never the reward.
 
 A change is judged by four things:
@@ -387,6 +395,23 @@ bugs here than any other.
   title  = {SkyBot: growing a human mind from code},
   year   = {2026},
   url    = {https://github.com/RyanMoore-phys/SkyBot}
+}
+```
+
+The baselines of the largest goal come from this report. Please cite it, not SkyBot, for the indicator properties:
+
+```bibtex
+@misc{butlin2023consciousness,
+  title         = {Consciousness in Artificial Intelligence: Insights from the Science of Consciousness},
+  author        = {Butlin, Patrick and Long, Robert and Elmoznino, Eric and Bengio, Yoshua and Birch, Jonathan and
+                   Constant, Axel and Deane, George and Fleming, Stephen M. and Frith, Chris and Ji, Xu and
+                   Kanai, Ryota and Klein, Colin and Lindsay, Grace and Michel, Matthias and Mudrik, Liad and
+                   Peters, Megan A. K. and Schwitzgebel, Eric and Simon, Jonathan and VanRullen, Rufin},
+  year          = {2023},
+  eprint        = {2308.08708},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  doi           = {10.48550/arXiv.2308.08708}
 }
 ```
 

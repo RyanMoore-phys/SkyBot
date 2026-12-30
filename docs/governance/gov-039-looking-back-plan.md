@@ -691,6 +691,36 @@ Owner, 2026-12-29: "yes go ahead" to the five full studies with smaller steps, 8
 - **Weak point of the record:** the run threw its brain away and with it the number that says at which step WM2 was born. What there is: the job's own overlay, the same setting shown to act in WM2 by the reader's cold review, and a run that leaves the usual one (two earlier trees, identical to each other for 400 episodes) at episode 16. `posctl.sbatch` now keeps that record. The five lives are checked from their own.
 - **2 has begun:** lives 1524 and 1525 run since 19:55 UTC.
 
+**2 read (2026-12-30; jobs 1524-1528, reader 1529; distances, sight and step size worked out a second time from the raw records, same numbers): NOT as good. WM2's step stays at 3e-4.** No life collapsed and all five see, but every one reaches worse than its twin: 0.16 m farther on average, against the 0.02 m allowed.
+
+| Seed | Distance at 3e-4 (m) | Distance at 1e-4 (m) | Within 0.10 m, of 120 | Sees from lesson (3e-4 / 1e-4) | Sight at the end | `divided` (3e-4 / 1e-4) |
+|---|---|---|---|---|---|---|
+| 21 | 0.056 | 0.204 | 109 / 21 | 8,000 / 11,000 | 0.79 / 0.88 | -0.01 / 0.04 |
+| 22 | 0.051 | 0.212 | 111 / 20 | 12,000 / 14,000 | 0.69 / 0.71 | -0.12 / 0.00 |
+| 23 | 0.079 | 0.314 | 86 / 19 | 9,000 / 17,000 | 0.81 / 0.85 | -0.05 / **0.31** |
+| 24 | 0.070 | 0.183 | 101 / 18 | 9,000 / 16,000 | 0.69 / 0.78 | -0.14 / -0.02 |
+| 25 | 0.058 | 0.209 | 103 / 25 | 7,000 / 16,000 | 0.72 / 0.76 | 0.00 / -0.15 |
+
+- **The risk named beforehand came true: it learns too slowly for a life of 20,352 lessons.** The eye opens 2,000 to 9,000 lessons later. At the end the drawing error is 0.0018 to 0.0021 against 0.0011 to 0.0013, about what the twins had at lesson 10,000 (0.0016 to 0.0018).
+- **Why the hand misses is likely, not shown:** the touch reader learned on a WM2 that saw the ball only in the last 3,000 to 9,000 lessons. Whether a longer life at 1e-4 catches up was not asked, and would cost every life more time.
+- **8.27 stands:** in the lamp room the smaller step is still the only cure that passed. It is a cure for that study, not a default.
+- **Beside the bars** (`slot_owner.py`, tree `stay3_20261230_code`, `runs/small_life_read/slots`): with the smaller step the slots are less alike in 5 of 5 pairs (distance between them 0.39 to 0.84 against 0.00 to 0.33), and seed 23 is **the first opened-eye life whose slots share the scene out**: ball in two slots, arm in the other three. It is also the one that reaches worst. One of five, and these brains are less far in their learning, so this does not say that the step is the reason.
+- **No default is asked for.** The collapse needs another answer that keeps the usual step. First: does it still come in the lamp room when the eye is born open? A collapse is the eye falling shut (GOV-038 3.17), and none of the ten lives of 3.18 and this test with the opened eye had one.
+
+### 8.29 The lamp room, born with the opened eye (registered 2026-12-30 before any of it runs)
+
+Owner, 2026-12-30: "yes queue both, let me know when they finish". A collapse is the eye falling shut (8.25). `wm2.open_eye` gives what the eye says one loudness, whatever its size, so it may take that fault away, at the usual step.
+
+- **Born with it.** The studies of 8.21 to 8.27 began from LB-4's brains, which had studied 20,000 lessons with the usual eye. Here WM2 is born with the opened eye, studies the same first life (20,000 lessons, `open_questions.py study --open-eye`), and then goes through the same `right` study (20,000 lessons). Lives, diary, windows, batch and step (3e-4) are LB-4's own.
+- **Five brains:** seed 5 born and studied three times, seeds 6 and 7 once. Seed 5 was upset in 9 of 9 watched studies.
+- **It passes** if, in both studies of all five, no lesson's numbers break and nothing collapses, and at the end `lamp_seen` is at least 0.8 in all five and `link` at least 0.5 in seeds 6 and 7 (8.22 step 4). Told beside: `lamp_seen` after the birth, `link` in seed 5, the hardest push and how many were above 10 (the rule for a collapse asks for 20 hard pushes in a row and can miss a shorter upset, GOV-038 3.20.3).
+- **One control, deciding nothing:** seed 5 born once more with the usual eye, then the same study. All nine upsets came from one starting brain. If this second one is upset too, the room is hard for the usual eye and a pass says more; if it is calm, part of a pass may only be another birth. One brain cannot settle that, and will not be said to.
+- **It passes:** the opened eye has its full studies, its `basic` (GOV-038 3.18.1) and its lives. The owner is then asked about the default, with what is known of its cost, slots that are nearer to copies.
+- **It fails:** the opened eye stays off as a cure for the collapse; which bar was missed says what comes next.
+- **Code:** `tools/devworld/lamp_eye.sbatch`, `lesson_watch.py --birth`, reader `learning_checks.py lamp_eye`, tests `tests/devworld/_lamp_eye_smoke.py`; tree `lampeye_20261230_code`; ids `runs/q_20261230_lampeye_ids.txt`.
+- **Cold review of the readers, before any study had ended (2026-12-30).** The studies were found to differ from LB-4's in the eye and the recorder alone. Five faults of the readers, all mended with a test each; no bar changed: an infinite number counted as seeing; a result exactly on a bar could be refused by the machine's rounding; `stay_long` could miss a collapse at the very first lesson (GOV-038 3.20.3 read again with the mended reader: same verdict); the second study was not checked to be the `right` one; `stay_after` did not tell the lessons between. The readers run from tree `lampeye2_20261230_code`, the studies from `lampeye_20261230_code`.
+- **A practice run of 20 lessons before that** stopped at the second study: the parent tree carried an older `look_back.py` than its recorder needs. Mended before anything was queued.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

@@ -5081,7 +5081,7 @@ class DevelopmentalAI:
         return make_env(**kw)
 
     def _install_stream_masks(self) -> None:
-        """Per-stream controller masks -> the option executor.
+        """Per-stream controller masks -> the option executor, or, with saved skills off, `_plain_mask`.
 
         Each game marks which of SkyBot's controller slots it maps. The
         executor ANDs that into every decision mask it builds, so a Doom
@@ -5463,6 +5463,10 @@ class DevelopmentalAI:
         everything else is stored exactly as before."""
         row = dict(row)
         row["stream"] = int(stream)
+        if "action_mask" not in row:                      # skills off: learn over the actions it chose among (ASS-047 8.2)
+            _m = self._plain_mask(int(stream))
+            if _m is not None:
+                row["action_mask"] = _m
         if getattr(self.policy, "mem_lstm", None) is not None and "mem" not in row:
             row["mem"] = self.policy.mem_take(int(stream))      # GOV-036: the state this decision was acted from
         if getattr(self, "_fast_advice", None):           # GOV-032 FL-3a: used once, never carried to a later decision
@@ -13418,10 +13422,27 @@ class DevelopmentalAI:
         return self._explore.decide(e_i) if self._explore is not None else None
 
     def _act_kw(self, e_i: int) -> Dict:
-        """The no-options path's kwarg: {} when neither the explore drive nor the fast learner is on (unchanged)."""
+        """The no-options path's kwargs: the game's real actions (_plain_mask), the stream's memory, and the explore drive or fast
+        learner when one is on."""
+        m = self._plain_mask(e_i)
+        kw = {**({} if m is None else {"action_mask": m}), **self._mem_kw(e_i)}
         if self._explore is None and getattr(self, "_fast", None) is None:
-            return self._mem_kw(e_i)
-        return {"explore": self._act_provider(e_i), **self._mem_kw(e_i)}
+            return kw
+        return {"explore": self._act_provider(e_i), **kw}
+
+    def _plain_mask(self, e_i: int) -> Optional[np.ndarray]:
+        """Which of the head's columns stream `e_i`'s game really has, for the path WITHOUT saved skills; None = no such list (skills on:
+        the executor applies it itself; a body; a game that maps every slot). Until 2026-12-29 only the executor got the list: with
+        skills off SkyBot chose among all 48 columns of a 5-action game and stood idle nine times in ten (ASS-047 8.2)."""
+        sm = getattr(self, "_stream_masks", None)
+        if not sm or self.option_executor is not None or not self.is_discrete or int(e_i) >= len(sm) or sm[int(e_i)] is None:
+            return None
+        a = np.asarray(sm[int(e_i)], dtype=bool).reshape(-1)
+        out = np.zeros(int(self.policy.actor.action_head.out_features), dtype=bool)
+        k = min(len(a), len(out))
+        out[:k] = a[:k]
+        out[0] = True                                             # the no-op, every game
+        return out
 
     def _mem_kw(self, e_i: int) -> Dict:
         """GOV-036: which stream's working memory a decision steps; {} under memory 'none' (the call is as before)."""

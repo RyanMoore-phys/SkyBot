@@ -12,6 +12,7 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
   --snap N --into DIR   the whole study is kept every N lessons: DIR/snap_<lesson>.pt
   --from FILE           goes on from such a file: the lessons before it are drawn and not studied, so the rest are the very same lessons
+  --birth               watches a newborn's study instead: what follows -- is for open_questions.py study
   --life                watches a whole life instead: what follows -- is for tools/brain_portability.py
   --stop N              ends after N lessons; no brain is written
 """
@@ -172,11 +173,16 @@ def main() -> int:
     ap.add_argument("--snap", type=int, default=0)
     ap.add_argument("--into")
     ap.add_argument("--from", dest="start")
+    ap.add_argument("--birth", action="store_true")
     ap.add_argument("--life", action="store_true")
     a, words = ap.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+    if a.birth and (a.life or a.fade or a.plain or a.last_round or a.start):
+        raise SystemExit("--birth goes with none of --life, --fade, --plain, --last-round, --from")
     if a.life:
         import brain_portability as look_back
+    elif a.birth:
+        import open_questions as look_back
     else:
         import look_back
     if a.plain:
@@ -187,7 +193,7 @@ def main() -> int:
             raise SystemExit("--last-round is for a study; a life takes world_model.wm2.last_round from its own settings")
         made = look_back.brain
         look_back.brain = lambda path, dev, **k: made(path, dev, **{**k, "last_round": True})
-    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life else look_back.asked(words).steps, a.cap, a.snap, a.into, a.start)
+    rows, save, _ = watch(a.log, a.clip, a.lr, a.eps, a.fade, a.stop, 0 if a.life or a.birth else look_back.asked(words).steps, a.cap, a.snap, a.into, a.start)
     sys.argv = [look_back.__name__] + words
     rc = 0
     try:

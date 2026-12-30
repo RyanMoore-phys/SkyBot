@@ -288,4 +288,5 @@ An audit on 2026-11-26 (ASS-025 Result 1) found the numbers in section 9.0 corre
 - [GOV-019](gov-019-world-model-objective-and-structure-plan.md): Implementation plan: world-model objective repair, latent-prediction target and structured latents (WP-21 to WP-29)
 - [GOV-031](gov-031-lifelong-learning-fixes.md): Lifelong-learning fixes 1 to 6: balance, mix, anchor, savings, context, and emotion as reward
 - [GOV-032](gov-032-fast-learner-plan.md): The fast learner: an episodic controller that acts directly, in front of the slow learner
+- [GOV-041](gov-041-consciousness-indicator-baselines.md): The largest goal: consciousness, and the baselines SkyBot would have to reach
 <!-- backlinks:end -->
