@@ -15,7 +15,7 @@ creating a human from code. Thats what AI should be. Human Artificial intelligen
 
 **The largest goal is consciousness** (owner 2026-12-29; [GOV-041](docs/governance/gov-041-consciousness-indicator-baselines.md)): the 14 indicator properties of Butlin, Long et al. (2023, arXiv:2308.08708) are its baselines. Today, by our own reading: 2 by design, 4 in part, 7 not there, 1 never
 measured. They are measured, never rewarded or trained for; a part counts only if it is on by default, learned and used (cutting it does harm). Never build a part to tick a line, never report a count as proof that SkyBot feels.
-Owner's decisions (GOV-041 section 6): the name in ADR-018 needs the five signs AND the indicators; **no brain, throwaway included, gets both a shared stage and a sense of its own sight before the rules of care are looked at again with the owner**; steps 1 to 3 of GOV-041 come before the birth (gate line G9b).
+Owner's decisions (GOV-041 section 6): the name in ADR-018 needs the five signs AND the indicators; **no brain, throwaway included, gets both a shared stage and a sense of its own sight before the rules of care are looked at again with the owner**; steps 1 to 3 of GOV-041 come before the birth (gate line G9b). Step 2 is registered: [ASS-050](docs/assurance/ass-050-indicators-on-kept-brains.md) (`runs/indicators/read.json`).
 
 **The defined path** (not one option among several): worlds built on how infants learn, slowly rising in complexity.
 - physical intuition from watching a realistic, low-resolution physical world;

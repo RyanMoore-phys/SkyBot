@@ -258,6 +258,7 @@ line has been recently revalidated.
 | ASS-047 | [What can change SkyBot's policy or rewards: the list before the permanent brain is born](assurance/ass-047-what-can-change-the-policy.md) | Read 2026-12-21 (no setting changed then); six groups switched off by default 2026-12-29 (section 8.1) | Every reward term, scaler, weight-update path and action source under WM2, with measured shares; findings on learning progress, the imagination bonus, skill copies and the policy reset rule; proposed birth set B-1 to B-8. |
 | ASS-048 | [SkyBot audit of sight, lesson stability and the curiosity tests](assurance/ass-048-skybot-audit-2026-12-28.md) | Scoring and replay repaired 2026-12-28; its queue replaced by GOV-038 3.15 | Retained reach and play results, replay reconstruction, scoring defects and checks before accepting the curiosity tests. |
 | ASS-049 | [SkyBot learning audit and proposed experiments](assurance/ass-049-skybot-learning-audit-2026-12-29.md) | Audited 2026-12-29, proposals only | Overnight WM2 outcomes, reproduced scoring defects, sensory input routing, checkpoint risks and a staged test plan for vision, memory and behaviour. |
+| ASS-050 | [Four consciousness indicators, asked of brains already kept](assurance/ass-050-indicators-on-kept-brains.md) | Registered 2026-12-29 before any counted brain was asked | GOV-041 step 2: recurrence, top-down seeing, embodiment and a space of qualities, asked of five opened-eye lives beside their newborns and two blind brains; bars, void rule and what each outcome changes. |
 
 ### Research
 

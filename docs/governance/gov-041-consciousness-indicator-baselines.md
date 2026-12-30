@@ -69,7 +69,7 @@ Nothing is switched on, built or queued by this document. The running repairs of
 | Step | Work | Indicator | Why here |
 |---|---|---|---|
 | **1** | Finish mending the sight and the slots (GOV-038 3.17 to 3.20) | RPT-2 | already first; nothing above it can be read in a brain that does not see |
-| **2** | **Measure what exists**, on brains already kept: qualities (HOT-4), its own changes against the world's (AE-2), what happens with the loop or the expectation cut (RPT-1, HOT-1) | four | no new part and no new lives; could turn "by design" into "shown", or take it away |
+| **2** | **Measure what exists**, on brains already kept: qualities (HOT-4), its own changes against the world's (AE-2), what happens with the loop or the expectation cut (RPT-1, HOT-1) | four | no new part and no new lives; could turn "by design" into "shown", or take it away. Registered: [ASS-050](../assurance/ass-050-indicators-on-kept-brains.md) |
 | **3** | **A sense of its own sight:** SkyBot learns to tell when what it sees can be trusted | HOT-2, then HOT-3 | the most useful missing part: brains have been blind without any sign of it. It also serves "how sure SkyBot was" (GOV-038 3.4.4) |
 | **4** | Unfinished goals, chosen by its own curiosity (GOV-038 3.21) | AE-1 | already the owner's idea; needs the slots and a richer world |
 | **5** | **One shared stage** that seeing, body, memory, goals and choosing write to and read from | GWT-1 to GWT-4 | the largest change. It touches the policy's own eye, which is why the learner works at all (ASS-037), so it needs its own decision record and a control |
