@@ -160,6 +160,13 @@ its planner. Tests: `tests/loop/_whole_default_smoke.py` A to H, `tests/infra/_w
 **What it changes for tests:** a later leg of a tour now wakes with WM2's momentum, and with its reward predictor when the rewards are the same; both were newborn at every restart before. Compare only runs with the same setting.
 **Not proved yet:** the card, and a brain of real age and size. G1 to G3 run again on this code, and the new test on the card, before any run made on it is read.
 
+**Registered 2026-12-30, before they run;** tree `whole2_20261230_code` (= the working default `sixb_20261230_code` + commit 0fde295; `whole_20261230_code` was built on an older line and is never used), ids in `runs/q_20261230_whole_ids.txt`:
+- **W-1, G1 to G3 again, the strict way, on the processor:** the rules of 2026-12-29, with the mended tool (all 20 wakes asked for). One that fails takes its line in the table above back to open.
+- **W-2, `tests/loop/_whole_default_smoke.py` on the card:** passes when all eight parts pass there, falsifiers included.
+- **W-3, `basic` with the new default, 32,768 decisions, seed 1:** passes when the last tenth is above -50, as for every new tree, and at least one whole save was sealed. Its cost in time is read beside `sixb_20261230_code`'s run.
+
+If W-2 or W-3 fails, the default goes back to off until the fault is mended.
+
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 
 ## 5. Where it stands in the order of work
