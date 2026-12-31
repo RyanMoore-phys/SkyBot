@@ -1,0 +1,49 @@
+{
+  "protocol": "GOV-039 8.35",
+  "record": "ASS-013 9 and 57",
+  "snapshot": "drift_20261231_code",
+  "parent": "both_20261231_code",
+  "commit": "39714d528fbf99e15b54ac4c37dded3e7ef0e799",
+  "stage": "rw/drift_stage_v1.sh",
+  "queue": "rw/q_drift_20261231.sh",
+  "ledger": "runs/q_20261231_drift_ids.txt",
+  "reports": "runs/drift_20261231/",
+  "node": "main",
+  "device": "cpu",
+  "seed": 5,
+  "dependency": "afterok on every job in previous group, kill on invalid dependency",
+  "starts": [
+    "A19000",
+    "B9500",
+    "C15500"
+  ],
+  "preflight": 1639,
+  "dry": 1640,
+  "trusted": [
+    1641,
+    1642,
+    1643
+  ],
+  "monitor": [
+    1644,
+    1645,
+    1646
+  ],
+  "moment": [
+    1647,
+    1648,
+    1649
+  ],
+  "slots": [
+    1650,
+    1651,
+    1652
+  ],
+  "undo": [
+    1653,
+    1654,
+    1655
+  ],
+  "reader": 1656,
+  "disposition": "Only 1639 ran. Cancelled pending 1640-1656 after source inspection 1657. See v2."
+}

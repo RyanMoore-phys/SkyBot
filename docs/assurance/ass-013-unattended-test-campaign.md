@@ -336,6 +336,9 @@ runs are replayed, so their partial logs (copied to `results/` only at the end o
 | 2026-12-28 | §53 Mac preflight, repo Python with PYTHONPATH=. All seven passed (learning_checks, study_on, sight, lesson_watch, campaign, campaign_board, campaign_driver_release). Rechecked the reader after independent review with a 624-lesson dry fixture, missing records and a deliberately excessive move. |
 | 2026-12-28 | §53 main, Slurm 1402. scripts/preflight_main.sh with Python 3.15, nice 19, isolated tree. Seven suites passed in 79 s (81 s including setup). Slurm 1403, retained producer records, 3 s, passed. |
 | 2026-12-29 | CodeRabbit's 31 comments on pull request #5: 28 taken, 3 declined (`knows_lamps` with `scene_token` already stops with an error; two old queue scripts are records and stay as they ran). Every suite that names a changed part (226 with the planner's), split over the Mac and `main` (processor, nice 19), old code beside new. New cases fail on commit `a5013ef`. The graphics card's part of `_wm2_speed_smoke` passes on `main`. | The changed parts pass. **Old failures, the same on the old code and not run by CI:** `_brain_upgrades`, `_individuation_wave`, `_semantic_novelty`, `_lifelong`, `_persistence_fixes`, `_working_set_paging`, `_perception_unblock`, `_vision_scaffold`, `_junk_goal_fix`, `_goal_broadcast`, `_nested_options`, `_lifelong_memory_loop`; `_craftax` needs a package the Mac lacks; `_body_planner_smoke.py pay` fails on the Mac (0.36 against a limit of 0.2 from chance) and passes on `main`; `_wm_upgrade` prints PROBLEM (its reward reader does not tell goals apart, on the old code to the same digit) and still ends with exit code 0, so a runner counts it as a pass. Not looked into. An independent cold review found one fault of the mending itself: whole saves made before it could never wake. Mended, with a case for it. A second look by CodeRabbit gave five small ones, all taken (rescued weights written through to the drive; a study that fades its step fades on from the right place when taken up again; one reading of the lesson count; a test with a fixed date; the order of the board's two halves, OPS-004). |
+| 2026-12-31 | §57 local CPU preflight, repo Python 3.15 and `PYTHONPATH=.`, standalone smoke scripts | drift 5.0 and 5.3 s, part_limit 22.3 s, lesson_watch 129.9 s, learning_checks 23.1 s, composed_defaults 1.9 s, campaign 4.6 s, campaign_board 0.1 s and campaign_driver_release 3.3 s | All passed | Recorder took longer than expected. CPU checks only, CUDA paths untested. |
+| 2026-12-31 | §57 Slurm 1639 on main, `scripts/preflight_main.sh` in isolated v1 tree, same eight suites as local | 335 s from START to DONE, individual times 7, 41, 234, 43, 4, 5, 0 and 1 s | DONE pass=8 fail=0 | Preflight only. The source guard defect was outside these tests. |
+| 2026-12-31 | §57 revised `tests/devworld/_drift_smoke.py`, local repo Python with PYTHONPATH=. and Slurm 1658 isolated main via preflight_main | 4.3 and 7 s | Both passed, main DONE pass=1 fail=0 | Adds falsifiers for wrong entry, wrong slot threshold, incorrect retained scores and duplicate resets. |
 
 ## 10. Results read on 2026-10-30
 
@@ -1879,6 +1882,48 @@ Owner: "yes queue those three trials ... place these fixes and test at a higher 
 - **Independent cold review:** no fault in the switch. Changed because of it: a collapsed twin can no longer give a pass, the reader checks seed and life, a study goes on with the switch it was saved with. Not yet done: a brain saved with the switch and woken without it is not refused.
 - **A wrong claim of mine, removed:** the new suite said that no push at all comes back through a closed eye. It was never checked, and did not hold in the made-up case. What is measured in real brains stands (about 0.001 against 1).
 - **Checks:** seven suites pass on `main`'s processor in `eye_20261229_code`; the card's recorded walk is checked by the first job, before any study. Job 1458, the same check for `last_round`, passes.
+
+## 57. Learning drift on retained starts (2026-12-31 UTC)
+
+Owner requested "those five recommendations in order, starting with fixing the gradient protection." [GOV-039 §8.35](../governance/gov-039-looking-back-plan.md) records the implementation, controls and decision rules before submission. This is a Slurm reference test. No change to the campaign driver or running jobs 1633–1638. No birth, evaluation reward or live rollback.
+
+**Reproduction.** The full parent was fetched through the controller. Stage lint passed against it with six files. The stage script checked all three shared files against the parent and all six installed hashes. The only extra difference was SNAPSHOT_NOTE. No AppleDouble files. GNU tar ignored Mac provenance metadata. The immutable tree is `drift_20261231_code` from `both_20261231_code` plus the six implementation and test files at `39714d5`. See `experiments/drift_20261231/queue_receipt_v1.json`. GitHub accepted the working branch update with protected-branch bypass warnings for the deploy key. The default branch was untouched.
+
+| Superseded v1 jobs | Check on main, CPU only | What stops the next group |
+|---|---|---|
+| 1639 | Isolated `scripts/preflight_main.sh`, Python 3.15, nice 19 | Any of the eight suites fails |
+| 1640 | Synthetic effects, retained data and three real lessons per arm from C | Bad control, altered monitor, bad counts or failure to execute |
+| 1641–1643 | Trusted part history | Execution or validation error |
+| 1644–1646 | Monitor only | Any mismatch in the stored float32 pushes, one-step or total loss |
+| 1647–1649 | Clear first moments once | Execution or validation error |
+| 1650–1652 | Bound attention corrections | Execution or validation error |
+| 1653–1655 | Restore rejected steps | Execution, restoration or refusal-count error |
+| 1656 | Recheck all fifteen records and write summary | No downstream jobs |
+
+Each group of three is A, B, C. Each waits for all prior group members via afterok. Checked dependencies through the controller. All jobs reserve two CPUs and 4 GB each, hide CUDA for study and request the seven-day partition limit. No real-time campaign was running. A scientific failure stays in the report. A technical failure invalidates dependencies. Never overwrite the output directory or resubmit the same queue script.
+
+**How to read the evidence.** Under `runs/drift2_20261231` (the replacement below), ignore `dry_*` for learning. Each `<arm>_<case>.npz` starts at `first` with no padded prefix. `entry`, `attempt` and `kept` use rows for trigger and comparison clips and columns for reconstruction and next-frame error. Samples are 16 evenly spaced eight-frame clips split in half. Attempt and kept add a leading lesson axis. The reader restores pre-start push history from the old matched part replay. `effect` counts cumulative held parts for trusted, zero for monitor, first-moment elements cleared for moment, training slot corrections bounded for slots and rejected lessons for undo. Use active lessons for frequency. Counts have different units. Compare tasks only within a start. A roll back restores learning state in memory for this isolated CPU call path. No file or historical experience is erased.
+
+Read `summary.json` only after the replacement reader 1675 succeeds. Report all failures, unchanged controls, interventions and rates alongside the decision. The original combined GPU treatment retains its own 8.34 criteria.
+
+**Preflight issue recorded before repair.** Independent review was requested after staging instead of before. Held 1640 before execution with 1639 still in preflight. No replay ran. Both reviewers flagged insufficient identity checks for the slots, moment and undo arms. The code reviewer found the CUDA source check would reject A and B. Read-only Slurm job 1657 confirmed one stored CUDA generator each for A and B, zero for C. The initial dry check covered C alone. See GOV-039 8.35.1. Keep the old tree immutable and replace pending work only.
+
+**Replacement after review.** All of 1640–1656 were checked pending and cancelled with a pending-only filter. No running job was stopped. Both independent reviewers checked the revised diff before staging and reported no remaining blockers. The replacement adds the source guard, verifies three unchanged runs in the dry test, and checks probe identity, intervention timing and retained scores as specified in GOV-039 8.35.1. Lint against the full first snapshot passed. SHA-256 and tree diff confirmed only `drift.py`, `_drift_smoke.py` and the snapshot note changed in `drift2_20261231_code` at `08828e4`.
+
+| Active v2 jobs | Scope |
+|---|---|
+| 1639 and 1658 | Eight original preflights plus the revised suite in its own copy |
+| 1659 | Requires both preflights. Run the effect suite, historical checks, three steps on A/B/C under monitor, and three on C per intervention |
+| 1660–1662 | Trusted history |
+| 1663–1665 | Monitoring |
+| 1666–1668 | Adam first moment |
+| 1669–1671 | Bounded slot corrections |
+| 1672–1674 | Reversible study |
+| 1675 | Aggregate reader |
+
+Receipt `experiments/drift_20261231/queue_receipt_v2.json`. Read the ledger and outputs through the controller. For an independent read, run the same `drift.py ROOT OUT read` on a fresh copy of the fifteen NPZs with ROOT pointing to the retained runs. The reader opens the summary exclusively.
+
+**Dry read, 2026-12-31 UTC.** Both prerequisites reached DONE. Job 1659 printed `retained controls verified`, seven checked cases and `DRIFT_DONE`. Recorded controls crossed the original rule at 19457, 10540 and 15734. Prefix log losses are NaN while drawing skipped lessons. Only post-resume observations are written to these NPZs. All seven retained probe traces were finite. The slots arm held 25 corrections in three steps. No real trigger in the other short clips. Synthetic checks exercised the longer burst and damaging updates. The live dependency list matched the v2 receipt for all fifteen jobs and the reader. Jobs 1660–1662 were running at the handoff. All later stages still pending. No learning conclusion.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

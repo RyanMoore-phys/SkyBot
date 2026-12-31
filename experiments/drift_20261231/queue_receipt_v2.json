@@ -1,0 +1,52 @@
+{
+  "protocol": "GOV-039 8.35 and 8.35.1",
+  "record": "ASS-013 9 and 57",
+  "snapshot": "drift2_20261231_code",
+  "parent": "drift_20261231_code",
+  "commit": "08828e45df5f63bbade94e326f9eba476da354ca",
+  "stage": "rw/drift_stage_v2.sh",
+  "queue": "rw/q_drift2_20261231.sh",
+  "ledger": "runs/q_20261231_drift2_ids.txt",
+  "reports": "runs/drift2_20261231/",
+  "node": "main",
+  "device": "cpu",
+  "seed": 5,
+  "dependency": "afterok on every job in previous group, kill on invalid dependency",
+  "starts": [
+    "A19000",
+    "B9500",
+    "C15500"
+  ],
+  "preflight": [
+    1639,
+    1658
+  ],
+  "dry": 1659,
+  "trusted": [
+    1660,
+    1661,
+    1662
+  ],
+  "monitor": [
+    1663,
+    1664,
+    1665
+  ],
+  "moment": [
+    1666,
+    1667,
+    1668
+  ],
+  "slots": [
+    1669,
+    1670,
+    1671
+  ],
+  "undo": [
+    1672,
+    1673,
+    1674
+  ],
+  "reader": 1675,
+  "source_inspection": 1657
+}

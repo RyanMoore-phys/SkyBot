@@ -1347,6 +1347,7 @@ One list for the whole program, in the order of 3.10. A line leaves it when its 
 
 | # | Test | State | Where |
 |---|---|---|---|
+| | Study drift on the three saved seed 5 starts, independent of the combined treatment | Jobs 1658–1675 with preflight 1639, five CPU diagnostics in order, no policy training | GOV-039 8.35 and ASS-013 57 |
 | | Eight lives, seeds 5-8, with and without the young touch reader | **read: it does not help** | 3.9.18 |
 | | X-4, the ten tours maze, `basic`, maze | seeds 6 to 11 read (`basic` learned in 6 of 6), four waiting | ASS-013 51 |
 | 1 | LB-3 and LB-4: does looking back find the true cause, does studying the pair teach the link | **LB-3 passes, 3 of 3. LB-4: handed the true cause it learns the link (2 of 3, passes); by itself 1 of 3 (fails)** | GOV-039 8.17, 8.20 |
