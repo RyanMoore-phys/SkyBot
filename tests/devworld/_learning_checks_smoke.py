@@ -346,6 +346,15 @@ with tempfile.TemporaryDirectory() as td:
         small("part_s7", **wrong)
         with np.testing.assert_raises(ValueError):
             C.part_study(root)
+    for name in C.BOTH:                                           # GOV-039 8.34: the two together; either alone is another cure
+        small(name, step=3e-4, part=5.0, calm=True)
+    r = C.both_study(root); assert r["advance"] and r["held"]["both_s6"]["eye"] > 0, r
+    small("bothA_s5", step=3e-4, part=5.0, calm=True, push=50.0); assert not C.both_study(root)["advance"]
+    small("bothA_s5", step=3e-4, part=5.0, calm=True)
+    for wrong in (dict(calm=True), dict(part=5.0), dict(part=5.0, calm=True, last_round=True), dict(part=5.0, calm=True, held=9)):
+        small("both_s7", **{"step": 3e-4, **wrong})
+        with np.testing.assert_raises(ValueError):
+            C.both_study(root)
     print("H  the small step's full studies: its own step size, nothing else switched on, the bars of the cap")
 
     def life(arm, s, seen=.8, metres=.08, born=None, push=None, base="eye_life", n=20352):

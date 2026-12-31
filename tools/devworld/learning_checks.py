@@ -97,15 +97,16 @@ def one_round(log):
 OTHERS = ("calm_sort", "part_limit", "open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")
 
 
-def only(log, switch, value):
-    """Studied with this one switch of WM2 at this value and nothing else: another limit, floor, step, cap or switch beside it would be another cure. A record without its settings (before 8.27) is an untouched one."""
+def only(log, switch, value, beside=()):
+    """Studied with this one switch of WM2 at this value and nothing else: another limit, floor, step, cap or switch beside it would be another cure. A record without its settings (before 8.27) is an untouched one.
+    `beside`: switches that belong to the same cure, each of them on."""
     if "how" not in log:
         return False
     how = json.loads(str(log["how"]))
     model, first = how.get("model", {}), int(log["resume"])
     if not model.get(switch):
         return False
-    alone = model[switch] == value and not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in OTHERS if k != switch))
+    alone = model[switch] == value and all(model.get(k) is True for k in beside) and not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in OTHERS if k != switch and k not in beside))
     require(alone and how["grad_clip"] == 100.0 and [g["eps"] for g in how["adam"]] == [1e-8] and np.allclose(log["step_size"][first:], 3e-4, rtol=1e-6), f"{switch} was not the only thing changed")
     return True
 
@@ -123,9 +124,9 @@ def held_by_hand(push, limit=5.0, window=100):
     return ((push[window:] > limit * middle) & (middle > 0)).sum(0)
 
 
-def limited(log):
+def limited(log, beside=()):
     """GOV-039 8.33: studied with wm2.part_limit 5 and nothing else, and the limit did what it says: the lessons it counts as held are those the written pushes call for."""
-    if not only(log, "part_limit", 5.0):
+    if not only(log, "part_limit", 5.0, beside):
         return False
     first, held, hand = int(log["resume"]), log["part_held"], held_by_hand(log["part_push"][int(log["resume"]):])
     require(len(log["part_push"]) == len(log["push"]) and np.isnan(log["part_push"][:first]).all(), "the parts' pushes are not whole")
@@ -236,6 +237,14 @@ def calm_study(root):
 def part_study(root):
     """GOV-039 8.33: with wm2.part_limit 5."""
     return dict(full_cure(root, PART, limited, "part_limit 5 alone"), held=held_in(root, PART))
+
+
+BOTH = ("bothA_s5", "bothB_s5", "bothC_s5", "both_s6", "both_s7")
+
+
+def both_study(root):
+    """GOV-039 8.34: with wm2.part_limit 5 AND wm2.calm_sort."""
+    return dict(full_cure(root, BOTH, lambda log: limited(log, ("calm_sort",)), "part_limit 5 and calm_sort together"), held=held_in(root, BOTH))
 
 
 def ball(row, life):
@@ -650,7 +659,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, part_study=part_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, part_study=part_study, both_study=both_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)
