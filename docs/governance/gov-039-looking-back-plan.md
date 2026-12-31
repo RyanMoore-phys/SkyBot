@@ -985,6 +985,23 @@ Part H asked that EVERY part be held in a newborn's second lesson. "Told" was no
 - **A miss ends the line of holding pushes.** Then the question is what lets the brain get where lessons explode: nothing in WM2 holds the size of the eye's output or of the slots (8.31).
 - **Code:** tree `both_20261231_code` (`part2_20261230_code` with the reader and its test); ids `runs/q_20261231_both_ids.txt`.
 
+### 8.34.1 The two together, read: FAILS as registered, by one mild upset (2026-12-31 UTC; jobs 1633 to 1637, reader 1638)
+
+| Study | Collapse by 8.22's rule (none allowed) | Hardest push after the first 100 lessons | Lamp seen (bar 0.8) | Link (bar 0.5) |
+|---|---|---|---|---|
+| seed 5, A | none | 3.4 | 0.99 | 0.89 |
+| seed 5, B | **lesson 14,287** | 5.0 | 0.98 | 0.93 |
+| seed 5, C | none | 3.3 | 1.01 | 0.92 |
+| seed 6 | none | 3.4 | 0.98 | 0.94 |
+| seed 7 | none | 8.0 | 0.99 | 0.85 |
+
+- **The verdict is "fails" and stays so.** The bar was no collapse, and B's pushes stood above 5 times their middle for 20 lessons in a row. Nothing is turned on.
+- **What happened in B is not what the rule was made to find.** For some 60 lessons it pushed 5 to 10 times its usual, never above 5.0, and its loss was 1.2 to 1.8 times the usual. Then it was as before. In `partB_s5` the push reached 4.9e10, the loss about 50 times the usual, and the brain ended blind.
+- **No lesson in any of the five pushed 10 or more.** With `calm_sort` alone the hardest was 83, with the limit alone 4.9e10.
+- **All five see and all five keep the link** (0.85 to 0.94). Seed 5 linked in 3 of 3; no earlier remedy's five studies had a lowest link this high (0.37 for `calm_sort`, 0.00 for the limit, 0.56 for the smaller step).
+- **What this does not show:** that the two together cure it. Three studies of seed 5 are few, and this reading of B was made after seeing it.
+- **8.34 said that a miss ends the line of holding pushes.** That stands unless the owner decides otherwise. If it is taken up again: new studies only, with a bar on harm written down first and tried on the old records, never these five read again.
+
 ### 8.35 Drift during continued learning (2026-12-31 UTC, before submission)
 
 Owner request, "go ahead with those five recommendations in order, starting with fixing the gradient protection." These are separate interventions on throwaway copies. Keep 8.34 running with its original reader and decision. This authorizes a diagnostic of the history rule even if 8.34 misses. No further gradient campaign follows a miss automatically.
