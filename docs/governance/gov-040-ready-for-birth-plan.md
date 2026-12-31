@@ -171,6 +171,8 @@ If W-2 or W-3 fails, the default goes back to off until the fault is mended.
 
 **W-2, first try (2026-12-30; job 1612): NOT READ, the test itself broke.** Part A passed; part B stopped on its own comparison, which held a tensor read to the processor against one on the card. It says nothing about the save, good or bad. The test now compares on the processor, passes again on the Mac, and runs again on the card as job 1614 (tree `whole2t_20261230_code`: `whole2_20261230_code` with that one test file). The fault being the test's and mended, the default stays on in the repository; no run made on it is read before 1614 and W-3 pass.
 
+**W-2 read (2026-12-31 UTC; job 1614): PASSES.** All eight parts on the card, falsifiers included, in 46 seconds. W-3 (`basic`, job 1613) is still playing.
+
 The gate has no deadline. If a line fails, the birth waits. Building late leaves less time to find faults; this is the accepted price.
 
 ## 5. Where it stands in the order of work

@@ -8,7 +8,7 @@
   F  the memory is saved, woken and copied with Adam's; a brain saved without it wakes and starts a new one; a brain saved with it wakes with the switch off.
   G  every weight of every kind of WM2 belongs to one part; a limit of 1 or less is refused.
   I  in a real run: the copy that studies carries it, the whole save wakes it, and a brain that had it wakes with the switch off.
-  H  (CUDA) with the recorded walk and with `lean` it holds the same.
+  H  with `lean`, and on the card with the recorded walk, it holds the same.
 """
 import copy
 import os
@@ -205,23 +205,21 @@ def main() -> int:
         ai.close()
     print("[I] in a real run the memory lives in the copy that studies, wakes with the whole save, and does not stop a brain from waking without the switch: PASS")
 
-    if torch.cuda.is_available():
-        got = []
-        for k in (dict(), dict(record=True), dict(record=True, lean=True), dict(lean=True)):
-            wm = small("cuda", part_limit=5.0, **k)
-            lesson(wm), fill(wm, wm.last_part_push / 20)
-            most = 5 * memory(wm)[0].cpu()
-            hooks = louder(wm, "eye", 3.0)
-            given, h = pushed(wm)
-            lesson(wm, 1)
-            [x.remove() for x in hooks + [h]]
-            got.append((wm.last_part_push.cpu(), wm.parts_held(), given))
-            assert wm.parts_held()["eye"] == 1 and given and all(v <= 1.001 * float(most[PART_NAMES.index(p)]) for p, v in given.items()), (k, given, most)      # what Adam is given, not only what is told
-            assert given["eye"] < 0.5 * float(wm.last_part_push[EYE]), "nothing was shortened: this comparison could not fail"
-        assert all(torch.allclose(x[0], got[0][0], rtol=2e-3) and x[1] == got[0][1] and all(abs(x[2][p] / v - 1) < 2e-3 for p, v in got[0][2].items() if v) for x in got), got
-        print("[H] the recorded walk and `lean` are held the same: PASS")
-    else:
-        print("[H] skipped: no CUDA")
+    card = torch.cuda.is_available()
+    got = []
+    for k in (dict(), dict(lean=True)) + ((dict(record=True), dict(record=True, lean=True)) if card else ()):
+        wm = small("cuda" if card else "cpu", part_limit=5.0, **k)
+        lesson(wm), fill(wm, (wm.last_part_push / 20).clamp(min=1e-6))      # a newborn's "told" was not pushed at all in its first lesson: without a middle it would rightly not be held (job 1619)
+        most = 5 * memory(wm)[0].cpu()
+        hooks = louder(wm, "eye", 3.0)
+        given, h = pushed(wm)
+        lesson(wm, 1)
+        [x.remove() for x in hooks + [h]]
+        got.append((wm.last_part_push.cpu(), wm.parts_held(), given))
+        assert wm.parts_held()["eye"] == 1 and given and all(v <= 1.001 * float(most[PART_NAMES.index(p)]) for p, v in given.items()), (k, given, most)      # what Adam is given, not only what is told
+        assert given["eye"] < 0.5 * float(wm.last_part_push[EYE]), "nothing was shortened: this comparison could not fail"
+    assert all(torch.allclose(x[0], got[0][0], rtol=2e-3) and x[1] == got[0][1] and all(abs(x[2][p] / v - 1) < 2e-3 for p, v in got[0][2].items() if v) for x in got), got
+    print("[H] `lean`" + (" and the recorded walk are" if card else " is") + " held the same: PASS" + ("" if card else " (the recorded walk skipped: no CUDA)"))
     print("[part_limit] ALL PASS")
     return 0
 
