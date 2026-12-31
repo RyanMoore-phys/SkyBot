@@ -20,7 +20,7 @@ from developmental_ai.world_model.wm2 import WM2WorldModel  # noqa: E402
 def study(n=12, **kw):
     """(weights, one number of luck after it, the recorder's rows)"""
     torch.manual_seed(3), np.random.seed(3)
-    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16, part_limit=kw.pop("part_limit", 0.0))
+    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16, part_limit=kw.pop("part_limit", 0.0), trusted_parts=kw.pop("trusted", False))
     held, bad = kw.pop("held", None), kw.pop("bad", ())
     rng, rows, undo = np.random.default_rng(0), [], None
     with tempfile.TemporaryDirectory() as td:
@@ -139,6 +139,11 @@ def main() -> int:
     hurt = {}
     study(n=130, part_limit=1.5, held=hurt, bad=(20, 105, 110, 111))      # lessons WM2 refused: written down as no number, and in nobody's count
     assert np.flatnonzero(np.isnan(hurt["part_push"]).all(1)).tolist() == [20, 105, 110, 111] and (abs(hurt["part_held"] - held_by_hand(hurt["part_push"], 1.5)) <= 1).all() and hurt["part_held"].sum() > 0, (hurt["part_held"], held_by_hand(hurt["part_push"], 1.5))
+    from learning_checks import held_by_trust
+    trust = {}
+    study(n=160, part_limit=1.05, trusted=True, held=trust, bad=(20, 110))       # GOV-039 8.36: WM2's own count, worked out again from the written pushes alone
+    a, b = held_by_trust(trust["part_push"], 1.05), held_by_hand(trust["part_push"], 1.05)
+    assert trust["part_held"].sum() > 0 and (abs(trust["part_held"] - a) <= 1).all() and not (abs(trust["part_held"] - b) <= 1).all(), (trust["part_held"], a, b)      # FALSIFIER: the old rule counts otherwise
     none = {}
     study(n=3, held=none)
     assert "part_push" not in none and __import__("json").loads(str(none["how"]))["model"]["part_limit"] == 0.0

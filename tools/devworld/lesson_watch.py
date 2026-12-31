@@ -13,6 +13,7 @@ changed here: the recorder stands around `WM2WorldModel.train_step`. A study on 
   --calm-sort           `wm2.calm_sort`: no lesson flows back through which slot wins which part of the picture (GOV-039 8.32)
   --part-limit K        `wm2.part_limit`: no part of the brain is pushed more than K times the middle of its own last 100 pushes (GOV-039 8.33). The record then also says how hard each
                         part was pushed by every lesson, before the limit (`part_push`), and how many lessons each part was held in (`part_held`); `push` is the push before any limit
+  --trusted-parts       `wm2.trusted_parts`, with --part-limit: a push that was held is not remembered, so a run of hard lessons cannot loosen the limit (GOV-039 8.35)
   --cap C               no lesson moves the brain more than C times the middle of the last 200 lessons' moves (a longer step is shortened, never dropped)
   --snap N --into DIR   the whole study is kept every N lessons: DIR/snap_<lesson>.pt
   --from FILE           goes on from such a file: the lessons before it are drawn and not studied, so the rest are the very same lessons
@@ -185,6 +186,7 @@ def main() -> int:
     ap.add_argument("--last-round", action="store_true")
     ap.add_argument("--calm-sort", action="store_true")
     ap.add_argument("--part-limit", type=float, default=0.0)
+    ap.add_argument("--trusted-parts", action="store_true")
     ap.add_argument("--stop", type=int, default=0)
     ap.add_argument("--snap", type=int, default=0)
     ap.add_argument("--into")
@@ -195,8 +197,10 @@ def main() -> int:
     sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
     if (a.slow_after is None) != (a.slow_lr is None) or a.slow_after is not None and (a.slow_after < 1 or a.slow_lr <= 0 or a.fade or a.start):
         raise SystemExit("--slow-after and --slow-lr go together, above nought, and with neither --fade nor --from")
-    if a.birth and (a.life or a.fade or a.plain or a.last_round or a.calm_sort or a.part_limit or a.start):
-        raise SystemExit("--birth goes with none of --life, --fade, --plain, --last-round, --calm-sort, --part-limit, --from")
+    if a.birth and (a.life or a.fade or a.plain or a.last_round or a.calm_sort or a.part_limit or a.trusted_parts or a.start):
+        raise SystemExit("--birth goes with none of --life, --fade, --plain, --last-round, --calm-sort, --part-limit, --trusted-parts, --from")
+    if a.trusted_parts and not a.part_limit:
+        raise SystemExit("--trusted-parts goes with --part-limit")
     if a.life:
         import brain_portability as look_back
     elif a.birth:
@@ -206,7 +210,7 @@ def main() -> int:
     if a.plain:
         born = look_back.brain
         look_back.brain = lambda path, dev, **k: born(path, dev, **{**k, "record": False})
-    way = {k: True for k in ("last_round", "calm_sort") if getattr(a, k)}
+    way = {k: True for k in ("last_round", "calm_sort", "trusted_parts") if getattr(a, k)}
     if a.part_limit:
         way["part_limit"] = a.part_limit
     if way:

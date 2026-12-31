@@ -282,7 +282,7 @@ with tempfile.TemporaryDirectory() as td:
     print("G  the opened eye: both closed eyes, sooner than its twin in 3 of 3, kept to the end, no worse, no collapse, the switch on")
 with tempfile.TemporaryDirectory() as td:
     root = Path(td).resolve()                                     # the command line resolves it too
-    def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False, calm=False, clip=100.0, part=0.0, held=None, quiet=False):
+    def small(name, link=.6, lamp=.9, step=1e-4, push=None, last_round=False, calm=False, clip=100.0, part=0.0, held=None, quiet=False, trusted=False, drawn=None):
         d = root / "lesson_watch" / name
         history(d, 20000, False)
         with np.load(d / "lessons.npz") as log:
@@ -291,7 +291,9 @@ with tempfile.TemporaryDirectory() as td:
         z.update(resume=z.get("resume", 0), cap=z.get("cap", 0), shortened=z.get("shortened", 0))   # the recorder always writes them
         if push:
             z["push"][15000:15040] = push
-        np.savez(d / "lessons.npz", **z, last_round=last_round, **(pushes(20000, 0, held, quiet) if part else {}), how=json.dumps({"model": {"calm_sort": calm, "part_limit": part}, "grad_clip": clip, "adam": [{"eps": 1e-8}]}))
+        if drawn:
+            z["reconstruction"] = np.array(z["reconstruction"], float); z["reconstruction"][15000:15000 + drawn[1]] *= drawn[0]
+        np.savez(d / "lessons.npz", **z, last_round=last_round, **(pushes(20000, 0, held, quiet) if part else {}), how=json.dumps({"model": {"calm_sort": calm, "part_limit": part, **({"trusted_parts": True} if trusted else {})}, "grad_clip": clip, "adam": [{"eps": 1e-8}]}))
         write(d / "sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=lamp))
         mem = dict(cases=136, lamp_foreseen=.2, middle=.1, error=.001)
         write(d / "foresee.json", dict(right_memory=dict(mem, lamp_foreseen=.2 + link), quiet_memory=mem, wrong_memory=mem, link=round(link, 4)))
@@ -355,6 +357,39 @@ with tempfile.TemporaryDirectory() as td:
         small("both_s7", **{"step": 3e-4, **wrong})
         with np.testing.assert_raises(ValueError):
             C.both_study(root)
+    x = np.ones(20000); x[9000:9040] = 4.0; assert C.worst(x) == (4.0, 8991) or C.worst(x)[0] == 4.0
+    x[9000:9040] = 1; x[9000:9008] = 1e9; assert C.worst(x)[0] == 1.0, "a few hard lessons are not a lasting harm"
+    def born(s, sees=.95, model=None):
+        d = root / "lb34" / f"s{s}_d100"; d.mkdir(parents=True, exist_ok=True)
+        one = np.ones(20000)
+        np.savez(d / "birth.npz", push=one, total=one, reconstruction=one, kl=one, horizon=one, step_size=one * 3e-4, resume=0, how=json.dumps({"model": model or {}}))
+        write(d / "birth_sees.json", dict(brain=str(d / "wm.pt"), cases=40, lamp_seen=sees))
+    three = dict(step=3e-4, part=5.0, calm=True, trusted=True)
+    for s in (8, 9, 10):
+        born(s), small(f"safe_s{s}", **three)
+    for name in C.SAFE:
+        small(name, **three)
+    r = C.safe_study(root); assert r["advance"] and r["linked"] == 6 and r["harmed"] == [] and list(r["births"]) == [8, 9, 10], r
+    small("safeD_s5", **three, push=8.0); assert C.safe_study(root)["advance"], "8.22's rule fires on a mild upset; the bar on harm does not"
+    small("safeD_s5", **three, link=.1); assert C.safe_study(root)["advance"]                                   # one link of six may be missing
+    small("safe_s9", **three, link=.1); r = C.safe_study(root); assert not r["advance"] and r["verdict"] == "fails" and r["linked"] == 4
+    small("safe_s9", **three); small("safeD_s5", **three)
+    for bad in (dict(lamp=.7), dict(lamp=float("nan")), dict(push=10.0), dict(push=float("nan")), dict(drawn=(6.0, 40))):
+        small("safeE_s5", **three, **bad); r = C.safe_study(root); assert r["verdict"] == "fails" and not r["advance"], bad
+    small("safeE_s5", **three, drawn=(4.0, 40)); assert C.safe_study(root)["advance"]
+    for wrong in (dict(three, trusted=False), dict(three, calm=False), dict(three, step=1e-4), dict(three, held=9), dict(three, last_round=True)):
+        small("safeE_s5", **wrong)
+        with np.testing.assert_raises(ValueError):
+            C.safe_study(root)
+    small("safeE_s5", **three)
+    born(9, .1)                                                   # a blind newborn is passed over, and the next one must be there
+    with np.testing.assert_raises(FileNotFoundError):
+        C.safe_study(root)
+    born(11), small("safe_s11", **three); r = C.safe_study(root); assert r["advance"] and "safe_s9" not in r["studies"] and r["births"][9]["lamp_seen"] == .1
+    born(10, model={"calm_sort": True})
+    with np.testing.assert_raises_regex(ValueError, "ordinary birth"):
+        C.safe_study(root)
+    print("H2 the bar on harm: a mild upset passes, a worse drawing, exploded pushes, no number, lost sight and two lost links do not; blind newborns are passed over and told")
     print("H  the small step's full studies: its own step size, nothing else switched on, the bars of the cap")
 
     def life(arm, s, seen=.8, metres=.08, born=None, push=None, base="eye_life", n=20352):
