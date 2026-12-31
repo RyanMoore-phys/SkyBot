@@ -126,8 +126,9 @@ def replay(root, diary, case, arm, dry):
     name = "cpu" if case == "C" else case
     path = history / f"snap{name}_s5" / f"snap_{first}.pt"
     snap = torch.load(path, map_location="cpu", weights_only=False)
-    if snap["lesson"] != first or snap["luck"][2]:
-        raise ValueError("wrong lesson or non-CPU snapshot")
+    # A and B were captured on GPU. Replay uses the CPU and NumPy streams only.
+    if snap["lesson"] != first or bool(snap["luck"][2]) != (case != "C"):
+        raise ValueError("wrong lesson or snapshot source")
     brain = json.loads((directory / "truth_1.json").read_text().splitlines()[-1])["brain"]
     c = lb.Q.pages(str(diary), brain, 1, 20000)
     truth = lb.Q.truth_of(str(directory / "truth_1.jsonl"), 20000)
@@ -171,7 +172,35 @@ def frozen_counts(parts):
         yield int(held.sum())
 
 
-def check(root, d, case, arm, dry=False):
+def provenance(d, arm, source):
+    """Verify bindings and the full prefix through the step that changed learning."""
+    entry, attempted, kept, effect = d["entry"], d["attempt"], d["kept"], d["effect"]
+    if (entry.shape != (2, 2) or not (np.isfinite(entry) & (entry > 0)).all()
+            or not 0 < float(d["limit"]) < np.inf
+            or any(not np.array_equal(d[k], source[k]) for k in ("case", "first", "entry", "limit"))):
+        raise ValueError("wrong entry probe or slot threshold")
+    if not np.isfinite(effect).all() or (effect < 0).any() or (effect != np.floor(effect)).any():
+        raise ValueError("invalid effect")
+    bad = (~np.isfinite(d["push"]) | ~np.isfinite(attempted[:, 0, 0])
+           | (attempted[:, 0, 0] >= 2 * entry[0, 0]))
+    onset = np.flatnonzero(bad)
+    if arm == "moment" and not np.array_equal(np.flatnonzero(effect), onset[:1]):
+        raise ValueError("wrong reset time")
+    if arm == "undo" and not np.array_equal(effect, bad):
+        raise ValueError("wrong refusal count")
+    expected = attempted.copy()
+    if arm == "undo":
+        expected[bad] = np.concatenate((entry[None], kept[:-1]))[bad]
+    if not np.array_equal(kept, expected, equal_nan=True):
+        raise ValueError("retained scores disagree")
+    if arm == "slots":
+        return 0
+    if arm == "trusted":
+        return min(100, len(effect))
+    return int(onset[0]) + 1 if arm != "monitor" and len(onset) else len(effect)
+
+
+def check(root, d, case, arm, dry=False, source=None):
     first = STARTS[case]
     n = 3 if dry else min(1500, 20000 - first)
     if (str(d["case"]), str(d["arm"]), int(d["first"])) != (case, arm, first):
@@ -186,10 +215,10 @@ def check(root, d, case, arm, dry=False):
         rise = watch.collapsed(np.r_[prefix, a["push"][first:]])
         if rise is None or rise < first + 150:
             raise ValueError("missing positive control")
-        match = n if arm == "monitor" else (min(100, n) if arm == "trusted" else 1)
+        match = provenance(d, arm, source)
         ref = b if arm == "trusted" else a
         for key in ("push", "kl", "total"):
-            if arm != "slots" and not np.array_equal(d[key][:match].astype("f"), ref[key][first:first+match]):
+            if not np.array_equal(d[key][:match].astype("f"), ref[key][first:first+match]):
                 raise ValueError(f"{case} {arm} {key} disagrees with reference")
         if arm == "trusted" and not np.array_equal(np.diff(d["effect"], prepend=0), list(frozen_counts(d["parts"]))):
             raise ValueError("trusted history count mismatch")
@@ -207,9 +236,6 @@ def check(root, d, case, arm, dry=False):
         effect = np.diff(effect, prepend=0)
     if (effect < 0).any() or (arm == "monitor" and effect.any()):
         raise ValueError("bad effect count")
-    if arm == "undo" and not np.array_equal(effect, (~np.isfinite(d["push"]) |
-            ~np.isfinite(d["attempt"][:, 0, 0]) | (d["attempt"][:, 0, 0] >= 2*d["entry"][0, 0]))):
-        raise ValueError("wrong refusal count")
     if not all(np.isfinite(d[k]).all() for k in ("push", "kl", "total", "kept", "attempt")):
         return dict(valid=False, reason="nonfinite trace", passes=False, effect=int(effect.sum()))
     relative = d["kept"] / d["entry"]
@@ -230,13 +256,13 @@ def retained(root):
             raw = {key: ref[key][first:] for key in ("push", "kl", "total")}
         n = len(raw["push"])
         dummy = np.ones((n, 2, 2))
-        data = dict(raw, case=case, first=first, arm="monitor", entry=dummy[0],
+        data = dict(raw, case=case, first=first, arm="monitor", entry=dummy[0], limit=1.,
                     effect=np.zeros(n), attempt=dummy, kept=dummy)
-        if check(root, data, case, "monitor")["collapse"] is None:
+        if check(root, data, case, "monitor", source=data)["collapse"] is None:
             raise ValueError("control should collapse")
         data["push"][0] += 1
         try:
-            check(root, data, case, "monitor")
+            check(root, data, case, "monitor", source=data)
         except ValueError as exc:
             if "disagrees" not in str(exc):
                 raise
@@ -267,8 +293,9 @@ def main():
         for arm in ARMS:
             rows = {}
             for case in STARTS:
-                with np.load(args.out / f"{arm}_{case}.npz") as d:
-                    rows[case] = check(args.root, d, case, arm)
+                with np.load(args.out / f"{arm}_{case}.npz") as d, np.load(
+                        args.out / f"monitor_{case}.npz") as source:
+                    rows[case] = check(args.root, d, case, arm, source=source)
             group = list(rows.values())
             passed = (all(r["passes"] for r in group) and any(r["effect"] for r in group)
                       and any(r["changed_pushes"] for r in group)
@@ -281,10 +308,15 @@ def main():
     dry = args.arm == "dry"
     if dry:
         retained(args.root)
-    for arm in ARMS if dry else [args.arm]:
-        case = "C" if dry else args.case
+    runs = ([("monitor", case) for case in STARTS] + [(a, "C") for a in ARMS if a != "monitor"]
+            if dry else [(args.arm, args.case)])
+    for arm, case in runs:
         d = replay(args.root, args.diary, case, arm, dry)
-        check(args.root, d, case, arm, dry)
+        if dry and arm == "monitor":
+            check(args.root, d, case, arm, dry, d)
+        else:
+            with np.load(args.out / f"dry_monitor_{case}.npz") as source:
+                check(args.root, d, case, arm, dry, source)
         with (args.out / f"{'dry_' if dry else ''}{arm}_{case}.npz").open("xb") as f:
             np.savez_compressed(f, **d)
         print("checked", arm, case, flush=True)

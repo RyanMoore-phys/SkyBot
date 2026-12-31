@@ -100,6 +100,23 @@ def main():
         pass
     else:
         raise AssertionError("wrong start passed")
+    data = dict(case="C", first=15500, entry=np.ones((2, 2)), limit=10.,
+                attempt=np.ones((4, 2, 2)), kept=np.ones((4, 2, 2)), effect=np.zeros(4), push=np.ones(4))
+    assert d.provenance(data, "moment", data) == 4
+    data["attempt"][2, 0, 0] = 2
+    data["effect"][2] = 1
+    assert d.provenance(data, "undo", data) == 3
+    with np.testing.assert_raises(ValueError):
+        d.provenance(dict(data, kept=data["attempt"]), "undo", data)
+    with np.testing.assert_raises(ValueError):
+        d.provenance(data, "slots", dict(data, limit=11))
+    with np.testing.assert_raises(ValueError):
+        d.provenance(data, "slots", dict(data, entry=np.zeros((2, 2))))
+    data["kept"] = data["attempt"]
+    assert d.provenance(data, "moment", data) == 3
+    with np.testing.assert_raises(ValueError):
+        d.provenance(dict(data, effect=np.ones(4)), "moment", data)
+    print("[F] reference identity, exact trigger and retained scores")
     print("[drift] ALL PASS")
 
 
