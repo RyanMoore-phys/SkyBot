@@ -308,7 +308,7 @@ class WM2WorldModel(nn.Module):
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
                  scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False, calm_sort: bool = False,
                  open_eye: bool = False, stay_self: float = 0.0, part_limit: float = 0.0, trusted_parts: bool = False,
-                 **ignored):
+                 part_give: float = 0.0, **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
             raise ValueError(f"WM2 reads RGB pixel rows: obs_dim {obs_dim} != 3 x {image_size}^2")
@@ -328,6 +328,14 @@ class WM2WorldModel(nn.Module):
                 raise ValueError("trusted_parts requires part_limit")
             self.init_kwargs["trusted_parts"] = True
         self.trusted_parts = bool(trusted_parts)
+        # A way out for the trusted limit, default OFF (0.0 = as before; GOV-039 8.38). With `trusted_parts` a held push is not remembered, so while a part is held its limit cannot
+        # move: one part was held for 4,721 lessons in a row (8.36.1), and a brain that enters a new world has good reasons to push harder for long. With N > 1 a held push is
+        # remembered as N times the middle of the part's remembered ones, however hard it was: a short burst can hardly loosen the limit (a tenth in 60 lessons), a push that stays high is let through in the end (the limit is ten times as wide after some 1,300 held lessons in a row).
+        self.part_give = float(part_give)
+        if self.part_give:
+            if not trusted_parts or not 1.0 < self.part_give < float(part_limit):
+                raise ValueError("wm2.part_give is 0 (off) or more than 1 and less than part_limit, and requires trusted_parts")
+            self.init_kwargs["part_give"] = self.part_give
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -839,7 +847,12 @@ class WM2WorldModel(nn.Module):
             advanced = torch.cat([past[1:], push[None].to(past.dtype)])
             # GOV-039 8.35. A run of held pushes must not raise its own threshold.
             # Freeze only the affected columns. Raw pushes remain visible to the recorder.
-            mind["part_pushes"] = torch.where(short[None], past, advanced) if self.trusted_parts else advanced
+            kept = torch.where(short[None], past, advanced) if self.trusted_parts else advanced
+            if self.part_give:                                    # `middle` as the limit itself worked it out: `past` has not moved since
+                n = self.PART_WINDOW
+                middle = past.sort(0).values[(n - 1) // 2:n // 2 + 1].mean(0)
+                kept = torch.where(short[None], torch.cat([past[1:], (self.part_give * middle)[None]]), kept)
+            mind["part_pushes"] = kept
         self.last_part_push, self._part_lessons = push, self._part_lessons + 1
         self._part_held = short.long() if self._part_held is None else self._part_held.to(push.device) + short
 

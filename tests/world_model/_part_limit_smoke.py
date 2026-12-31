@@ -8,6 +8,8 @@
   F  the memory is saved, woken and copied with Adam's; a brain saved without it wakes and starts a new one; a brain saved with it wakes with the switch off.
   G  every weight of every kind of WM2 belongs to one part; a limit of 1 or less is refused.
   I  in a real run: the copy that studies carries it, the whole save wakes it, and a brain that had it wakes with the switch off.
+  K  `part_give` (GOV-039 8.38): the trusted limit lets go of a push that stays high, hardly moves for a burst however hard, is saved and woken with its brain. FALSIFIERS: without it the
+     same push is held for ever; by the first rule one burst opens the limit wide.
   H  with `lean`, and on the card with the recorded walk, it holds the same.
 """
 import copy
@@ -177,6 +179,42 @@ def main() -> int:
         except ValueError:
             pass
     print("[G] every weight has its part; a limit that holds the usual lesson is refused: PASS")
+
+    def lead(by, n, **k):
+        """The eye pushed `by` times its usual for n lessons, then once as usual, straight at the limit. -> (lessons it was held for, its limit after them, WM2)"""
+        wm, count = small(part_limit=5.0, **k), 0
+        lesson(wm), fill(wm, torch.ones(len(PART_NAMES)))
+        for i in range(n):
+            wm.optimizer.zero_grad(set_to_none=True)
+            w = wm.rssm.enc[0].weight
+            w.grad = torch.zeros_like(w)
+            w.grad.flatten()[0] = by
+            _, push, short = wm._hold_parts()
+            wm._remember_parts(push, short)
+            count += int(short[EYE])
+        return count, 5 * float(memory(wm)[:, EYE].median()), wm
+    trust, give = dict(trusted_parts=True), dict(trusted_parts=True, part_give=1.1)
+    stays = {k: lead(13.0, 1500, **v)[0] for k, v in dict(trust=trust, give=give, raw={}).items()}
+    assert stays["trust"] == 1500 and 400 < stays["give"] < 700 and stays["raw"] < 60, stays          # 13 = 2.6 times the limit, as in 8.36.1
+    burst = {k: lead(1e9, 60, **v)[1] for k, v in dict(trust=trust, give=give, raw={}).items()}
+    assert burst["trust"] == 5 and burst["give"] <= 6.06 and burst["raw"] > 1e8, burst
+    long = lead(1e9, 1300, **give)
+    assert long[0] == 1300 and long[1] < 5 * 1.1 ** 27, "a burst as long as the longest on record may loosen the limit about tenfold, not more"
+    x, y = lead(13.0, 200, **give)[2], None
+    y = woken((x.state_dict(), x.optimizer.state_dict()), part_limit=5.0, **give)
+    lesson(x, 5), lesson(y, 5)
+    assert torch.equal(weights(x), weights(y)) and torch.equal(memory(x), memory(y)) and type(x)(**x.init_kwargs).part_give == 1.1 and "part_give" not in small(part_limit=5.0, **trust).init_kwargs
+    a, b = small(part_limit=5.0, **trust), small(part_limit=5.0, trusted_parts=True, part_give=0.0)
+    for m in (a, b):
+        lesson(m), fill(m, m.last_part_push / 20), lesson(m, 1), lesson(m, 2)
+    assert torch.equal(weights(a), weights(b)) and torch.equal(memory(a), memory(b)) and sum(a.parts_held().values()) > 0
+    for bad in (dict(part_limit=5.0, part_give=1.1), dict(part_limit=5.0, trusted_parts=True, part_give=1.0), dict(part_limit=5.0, trusted_parts=True, part_give=5.0), dict(part_limit=5.0, trusted_parts=True, part_give=float("nan")), dict(part_limit=5.0, trusted_parts=True, part_give=-1.1)):
+        try:
+            small(**bad)
+            raise SystemExit(f"{bad} was taken")
+        except ValueError:
+            pass
+    print(f"[K] a push that stays 2.6 times the limit is let through after {stays['give']} lessons (never without); 60 endless pushes move the limit from 5 to {burst['give']:.2f}: PASS")
 
     sys.path[:0] = ["tests/loop", "tools"]
     import tempfile

@@ -94,19 +94,20 @@ def one_round(log):
     return bool(log.get("last_round", False))
 
 
-OTHERS = ("trusted_parts", "calm_sort", "part_limit", "open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")
+OTHERS = ("part_give", "trusted_parts", "calm_sort", "part_limit", "open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")
 
 
 def only(log, switch, value, beside=()):
     """Studied with this one switch of WM2 at this value and nothing else: another limit, floor, step, cap or switch beside it would be another cure. A record without its settings (before 8.27) is an untouched one.
-    `beside`: switches that belong to the same cure, each of them on."""
+    `beside`: switches that belong to the same cure, each of them on; or {switch: value}."""
     if "how" not in log:
         return False
+    beside = beside if isinstance(beside, dict) else dict.fromkeys(beside, True)
     how = json.loads(str(log["how"]))
     model, first = how.get("model", {}), int(log["resume"])
     if not model.get(switch):
         return False
-    alone = model[switch] == value and all(model.get(k) is True for k in beside) and not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in OTHERS if k != switch and k not in beside))
+    alone = model[switch] == value and all(type(model.get(k)) is type(v) and model[k] == v for k, v in beside.items()) and not (one_round(log) or float(log["cap"]) or int(log["shortened"]) or any(model.get(k) for k in OTHERS if k != switch and k not in beside))
     require(alone and how["grad_clip"] == 100.0 and [g["eps"] for g in how["adam"]] == [1e-8] and np.allclose(log["step_size"][first:], 3e-4, rtol=1e-6), f"{switch} was not the only thing changed")
     return True
 
@@ -124,14 +125,14 @@ def held_by_hand(push, limit=5.0, window=100):
     return ((push[window:] > limit * middle) & (middle > 0)).sum(0)
 
 
-def held_by_trust(push, limit=5.0, window=100):
-    """The same with wm2.trusted_parts (GOV-039 8.35): a push that was held is not remembered, so each part has its own last `window` ones."""
+def held_by_trust(push, limit=5.0, window=100, give=0.0):
+    """The same with wm2.trusted_parts (GOV-039 8.35): a push that was held is not remembered, so each part has its own last `window` ones. `give`: wm2.part_give (8.38), it is remembered as so many times the middle."""
     past, held = np.full((window, push.shape[1]), -1.0), np.zeros(push.shape[1], int)
     for row in push[np.isfinite(push).all(1)].astype(float):
         middle = np.median(past, axis=0)
         over = (past.min(0) >= 0) & (middle > 0) & (row > limit * middle)
         held += over
-        past = np.where(over, past, np.vstack((past[1:], row)))
+        past = np.where(over & (not give), past, np.vstack((past[1:], np.where(over, give * middle, row))))
     return held
 
 
@@ -139,7 +140,8 @@ def limited(log, beside=()):
     """GOV-039 8.33: studied with wm2.part_limit 5 and nothing else, and the limit did what it says: the lessons it counts as held are those the written pushes call for."""
     if not only(log, "part_limit", 5.0, beside):
         return False
-    first, held, hand = int(log["resume"]), log["part_held"], (held_by_trust if "trusted_parts" in beside else held_by_hand)(log["part_push"][int(log["resume"]):])
+    first, held, own = int(log["resume"]), log["part_held"], log["part_push"][int(log["resume"]):]
+    hand = held_by_trust(own, give=beside["part_give"] if "part_give" in beside else 0.0) if "trusted_parts" in beside else held_by_hand(own)
     require(len(log["part_push"]) == len(log["push"]) and np.isnan(log["part_push"][:first]).all(), "the parts' pushes are not whole")
     require((np.abs(held - hand) <= 1 + .01 * hand).all(), f"held {held.tolist()}, but the pushes call for {hand.tolist()} (a study gone on from a state that already had the limit cannot be counted again)")      # 1 %: the push is written in single precision
     return True
@@ -694,6 +696,47 @@ def lamp_eye(root):
     return {"open": bool(missed) or not wrong, "complete": not wrong, "wrong": wrong, "verdict": verdict, "advance": verdict == "passes", "missed": missed, "brains": rows, "control": control}
 
 
+CURED = ("safeA_s5", "safeB_s5", "safeC_s5", "safe_s6", "safe_s7")
+
+
+def longest(log, give=0.0, limit=5.0, window=100):
+    """The most lessons in a row one part was held for, and which: from the written pushes, by the trusted rule."""
+    push = log["part_push"][int(log["resume"]):]
+    past, now, best = np.full((window, push.shape[1]), -1.0), np.zeros(push.shape[1], int), np.zeros(push.shape[1], int)
+    for row in push[np.isfinite(push).all(1)].astype(float):
+        middle = np.median(past, axis=0)
+        over = (past.min(0) >= 0) & (middle > 0) & (row > limit * middle)
+        now = np.where(over, now + 1, 0)
+        best = np.maximum(best, now)
+        past = np.where(over & (not give), past, np.vstack((past[1:], np.where(over, give * middle, row))))
+    return [int(best.max()), str(log["part_names"][int(best.argmax())])]
+
+
+def lamp_safe(root):
+    """GOV-039 8.37: five brains born with calm_sort, part_limit 5 and the trusted history, then the `right` study with the same three. A newborn's pushes are all hard, so its birth is asked by its drawing,
+    its numbers and its sight; the study after it by 8.36's whole bar on harm. At least four of the five link."""
+    rows, wrong = {}, {}
+    for name in CURED:
+        try:
+            x = lamp_brain(root, name, False, USUAL)
+            for part in ("birth", "right"):
+                with np.load(root / name / f"{part}.npz") as log:
+                    require(limited(log, ("calm_sort", "trusted_parts")), f"{name}: {part} without the three")
+                    h, n = harm(log), len(log["push"])
+                    x[part].update(drawing_worst=h["drawing_worst"], at=h["at"], pushes_of_10=h["pushes_of_10"], longest_hold=longest(log),
+                                   harmed=h["harmed"] if part == "right" else bool(h["drawing_worst"] >= 5 or not h["whole"]), held={k: round(int(v) / n, 4) for k, v in zip(log["part_names"].tolist(), log["part_held"].tolist())})
+            seen = x["birth"]["lamp_seen"]
+            x["born_seeing"] = bool(math.isfinite(seen) and seen >= .8)
+            rows[name] = x
+        except ERRORS as exc:
+            wrong[name] = f"{type(exc).__name__}: {exc}"
+    missed = [k for k, x in rows.items() if x["birth"]["harmed"] or x["right"]["harmed"] or not (x["born_seeing"] and x["sees"])]
+    unlinked = [k for k, x in rows.items() if not x["linked"]]
+    failed = bool(missed) or len(unlinked) > 1
+    verdict = "fails" if failed else "inconclusive: records missing or not what they say" if wrong else "passes"
+    return {"open": failed or not wrong, "complete": not wrong, "wrong": wrong, "verdict": verdict, "advance": verdict == "passes", "missed": missed, "unlinked": unlinked, "brains": rows}
+
+
 def lamp_slow(root):
     """GOV-039 8.30: 8.29's five brains again, the usual step for their first 10,000 lessons and 1e-4 for every one after, the whole `right` study included. The untouched brains beside them are 8.29's own.
     The bars of 8.29, and one for learning something new when slowed: the link, in at least two of seed 5's three brains as well."""
@@ -729,7 +772,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, part_study=part_study, both_study=both_study, safe_study=safe_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, lamp_safe=lamp_safe, part_study=part_study, both_study=both_study, safe_study=safe_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

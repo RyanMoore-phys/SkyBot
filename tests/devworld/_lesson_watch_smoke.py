@@ -20,7 +20,7 @@ from developmental_ai.world_model.wm2 import WM2WorldModel  # noqa: E402
 def study(n=12, **kw):
     """(weights, one number of luck after it, the recorder's rows)"""
     torch.manual_seed(3), np.random.seed(3)
-    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16, part_limit=kw.pop("part_limit", 0.0), trusted_parts=kw.pop("trusted", False))
+    wm = WM2WorldModel(obs_dim=3 * 64 * 64, action_dim=2, image_size=64, num_slots=2, deterministic_size=16, hidden_dim=16, part_limit=kw.pop("part_limit", 0.0), trusted_parts=kw.pop("trusted", False), part_give=kw.pop("give", 0.0))
     held, bad = kw.pop("held", None), kw.pop("bad", ())
     rng, rows, undo = np.random.default_rng(0), [], None
     with tempfile.TemporaryDirectory() as td:
@@ -144,6 +144,10 @@ def main() -> int:
     study(n=160, part_limit=1.05, trusted=True, held=trust, bad=(20, 110))       # GOV-039 8.36: WM2's own count, worked out again from the written pushes alone
     a, b = held_by_trust(trust["part_push"], 1.05), held_by_hand(trust["part_push"], 1.05)
     assert trust["part_held"].sum() > 0 and (abs(trust["part_held"] - a) <= 1).all() and not (abs(trust["part_held"] - b) <= 1).all(), (trust["part_held"], a, b)      # FALSIFIER: the old rule counts otherwise
+    give = {}
+    study(n=200, part_limit=1.05, trusted=True, give=1.02, held=give, bad=(20, 110))            # GOV-039 8.38: the way out, counted again the same way
+    a, b = held_by_trust(give["part_push"], 1.05, give=1.02), held_by_trust(give["part_push"], 1.05)
+    assert give["part_held"].sum() > 0 and (abs(give["part_held"] - a) <= 1).all() and not (abs(give["part_held"] - b) <= 1).all(), (give["part_held"], a, b)
     none = {}
     study(n=3, held=none)
     assert "part_push" not in none and __import__("json").loads(str(none["how"]))["model"]["part_limit"] == 0.0

@@ -53,6 +53,10 @@ case ${LEAN:-} in "") ;; 0) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; ex
 [ "${OPEN:-0}" = 1 ] || { [ "${OPEN:-0}" = 0 ] || { echo "OPEN must be 0 or 1"; exit 2; }; OPEN=; }
 if [ -n "${LR:-}${OPEN:-}" ]; then [ -z "$WMX" ] || { echo "LR and OPEN do not mix with LEAN or WM"; exit 2; }
   WMX=',"world_model":{"wm2":{'"${LR:+\"learning_rate\":$LR}${LR:+${OPEN:+,}}${OPEN:+\"open_eye\":true}"'}}'; TAG=${TAG}${LR:+lr${LR}_}${OPEN:+open_}; fi
+# SAFE (GOV-039 8.37), 2026-12-31: unset = the control exactly as before. SAFE=1 is a brain with the cure for the collapse (wm2.calm_sort, part_limit 5, trusted_parts);
+#   output runs/posctl_<TAG>safe_<CODE>_s<seed>. GIVE=1.1 with it adds wm2.part_give (8.38): .._safegive1.1_..
+case ${SAFE:-0} in 0) [ -z "${GIVE:-}" ] || { echo "GIVE goes with SAFE=1"; exit 2; } ;; 1) [ -z "$WMX" ] || { echo "SAFE does not mix with LEAN, WM, LR or OPEN"; exit 2; }
+  WMX=',"world_model":{"wm2":{"calm_sort":true,"part_limit":5.0,"trusted_parts":true'"${GIVE:+,\"part_give\":$GIVE}"'}}'; TAG=${TAG}safe${GIVE:+give$GIVE}_ ;; *) echo "SAFE must be 0 or 1"; exit 2 ;; esac
 TAG=${NAME:+${NAME}_}$TAG
 if [ -x /workspace/devai/venv_py315/bin/python ]; then PY=/workspace/devai/venv_py315/bin/python; else PY=/srv/openmc/skybot/venv_py315/bin/python; fi   # CPU nodes: the shared 3.15 venv (OPS-012 13)
 W=$(mktemp -d /tmp/posctl_XXXX)

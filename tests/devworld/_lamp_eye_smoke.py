@@ -154,4 +154,57 @@ for k in (dict(step=3e-4), dict(step=1e-4), dict(step=early), dict(step={**AFTER
     assert "slowA_s5" in got["wrong"] and not got["advance"], k
 assert slowed(leave=("slow_s7",))["verdict"].startswith("inconclusive")
 print("F usual while young, smaller after: the bars, the new link, and the very lesson of the change PASS")
+
+
+def cured(change=None, leave=(), **k):
+    """Five brains whose two studies say calm_sort, part_limit 5 and trusted_parts; `part`: what the limit wrote down (None = nothing was ever held)."""
+    with tempfile.TemporaryDirectory() as t:
+        for name in C.CURED:
+            if name in leave:
+                continue
+            own = {**(k if name == change else {})}
+            model, held, drawn, at = {"calm_sort": True, "part_limit": 5.0, "trusted_parts": True, **own.pop("model", {})}, own.pop("held", 40), own.pop("drawn", 1.0), own.pop("at", "birth")
+            brain(t, name, eye=False, **own)
+            for part in ("birth", "right"):
+                f = Path(t) / name / f"{part}.npz"
+                with np.load(f) as log:
+                    z = dict(log)
+                how = json.loads(str(z["how"]))
+                how["model"].update(model), how.update(adam=[{"eps": 1e-8}])
+                p = np.ones((20000, 11), np.float32)
+                p[5000:5040, 10] = 9.0
+                if part == at:
+                    z["reconstruction"][7000:7030] = drawn
+                np.savez(f, **{**z, "how": json.dumps(how), "shortened": 0, "part_push": p, "part_held": np.array([0] * 10 + [held]), "part_names": [f"p{i}" for i in range(10)] + ["heads"]})
+        return C.lamp_safe(Path(t))
+
+
+def once(f, told):
+    """The same count over the same written pushes is worked out once: the pushes are alike in nearly every case here, and one count takes a second."""
+    known = {}
+
+    def g(x, *a, **k):
+        key = (told(x).tobytes(), a, tuple(sorted(k.items())))
+        if key not in known:
+            known[key] = f(x, *a, **k)
+        return known[key]
+    return g
+
+
+C.held_by_trust, C.longest = once(C.held_by_trust, lambda x: x), once(C.longest, lambda log: log["part_push"])
+ten = CALM.copy()
+ten[9000:9010] = 11.0
+got = cured()
+assert got["verdict"] == "passes" and got["advance"] and got["brains"]["safe_s6"]["right"]["longest_hold"] == [40, "heads"] and got["unlinked"] == []
+assert cured("safe_s6", push={"birth": ten})["advance"], "a newborn's lessons all push hard: that is told, not judged"
+assert cured("safe_s7", link=.1)["advance"] and cured("safe_s7", drawn=4.0)["advance"]
+for k in (dict(push={"right": ten}), dict(drawn=6.0), dict(drawn=6.0, at="right"), dict(nan="birth"), dict(nan="right"), dict(seen={"birth": .79}), dict(seen={"right": .79}), dict(seen={"right": float("nan")})):
+    for name in ("safeB_s5", "safe_s7"):
+        got = cured(name, **k)
+        assert got["verdict"] == "fails" and got["missed"] == [name] and not got["advance"], (name, k, got["verdict"], got["wrong"])
+for k in (dict(model={"trusted_parts": False}), dict(model={"calm_sort": False}), dict(model={"part_give": 1.1}), dict(model={"part_limit": 4.0}), dict(held=90), dict(step=1e-4)):
+    got = cured("safeA_s5", **k)
+    assert "safeA_s5" in got["wrong"] and not got["advance"] and got["verdict"].startswith("inconclusive"), (k, got)
+assert cured(leave=("safe_s7",))["verdict"].startswith("inconclusive")
+print("G born with the cure for the collapse: drawing, numbers, sight, harm and links; another cure or a miscounted hold is refused PASS")
 print("[lamp_eye_smoke] ALL PASS")

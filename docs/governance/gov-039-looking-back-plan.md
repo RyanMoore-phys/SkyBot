@@ -1145,6 +1145,54 @@ The short test (1676, 400 lessons) had all three switches on and its held lesson
 
 **Next, as registered:** births, `basic` and five lives with the three on, then the owner is asked. Nothing is turned on by this. The recorder does not yet take the three switches in a birth (`--birth` refuses them), so that comes first.
 
+### 8.37 The cure from birth, and in the basic game (registered 2026-12-31 UTC before any of it is read)
+
+Owner 2026-12-31, on 8.36.1's proposal: "yes go ahead, let me know when the basic game finishes". The three switches of 8.36, `wm2.calm_sort`, `wm2.part_limit: 5` and `wm2.trusted_parts`, and nothing else.
+
+**`basic`** (`posctl.sbatch SAFE=1`, tree `safe_20261231_code`, seed 1, 32,768 decisions, one run as in 8.28 and GOV-038 3.18.1).
+- **Bar:** last tenth above +50 (8.24); the default's own runs end at +73 to +79. The job's own word PASS asks only for -50, so the number is read against +50 by hand. Told beside it: held lessons for each part.
+- **Why it matters here:** the lamp room pays nothing, so it asked almost nothing of `heads`, the part that was held longest (8.36.1). This game pays.
+- **The short try** (job 1687, 984 decisions, never a result): the brain's own record says the three were on, and in 496 lessons the limit held `heads` 18 times, `scene` 11, the others 0 to 5. It fails its score, as every run of that length does.
+
+**Five brains born with the three** (`lamp_eye.sbatch SAFE=1`, `EYE=usual`): a first study of 20,000 lessons, then LB-4's `right` study, both with the three on. Seed 5 three times, seeds 6 and 7 once; lives, windows, batch and step are LB-4's own. Reader `learning_checks.py lamp_safe`.
+
+It passes if
+1. **birth:** the drawing's worst stays below 5 times (8.36's measure), no number breaks, and the newborn sees the lamp (0.8). A newborn's lessons all push hard (calm ones on record push 10 or more in 20 to 661 lessons even after the first 5,000), so its pushes are told and not judged;
+2. **the study after it:** 8.36's whole bar on harm, and it sees the lamp at the end;
+3. **the link:** at least 0.5 in four of the five.
+
+Tried on the 14 births on record, none with the three: the drawing stayed at 2.04 or below in ten and went to 10, 14, 29 and 156 in four, so 5 lies between two groups. Three of these four are the ones 8.22's rule called collapsed. The bar was set with these records seen.
+
+**What it can show.** Of 8.29's four births of seed 5, usual step throughout, three were harmed in the birth. Three unharmed ones would speak for the cure; but those three births had other eyes (two opened, one usual), and an untouched twin is not run beside these.
+
+**After a pass of both:** five lives with the three on. **After a miss of either:** nothing is turned on; if a part was held for long in what missed, 8.38's way out is the next thing to try, else the question of 8.36 (what makes seed 5's brain fragile).
+
+### 8.38 A way out for the trusted limit: `wm2.part_give` (built 2026-12-31 UTC, default off, no study run with it)
+
+**The fault** (8.36.1): while a part is held its limit cannot move, so a part with good reasons to push harder could stay held for ever.
+
+**The switch.** With `part_give: 1.1` a held push is remembered as 1.1 times the middle of that part's remembered pushes, however hard it was. A push that stays high is let through in the end. 0 = off, exactly as before. It needs `trusted_parts`.
+
+**Tried on pushes already written down** (what each rule WOULD have done; a brain under another rule would have pushed otherwise afterwards):
+
+| Rule | Longest unbroken hold, seed 5's D | The same, over the six studies of 8.36 | How far any part's limit climbs from the collapse to the end of `partB_s5`, the study that ended blind |
+|---|---|---|---|
+| trusted, no way out | 4,721 | 347 to 4,721 | 32 times |
+| give 1.05 | 455 | 114 to 455 | not worked out |
+| **give 1.1** | **275** | **69 to 298** | **44 times** |
+| give 1.2 | 38 | 38 to 136 | 44 times |
+| the first rule (8.33) | 23 | 23 to 46 | 169,000 times |
+
+1.1 was chosen from such records. In that collapse the hardest pushes were more than a million million times the usual, so 44 times the limit still holds nearly all of them.
+
+**What it cannot do:** hold for ever, by design. An unbroken row of held pushes makes the limit 1.1 times as wide after 60 lessons, 1.3 times after 200, about ten times after 1,300. An explosion that never pauses would be let through in the end.
+
+**Its tests** (`_part_limit_smoke` K): a push that stays 2.6 times the limit is let through after some 550 lessons, without the switch never; 60 endless pushes in a row move the limit from 5 to 5.5; off, it is the same to the bit; saved and woken with its brain.
+
+**Three trials were registered here and withdrawn before any ran** (cold review, 2026-12-31). They would have used the three states kept just before a collapse. The first rule passed those same trials (8.33.2) and then collapsed in its full studies (8.33.3), so a way out that lets a collapse through would very likely have passed too: a dead control.
+
+**What would tell something,** once 8.37 is read: whether a part held for long learns worse. The place for that is a change of world, where pushes grow for good reasons, with the way out beside the limit without it, and an untouched twin. It is designed only if a part is held for long in 8.37, or the owner asks for it.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
