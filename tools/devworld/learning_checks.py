@@ -94,7 +94,7 @@ def one_round(log):
     return bool(log.get("last_round", False))
 
 
-OTHERS = ("calm_sort", "part_limit", "open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")
+OTHERS = ("trusted_parts", "calm_sort", "part_limit", "open_eye", "stay_self", "look_harder", "scene_token", "occlusion_p", "inverse_weight")
 
 
 def only(log, switch, value, beside=()):

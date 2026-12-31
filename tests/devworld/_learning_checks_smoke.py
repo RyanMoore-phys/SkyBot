@@ -218,7 +218,7 @@ with tempfile.TemporaryDirectory() as td:
         assert not C.part_limit(root)["open"], bad
     for k in C.ROUND:
         part(k)
-    for bad in (dict(model={"part_limit": 0.0}), dict(model={"part_limit": 10.0}), dict(model={"calm_sort": True}), dict(held=7), dict(quiet=True), dict(more={"cap": 3.0}), dict(clip=2.0), dict(total=2.0)):
+    for bad in (dict(model={"trusted_parts": True}), dict(model={"part_limit": 0.0}), dict(model={"part_limit": 10.0}), dict(model={"calm_sort": True}), dict(held=7), dict(quiet=True), dict(more={"cap": 3.0}), dict(clip=2.0), dict(total=2.0)):
         part("C15500", **bad)
         with np.testing.assert_raises(ValueError):
             C.part_limit(root)

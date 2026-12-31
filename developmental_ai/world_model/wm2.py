@@ -307,7 +307,7 @@ class WM2WorldModel(nn.Module):
                  occlusion_p: float = 0.0, occlusion_len: int = 4, inverse_weight: float = 0.0,
                  inverse_shuffle: bool = False, record: bool = False, gap_token: bool = False,
                  scene_token: bool = False, lean: bool = False, look_harder: float = 0.0, last_round: bool = False, calm_sort: bool = False,
-                 open_eye: bool = False, stay_self: float = 0.0, part_limit: float = 0.0,
+                 open_eye: bool = False, stay_self: float = 0.0, part_limit: float = 0.0, trusted_parts: bool = False,
                  **ignored):
         super().__init__()
         if image_channels != 3 or obs_dim != 3 * image_size * image_size:
@@ -323,6 +323,11 @@ class WM2WorldModel(nn.Module):
                                 inverse_weight=inverse_weight, inverse_shuffle=inverse_shuffle, record=record, gap_token=gap_token,
                                 scene_token=scene_token, lean=lean, look_harder=look_harder, last_round=last_round, calm_sort=bool(calm_sort), open_eye=bool(open_eye),
                                 stay_self=float(stay_self), part_limit=float(part_limit))
+        if trusted_parts:
+            if not part_limit:
+                raise ValueError("trusted_parts requires part_limit")
+            self.init_kwargs["trusted_parts"] = True
+        self.trusted_parts = bool(trusted_parts)
         self.ignored_kwargs = sorted(ignored)                    # RSSM-only options, recorded, never silently used
         self.obs_dim, self.action_dim, self.proprio_dim = obs_dim, action_dim, proprio_dim
         self.image_size, self.image_channels, self.pixel_obs = image_size, image_channels, True
@@ -831,7 +836,10 @@ class WM2WorldModel(nn.Module):
             past = mind.get("part_pushes")
             if past is None or past.shape != (self.PART_WINDOW, len(PART_NAMES)):
                 past = push.new_full((self.PART_WINDOW, len(PART_NAMES)), -1.0)
-            mind["part_pushes"] = torch.cat([past[1:], push[None].to(past.dtype)])
+            advanced = torch.cat([past[1:], push[None].to(past.dtype)])
+            # GOV-039 8.35. A run of held pushes must not raise its own threshold.
+            # Freeze only the affected columns. Raw pushes remain visible to the recorder.
+            mind["part_pushes"] = torch.where(short[None], past, advanced) if self.trusted_parts else advanced
         self.last_part_push, self._part_lessons = push, self._part_lessons + 1
         self._part_held = short.long() if self._part_held is None else self._part_held.to(push.device) + short
 
