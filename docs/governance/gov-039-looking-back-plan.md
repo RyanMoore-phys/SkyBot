@@ -910,6 +910,21 @@ The replay from A 19,000 equals the first record in all 480 lessons, the rise at
 - **As 8.31.3 warned:** the pushes also come another way, which this cut leaves open. What carried lesson 9,345 is not known: the study ran on the card, and no state was kept before it.
 - **What the records say of the next cure, a limit for each part of the brain** (the four replays of 8.31, each part's push against the middle of its own last 100 lessons). The sorting first passes 5 times its middle 72 (A), 803 (B) and 125 (C) lessons before the whole brain does. In the first half of each record (30 to 430 lessons, so a rough number) a limit at 5 would touch no part in more than 7 lessons of 100, but for the scene memory and the heads in B, which had an upset there (10 and 8). It would have acted in time; whether acting prevents a collapse, and what it costs in learning, only a trial can show.
 
+#### 8.31.4 Part 2 read: IT IS THE BRAIN (2026-12-31 UTC; jobs 1585 to 1588)
+
+| Life and order of lessons | Brain | Collapse | Hardest push after the first 100 lessons | Lamp seen at the end |
+|---|---|---|---|---|
+| seed 5 | seed 6 | none | 2.8 | 1.00 |
+| seed 5 | seed 6 | none | 3.8 | 1.01 |
+| seed 6 | seed 5 | lesson 6,777 | 2.4e11 | **0.00** |
+| seed 6 | seed 5 | lesson 6,152 | 257 | **0.00** |
+
+- **By 8.31's rule it is the brain:** neither study in life 5 collapses, both in life 6 do. The trouble goes where seed 5's brain goes. Two draws an arm, read beside 9 of 9 for seed 5 in its own life and none for seeds 6 and 7.
+- **What "the brain" is here:** the state seed 5 was in before this study, that is its starting weights AND what its first study had made of them. The two are not told apart.
+- **A mild collapse can blind too.** The last one never pushed harder than 257 and still ended blind; `calmB`'s, at 83, did not (8.32.3). So the size of the push does not say what is lost.
+- **What it means for the cure:** nothing is wrong with the lessons, so nothing is to be gained by choosing them. Some brains are born, or grow, more easily upset than others: one of the three used here. A cure must hold for such a brain, and seed 5 is the right one to test it on. How often such brains come is not known from three.
+- **Before the birth of the permanent brain** this matters twice: a collapse must be prevented whatever the draw, and `gain` (8.31.1) found no sign that tells such a brain beforehand.
+
 ### 8.33 A seventh cure: a limit for each part of the brain (registered 2026-12-30 before any of it runs)
 
 - **The change:** `wm2.part_limit: 5` (default 0 = off). No part of the brain (the eleven of 8.31) is pushed more than 5 times the middle of its own last 100 pushes. The push is shortened, its direction inside the part kept, no lesson dropped; the limit of 100 on the whole brain stays.
