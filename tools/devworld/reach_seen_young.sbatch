@@ -12,7 +12,7 @@
 # OPEN=1: the life is born with wm2.open_eye (GOV-038 3.18).
 # LR=0.0001: WM2's own step size (GOV-039 8.28); unset = the default.
 # SAFE (GOV-039 8.40): SAFE=1 asks that the life was born with the cure for the collapse, and sets nothing: the tree's own default must do it. SAFE=0 = without it. Unset = whatever the tree gives.
-# CPU=1 with DRY=1: the short life on the processor, where a life repeats, and no exam after it (submit with --gres=none).
+# CPU=1 with DRY=1: the short life on the processor, and no exam after it (submit with --gres=none). It does NOT repeat to the last bit there (GOV-039 8.40.1).
 # DRY=1: a few minutes, to see that every line runs; never a result. Throwaway brains ("touch it" is an exam).
 set -uo pipefail
 T=${TREE:?}; w=${WHAT:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python; B=/srv/openmc/skybot/reftest_20261123
