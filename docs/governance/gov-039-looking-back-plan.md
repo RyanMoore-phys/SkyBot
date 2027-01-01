@@ -1194,6 +1194,16 @@ Jobs 1690-1694, reader 1695, `runs/lamp_safe/read.json`; tree `cure_20261231_cod
 
 **Cost:** 3.1 GB of memory; 95 minutes for 20,000 lessons with four jobs on the card, 66 with three.
 
+#### 8.37.2 The basic game, read (2027-01-01 UTC): PASSES, +77.6
+
+Job 1688, `runs/posctl_safe_safe_20261231_code_s1`, tree `safe_20261231_code`, seed 1, 32,767 decisions. Last tenth of the 6,228 episodes **+77.64**, recounted by hand from `returns.jsonl`, against the registered bar of +50 (the default's own run on `whole2_20261230_code`: +78.4). The brain's own record says the three were on, at the usual step and with the usual eye.
+
+- **Held, of 16,368 lessons:** `scene` 4,428 (27 %), `heads` 3,618 (22 %), `start` 1,214 (7 %), `eye` 151, `told` 128, each of the others 47 or fewer. `heads` learns the reward, and this game pays; being held in about one lesson in five did not stop the game from being learned. How long its unbroken holds were is not written down in this harness.
+- **When it learned:** above zero in the fifth tenth of its decisions, where the default's run was in the seventh. One seed each, so this says nothing about speed.
+- **Cost:** 6 h 8 min, most of it beside two or three births; 4.9 GB of memory.
+
+**8.37 as a whole: `basic` passes, the births miss (8.37.1).** Both were needed. Nothing is turned on; the next step is the owner's.
+
 ### 8.38 A way out for the trusted limit: `wm2.part_give` (built 2026-12-31 UTC, default off, no study run with it)
 
 **The fault** (8.36.1): while a part is held its limit cannot move, so a part with good reasons to push harder could stay held for ever.
