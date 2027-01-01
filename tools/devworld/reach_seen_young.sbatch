@@ -11,14 +11,18 @@
 #   TREE=<code tree> WHAT=proof SEED=2|4         would a life's comparison pick the better reader
 # OPEN=1: the life is born with wm2.open_eye (GOV-038 3.18).
 # LR=0.0001: WM2's own step size (GOV-039 8.28); unset = the default.
+# SAFE (GOV-039 8.40): SAFE=1 asks that the life was born with the cure for the collapse, and sets nothing: the tree's own default must do it. SAFE=0 = without it. Unset = whatever the tree gives.
+# CPU=1 with DRY=1: the short life on the processor, where a life repeats, and no exam after it (submit with --gres=none).
 # DRY=1: a few minutes, to see that every line runs; never a result. Throwaway brains ("touch it" is an exam).
 set -uo pipefail
 T=${TREE:?}; w=${WHAT:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python; B=/srv/openmc/skybot/reftest_20261123
 O=${OUT:-$B/runs/reach_young${DRY:+_dry}}; L=$O/${w}_s$s
 [ "${OPEN:-0}" = 1 ] || OPEN=
+case ${SAFE:-} in ""|1) CURE= ;; 0) CURE=',"calm_sort":false,"part_limit":0.0,"trusted_parts":false' ;; *) echo "SAFE must be 0 or 1"; exit 2 ;; esac
+REC=true; if [ -n "${CPU:-}" ]; then [ -n "${DRY:-}" ] && [ "$w" = plain ] && [ -n "${SNAP:-}" ] || { echo "CPU goes with DRY, SNAP and WHAT=plain"; exit 2; }; REC=false; export CUDA_VISIBLE_DEVICES= PORT_DEVICE=cpu; fi
 cd "$T" || exit 1
 export PYTHONPATH=.:tools MUJOCO_GL=egl PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
+room() { [ -z "${CPU:-}" ] || return 0; until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -ge 2400 ]; do sleep 30; done; }
 room
 if [ "$w" = proof ]; then
   K=$B/runs/reach_seen_keep_s$s/seen_s$s; mkdir -p "$O"
@@ -35,11 +39,14 @@ grep -qF "body_planner: {enabled: true, touch: 6, birth: 2000$sw}" "$L/games/rea
 RUN="tools/brain_portability.py"      # SNAP=1000: every lesson is written down and the brain kept every 1,000 lessons; its sight is then asked at each (GOV-038 3.10.6)
 [ -n "${SNAP:-}" ] && { mkdir -p "$L/snaps"; RUN="tools/devworld/lesson_watch.py --log $L/lessons.npz --snap $SNAP --into $L/snaps ${CAP:+--cap $CAP} --life -- "; }
 OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
-  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":true,"scene_token":false'"${OPEN:+,\"open_eye\":true}${LR:+,\"learning_rate\":$LR}"'}}}' \
+  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"$REC"',"scene_token":false'"$CURE${OPEN:+,\"open_eye\":true}${LR:+,\"learning_rate\":$LR}"'}}}' \
   PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY $RUN tour --order reach_seen \
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 born=$(grep -c '"open_eye": true' "$L/out/brain/logs/checkpoints/world_model_arch.json")
 [ "$born" = "${OPEN:-0}" ] || { echo "the life was not born with the eye it was asked"; exit 1; }
+[ -z "${SAFE:-}" ] || "$PY" -c "import json, sys; got = json.load(open(sys.argv[1])); sys.exit([got.get('calm_sort', False), got.get('part_limit', 0), got.get('trusted_parts', False)] != ([True, 5, True] if sys.argv[2] == '1' else [False, 0, False]))" \
+  "$L/out/brain/logs/checkpoints/world_model_arch.json" "$SAFE" || { echo "the life was not born with the cure it was asked, or without it"; exit 1; }
+[ -z "${CPU:-}" ] || { echo YOUNG_DONE; exit 0; }
 [ -z "${LR:-}" ] || "$PY" -c "import json, sys, numpy as np; got = json.loads(str(np.load(sys.argv[1])['how']))['adam'][0]['lr']; sys.exit(got != float(sys.argv[2]))" "$L/lessons.npz" "$LR" || { echo "WM2 did not learn at the step it was asked"; exit 1; }
 if [ -n "${CHECK_TRANSFER:-}" ]; then
   [ "$w" = plain ] && [ -n "${SNAP:-}" ] || exit 1

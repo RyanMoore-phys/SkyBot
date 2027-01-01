@@ -546,6 +546,69 @@ def small_life(root):
     return dict(out, open=True, verdict="as good" if passes else "undecided: a distance is missing" if sight and reach["reach"] == "indeterminate" else "not as good", advance=passes, ends_seeing=sees, sound=sound, **reach)
 
 
+TRIO = {"calm_sort": True, "part_limit": 5.0, "trusted_parts": True}
+
+
+def same_life(root):
+    """GOV-039 8.40: do today's code without the cure and the twins' own code live the same life? The short life on the processor, which repeats: the old code twice, the new code without the cure (the same to the
+    last bit), and the new code as it is (must differ, or the comparison could not see a difference)."""
+    def lived(name):
+        d = root / "same_life" / name / "plain_s20"
+        with np.load(d / "lessons.npz") as log:
+            return {k: log[k] for k in ("total", "reconstruction", "kl", "horizon", "push")}, [[x["return"], x["len"], x["steps"]] for x in map(json.loads, (d / "returns.jsonl").read_text().splitlines())], json.loads(str(log["how"]))["model"]
+    old, new = lived("old"), lived("new")
+    def same(a, b):
+        return len(a[0]["push"]) == len(b[0]["push"]) == 624 and len(a[1]) > 0 and a[1] == b[1] and all(np.array_equal(a[0][k], b[0][k], equal_nan=True) for k in a[0])
+    require(not any(new[2].get(k) for k in TRIO) and all(lived("cure")[2].get(k) == v for k, v in TRIO.items()), "the lives are not what they are named after")
+    repeats, equal, notices = same(old, lived("again")), same(old, new), not same(new, lived("cure"))
+    return {"open": True, "repeats": repeats, "same": repeats and equal and notices, "new_is_old": equal, "the_cure_shows": notices, "advance": repeats and equal and notices}
+
+
+def safe_life(root):
+    """GOV-039 8.40: five whole lives as SkyBot is born today (the cure is the default), each beside the life of the same seed that GOV-038 3.18 lived without it. Is anything lost for good? None of
+    the twins was ever upset, so this can show harm and no help. Upsets that heal are told and decide nothing."""
+    rows, wrong = {}, {}
+    try:
+        require(read(root / "safe_life_read/same_life.json")["same"] is True, "the twins' code and today's do not live the same life without the cure")
+    except ERRORS as exc:
+        wrong["same_life"] = f"{type(exc).__name__}: {exc}"
+    for s in (21, 22, 23, 24, 25):
+        made = {}
+        for arm, folder in (("usual", root / "eye_life/plain"), ("cure", root / "safe_life")):
+            d = folder / f"plain_s{s}"
+            try:
+                x = rows.setdefault(str(s), {})[arm] = one_life(d, "plain", s)
+                with np.load(d / "lessons.npz") as log:
+                    require(len(log["step_size"]) == 20352 and np.allclose(log["step_size"], 3e-4, rtol=1e-6), f"{d}: another step size")
+                    require(limited(log, ("calm_sort", "trusted_parts")) is (arm == "cure"), f"{d}: with the wrong settings")
+                    require(arm == "cure" or not any(json.loads(str(log["how"]))["model"].get(k) for k in TRIO), f"{d}: a twin with part of the cure")
+                    made[arm] = made_of(log)
+                    x["drawing_worst"], x["at"] = worst(log["reconstruction"])
+                    if arm == "cure":
+                        x["longest_hold"], x["held"] = longest(log), dict(zip(log["part_names"].tolist(), (log["part_held"] / 20352).round(4).tolist()))
+                x["first_seen"] = first_seen(d)
+                x["lost_sight"] = x["first_seen"] is not None and not x["sees"]
+            except ERRORS as exc:
+                wrong[f"{arm}_{s}"] = f"{type(exc).__name__}: {exc}"
+        if len(made) == 2:                                        # another code folder (that is what same_life is for), switches the older code did not know yet, all off: nothing else
+            a, b = ({**m, "code": None, "model": {k: v for k, v in m["model"].items() if k not in TRIO and v not in (0, False)}} for m in (made["usual"], made["cure"]))
+            if a != b:
+                wrong[f"pair_{s}"] = "the two differ in more than the cure: " + ", ".join(k for k in a if a[k] != b.get(k))
+    out = {"complete": not wrong, "wrong": wrong, "lives": rows}
+    if wrong:
+        return dict(out, open=False, verdict="inconclusive: records missing or not what they say", advance=False)
+    pairs = {s: (p["usual"], p["cure"]) for s, p in rows.items()}
+    sees = {k: sum(p[k]["sees"] for p in rows.values()) for k in ("usual", "cure")}
+    reach = reaches(pairs, ("usual", "cure"))
+    far = reach["mean_farther_m"]
+    lost = [s for s, p in rows.items() if p["cure"]["lost_sight"] or p["cure"]["seen"] is None]
+    harms = bool(lost) or sees["cure"] < sees["usual"] - 1 or (far is not None and far > .06 + 1e-12)  # lint: key-ok (local summary)
+    calm = not harms and reach["reach"] == "as well"
+    both = [b["distance_m"] - a["distance_m"] for a, b in pairs.values() if a["sees"] and b["sees"]] if far is not None else []
+    return dict(out, open=True, verdict="harm" if harms else "no harm seen" if calm else "unclear: five more seeds, both ways, on one code", advance=calm, ends_seeing=sees, sight_lost=lost,
+                farther_where_both_see_m=math.fsum(both) / len(both) if both else None, **reach)
+
+
 def eye_life(root, dry=False):
     """GOV-038 3.18: whole reaching lives born with wm2.open_eye and their twins without. Does it END seeing? `complete`: every record is there and is what it says.
     `verdict`: what the test found. `advance`: the only field that may release anything (--decide)."""
@@ -772,7 +835,7 @@ def finite(x):
 
 
 def main():
-    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, lamp_safe=lamp_safe, part_study=part_study, both_study=both_study, safe_study=safe_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
+    stages = dict(stay_pick=stay_pick, stay_long=stay_long, stay_after=stay_after, lamp_eye=lamp_eye, lamp_slow=lamp_slow, stability=stability, last_round=last_round, calm_sort=calm_sort, calm_study=calm_study, part_limit=part_limit, lamp_safe=lamp_safe, part_study=part_study, both_study=both_study, safe_study=safe_study, round_study=round_study, vision=vision, harder=harder, eye=eye, small_step=small_step, eye_life=eye_life, small_life=small_life, safe_life=safe_life, same_life=same_life, eye_dry=lambda root: eye_life(root, True), curiosity=curiosity, dry=lambda root: reach(root, True), reach=reach)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("stage", choices=stages)
     ap.add_argument("root", type=Path)

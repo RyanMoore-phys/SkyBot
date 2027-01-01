@@ -479,7 +479,7 @@ with tempfile.TemporaryDirectory() as td:
         how = {"argv": ["tour", "--seed", d.name[-2:], "--out", str(d / "out"), "--keep"], "code": "tree", "grad_clip": 100.0, "adam": [{"lr": x, "eps": 1e-8}], "model": {"learning_rate": x, "scene_token": False}}
         with np.load(d / "lessons.npz") as log:
             z = dict(log)
-        np.savez(d / "lessons.npz", **{**z, "step_size": np.full(20352, x, np.float32), "how": json.dumps({**how, **other})})
+        np.savez(d / "lessons.npz", **{**z, "resume": 0, "step_size": np.full(20352, x, np.float32), "how": json.dumps({**how, **other})})
     def five(eye="plain", small=(.8, .8, .8, 0.0, 0.0), metres=.08, lr=1e-4, **k):
         ten()                                                     # 3 of the plain twins see, 5 of the open ones; all end at 0.08 m
         write(root / "eye_life_read/eye_life.json", dict(complete=True, advance=eye == "open"))
@@ -505,6 +505,55 @@ with tempfile.TemporaryDirectory() as td:
     five(); (root / "small_life/plain_s24/snaps/snap_3000.json").unlink(); assert list(C.small_life(root)["wrong"]) == ["small_24"]
     five()
     write(root / "eye_life_read/eye_life.json", dict(complete=False, advance=False)); assert code("small_life") == 2
+
+    # K: GOV-039 8.40, five lives as SkyBot is born today beside the twins without the cure
+    def cured(s, held=0, **model):
+        d = root / f"safe_life/plain_s{s}"
+        with np.load(d / "lessons.npz") as log:
+            z = dict(log)
+        how = json.loads(str(z["how"]))
+        how["model"].update({"calm_sort": True, "part_limit": 5.0, "trusted_parts": True, "stay_self": 0.0, **model}); how["code"] = "another tree"
+        push = np.ones((20352, 11), np.float32); push[15000:15000 + held, 10] = 50
+        np.savez(d / "lessons.npz", **{**z, "how": json.dumps(how), "part_push": push, "part_held": np.array([0] * 10 + [held]), "part_names": np.array([f"p{i}" for i in range(10)] + ["heads"])})
+    real, known = (C.longest, C.held_by_trust), {}                # each different record is counted once, by the real count; the same one again is looked up
+    def once(f):
+        def g(x, **k):
+            key = (f.__name__, (x["part_push"] if "part_push" in getattr(x, "files", ()) else np.asarray(x)).tobytes(), tuple(k.items()))
+            if key not in known:
+                known[key] = f(x, **k)
+            return known[key]
+        return g
+    C.longest, C.held_by_trust = map(once, real)
+    def today(seen=(.8, .8, .8, 0.0, 0.0), metres=.08, same=True, held=0, model=None, **k):
+        ten(); write(root / "safe_life_read/same_life.json", dict(same=same))
+        for s, x in zip(range(21, 26), seen):
+            step(root / f"eye_life/plain/plain_s{s}", 3e-4)
+            life("safe_life", s, x, metres, base=".", born=False, **k); step(root / f"safe_life/plain_s{s}", 3e-4); cured(s, held, **(model or {}))
+        return C.safe_life(root)
+    r = today(held=70); assert r["verdict"] == "no harm seen" and r["advance"] and r["ends_seeing"] == {"usual": 3, "cure": 3} and r["lives"]["21"]["cure"]["longest_hold"] == [70, "heads"] and abs(r["farther_where_both_see_m"]) < 1e-9, r
+    for metres, says in ((.1, "no harm seen"), (.1001, "unclear"), (.14, "unclear"), (.1401, "harm"), (.03, "no harm seen")):       # the twins end at 0.08 m
+        r = today(metres=metres); assert r["verdict"].startswith(says) and r["advance"] == (says == "no harm seen"), (metres, r["verdict"])
+    assert today(seen=(.8, .8, 0.0, 0.0, 0.0))["sight_lost"] == [] and today(seen=(.8, .8, 0.0, 0.0, 0.0))["verdict"] == "no harm seen" and today(seen=(.8, 0.0, 0.0, 0.0, 0.0))["verdict"] == "harm"       # one brain fewer may see, not two
+    today(); write(root / "safe_life/plain_s24/snaps/snap_9000.json", [dict(sight(root / "safe_life/plain_s24", .8), lesson=9000)]); r = C.safe_life(root); assert r["verdict"] == "harm" and r["sight_lost"] == ["24"]      # it saw, and ends blind
+    today(); redo(root / "safe_life/plain_s22/sight.json", seen=nan, seen_raw=[nan, 520.0], blind=False); assert C.safe_life(root)["verdict"] == "harm"
+    r = today(push=50.0); assert r["verdict"] == "no harm seen" and r["lives"]["21"]["cure"]["collapse"] == 9000       # an upset that leaves nothing behind is told
+    today(); redo(root / "safe_life/plain_s22/young.json", each=[nan] + [.08] * 119); r = C.safe_life(root); assert r["verdict"].startswith("unclear") and not r["advance"]
+    for k in (dict(same=False), dict(model={"calm_sort": False}), dict(model={"trusted_parts": False}), dict(model={"part_give": 1.1}), dict(model={"hidden_dim": 99})):
+        r = today(**k); assert r["verdict"].startswith("inconclusive") and not r["advance"] and not r["open"], k
+    today(); step(root / "eye_life/plain/plain_s23", 3e-4, model={"learning_rate": 3e-4, "scene_token": False, "calm_sort": True}); assert list(C.safe_life(root)["wrong"]) == ["usual_23"]
+    today(); step(root / "safe_life/plain_s23", 3e-4); assert list(C.safe_life(root)["wrong"]) == ["cure_23"]       # born without it
+    today(); assert (code("safe_life"), code("safe_life", "--decide")) == (0, 0)
+    C.longest, C.held_by_trust = real
+    def short(name, bump=0.0, score=1.0, **model):
+        d = root / "same_life" / name / "plain_s20"; d.mkdir(parents=True, exist_ok=True)
+        np.savez(d / "lessons.npz", **{k: np.arange(624.0) + bump for k in ("total", "reconstruction", "kl", "horizon", "push")}, how=json.dumps({"model": model}))
+        (d / "returns.jsonl").write_text(json.dumps({"t": hash(name), "return": score, "len": 5, "steps": 9}) + "\n")
+    def four(again=0.0, new=0.0, cure=1.0, score=1.0, **born):
+        short("old"); short("again", again); short("new", new, score, **born); short("cure", cure, **C.TRIO); return C.same_life(root)
+    assert four()["same"] and not four(new=1e-9)["same"] and not four(again=1e-9)["same"] and not four(cure=0.0)["same"] and not four(score=2.0)["same"]
+    with np.testing.assert_raises_regex(ValueError, "named after"):
+        four(calm_sort=True)
+    print("K  lives with the cure as the default: lost sight, two fewer that see or 0.06 m farther is harm; up to 0.02 m is none; a healed upset is told; twins must share everything else")
     print("J  the smaller step in lives: beside the same seeds at the usual step, with the eye that was chosen, each at the step it is taken for")
 assert C.finite({"hardest": float("inf"), "a": [1.5, float("nan"), None, "x"], "ok": True, "n": 3}) == {"hardest": None, "a": [1.5, None, None, "x"], "ok": True, "n": 3}
 with tempfile.TemporaryDirectory() as td:
