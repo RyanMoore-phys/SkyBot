@@ -1888,6 +1888,48 @@ Owner: "Fix slots then possibly try to let SkyBot keep unfinished goals and have
 - **Learned, not declared:** nothing may name a goal, rank goals by hand or reward finishing one.
 - **Not before:** the slots (3.20), then the richer play world (3.11). In a world with one ball there is nothing to leave unfinished. Its test and bars are written before it is built.
 
+### 3.22 One brain, five worlds, never reset (registered 2027-01-01 before any counted part of it runs)
+
+Owner, 2027-01-01: "Are we seemingly stuck doing meaningless tests? ... Perhaps we can do one singular brain run at higher speeds (seed 5?) and look across different environments and see if there is collapse?", then "yes build and queue it".
+It takes the place of five lamp-room births with the opened eye and the cure, which I had proposed and which would have asked about one room only.
+
+- **The life:** the table with the ball, the rails (3.12's unrelated world), the lids (3.13), the rich play world (3.11), the table again. 10,240 decisions in each, 51,200 in all. The brain, its learning momentum, its planner and its whole
+  memory go from world to world. Each world has balls of its own. Nobody tells it that the world has changed.
+- **The same brain and the same way of learning in every world:** the opened eye, the cure (the default), the touch reader, and goals chosen by learning progress (`curiosity.wm_progress`). Every fifth episode is the exam "touch".
+- **New together, said plainly:** no life has had the opened eye WITH the cure, nor curious goals WITH the ball, nor the memory settings below. This is a look at one whole brain, not a comparison: a bad end says that something is wrong, not which part.
+- **The memory had to be changed first.** The usual one holds 10,000 moments a stream, about two worlds, and once full it keeps its newest 4,192 out of every lesson (the write-seam margin, GOV-025 17). In the third world and after, only about the
+  last 900 of 5,120 moments would have been studied there. So it holds 30,000 a stream (the whole life, never full), and half of every lesson comes from the newest 2,048 moments of each stream (MEM-1). By design 0.55, 0.50, 0.47 and 0.45
+  of what it studies in worlds 2 to 5 is then about the world it lives in (0.31, 0.19, 0.14 and 0.11 without that share). The score refuses a stretch below 0.35, or one whose older moments are gone.
+- **No false jump:** a world ends in the middle of an episode, and the replay would have joined its last moment to the first of the next world: a jump that never happened, in 20 clips a stream. The last moment is marked as a break (the replay's own mark), and no clip runs over it.
+- **Asked of a copy after each world, always at the first table:** how much of the ball it draws (`sight.py`), 120 reaches for balls it never saw (the same ones each time). After worlds 2, 3 and 5: 3.13's two lids. After 3, 4 and 5: how much of the lawful lamp's colour it foresees.
+
+**The bars:**
+- **Collapsed:** a sudden rise of the pushes (GOV-039 8.22's rule: 20 lessons in a row above 5 times the middle of the 300 before them; the world before is in view) that lasts 1,000 lessons or until the world ends, or 20 lessons whose push is no number, or any other number of a
+  lesson that is none. A shorter rise is told, with its length, and is no collapse: a new world may well push harder for a while. This is milder than 8.22, which was written for one unchanging room and where 20 such lessons were enough.
+- **Able:** it draws at least 0.5 of the ball and the hand ends within 0.10 m on the mean.
+- **Holds:** no collapse, able after the first world and at the end, and at the end at most 0.02 m farther than after the first.
+- **Forgets:** able after the first world, and not at the end or more than 0.02 m farther. **Late:** able only at the end. **Never able:** neither; then nothing could be kept and the life says nothing about keeping.
+
+**Told, deciding nothing:** the same readings in between; the lids (3.13's own bar) and the lamp; whether its goals lie more in the lawful sector than goals picked at random would; how fast the drawing error settles in each world.
+
+**What follows:**
+- *Collapsed:* the cure is not enough for a life of many worlds. The snapshots kept every 2,000 lessons show where; that comes before anything else. No default is changed by one brain.
+- *Forgets:* keeping old worlds comes next (how much of each lesson is old), before new worlds are added.
+- *Holds:* the owner is asked whether the permanent brain may learn richer play and hidden things itself after its birth, in place of proving them on throwaway brains first.
+- **What one brain cannot show:** how often. The same seed is no guarantee of a hard case either: seed 5 came to grief in lamp-room studies, never in a whole life.
+
+Tools: `tools/devworld/one_brain.py`, `one_brain.sbatch`, `tests/devworld/_one_brain_smoke.py`; tree `onebrain2_20270101_code` (the working default tree plus these files: nothing SkyBot learns with is changed); records `runs/one_brain/`.
+
+#### 3.22.1 A cold review and two practice lives before it was queued (2027-01-01)
+
+The first version would have wasted the run. Mended, all before anything counted:
+- **A collapsed brain would never have been scored.** The script went by `brain_portability.py`'s exit code, which also says "fail" when the drawing error did not fall. It now goes by the life's own record.
+- **The refusal for too few new lessons stood at 0.45, where a healthy fifth world lies** (practice life 0.432; the review's simulation 0.438 to 0.465). It is 0.35.
+- **The rule for a shock at the door looked only at the first 300 lessons.** By the review's simulation only 3 % of the lessons hold anything of the new world by then. And it called some shocks that pass a collapse. One rule now holds for the whole stretch (the bar above).
+- **The false jump** above; and a second practice life would have scored the first one's records.
+- **Found sound by the review, on a small real chain:** what goes along from world to world (weights, learning momentum, planner, touch reader, postures, curiosity, every moment of memory), the exams, and the lesson count. Lost at each door: the random numbers, the planner's newest 4,096 training rows and some statistics.
+- **Other seeds:** alone on the card a lesson takes 0.158 s, with two lives side by side 0.253 s each. Two together get about 25 % more done, but each takes 60 % longer. So seed 5 lives alone first; seeds 6 and 7 follow together and do not slow it. They are judged by the same bars; three brains are still no claim.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
