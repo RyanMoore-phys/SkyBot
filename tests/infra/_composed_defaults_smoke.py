@@ -8,7 +8,7 @@ instead of the predicted +77.82. This suite reads what a run actually gets.
   A  for every gym game: policy.arch hybrid (owner 2026-12-10), policy.memory lstm (owner 2026-12-15), minibatch_size
      256 and n_epochs 4 (owner 2026-12-07), min_rows_per_update >= minibatch_size, parallel_envs.step_timeout_grace_s
      > 0 (owner 2026-12-15), world_model.kind wm2 (GOV-037 P2 step 4, 2026-12-18), world_model.wm2.lean on (owner
-     2026-12-25), loop.whole_save auto (owner 2026-12-30), in the gym games and in SkyBot's body, and still on beside a job's own wm2 settings
+     2026-12-25), the cure for the collapse on (owner 2027-01-01; it also reaches the brain that is built), loop.whole_save auto (owner 2026-12-30), in the gym games and in SkyBot's body, and still on beside a job's own wm2 settings
      The six switches the owner took off on 2026-12-29 (ASS-047 8.1) are off in every gym game and every world of the body.
   B  FALSIFIER: the same composition with universal.yaml's memory line set back to `none` yields none (the incident),
      so A would have caught it; likewise universal.yaml's `kind: wm2` set back to rssm_v1 yields rssm_v1
@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from tools import compose_run_config as C  # noqa: E402
 
 GAMES = ROOT / "configs/games/gym"
+CURE = {"calm_sort": True, "part_limit": 5.0, "trusted_parts": True}      # owner 2027-01-01 (GOV-039 8.39)
 BASE, UNI = ROOT / "configs/minecraft_skybot.yaml", ROOT / "configs/universal.yaml"
 
 
@@ -58,7 +59,7 @@ def main() -> int:
         assert int(p["min_rows_per_update"]) >= int(p["minibatch_size"]), g
         assert float(cfg["parallel_envs"]["step_timeout_grace_s"]) > 0, g
         assert cfg["world_model"].get("kind") == "wm2", (g, cfg["world_model"].get("kind"))
-        assert cfg["world_model"]["wm2"] == {"lean": True}, (g, cfg["world_model"].get("wm2"))
+        assert cfg["world_model"]["wm2"] == {"lean": True, **CURE}, (g, cfg["world_model"].get("wm2"))
         assert cfg["loop"]["whole_save"]["enabled"] == "auto", (g, cfg["loop"].get("whole_save"))      # owner 2026-12-30
         from developmental_ai.world_model.wm2 import wm2_config_overrides
         wm2_config_overrides(cfg)                      # what the loop applies before any component is built
@@ -68,10 +69,16 @@ def main() -> int:
         cfg = C.compose([g], str(BASE), str(UNI), str(body))
         assert six_still_on(cfg) == [], (g, six_still_on(cfg))
         wm = cfg["world_model"]
-        assert wm.get("kind") == "wm2" and wm["wm2"].get("lean") is True, (g, wm.get("kind"), wm.get("wm2"))
+        assert wm.get("kind") == "wm2" and wm["wm2"] == {"lean": True, **CURE}, (g, wm.get("kind"), wm.get("wm2"))
         assert cfg["loop"]["whole_save"]["enabled"] == "auto", (g, cfg["loop"].get("whole_save"))
         job = C.deep_merge(wm, {"batch_size": 4, "wm2": {"record": True, "scene_token": False}})["wm2"]     # reach_seen.sbatch's overlay
-        assert job == {**wm["wm2"], "record": True, "scene_token": False} and job["lean"] is True, (g, job)
+        assert job == {**wm["wm2"], "record": True, "scene_token": False} and job["lean"] is True and CURE.items() <= job.items(), (g, job)
+    from developmental_ai.world_model.wm2 import build_from_config
+    wm_cfg = compose(games[0])["world_model"]
+    off = C.deep_merge(wm_cfg, {"wm2": {"calm_sort": False, "part_limit": 0.0, "trusted_parts": False}})      # posctl.sbatch SAFE=0
+    for c, want in ((wm_cfg, CURE), (off, {"calm_sort": False, "part_limit": 0.0})):
+        wm = build_from_config(c, 3 * 64 * 64, 2, 64, 0, "cpu")
+        assert want.items() <= wm.init_kwargs.items() and wm.rssm.calm_sort is want["calm_sort"] and wm.trusted_parts is want.get("trusted_parts", False), wm.init_kwargs
     print(f"[A] {len(games)} composed gym configs carry every owner default; the body's worlds carry the memory saver too: PASS")
 
     text = UNI.read_text()
@@ -83,8 +90,9 @@ def main() -> int:
         assert text.count("\n  kind: wm2 ") == 1
         old.write_text(text.replace("\n  kind: wm2 ", "\n  kind: rssm_v1 "))
         assert compose(games[0], old)["world_model"]["kind"] == "rssm_v1"
-        assert text.count("\n  wm2: {lean: true}\n") == 1
-        old.write_text(text.replace("\n  wm2: {lean: true}\n", "\n"))
+        line = "\n  wm2: {lean: true, calm_sort: true, part_limit: 5.0, trusted_parts: true}\n"
+        assert text.count(line) == 1
+        old.write_text(text.replace(line, "\n"))
         assert "wm2" not in compose(games[0], old)["world_model"]
         import yaml
         u = yaml.safe_load(text)                       # the six as they stood until 2026-12-29: without universal.yaml's lines all are on
