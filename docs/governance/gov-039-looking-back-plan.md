@@ -1167,6 +1167,33 @@ Tried on the 14 births on record, none with the three: the drawing stayed at 2.0
 
 **After a pass of both:** five lives with the three on. **After a miss of either:** nothing is turned on; if a part was held for long in what missed, 8.38's way out is the next thing to try, else the question of 8.36 (what makes seed 5's brain fragile).
 
+#### 8.37.1 The five births, read (2027-01-01 UTC): they MISS, by one short upset in one study
+
+Jobs 1690-1694, reader 1695, `runs/lamp_safe/read.json`; tree `cure_20261231_code`. Recounted from the raw records by a second script: every number agrees, and the held pushes match the brain's own count for all eleven parts in all ten records. `basic` (job 1688) is read on its own in 8.37.2.
+
+| Brain | Birth: drawing's worst | Birth: sees | Study after: drawing's worst | Study after: sees | Link | Longest hold (`heads`), birth / study |
+|---|---|---|---|---|---|---|
+| seed 5, A | 1.25 | 0.94 | 1.45 | 1.00 | 0.91 | 1,370 / 739 |
+| **seed 5, B** | 1.30 | 0.98 | **17.06** | 1.00 | 0.90 | 1,199 / 6,377 |
+| seed 5, C | 1.31 | 0.96 | 1.43 | 0.99 | 0.83 | 5,648 / 9,015 |
+| seed 6 | 2.31 | 0.98 | 1.71 | 0.98 | 0.81 | 905 / 8,654 |
+| seed 7 | 2.70 | 0.92 | 2.72 | 0.97 | 0.72 | 687 / 993 |
+
+- **Births: met, 5 of 5.** Nothing above 2.70 (bar 5). Without the three, 4 of 14 births went above 5, and three of 8.29's four of seed 5 were harmed (of those three harmed ones two had the opened eye, so the eye is a second difference).
+- **Link: met, 5 of 5** (0.72 to 0.91; four were needed).
+- **Studies after: NOT met, 4 of 5.** Seed 5's B went to 17.06 times at lesson 19,756 of 20,000.
+- **Verdict as registered: fails.** Nothing is turned on.
+
+**What the upset was.** It began in one lesson, 19,738, in seven parts at once (the eye, the sorting, the start, the predictor), lasted some 60 lessons and was over by about 19,800; the last 180 lessons draw as well as before it. The hardest push of the whole brain in it was 4.6. The brain ends seeing (1.00) and linked (0.90). So the three did not prevent an upset; whether they kept it short is not shown, for no twin without them was run.
+
+**Said after the fact, and it changes no verdict:** the drawing had become about six times better at about lesson 16,000, so 17 times is measured from a very low floor. At its worst the error was about 2.5 times what it was at lesson 15,000, and about half of what the same brain had at lesson 14,000 of its birth. The bar counts a short upset that heals like one that blinds.
+
+**The long holds are real, and they did not cause this.** `heads` (the predictors of reward and of the end of an episode) was held to the very last lesson in three studies, for 6,377, 9,015 and 8,654 lessons, so the limit does shut for good there. But two of those three were calm; `heads` pushed no harder when the upset began; and a push of `heads` is tiny (about 0.008). It is held because its usual push rose some eight to thirteen times above the small ones it is remembered by, and stayed there.
+
+**8.38's way out, tried on these records:** the longest hold falls from 9,015 to 269, and the lessons in which `heads` is held from 11-80 % to 6-11 %. In the upset it would have held nearly the same parts in the same lessons. So it mends the latch and gives no reason to expect that it prevents such an upset. 8.37 named it as the next thing to try if a part was held long in what missed; on this evidence it is not run as a cure for the collapse.
+
+**Cost:** 3.1 GB of memory; 95 minutes for 20,000 lessons with four jobs on the card, 66 with three.
+
 ### 8.38 A way out for the trusted limit: `wm2.part_give` (built 2026-12-31 UTC, default off, no study run with it)
 
 **The fault** (8.36.1): while a part is held its limit cannot move, so a part with good reasons to push harder could stay held for ever.
