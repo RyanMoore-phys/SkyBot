@@ -1960,6 +1960,78 @@ The opened eye, the cure, the larger memory and the newest-half rule were all ne
 **What follows, by the registered branch:** the owner is asked whether richer play and hidden things may be left to the permanent brain after its birth. My reading: this life takes away the fear that a new world spoils the old ones, but it gives no sign yet that SkyBot LEARNS hidden things or the lawful lamp when it meets them.
 So the question is best put when seeds 6 and 7 (jobs 1721 and 1722, started 00:46 UTC) are read.
 
+#### 3.22.3 Seeds 6 and 7 read: both HOLD; three of three (2027-01-02, 08:35 UTC; jobs 1721 and 1722)
+
+Each lived the same 51,200 decisions and 102,272 lessons in the same five worlds, with balls of its own. By the registered bars both **hold**.
+
+| Asked after | the table | the rails | the lids | rich play | the table again |
+|---|---|---|---|---|---|
+| Seed 6: ball drawn | 0.78 | 0.84 | 0.86 | 0.88 | 0.92 |
+| Seed 6: hand from the ball (within 0.10 m, of 120) | 0.096 m (66) | 0.084 m (82) | 0.067 m (100) | 0.052 m (111) | 0.050 m (116) |
+| Seed 7: ball drawn | 0.74 | 0.73 | 0.66 | 0.80 | 0.83 |
+| Seed 7: hand from the ball (within 0.10 m, of 120) | 0.054 m (111) | 0.051 m (111) | 0.037 m (118) | 0.033 m (118) | 0.024 m (119) |
+
+- **Calm, 3 of 3 brains:** not one rise of the pushes in fifteen worlds and twelve doors. Single hard lessons (473 and 260 in the rails) were followed by nothing.
+- **Kept, 3 of 3:** away from the first table its ball never fell below 0.64, 0.72 and 0.63 (seeds 5, 6, 7), and every hand ends nearer than after the first world (by 0.025, 0.046 and 0.030 m).
+- **Seed 6 was able by a hair** after the first world (0.096 m, bar 0.10). It kept and bettered that; the margin belongs to the record.
+- **To watch:** the limit on the scene memory's part held up to 1,010 and 1,025 lessons in a row late in these two lives (at most 67 in seed 5). Nothing came of it here; the limit has no way out of its own (GOV-039 8.36.1).
+
+**Not learned, 3 of 3 again:**
+- **Hidden things:** at the end the right lid in 0.46, 0.52 and 0.52, never seen 0.47, 0.55 and 0.52. Section 3.23 asks where the ball is lost.
+- **The lawful lamp:** the lamps are drawn 0.13, 0.18 and 0.18; the lawful one is foreseen worse than by a constant guess in all three (-0.50, -0.40, -1.21 at the end).
+- **Curiosity:** fewer of its goals lie at the lawful lamp than at random, 3 of 3 (16 of 304, 5 of 290, 6 of 300; at random 5.8 %, 3.6 %, 4.6 %). So in this life the drive did not lead SkyBot to what it could have learned. It had in the easier play world (3.5.5).
+- The rails' own discs are hardly drawn by seeds 6 and 7 (-0.04 and 0.17; seed 5 0.38).
+
+**What this shows, and what it does not.** Three brains of one recipe went through five worlds without a collapse and without losing the first skill. That is no claim by the five-seed rule, and there are no twins: that they got BETTER may be only longer life and study. And keeping is not learning: what was new and asked about beyond the ball was not learned by any of them.
+
+**The question to the owner** (registered branch *holds*): may richer play and hidden things be left to the permanent brain after its birth? **My advice: not yet.** New worlds look safe for what is already known. But a brain that cannot keep a hidden ball in mind, nor find what it could learn in a room of lamps, would be born with two known faults. Both are cheaper to mend on throwaway brains.
+
+### 3.23 Where does a hidden ball get lost? (registered 2027-01-02 before any counted part of it runs)
+
+Owner, 2027-01-02: "What should we do regarding the issue with hidden objects? Is our current systems that should solve this issue not working as well as we had hoped?", then "Yes please build and queue. Make sure to document everything including testing, motivation, pros cons, etc as usual".
+
+**Why.** All three brains of 3.22 have now lived in the lids world, and none keeps a hidden ball in mind (3.13's exam; passing needs 0.65 and 0.10 above `never seen`):
+
+| After the lids | Right lid, ball seen | Right lid, ball never seen | Right place, no lids drawn |
+|---|---|---|---|
+| Seed 5 | 0.45 | 0.38 | 0.95 |
+| Seed 6 | 0.41 | 0.47 | 0.92 |
+| Seed 7 | 0.54 | 0.51 | 0.94 |
+
+Watching alone had failed as well (3.2.2: 0 of 6; 3.3.1: 1 of 3). So the parts meant to carry a hidden thing do not do it as hoped. Three reasons are possible from the design, and each asks for another repair:
+1. **The slots are renewed from every picture.** They were meant to persist. Nothing protects what a slot holds once the picture no longer shows it.
+2. **The longer memory is not connected.** The scene memory `h` runs through everything SkyBot lives, but the prediction, the planner and the touch sense read only the slots (`wm2.scene_token` is off; it did not help with the lamps, GOV-039 8.9 and 8.15).
+3. **Forgetting costs little.** WM2 is graded on pictures it sees or will soon see. By the lives' own logs each brain had 102 covered balls and uncovered only 24, 18 and 17 of them itself (an empty lid 11, 15 and 22 times): remembering paid off about twenty times in a life.
+
+To repair before knowing which is to guess, and each repair costs days of study. The brains are kept, so they can be asked.
+
+**What is asked** (`tools/devworld/where_lost.py`; nothing is learned by the brain and nothing in it changes). 4,000 balls, each seen for 10 to 20 moments and then covered by one of two equal lids, under random movements that follow nothing. A reader is taught on 3,200 of them to say on which side the ball lies, and scored on the other 800, at -1 (last in sight), 0 (first under the lid), 1, 2, 4, **8** and 16 moments.
+Balls whose place or twin place the hand has met are left out from then on. 8 moments is as far as the planner looks, and decides.
+- **slots:** all that its planner and its touch sense read.
+- **shut:** the slots of the same brain with its eyes shut since the ball was last in sight, imagined on through the movements really made. It tells "the picture wipes it out" from "it fades by itself".
+- **scene:** the scene memory `h`.
+- **touch:** no reader is taught. The brain's own touch sense is asked about the planner's own look ahead to either lid.
+- **picture:** that one picture alone. From 0 on it must be at chance, or the lids give the answer away.
+- **Beside it, the same balls and movements** with the ball of glass (`unseen`: luck) and with no lid drawn (`open`: what the tool finds when nothing is hidden).
+
+**The bars, at 8 moments:** *there* = right in at least 0.65 and at least 0.10 above `unseen`. A brain is **void** if the picture alone says more than 0.60 from 0 on, a glass ball is known above 0.60, the slots do not hold a ball in sight (0.85, at -1 and with no lids), or fewer than 200 balls are left. The answer is what at least 2 of the 3 brains say after the lids; otherwise there is no common answer and each is told.
+
+| The brain's answer | What it means | What is proposed next (each a registration of its own) |
+|---|---|---|
+| *scene only* | `h` still knows, the slots do not | let the prediction and the touch sense read the scene memory |
+| *wiped by looking* | eyes shut it lasts, eyes open it goes, and `h` has not kept it | lessons with something hidden for a few moments (`wm2.occlusion_p`, built, off), and peekaboo: very short hides first, longer ones as it succeeds; if that is not enough, a slot that learns when NOT to follow the picture |
+| *not carried* | it goes even with the eyes shut | the same lessons and peekaboo first: nothing has taught it to carry anything |
+| *kept, not used* | the slots know, the touch sense does not take it up | more practice with covered balls for the touch sense; no change to WM2 |
+| *used* | the touch sense knows too | the fault is in the exam or the planner: look there first |
+
+**Expected, written down before:** *wiped by looking*. SkyBot reaches a ball in sight by imagining 8 moments on, so its slots must last about that long with the eyes shut. If `scene` still knows as well, the answer is *scene only*, the cheapest repair.
+
+**For and against**
+- **For:** no study, under an hour of the card, kept brains, and every outcome but *no common answer* picks one repair. It also asks the same brains before the lids and at the end of the life (told, deciding nothing).
+- **Against:** it finds the place, not the cause in full, and repairs nothing. A "no" means "not by these readers, taught on this many balls": something kept in a form they cannot read would be missed. A "there" does not prove that the brain could use it. The movements are random, not SkyBot's own. Three brains of one recipe (opened eye, cure).
+- **Whatever is repaired stays learned, not declared:** no rule "things go on existing" is built in, and no one tells SkyBot where the ball is. Peekaboo arranges the world, it pays nothing.
+- **Not before the birth is settled by it:** until a throwaway brain passes 3.13's exam, my advice is not to leave hidden things to the permanent brain.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
