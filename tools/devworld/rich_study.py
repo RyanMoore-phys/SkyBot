@@ -48,7 +48,7 @@ def chances(life):
 LEARNED = 0.8
 
 
-def lit(F, mask) -> np.ndarray:
+def burning(F, mask) -> np.ndarray:
     """Which lamp burns in each picture [..., 64, 64, 3]: a lamp that is off is grey, one that is on never is. Read from the picture, as the joints are a split second ahead of the lamps."""
     out = np.full(F.shape[:-3], "between", object)
     for z, m in mask.items():
@@ -66,7 +66,7 @@ def lived(streams, mask) -> dict:
             if b - a == W.T:
                 F.append(np.asarray(x["observations"][a:b]).reshape(W.T, 3, W.SIZE, W.SIZE).transpose(0, 2, 3, 1)), A.append(np.asarray(x["actions"][a:b], np.float32))
     F = np.stack(F)
-    return {"F": F, "A": np.stack(A), "zone": lit(F, mask)}
+    return {"F": F, "A": np.stack(A), "zone": burning(F, mask)}
 
 
 def why(row) -> str:
@@ -120,7 +120,7 @@ def main() -> int:
             rows.append({"lesson": int(d["lesson"]), **{w: {n: {k: round(v, 4) for k, v in G.knows_lamps(wm, x, mask, dev, ahead=s).items()} for n, s in (("now", 0), ("ahead", 4))} for w, x in sets.items()}})
         rows.sort(key=lambda r: r["lesson"])
         out = {"life": a.path, "dry": a.dry, "says": why(rows[-1]), "rows": rows, "moments": {w: {z: int((x["zone"] == z).sum()) for z in ("lawful", "noisy", "between")} for w, x in sets.items()},
-               "same_as_the_room_says": round(float((lit(sets["fresh"]["F"], mask) == sets["fresh"]["zone"]).mean()), 4), "chances": chances(a.path)}
+               "same_as_the_room_says": round(float((burning(sets["fresh"]["F"], mask) == sets["fresh"]["zone"]).mean()), 4), "chances": chances(a.path)}
         json.dump(out, open(a.out, "w"), indent=1)
         print("LIVED " + json.dumps(out))
         return 0

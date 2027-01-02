@@ -47,7 +47,8 @@ def passes(r: dict) -> bool:
     return bool(h["cases"] >= 60 and h["chosen"] >= CHOSEN and h["right"] is not None and h["right"] >= RIGHT and h["right"] >= (u["right"] or 0.5) + LEAD)
 
 
-def exam(wm, life, skin, dev, seed, glass, shown, wait, balls=BALLS, moments=MOMENTS):
+def exam(wm, life, skin, dev, seed, glass, shown, wait, balls=BALLS, moments=MOMENTS, core=None):
+    """core: what the touch sense reads of WM2 (use_memory.py; None = its slots)."""
     import torch
     import lid_world as L
     import reach_seen_probe as P
@@ -73,7 +74,7 @@ def exam(wm, life, skin, dev, seed, glass, shown, wait, balls=BALLS, moments=MOM
             if asked.any():
                 ix = np.flatnonzero(asked)
                 pick = torch.as_tensor(ix, device=dev)
-                mu[ix] = plan_held(wm.rssm, TouchCost(skin), {k: s[pick] for k, s in v.state.items()}, torch.zeros(len(ix), 1, device=dev), mu[ix], plan)
+                mu[ix] = plan_held(core or wm.rssm, TouchCost(skin), {k: s[pick] for k, s in v.state.items()}, torch.zeros(len(ix), 1, device=dev), mu[ix], plan)
                 a[ix] = np.clip(mu[ix], -1, 1)
             v.step(a.astype(np.float32))
             for i, w in enumerate(v.w):
