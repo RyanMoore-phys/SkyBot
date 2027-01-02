@@ -26,6 +26,7 @@ from tools import compose_run_config as C  # noqa: E402
 
 GAMES = ROOT / "configs/games/gym"
 CURE = {"calm_sort": True, "part_limit": 5.0, "trusted_parts": True}      # owner 2027-01-01 (GOV-039 8.39)
+EYE = {"open_eye": True}                                                 # owner 2027-01-02 (GOV-038 3.25)
 BASE, UNI = ROOT / "configs/minecraft_skybot.yaml", ROOT / "configs/universal.yaml"
 
 
@@ -59,7 +60,7 @@ def main() -> int:
         assert int(p["min_rows_per_update"]) >= int(p["minibatch_size"]), g
         assert float(cfg["parallel_envs"]["step_timeout_grace_s"]) > 0, g
         assert cfg["world_model"].get("kind") == "wm2", (g, cfg["world_model"].get("kind"))
-        assert cfg["world_model"]["wm2"] == {"lean": True, **CURE}, (g, cfg["world_model"].get("wm2"))
+        assert cfg["world_model"]["wm2"] == {"lean": True, **CURE, **EYE}, (g, cfg["world_model"].get("wm2"))
         assert cfg["loop"]["whole_save"]["enabled"] == "auto", (g, cfg["loop"].get("whole_save"))      # owner 2026-12-30
         from developmental_ai.world_model.wm2 import wm2_config_overrides
         wm2_config_overrides(cfg)                      # what the loop applies before any component is built
@@ -69,13 +70,16 @@ def main() -> int:
         cfg = C.compose([g], str(BASE), str(UNI), str(body))
         assert six_still_on(cfg) == [], (g, six_still_on(cfg))
         wm = cfg["world_model"]
-        assert wm.get("kind") == "wm2" and wm["wm2"] == {"lean": True, **CURE}, (g, wm.get("kind"), wm.get("wm2"))
+        assert wm.get("kind") == "wm2" and wm["wm2"] == {"lean": True, **CURE, **EYE}, (g, wm.get("kind"), wm.get("wm2"))
         assert cfg["loop"]["whole_save"]["enabled"] == "auto", (g, cfg["loop"].get("whole_save"))
         job = C.deep_merge(wm, {"batch_size": 4, "wm2": {"record": True, "scene_token": False}})["wm2"]     # reach_seen.sbatch's overlay
-        assert job == {**wm["wm2"], "record": True, "scene_token": False} and job["lean"] is True and CURE.items() <= job.items(), (g, job)
+        assert job == {**wm["wm2"], "record": True, "scene_token": False} and job["lean"] is True and {**CURE, **EYE}.items() <= job.items(), (g, job)
     from developmental_ai.world_model.wm2 import build_from_config
     wm_cfg = compose(games[0])["world_model"]
     off = C.deep_merge(wm_cfg, {"wm2": {"calm_sort": False, "part_limit": 0.0, "trusted_parts": False}})      # posctl.sbatch SAFE=0
+    shut = C.deep_merge(wm_cfg, {"wm2": {"open_eye": False}})      # posctl.sbatch OPEN=0, and a twin without the opened eye
+    for c, eye in ((wm_cfg, True), (shut, False)):
+        assert build_from_config(c, 3 * 64 * 64, 2, 64, 0, "cpu").rssm.open_eye is eye
     for c, want in ((wm_cfg, CURE), (off, {"calm_sort": False, "part_limit": 0.0})):
         wm = build_from_config(c, 3 * 64 * 64, 2, 64, 0, "cpu")
         assert want.items() <= wm.init_kwargs.items() and wm.rssm.calm_sort is want["calm_sort"] and wm.trusted_parts is want.get("trusted_parts", False), wm.init_kwargs
@@ -90,7 +94,7 @@ def main() -> int:
         assert text.count("\n  kind: wm2 ") == 1
         old.write_text(text.replace("\n  kind: wm2 ", "\n  kind: rssm_v1 "))
         assert compose(games[0], old)["world_model"]["kind"] == "rssm_v1"
-        line = "\n  wm2: {lean: true, calm_sort: true, part_limit: 5.0, trusted_parts: true}\n"
+        line = "\n  wm2: {lean: true, calm_sort: true, part_limit: 5.0, trusted_parts: true, open_eye: true}\n"
         assert text.count(line) == 1
         old.write_text(text.replace(line, "\n"))
         assert "wm2" not in compose(games[0], old)["world_model"]

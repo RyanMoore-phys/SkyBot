@@ -9,7 +9,7 @@
 # GOV-038 3.9.15: a young touch reader beside the old one. One job is one life and its exam at the end, or one `proof` on an old kept brain (--mem=12000).
 #   TREE=<code tree> WHAT=young|plain SEED=5     the life (10,240 decisions; `young`: touch_young 5120 with the first reader kept beside it), then `read`
 #   TREE=<code tree> WHAT=proof SEED=2|4         would a life's comparison pick the better reader
-# OPEN=1: the life is born with wm2.open_eye (GOV-038 3.18).
+# OPEN=1: the life is born with wm2.open_eye (GOV-038 3.18); OPEN=0 or unset: without it, said out loud, because since 2027-01-02 it is the default (3.25).
 # LR=0.0001: WM2's own step size (GOV-039 8.28); unset = the default.
 # SAFE (GOV-039 8.40): SAFE=1 asks that the life was born with the cure for the collapse, and sets nothing: the tree's own default must do it. SAFE=0 = without it. Unset = whatever the tree gives.
 # CPU=1 with DRY=1: the short life on the processor, and no exam after it (submit with --gres=none). It does NOT repeat to the last bit there (GOV-039 8.40.1).
@@ -17,7 +17,7 @@
 set -uo pipefail
 T=${TREE:?}; w=${WHAT:?}; s=${SEED:?}; PY=/workspace/devai/venv_py315/bin/python; B=/srv/openmc/skybot/reftest_20261123
 O=${OUT:-$B/runs/reach_young${DRY:+_dry}}; L=$O/${w}_s$s
-[ "${OPEN:-0}" = 1 ] || OPEN=
+EYEW=false; [ "${OPEN:-0}" = 1 ] && EYEW=true || OPEN=
 case ${SAFE:-} in ""|1) CURE= ;; 0) CURE=',"calm_sort":false,"part_limit":0.0,"trusted_parts":false' ;; *) echo "SAFE must be 0 or 1"; exit 2 ;; esac
 REC=true; if [ -n "${CPU:-}" ]; then [ -n "${DRY:-}" ] && [ "$w" = plain ] && [ -n "${SNAP:-}" ] || { echo "CPU goes with DRY, SNAP and WHAT=plain"; exit 2; }; REC=false; export CUDA_VISIBLE_DEVICES= PORT_DEVICE=cpu; fi
 cd "$T" || exit 1
@@ -39,7 +39,7 @@ grep -qF "body_planner: {enabled: true, touch: 6, birth: 2000$sw}" "$L/games/rea
 RUN="tools/brain_portability.py"      # SNAP=1000: every lesson is written down and the brain kept every 1,000 lessons; its sight is then asked at each (GOV-038 3.10.6)
 [ -n "${SNAP:-}" ] && { mkdir -p "$L/snaps"; RUN="tools/devworld/lesson_watch.py --log $L/lessons.npz --snap $SNAP --into $L/snaps ${CAP:+--cap $CAP} --life -- "; }
 OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
-  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"$REC"',"scene_token":false'"$CURE${OPEN:+,\"open_eye\":true}${LR:+,\"learning_rate\":$LR}"'}}}' \
+  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"$REC"',"scene_token":false'"$CURE${EYEW:+,\"open_eye\":$EYEW}${LR:+,\"learning_rate\":$LR}"'}}}' \
   PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY $RUN tour --order reach_seen \
   --seed "$s" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 born=$(grep -c '"open_eye": true' "$L/out/brain/logs/checkpoints/world_model_arch.json")

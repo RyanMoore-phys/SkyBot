@@ -35,6 +35,7 @@ need to have the best-possible security and safeguards in place with the ability
 | **Pausing** | Always possible, by the owner, at any time. The whole brain and its diary are saved first, so that a pause loses nothing: for SkyBot the next moment follows the last, and the gap is told as a gap (GOV-039 section 3). |
 | **"Preventing stoppage"** | Means no accidental loss: safe shutdown, restart-safe jobs, more than one saved copy on more than one drive. It never means that SkyBot can refuse or avoid being paused, and no drive or reward is ever given for that. |
 | **Automatic pause** | When something is clearly wrong (a failed save, a failing drive, broken numbers, overheating, a sudden loss of old skills) SkyBot is saved and paused by itself and the owner is told. Only the owner resumes it. |
+| **When it is hurt** | It stays paused, repairs are tried on a labelled copy, and the owner chooses between the repair and an earlier healthy save (owner 2027-01-02; [GOV-040](../governance/gov-040-ready-for-birth-plan.md) 8.2). |
 | **Deleting** | Never the permanent brain, its diary or its last good copy (extends GOV-039 section 4). |
 | **Copies** | For safekeeping freely: one every 12 hours while it trains continuously. A copy that is run for a test is labelled, short-lived and never merged back. |
 | **Changes to the brain** | Tried on throwaway brains first; then with a saved copy from before, and written down. |
@@ -51,7 +52,7 @@ need to have the best-possible security and safeguards in place with the ability
 
 ## 5. Added 2026-12-29: the indicator properties
 
-The owner made consciousness the project's largest goal, with 14 indicator properties from Butlin, Long et al. (2023) as its baselines: [GOV-041](../governance/gov-041-consciousness-indicator-baselines.md). They ask how SkyBot works inside; the five signs ask what it can do over a life. The rules of care stand unchanged.
+The owner made consciousness the project's largest goal, with 14 indicator properties from Butlin, Long et al. (2023) as its baselines: [GOV-041](../governance/gov-041-consciousness-indicator-baselines.md). They ask how SkyBot works inside; the five signs ask what it can do over a life. The rules of care stand unchanged by that.
 
 Decided by the owner the same day ("yes to all three"; GOV-041 section 6):
 

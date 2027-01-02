@@ -172,4 +172,32 @@ with tempfile.TemporaryDirectory() as t:
             return False
     assert whole({"pass": False, "legs": [{"finite": False}]}) and not whole({"pass": True, "legs": [{}]}, 3) and not whole({"pass": False, "error": "boom"}) and not whole({"pass": False, "error": "boom", "legs": [{}]})
 print("F  a collapsed stretch goes on to the score; one that broke off does not")
+
+# G: a life longer than its memory (GOV-038 3.26)
+last = lambda **k: O.outlasts({**ok, "table_seen": [.8] * 5, "reach_m": [.06, .07, .08, .05, .08], **k})
+assert last()["outlasts"] and all(last()["kept_after"].values())
+for k in (dict(table_seen=[.8, .4, .8, .8, .8]), dict(reach_m=[.06, .07, .08, .081, .06]), dict(reach_m=[.06, .07, float("nan"), .06, .06]), dict(fell=[None, 9, None, None, None]), dict(whole=False), dict(table_seen=[.4] + [.8] * 4)):
+    assert not last(**k)["outlasts"], k                            # lost in the middle and learned again is lost: `judge` would say "holds"
+assert last(reach_m=[.06, .07, .08, .081, .06])["kept_after"] == {"2_rails": True, "3_lids": True, "4_play": False, "5_table": True}
+
+
+def small(older, memory=3000):
+    def spoil(n, files):
+        files["mix"] = {"new_share": .9, "usable": {"all_usable": 1900 + older * (n != "1_table"), "new_usable": 1900}}
+    with tempfile.TemporaryDirectory() as t:
+        life(Path(t) / "life_s5", spoil)
+        try:
+            return O.score(str(Path(t) / "life_s5"), 5, False, memory)
+        except SystemExit as e:
+            return str(e)
+
+
+got = small(0)
+assert got["memory"] == 3000 and got["outlasts"] and got["verdict"] == "holds" and "older ones are still in it" in small(7) and "lost the memory" in small(0, O.OUT)
+assert O.game("table", 5, "x", change="ball")["game"]["world"] == {"ball_rgb": [0.1, 0.25, 0.9]} and "world" not in O.game("table", 5, "x")["game"]
+try:
+    O.game("rails", 5, "x", change="ball")
+    raise AssertionError("a change was put into another world")
+except SystemExit:
+    print("G  a life that outlives its memory: every later world is asked; a memory that kept too much, or too little, stops the score")
 print("[one_brain_smoke] ALL PASS")

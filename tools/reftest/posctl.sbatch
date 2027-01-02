@@ -50,9 +50,10 @@ case ${LEAN:-} in "") ;; 0) [ -z "$WMX" ] || { echo "LEAN and WM do not mix"; ex
   WMX=',"world_model":{"wm2":{"lean":true}}'; TAG=${TAG}lean_ ;; *) echo "LEAN must be 0 or 1"; exit 2 ;; esac
 # LR (GOV-039 8.28) and OPEN (GOV-038 3.18), 2026-12-29: unset = the control exactly as before. LR=0.0001 is WM2's own step size, OPEN=1 a brain born with
 #   wm2.open_eye; output runs/posctl_<TAG>[lr0.0001_][open_]<CODE>_s<seed>.
-[ "${OPEN:-0}" = 1 ] || { [ "${OPEN:-0}" = 0 ] || { echo "OPEN must be 0 or 1"; exit 2; }; OPEN=; }
+# Since 2027-01-02 the opened eye is the DEFAULT (GOV-038 3.25): on a tree from then on unset = opened, OPEN=0 = without it (.._shut_..).
+case ${OPEN:-} in "") EYEW= ;; 0) EYEW=false ;; 1) EYEW=true ;; *) echo "OPEN must be 0 or 1"; exit 2 ;; esac
 if [ -n "${LR:-}${OPEN:-}" ]; then [ -z "$WMX" ] || { echo "LR and OPEN do not mix with LEAN or WM"; exit 2; }
-  WMX=',"world_model":{"wm2":{'"${LR:+\"learning_rate\":$LR}${LR:+${OPEN:+,}}${OPEN:+\"open_eye\":true}"'}}'; TAG=${TAG}${LR:+lr${LR}_}${OPEN:+open_}; fi
+  WMX=',"world_model":{"wm2":{'"${LR:+\"learning_rate\":$LR}${LR:+${OPEN:+,}}${OPEN:+\"open_eye\":$EYEW}"'}}'; TAG=${TAG}${LR:+lr${LR}_}$([ -z "${OPEN:-}" ] || { [ "$OPEN" = 1 ] && echo open_ || echo shut_; }); fi
 # SAFE (GOV-039 8.37), 2026-12-31: unset = the control exactly as before. SAFE=1 is a brain with the cure for the collapse (wm2.calm_sort, part_limit 5, trusted_parts);
 #   output runs/posctl_<TAG>safe_<CODE>_s<seed>. GIVE=1.1 with it adds wm2.part_give (8.38): .._safegive1.1_..
 # Since 2027-01-01 the cure is the DEFAULT (configs/universal.yaml; GOV-039 8.39): on a tree from then on, unset = with the cure (LR and OPEN too), and SAFE=0 is

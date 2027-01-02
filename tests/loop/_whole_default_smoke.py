@@ -185,7 +185,7 @@ def main() -> int:
         b.close()
         print("[G] cut off anywhere: nothing newer is deleted, nothing torn is woken; an unreadable part does not stop an ordinary run: PASS")
 
-        b = build(home, world_model={"wm2": {"lean": True, "learning_rate": 0.000123}})
+        b = build(home, world_model={"wm2": {"lean": True, "learning_rate": 0.000123, "open_eye": True}})
         assert b.world_model.optimizer.param_groups[0]["lr"] == 0.000123 and b.world_model.optimizer.state and int(b.world_model.updates) == int(torch.load(os.path.join(ck, "whole.pt"), map_location="cpu", weights_only=False)["wm_updates"]) > 0
         b.close()
         print("[H] the step size of this run, the momentum of this brain: PASS")

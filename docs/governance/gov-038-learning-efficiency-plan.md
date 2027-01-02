@@ -2087,6 +2087,49 @@ Every 2,500 lessons it is asked, on 240 episodes of random movements it never li
 - **For:** kept brains, no new life, about an hour of study a brain, and it tells "cannot" from "had no time", which ask for opposite repairs.
 - **Against:** it studies one room only, which no life does, so passing shows that it CAN be learned, not that a life would learn it. It will forget something of the older rooms meanwhile (the ball is asked, and told). It says nothing yet about curiosity. A newborn on the same moments would tell whether age is the trouble; that is asked only if the lamp is not learned.
 
+### 3.25 The opened eye is the default (owner, 2027-01-02: "please keep the opened eye on by default")
+
+`world_model.wm2.open_eye: true` in `configs/universal.yaml`, from tree `eye2_20270102_code` on. What it does: 3.17. Without it some newborns are blind for life (seed 22 in both arms of GOV-039 8.40.2).
+
+| For | Against, known when it was turned on |
+|---|---|
+| 5 of 5 lives end seeing, against 3 of 5 without (3.18.1) | its slots are nearer to copies of one another in 5 of 5 pairs (3.18.2); the scene is shared out in 0 of 5 (3.20.1). Keeping a hidden ball in mind may need separate slots |
+| three lives through five worlds had it, with the cure: no collapse, nothing lost (3.22) | alone, without the cure, it did not keep seed 5 from collapsing in the lamp room (GOV-039 8.29.1); with the cure the lamp room has not been asked |
+| `basic` passes with it alone (+77.6, 3.18.1) | `basic` with eye AND cure had not been run together: queued as the check of this tree |
+
+- **Old brains are safe.** A brain wakes only with the eye it was saved with (3.18.1); a closed-eye brain now needs `open_eye: false` said out loud, and is refused otherwise.
+- **Comparisons:** `posctl.sbatch OPEN=0` and `reach_seen_young.sbatch` without `OPEN=1` say "closed" themselves, so older arms mean what they meant. The bench tools still start without it.
+- **It now counts as a default** for [GOV-041](gov-041-consciousness-indicator-baselines.md) rule 1. AE-2 is not marked off by that: the five brains that showed it were born without the cure, so the final design is asked again (GOV-040 section 8, item 8).
+- **Tests:** `_composed_defaults_smoke` (every game and body world carries it; "closed" reaches the brain), `_open_eye_smoke`, `_resume_smoke`. `_whole_default_smoke` failed first: it replaced the whole `wm2` block and so asked a brain to wake with the other eye, and was refused, as it should be. The test was mended.
+
+### 3.26 A life longer than its memory (registered 2027-01-02 before any counted part runs; GOV-040 section 8, item 10)
+
+**Why.** In 3.22 the memory held every moment of the life to its end, so old worlds were studied again in every world that followed. "Nothing was lost" was shown for that case only. The permanent brain will outlive any memory.
+
+**One difference.** The brains of 3.22 (seeds 5, 6, 7) go on from the end of their first world into the same four worlds, with the same seeds. Only the memory is smaller: 3,000 moments a stream, not 30,000 (`one_brain.sbatch MEMORY=3000 FROM=runs/one_brain`). The lives of 3.22 are the other arm.
+- **What that means:** a world is 5,120 moments a stream. After three fifths of each stay nothing older than that stay is left, and about 8,000 lessons follow without it.
+- **Two settings go with a memory that is full,** and change nothing in one that is not: the blind zone for the newest moments is 256, not 4,096 (with 4,096 a memory of 3,000 would give no lessons at all), and the guard against clips that join newest and oldest moments is on (GOV-025 sections 17 and 18).
+
+**Asked** after every world, in the first table world, as in 3.22. *Able* = at least 0.5 of the ball drawn and the hand at most 0.10 m away. **A brain outlasts its memory** when it is able after EVERY later world, never more than 0.02 m farther than after the first, and does not collapse. **Passes** with at least 2 of 3.
+- The other arm passes this rule 3 of 3 on its records, so the rule can be met.
+- **Refused by the score:** a memory that still held an older world at the end of a stay.
+- After the rails is the hardest question: that world has no ball. The lids world has the same ball, so what is asked after it is partly fresh.
+
+**Expected:** not met. Networks that stop studying old things usually lose them.
+
+| If | Then |
+|---|---|
+| it passes | the size of the memory is no danger at this scale; asked once more in a longer life (item 13) |
+| it fails | a small, even sample of a whole life is kept for good and studied beside the new. A first form exists (`world_model.lifelong_memory`, GOV-025), and the diary holds the moments (GOV-039) |
+
+**Against:** 3,000 moments is a tiny memory; the real one will be far larger and its life far longer. This asks what happens when a world is gone from memory, not how long that takes.
+
+### 3.27 New worlds, with the brains of today (amends 3.12 before any counted run of it; 2027-01-02)
+
+3.12's question, bars, worlds and three ways of growing up stand. Changed, because its brains are older than today's design:
+- **`KIND=five`:** all three ways learn as the brains of 3.22 did (opened eye, cure, half of each lesson new, goals by learning progress). `raised` = those brains after their first world. The brains from elsewhere are raised now, in the rails world.
+- **A gate first.** In 3.22 two of three brains did not see the discs of the rails world (0.38, -0.04, 0.17; blind is below 0.25), and a blind brain voids its seed (3.10.5). So three brains are raised there from birth, and the 27 lives are queued only if all three see. Otherwise `elsewhere` needs another world, and that is designed first.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

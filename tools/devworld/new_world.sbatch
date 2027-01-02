@@ -9,6 +9,8 @@
 # GOV-038 3.12: does experience help in a world never seen? Throwaway brains.
 #   WAY=grow SEED=5                               a brain's life of 10,240 decisions in the UNRELATED world (kept)
 #   WAY=raised|newborn|elsewhere CHANGE=ball|table|arm SEED=5     an exam in the changed world, 2,560 decisions there, an exam, 2,560 more, an exam
+#   KIND=five (GOV-038 3.27): every way of growing up learns as the brains of 3.22 did (opened eye, cure, half of each lesson new, goals by learning progress); RAISED holds five_sSEED,
+#       links to their first world
 #   LIMIT=2|100 RECORD=true|false = how WM2 studies, the same in every arm (GOV-039 8.21)
 #   TREE, RAISED=<folder of the kept reach lives, KIND_sSEED>, KIND=young|plain.   DRY=1: a few minutes, never a result
 set -uo pipefail
@@ -21,11 +23,17 @@ room() { until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nou
 [ ! -d "$L" ] || mv "$L" "${L}_requeued_$(date +%s)_r${SLURM_RESTART_COUNT:-0}" || { echo "the old folder could not be moved aside"; exit 1; }
 mkdir -p "$L/games" "$L/out"
 SEGS=5 STUDY=128; [ "$w" = grow ] && SEGS=20; [ -n "${DRY:-}" ] && SEGS=2 STUDY=16
-case $K in young) sw=", birth: 2000, touch_young: 5120" ;; plain) sw=", birth: 2000" ;; *) echo "KIND is young or plain"; exit 2 ;; esac
+case $K in young) sw=", birth: 2000, touch_young: 5120" ;; plain) sw=", birth: 2000" ;; five) sw= ;; *) echo "KIND is young, plain or five"; exit 2 ;; esac
 case $c in none) world="" ;; ball) world="world: {ball_rgb: [0.1, 0.25, 0.9]}" ;; table) world="world: {table_rgb: [0.35, 0.42, 0.5]}" ;; arm) world="world: {forearm: 0.26}" ;; *) exit 2 ;; esac
 [ "$w" = grow ] && world="place: rails"
+EYE=false; [ "$K" = five ] && EYE=true && export PORT_RING=30000 PORT_NDS='{"fraction":0.5,"window_rows":'"$([ -n "${DRY:-}" ] && echo 256 || echo 2048)"'}'
+if [ "$K" = five ]; then
+  W=table; [ "$w" = grow ] && W=rails
+  $PY tools/devworld/one_brain.py game --world $W --change "$c" --seed "$s" --log "$L/returns.jsonl" --out "$L/games/reach_seen.yaml" ${DRY:+--dry} || exit 1
+else
 sed "s#^game:#game:\n  return_log: $L/returns.jsonl\n  ${world:-ball: seen}#; s#touch: 6}#touch: 6$sw}#" configs/games/body/reach_seen.yaml > "$L/games/reach_seen.yaml"
 grep -qF "touch: 6$sw}" "$L/games/reach_seen.yaml" && grep -qF "${world:-ball: seen}" "$L/games/reach_seen.yaml" || { echo "the switches are not in the life's own config"; exit 1; }
+fi
 case $w in raised) from=${RAISED:?}/${K}_s$s ;; elsewhere) from=$O/grow_${K}_s$s ;; *) from="" ;; esac
 if [ -n "$from" ]; then cp -r "$from/out/brain" "$L/out/brain" && rm -rf "$L/out/brain/logs/checkpoints/replay_buffer" "$L/out/brain/logs/saves" || exit 1; fi      # all three study only the new world
 must=--not-blind; [ -n "${DRY:-}" ] && must=
@@ -34,7 +42,7 @@ limit() { grep -q "\"grad_clip\": ${LIMIT}[,.}]" "$L/out/brain/logs/checkpoints/
 live() {      # a stretch of life; every stretch has balls of its own, the same for all three ways of growing up
   room
   OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
-    PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"${RECORD:?}"',"grad_clip":'"${LIMIT:?}"',"scene_token":false}}}' \
+    PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"${RECORD:?}"',"grad_clip":'"${LIMIT:?}"',"scene_token":false,"open_eye":'"$EYE"'}}}' \
     PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time_$1.txt" $PY tools/brain_portability.py tour --order reach_seen \
     --seed "$((s + 1000 * $1))" --out "$L/out" --keep > "$L/log_$1.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log_$1.txt"; exit 1; }
 }

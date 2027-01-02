@@ -30,6 +30,7 @@ NAMES = tuple(f"{i}_{w}" for i, w in enumerate(WORLDS, 1))
 LIVED, SHORT = 10240, 1024                                       # decisions in one world; in a dry one
 ADDS = {"table": {}, "rails": {"place": "rails"}, "lids": {"place": "lids"}, "play": {"toys": "rich"}}
 SEES, REACH, FARTHER, LONG = 0.5, 0.10, 0.02, 1000                # of the ball drawn; metres; metres farther than after the first world; lessons a hard push may last before it is a collapse
+OUT = 30000                                                     # moments a stream the usual memory of this test holds: a whole life
 NEW = 0.35                                                       # of its lessons about the world it lives in. Without MEM-1 at most 0.31, 0.19, 0.14, 0.11 in worlds 2 to 5; with it about 0.55, 0.50, 0.47, 0.46
 MADE = {"calm_sort": True, "part_limit": 5.0, "trusted_parts": True, "open_eye": True}
 
@@ -39,11 +40,15 @@ def require(ok, why):
         raise SystemExit(f"ONE_BRAIN {why}")
 
 
-def game(world, seed, log, dry=False):
+def game(world, seed, log, dry=False, change="none"):
     """reach_seen.yaml with this world, and with one way of learning for all of them: the touch reader, and goals chosen by learning progress."""
     import yaml
     cfg = yaml.safe_load(open(os.path.join(HERE, "..", "..", "configs", "games", "body", "reach_seen.yaml")))
     cfg["game"].update(return_log=log, world_seed=int(seed), **ADDS[world])
+    if change != "none":
+        from new_world import CHANGES
+        require(world == "table", "only the table world is changed")
+        cfg["game"]["world"] = dict(CHANGES[change])
     if world != "rails":
         cfg["game"]["ball"] = "seen"
     cfg["primary"]["curiosity"] = {"wm_progress": {"enabled": True, "lag": 40 if dry else 500}}
@@ -142,7 +147,15 @@ def read(life, k, dry):
     return out
 
 
-def score(life, seed, dry):
+def outlasts(x):
+    """GOV-038 3.26: after EVERY later world, can it still do what it could after the first one? By the same bars as `judge`. x: as there."""
+    num = lambda v: v is not None and math.isfinite(v)
+    able = [num(s) and s >= SEES and num(r) and r <= REACH for s, r in zip(x["table_seen"], x["reach_m"])]
+    kept = [able[0] and able[i] and x["reach_m"][i] <= x["reach_m"][0] + FARTHER + 1e-12 for i in range(1, 5)]
+    return {"kept_after": dict(zip(NAMES[1:], map(bool, kept))), "outlasts": bool(x["whole"] and all(f is None for f in x["fell"]) and all(kept))}
+
+
+def score(life, seed, dry, memory=OUT):
     import hidden as H
     from learning_checks import longest, worst
     each, got, pushes, whole = SHORT if dry else LIVED, [], [], True
@@ -156,7 +169,9 @@ def score(life, seed, dry):
         mix = json.load(open(d / "out/result.json"))["legs"][0]["replay_mix"]      # what its lessons were made of: the memory and the share of new moments must have worked
         r["lessons_from_this_world"], r["moments_it_can_study"] = mix["new_share"], mix["usable"]["all_usable"]
         require(k == 1 or mix["new_share"] >= NEW, f"{n}: only {mix['new_share']} of its lessons were about the world it lived in")
-        require(k == 1 or mix["usable"]["all_usable"] - mix["usable"]["new_usable"] >= .95 * got[-1]["moments_it_can_study"], f"{n}: it lost the memory of the worlds before")
+        older = mix["usable"]["all_usable"] - mix["usable"]["new_usable"]
+        require(k == 1 or memory < OUT or older >= .95 * got[-1]["moments_it_can_study"], f"{n}: it lost the memory of the worlds before")
+        require(k == 1 or memory >= OUT or (mix["usable"]["all_usable"] <= 2 * memory and older == 0), f"{n}: its memory was to hold {memory} moments a stream, and {older} older ones are still in it")
         with np.load(d / "lessons.npz") as log:
             log = {x: log[x] for x in log.files}
         require(not int(log["resume"]) and not float(log["cap"]), f"{n}: not a whole stretch")
@@ -175,7 +190,7 @@ def score(life, seed, dry):
     cut = [fell(p, pushes[i - 1] if i else ()) for i, p in enumerate(pushes)]
     x = {"fell": [c[0] for c in cut], "rises": [c[1] for c in cut], "push_level": [float(np.median(p[-1000:])) for p in pushes], "whole": bool(whole), "table_seen": [r["sight_table"] for r in got], "reach_m": [r["reach"]["final_m"] for r in got]}
     asked = lambda what, f: [f(r[what]) if what in r else None for r in got]
-    return {"seed": seed, "dry": dry, **judge(x), **x, "own_world_seen": [r["sight"] for r in got],
+    return {"seed": seed, "dry": dry, "memory": memory, **judge(x), **outlasts(x), **x, "own_world_seen": [r["sight"] for r in got],
             "lids_right": asked("hidden", lambda h: {c: h[c]["right"] for c in h}), "lids_passed": asked("hidden", H.passes), "lamp_foreseen": asked("lamps", lambda v: v["lawful"]),
             "aims": got[3]["aims"], "aims_at_random": got[3]["aims_at_random"], "lived_twice": sorted(f.name for f in Path(life).glob("*_requeued_*")), "stretches": [{k: v for k, v in r.items() if k not in ("reach", "hidden", "lamps")} for r in got]}
 
@@ -189,11 +204,13 @@ def main() -> int:
     ap.add_argument("--stretch", type=int, choices=range(1, 6))
     ap.add_argument("--log")
     ap.add_argument("--out")
+    ap.add_argument("--memory", type=int, default=OUT, help="moments a stream the memory held (GOV-038 3.26)")
+    ap.add_argument("--change", default="none", help="one thing of the table world changed (new_world.py; GOV-038 3.27)")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     if a.what == "game":
         import yaml
-        Path(a.out).write_text(yaml.safe_dump(game(a.world, a.seed, a.log, a.dry), sort_keys=False))
+        Path(a.out).write_text(yaml.safe_dump(game(a.world, a.seed, a.log, a.dry, a.change), sort_keys=False))
         return 0
     if a.what == "door":
         door(a.life)
@@ -204,7 +221,7 @@ def main() -> int:
     if a.what == "read":
         out, to = read(a.life, a.stretch, a.dry), os.path.join(a.life, NAMES[a.stretch - 1], "read.json")
     else:
-        out, to = score(a.life, a.seed, a.dry), os.path.join(a.life, "score.json")
+        out, to = score(a.life, a.seed, a.dry, a.memory), os.path.join(a.life, "score.json")
     with open(to + ".tmp", "w") as f:
         json.dump(out, f, indent=1)
     os.replace(to + ".tmp", to)

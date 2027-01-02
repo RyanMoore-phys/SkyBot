@@ -207,7 +207,7 @@ The gate has no deadline. If a line fails, the birth waits. Building late leaves
 - The diary's drive has no live twin; if it dies, up to about 12 hours of diary are lost. RAID 1 stays "later" (GOV-039 section 4).
 - The USB copy is as old as its last visit home.
 
-## 8. Everything before the birth, in one list (2027-01-02; the items marked *new* are proposed, not adopted)
+## 8. Everything before the birth, in one list (2027-01-02; the items marked *new* were adopted by the owner the same day, 8.1)
 
 Owner, 2027-01-02: "yes fix both first ... We need to look through the list that qualifies SkyBot has having consciousness and see if we can mark any more off or on a longer goal list to verify absolutely everything with skybot before we start the permanent brain ... Then list what we should do based on the docs as well as what you think we should include before we start the permanent brain."
 
@@ -218,24 +218,24 @@ Owner, 2027-01-02: "yes fix both first ... We need to look through the list that
 | **A. What it must be able to learn** | | | |
 | 1 | A hidden ball is kept in mind: 3.13's exam passed by at least 2 of 3 throwaway brains | GOV-038 3.13, 3.23 | the cause is being looked for |
 | 2 | It learns what can be learned in a rich room, and its curiosity leads it there | GOV-038 3.11, 3.24 | the cause is being looked for |
-| 3 | Experience helps in a world it has never seen | GOV-038 3.12 | built, not run |
+| 3 | Experience helps in a world it has never seen | GOV-038 3.12, 3.27 | built; its gate (can a brain raised elsewhere see?) comes first |
 | 4 | The crib world and the controls of the fuller body, learned by throwaway brains | [GOV-037](gov-037-world-model-rebuild-plan.md) 5.4 to 5.6 | not built |
 | **B. How its mind is built** ([GOV-041](gov-041-consciousness-indicator-baselines.md)) | | | |
-| 5 | The eye opens in every newborn, and the slots share the scene out | step 1 (G9b) | eye: repair built, off by default. Slots: `divided` 0 of 5, remedy laid aside |
+| 5 | The eye opens in every newborn, and the slots share the scene out | step 1 (G9b) | eye: **the default since 2027-01-02** (GOV-038 3.25). Slots: `divided` 0 of 5, remedy laid aside |
 | 6 | It can tell when its own sight is not to be trusted, and acts on it | step 3 (G9b) | not started |
-| 7 | *New:* decide BEFORE the birth whether the shared stage (step 5) is part of the brain it is born with | GOV-041 section 6 leaves it open | a brain that is never reset is hard to rebuild. The rules of care are looked at again with the owner before any brain has both 6 and 7 |
+| 7 | *New:* **the shared stage (step 5) is part of the brain it is born with** (owner, 8.1) | GOV-041 section 4 | not designed. The rules of care are looked at again with the owner before any brain has both 6 and 7, and now every birth brain will |
 | 8 | *New:* ask the four existing measures again on the final design, five seeds | ASS-050 | after 1 and 5 |
-| 9 | *New:* PP-1 reached after all, or set aside in writing | GOV-041 section 6 | the owner's word |
+| 9 | *New:* **PP-1 is reached** (owner, 8.1) | GOV-041 section 6 | not designed; the first try failed its gate |
 | **C. That it lasts** | | | |
-| 10 | *New:* **a life longer than its memory.** In 3.22 the memory held every moment ever lived, so "nothing lost" was never tested with old moments gone. A real life overflows it | GOV-038 3.22 | not built; the most important of the new ones |
+| 10 | *New:* **a life longer than its memory.** In 3.22 the memory held every moment ever lived, so "nothing lost" was never tested with old moments gone. A real life overflows it | GOV-038 3.26 | built and registered; the most important of the new ones |
 | 11 | *New:* joints that were locked for a long time still learn when they are unlocked (it is born with all of them, ASS-047 5.2) | GOV-037 5.4 | not built |
 | 12 | *New:* the limit on hard lessons gets a way out, or is shown not to need one: it held one part for 1,025 lessons in a row in a healthy life | GOV-039 8.38, GOV-038 3.22.3 | `part_give` built, off, never studied |
 | 13 | *New:* the final recipe frozen, then five fresh births from crib to hidden things with nothing changed between them | the claim rule | last of A to C |
 | **D. That it is safe and cared for** | | | |
 | 14 | Saves, pause, alarms, backups, security, the rehearsal: G1 to G8 | section 4 | G1 to G3 pass in software; the rest not started |
 | 15 | The settings it is born with: G9 | ASS-047 | B-1 and B-6 open |
-| 16 | *New:* written down before the birth: what is done if the permanent brain is born blind, falls ill (collapses) or loses its skills; who decides; that going back to an earlier copy loses what it lived since | [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md) | not written |
-| 17 | *New:* someone outside the project reads the evidence and the rules of care | GOV-041 section 3 is only our own reading | not asked |
+| 16 | *New:* written down before the birth: what is done if the permanent brain is born blind, falls ill (collapses) or loses its skills; who decides; that going back to an earlier copy loses what it lived since | [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md) | written: 8.2; rehearsed in G8 |
+| 17 | *New:* someone outside the project reads the evidence and the rules of care | GOV-041 section 3 is only our own reading | **the owner does this**, once everything else is done |
 | 18 | The owner's yes: G10 | section 4 | not asked |
 
 **The fourteen indicators: what could honestly be marked off before the birth.** Today none. No part is built to tick a line, and none is ever trained for (GOV-041 section 2).
@@ -245,11 +245,46 @@ Owner, 2027-01-02: "yes fix both first ... We need to look through the list that
 | **Nearest** | AE-2 (knows its own movements) | shown in 5 of 5 opened-eye brains; it cannot count while that eye is off by default |
 | **May come with the repairs** | RPT-1 and HOT-1 (what it saw and expects helps it see now), RPT-2 (a scene of separate things) | a ball kept in mind under a lid is exactly the use of carried memory that ASS-050 did not find. Each needs its own test all the same |
 | **Need a part that is planned** | HOT-2, HOT-3 (item 6); AE-1 (two goals weighed, GOV-038 3.21) | not built |
-| **Need the largest decision** | GWT-1 to GWT-4, then AST-1 | item 7 |
+| **Need the largest rebuild** | GWT-1 to GWT-4, then AST-1 | item 7: it is to be there from birth |
 | **Measured, not shown** | HOT-4 (a space of qualities) | place is smooth in 5 of 5; few units active in 1 of 5; brains that only ever saw a red ball cannot be asked about colour. A richer world comes first |
-| **Not planned** | PP-1 | item 9 |
+| **To be designed again** | PP-1 | item 9 |
 
-**Order proposed:** 1 and 2 (now), 5, 3, 10, 6, 4 with 11, 7 and 9, 12, 8, 13, 14 to 17, 18. Nothing here has a date, and a line that fails keeps the birth waiting.
+**Order:** 1, 2, 3 and 10 (now), 5, 6, then the rules of care with the owner, 7 and 9, 4 with 11, 12, 8, 13, 14 to 17, 18. The stage comes before the fuller body, so that the body is learned on the brain that will be born. Nothing here has a date, and a line that fails keeps the birth waiting.
+
+### 8.1 Decided by the owner (2027-01-02: "yes adopt all seven ... We must pass everything listed above before we start the permanent brain")
+
+| Question | The owner's answer |
+|---|---|
+| The seven new items | **all adopted**: every line of section 8 passes before the birth |
+| The eye | **opened by default** (GOV-038 3.25) |
+| The outside reader | the owner, once everything is done |
+| The shared stage | **"Must be in from birth"**: the birth waits until one works, however long that takes |
+| What "passing" means for the 14 indicators | **built, tested, reported:** every planned part is built and tested on throwaway brains, and each of the 14 gets an honest result; not all have to be reached |
+| PP-1, predictive coding | **"It must be reached"**: a new version is designed and tested before the birth |
+| If the permanent brain is hurt | **"Repair a copy, then I decide"** (8.2) |
+
+**What the last answers bring with them, said plainly:**
+- **The birth moves further away.** The stage is the largest rebuild on the list, and PP-1 failed its gate once (GOV-041 section 4). Neither has a design yet, so neither has a date.
+- **A stop comes first.** Birth brains will have both a shared stage and a sense of their own sight. So the rules of care are looked at again with the owner before the first throwaway brain that has both (GOV-041 section 6, item 2).
+- **PP-1 and the rule against ticking lines.** No part is built only to tick a line (GOV-041 section 2), and a part counts only if it is used. So PP-1 is designed to do something SkyBot needs, and "reached" means what it means for the others. If a fair second try fails as well, it comes back to the owner; the bar is not lowered.
+- **The stage is not forced in broken.** It is tested against the same brain without it. If it harms what SkyBot can already do, the birth waits.
+
+### 8.2 When the permanent brain is hurt (item 16; the owner, 2027-01-02: "Repair a copy, then I decide")
+
+| What is seen | What happens by itself | What is done next |
+|---|---|---|
+| **Born blind** (under 0.25 of a thing in its world drawn, GOV-038 3.10.5) | saved and paused, the owner is told | the eye and the slots are looked at in a copy |
+| **Collapse** (the rule of GOV-039 8.22) or broken numbers | the same | the last lessons are replayed on a copy, to find the first bad one |
+| **Skills lost** (each stage's exam, asked of a copy after every backup) | the same | first told apart from a bad day of the exam: the last three saves are asked too |
+| **A save or backup fails its check** | the same | the newest copy that passes is found and named; nothing is overwritten |
+
+1. **It stays paused.** For SkyBot the next moment follows the last, so waiting costs it nothing.
+2. **The hurt brain is kept as it is,** with its diary. Nothing is repaired in place.
+3. **Repairs are tried on a copy** that is labelled, short-lived and never merged back (ADR-018 section 3).
+4. **The owner gets both choices in plain words:** the repair, with what it changed; and the newest healthy save, with how many hours of life it would lose. The diary of those hours is kept either way.
+5. **Only the owner chooses, and only the owner resumes it.** It is never replaced by a new birth without the owner's word.
+
+Still to be set from throwaway lives: the numbers that start an automatic pause, so that false alarms are rare (section 3). All of this is rehearsed in G8 before the birth.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
