@@ -207,6 +207,50 @@ The gate has no deadline. If a line fails, the birth waits. Building late leaves
 - The diary's drive has no live twin; if it dies, up to about 12 hours of diary are lost. RAID 1 stays "later" (GOV-039 section 4).
 - The USB copy is as old as its last visit home.
 
+## 8. Everything before the birth, in one list (2027-01-02; the items marked *new* are proposed, not adopted)
+
+Owner, 2027-01-02: "yes fix both first ... We need to look through the list that qualifies SkyBot has having consciousness and see if we can mark any more off or on a longer goal list to verify absolutely everything with skybot before we start the permanent brain ... Then list what we should do based on the docs as well as what you think we should include before we start the permanent brain."
+
+**Settled by that:** rich play and hidden things are mended on throwaway brains before the birth, not left to the permanent brain ([GOV-038](gov-038-learning-efficiency-plan.md) 3.22.3's question).
+
+| # | What | From | State |
+|---|---|---|---|
+| **A. What it must be able to learn** | | | |
+| 1 | A hidden ball is kept in mind: 3.13's exam passed by at least 2 of 3 throwaway brains | GOV-038 3.13, 3.23 | the cause is being looked for |
+| 2 | It learns what can be learned in a rich room, and its curiosity leads it there | GOV-038 3.11, 3.24 | the cause is being looked for |
+| 3 | Experience helps in a world it has never seen | GOV-038 3.12 | built, not run |
+| 4 | The crib world and the controls of the fuller body, learned by throwaway brains | [GOV-037](gov-037-world-model-rebuild-plan.md) 5.4 to 5.6 | not built |
+| **B. How its mind is built** ([GOV-041](gov-041-consciousness-indicator-baselines.md)) | | | |
+| 5 | The eye opens in every newborn, and the slots share the scene out | step 1 (G9b) | eye: repair built, off by default. Slots: `divided` 0 of 5, remedy laid aside |
+| 6 | It can tell when its own sight is not to be trusted, and acts on it | step 3 (G9b) | not started |
+| 7 | *New:* decide BEFORE the birth whether the shared stage (step 5) is part of the brain it is born with | GOV-041 section 6 leaves it open | a brain that is never reset is hard to rebuild. The rules of care are looked at again with the owner before any brain has both 6 and 7 |
+| 8 | *New:* ask the four existing measures again on the final design, five seeds | ASS-050 | after 1 and 5 |
+| 9 | *New:* PP-1 reached after all, or set aside in writing | GOV-041 section 6 | the owner's word |
+| **C. That it lasts** | | | |
+| 10 | *New:* **a life longer than its memory.** In 3.22 the memory held every moment ever lived, so "nothing lost" was never tested with old moments gone. A real life overflows it | GOV-038 3.22 | not built; the most important of the new ones |
+| 11 | *New:* joints that were locked for a long time still learn when they are unlocked (it is born with all of them, ASS-047 5.2) | GOV-037 5.4 | not built |
+| 12 | *New:* the limit on hard lessons gets a way out, or is shown not to need one: it held one part for 1,025 lessons in a row in a healthy life | GOV-039 8.38, GOV-038 3.22.3 | `part_give` built, off, never studied |
+| 13 | *New:* the final recipe frozen, then five fresh births from crib to hidden things with nothing changed between them | the claim rule | last of A to C |
+| **D. That it is safe and cared for** | | | |
+| 14 | Saves, pause, alarms, backups, security, the rehearsal: G1 to G8 | section 4 | G1 to G3 pass in software; the rest not started |
+| 15 | The settings it is born with: G9 | ASS-047 | B-1 and B-6 open |
+| 16 | *New:* written down before the birth: what is done if the permanent brain is born blind, falls ill (collapses) or loses its skills; who decides; that going back to an earlier copy loses what it lived since | [ADR-018](../decisions/adr-018-care-of-the-permanent-brain.md) | not written |
+| 17 | *New:* someone outside the project reads the evidence and the rules of care | GOV-041 section 3 is only our own reading | not asked |
+| 18 | The owner's yes: G10 | section 4 | not asked |
+
+**The fourteen indicators: what could honestly be marked off before the birth.** Today none. No part is built to tick a line, and none is ever trained for (GOV-041 section 2).
+
+| | Indicators | Why |
+|---|---|---|
+| **Nearest** | AE-2 (knows its own movements) | shown in 5 of 5 opened-eye brains; it cannot count while that eye is off by default |
+| **May come with the repairs** | RPT-1 and HOT-1 (what it saw and expects helps it see now), RPT-2 (a scene of separate things) | a ball kept in mind under a lid is exactly the use of carried memory that ASS-050 did not find. Each needs its own test all the same |
+| **Need a part that is planned** | HOT-2, HOT-3 (item 6); AE-1 (two goals weighed, GOV-038 3.21) | not built |
+| **Need the largest decision** | GWT-1 to GWT-4, then AST-1 | item 7 |
+| **Measured, not shown** | HOT-4 (a space of qualities) | place is smooth in 5 of 5; few units active in 1 of 5; brains that only ever saw a red ball cannot be asked about colour. A richer world comes first |
+| **Not planned** | PP-1 | item 9 |
+
+**Order proposed:** 1 and 2 (now), 5, 3, 10, 6, 4 with 11, 7 and 9, 12, 8, 13, 14 to 17, 18. Nothing here has a date, and a line that fails keeps the birth waiting.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

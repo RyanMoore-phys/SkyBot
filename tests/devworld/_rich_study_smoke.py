@@ -1,0 +1,65 @@
+"""Contracts of "the lawful lamp: too little study, or stuck?" (GOV-038 3.24; rich_study.py).
+
+  A  the exam on made-up brains. FALSIFIERS: one that draws what it sees and foresees the lawful colour, one that only sees, one that always draws dark lamps: each gets its own number.
+  B  every answer has its case; an exam that gives the noisy lamp away, or a study cut short, is void; two of three agree or there is no answer.
+"""
+import sys
+
+import numpy as np
+import torch
+
+sys.path[:0] = [".", "tools", "tools/devworld"]
+import play_goals as G  # noqa: E402
+import rich_study as S  # noqa: E402
+from tools.devworld.reach_body import world_of  # noqa: E402
+
+
+def main() -> int:
+    kw = world_of("rich", 5)
+    side = kw.pop("lawful_side")
+    test, mask = G.babble(24, 1, side, **kw), G.lamp_mask(side)
+    true = {}
+    for e in range(24):
+        for t in range(test["F"].shape[1]):
+            true[e, t] = torch.as_tensor(test["F"][e, t]).permute(2, 0, 1).float().reshape(3, 32, 2, 32, 2).mean((2, 4)) / 255
+    dark = torch.full((3, 32, 32), 0.25)
+
+    class Made:
+        """Its slots are only (ball, moment): it "draws" by looking the moment up, `kind` says what it may know."""
+        def __init__(self, kind):
+            self.kind, self.rssm = kind, self
+
+        def step(self, s, a):
+            return s + torch.tensor([0, 1, 1])
+
+        def decode(self, s):
+            out = []
+            for e, t, steps in s.long().tolist():
+                known = self.kind == "knows" and (steps == 0 or test["zone"][e, t] == "lawful") or self.kind == "sees" and steps == 0
+                out.append(true[e, t] if known else dark)
+            return torch.stack(out)
+
+        def _frames(self, x):
+            return None, torch.nn.functional.avg_pool2d(x.view(-1, 3, 64, 64).float(), 2)
+    was = G.B.slots_of_babble
+    G.B.slots_of_babble = lambda wm, F, A, dev: torch.stack(torch.meshgrid(torch.arange(F.shape[0]), torch.arange(F.shape[1]), torch.zeros(1).long(), indexing="ij"), -1)[:, :, 0]
+    try:
+        got = {k: {s: G.knows_lamps(Made(k), test, mask, "cpu", ahead=s) for s in (0, 4)} for k in ("knows", "sees", "blind")}
+    finally:
+        G.B.slots_of_babble = was
+    assert min(got["knows"][0].values()) > 0.99 and got["knows"][4]["lawful"] > 0.99 and got["knows"][4]["noisy"] < 0
+    assert min(got["sees"][0].values()) > 0.99 and max(got["sees"][4].values()) < 0 and max(got["blind"][0].values()) < 0, got
+    print(f"[A] knows / sees / blind: drawn now {[round(got[k][0]['lawful'], 2) for k in got]}, foreseen {[round(got[k][4]['lawful'], 2) for k in got]}: PASS")
+
+    row = lambda n, now, ahead, noisy=0.0: {"lesson": n, "now": {"lawful": now, "noisy": now}, "ahead": {"lawful": ahead, "noisy": noisy}}
+    say = lambda *r: S.verdict([row(20000, 0.1, -0.5), *r])
+    assert say(row(40000, 0.9, 0.7)) == "too little study" and say(row(40000, 0.9, 0.2)) == "sees it, does not foresee it" and say(row(40000, 0.2, -0.3)) == "does not see it"
+    assert say(row(40000, 0.9, 0.7, noisy=0.5)) == say(row(30000, 0.9, 0.7)) == "void" and S.verdict([row(20000, 0.9, 0.6), row(40000, 0.9, 0.7)]) == "knew it already"
+    assert S.common(dict(zip("567", ["void", "does not see it", "does not see it"]))) == "does not see it" and S.common(dict(zip("567", ["void", "void", "void"]))) == S.common(dict(zip("56", ["a", "b"]))) == "no common answer"
+    print("[B] every answer has its case; the void cases are void; two of three or no answer: PASS")
+    print("[rich_study] ALL PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,6 @@
 """Stuck, or only slow? A finished life's WM2 goes on studying the moments that life kept (GOV-038 3.10.7). A copy: nothing in the life is changed.
 
-    python tools/devworld/study_on.py LIFE --into DIR [--from LIFE/snaps/snap_10000.pt] [--lessons 20000] [--every 1000] [--seed 1] [--harder 8] [--open-eye] [--newborn] [--stay-self 0.1] [--lr 1e-4]
+    python tools/devworld/study_on.py LIFE --into DIR [--from LIFE/snaps/snap_10000.pt] [--lessons 20000] [--every 1000] [--seed 1] [--harder 8] [--open-eye] [--newborn] [--stay-self 0.1] [--lr 1e-4] [--newest 5120]
 
 Each lesson is what a life's lesson is: 4 windows of 32 moments in a row, none across a ball's end, picture, movement and body sense as they were lived.
 Two things differ from the life: windows are drawn evenly (a life prefers those it told worst), and no new moments come in. `--from` starts at a kept lesson, its Adam included; without it the finished brain
@@ -27,6 +27,13 @@ def kept(life: str) -> list:
     if not out:
         raise SystemExit("this life kept no moments")
     return out
+
+
+def newest(stream: dict, n: int) -> dict:
+    """The last n moments of a stream (GOV-038 3.24: the world it lived in last); n = 0: all of them."""
+    if n and n > len(stream["dones"]):
+        raise SystemExit(f"--newest {n}: this life kept only {len(stream['dones'])} moments a stream")
+    return {k: v[-n:] for k, v in stream.items()} if n else stream
 
 
 def starts(dones) -> np.ndarray:
@@ -59,6 +66,7 @@ def main() -> int:
     ap.add_argument("--stay-self", type=float, default=0.0, help="wm2.stay_self for this study (GOV-038 3.20); 0 = as the brain lived")
     ap.add_argument("--lr", type=float, default=0.0, help="WM2's step size for a newborn (GOV-039 8.28); 0 = the life's own")
     ap.add_argument("--newborn", action="store_true", help="a newborn WM2, born with --seed, studies this life's moments from the first lesson on")
+    ap.add_argument("--newest", type=int, default=0, help="study only the last so many moments of each stream (GOV-038 3.24); 0 = all that the life kept")
     a = ap.parse_args()
     if a.newborn and a.start:
         raise SystemExit("--newborn and --from do not go together")
@@ -77,7 +85,7 @@ def main() -> int:
         first, wm.rssm.open_eye = int(d["lesson"]), bool(a.open_eye or d.get("open_eye", wm.rssm.open_eye))      # an opened eye stays open
     elif not a.newborn:
         wm.load_state_dict(torch.load(os.path.join(ck, "world_model.pt"), map_location=dev, weights_only=False))
-    streams, rng, rows, t0 = kept(a.life), np.random.default_rng([a.seed, 7]), [], time.time()
+    streams, rng, rows, t0 = [newest(x, a.newest) for x in kept(a.life)], np.random.default_rng([a.seed, 7]), [], time.time()
     where = [(s, int(i)) for s, x in enumerate(streams) for i in starts(x["dones"])]
     os.makedirs(a.into, exist_ok=True)
 
@@ -91,7 +99,7 @@ def main() -> int:
         if n % a.every == 0:
             keep(n)
     r = np.array(rows)
-    print("STUDIED", json.dumps({"life": a.life, "from": first, "lessons": len(r), "windows": len(where), "drawing_error_first_500": round(float(np.median(r[:500, 1])), 5),
+    print("STUDIED", json.dumps({"life": a.life, "from": first, "lessons": len(r), "windows": len(where), "newest": a.newest, "drawing_error_first_500": round(float(np.median(r[:500, 1])), 5),
                                  "last_500": round(float(np.median(r[-500:, 1])), 5), "push_most": round(float(r[:, 3].max()), 2), "harder": a.harder, "stay_self": wm.stay_self, "step_size": wm.optimizer.param_groups[0]["lr"], "open_eye": wm.rssm.open_eye, "newborn": a.newborn, "look_over_drawing": round(float(np.median(r[:, 4] / r[:, 1])), 3), "seconds_a_lesson": round((time.time() - t0) / max(1, len(r)), 3),
                                  "card_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20) if dev == "cuda" else 0}), flush=True)
     return 0

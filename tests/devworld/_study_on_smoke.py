@@ -21,4 +21,11 @@ assert b["observations"].shape == (S.BATCH, S.WINDOW, 12) and b["proprio"].shape
 assert (t[:, 1:] - t[:, :-1] == 1).all() and (b["actions"][..., 0] == t).all() and (b["proprio"][..., 0] == t).all() and ((b["observations"][..., 0] * 255).round() == t).all()
 assert ((b["continues"] == 0) == ((t % 50) == 49)).all()
 print("B  picture, movement, reward and body of a window are the same moments, in order; a ball's last moment is told as its end")
+last = S.newest(stream, 50)
+assert (last["rewards"] == np.arange(100, 150)).all() and len(S.starts(last["dones"])) == 50 - S.WINDOW + 1 and S.newest(stream, 0) is stream
+try:
+    S.newest(stream, n + 1)
+    raise AssertionError("more moments than were kept were given")
+except SystemExit:
+    print("C  --newest gives the last moments alone, and never fewer than it was asked for")
 print("[study_on] ALL PASS")

@@ -2032,6 +2032,61 @@ Balls whose place or twin place the hand has met are left out from then on. 8 mo
 - **Whatever is repaired stays learned, not declared:** no rule "things go on existing" is built in, and no one tells SkyBot where the ball is. Peekaboo arranges the world, it pays nothing.
 - **Not before the birth is settled by it:** until a throwaway brain passes 3.13's exam, my advice is not to leave hidden things to the permanent brain.
 
+#### 3.23.1 Amended after a cold review and a small practice run, before any counted part (2027-01-02)
+
+**What was known by then, said plainly:** a practice run (job 1723) on a brain outside this test (seed 21 of GOV-039 8.40, which never saw a lid), 50 balls: eyes shut it knew the side for all 16 moments, eyes open it faded from 1.00 to 0.54 by 8, and the scene memory faded with it (0.66). So 3.23's expectation was written before that, this amendment after it.
+
+**The review found no leak and no moment out of place, and these faults; all are mended:**
+
+| Fault | What it would have done | Now |
+|---|---|---|
+| The whole sensor vector was kept (5,170 numbers; WM2 reads 50) | the job killed for memory, and the pool waiting for a dead worker for days | 64 numbers; a dead worker ends the job |
+| The answer was read at 8 moments, but the exam is decided sooner: a hand meets a lid after 3 (the middle one; 90 % by 6) | "WM2 lost it", where it still knew when it was asked | **why the exam fails is read at 2; how long it lasts at 8** |
+| The touch measure compared balls with each other, the planner compares left and right for ONE ball | a brain that always likes the left called "used" | the share of balls whose own side wins; a liking for one side is told apart |
+| The touch sense was blamed without asking whether the look ahead lost the ball, or the lids did | the wrong repair | two readings more: `ahead`, and `touch_shut` (the same touch sense, the same ball, only the lids not looked at) |
+| The readers minded in which slot the ball is | a false "not there" (0.82 for 0.96 on made-up slots) | a reader of the touch sense's own make beside them |
+| A newborn's slots also keep with the eyes shut (the design starts that way) | "it learned to keep it" | a newborn is asked too, and told beside them |
+| Old and practice records could be scored | a mixture as a result | refused |
+
+Also new: with the lids down, all that SkyBot gets is compared between ball and glass ball. The pictures are the same but for the card's rounding.
+- **Found by a full-size practice (job 1724), which stopped there:** nine of the 50 body numbers, those worked out from the picture, differ by up to 0.00014 between ball and glass ball (0.00003 between two runs of the very same moments). Too small to matter to WM2, most likely, but not proved.
+  So a reader is given the body numbers alone as well (`body`); above 0.60 from 0 on the brain is void, as for `picture`.
+
+**The bars now.** *There* and *void* as in 3.23 (void also when the touch sense fails on a ball in sight, or a glass ball wins). "Partly" = at least 0.05 above `unseen` and above luck, but short of *there*: told, picks nothing. One brain's answer, read at 2 moments, the first line that fits:
+
+| Answer | When | Proposed next |
+|---|---|---|
+| *aims right* | `touch` is there | the exam or the planner: look there |
+| *looking spoils it* | `touch_shut` is there | WM2 must learn not to let the lids wipe the ball out: lessons with something hidden for a few moments, and peekaboo. If the scene memory knows more at 8 (there, and at least 0.10 above the slots): connect it first |
+| *the touch sense does not take it up* | `ahead` is there | practice with covered balls for the touch sense |
+| *lost in the look ahead* | `slots` is there | lessons that look ahead over hidden things |
+| *already lost* | none of these | as *looking spoils it*; a slot that learns when not to follow the picture is next in line |
+
+Two of three brains decide, as before. Tests `tests/devworld/_where_lost_smoke.py`: six made-up brains, each with one of these faults, and each gets its own answer.
+
+### 3.24 The lawful lamp of the rich play world: too little study, or stuck? (registered 2027-01-02 before any counted part of it runs)
+
+Owner, 2027-01-02: "yes fix both first ... We need to fix the issues at hand including the hidden objects issue and verifying rich play by seeing SkyBot can learn rich environments ... Fix both and queue more runs." So rich play and hidden things stay before the birth.
+
+**Why.** None of the three brains of 3.22 learned the one lamp that can be learned there, nor aimed at it. Curiosity pays for getting better at foreseeing, so it cannot point at a thing that never gets better. **Whether WM2 can learn the lamp at all comes before how SkyBot finds it.**
+From the lives' own logs there was little to learn from: the hand was where the lawful lamp is lit in 863, 399 and 279 of 10,200 moments (seeds 5, 6, 7), and under random movements the lawful lamp is lit about four times less often than in the easier room (3.11), where play brains did learn it (3.19: 0.84 to 0.88).
+
+**What is done** (`tools/devworld/rich_study.py`, `study_on.py --newest 5120`): a copy of each brain, as it was 480 lessons before it left that room, studies 20,000 lessons more on the moments it lived there and on nothing else. No new moment comes in, and the brains of 3.22 stay as they are.
+Every 2,500 lessons it is asked, on 240 episodes of random movements it never lived: how much of a lit lamp's colour it draws while it looks (`now`), and how much of it 4 moments on with no picture (`ahead`). The noisy lamp is asked beside it. Also its sight of the lamps and of the first table's ball.
+
+**The bars, at the end:** *foresees* = at least 0.5 of the lawful lamp's colour. *Draws* = at least 0.5 `now`. **Void** if the noisy lamp is ever foreseen above 0.3 (then the exam gives it away) or the study is cut short. Two of three brains decide.
+
+| Answer | What it means | What is proposed next |
+|---|---|---|
+| *too little study* | what it lived was enough, the lessons were not | a longer stay in each new room, or more lessons a moment there; then the whole question again in a life, with curious goals against random ones (3.11) |
+| *sees it, does not foresee it* | the eye has it, the prediction does not | more moments at the lamp first (a longer life in that room); then the prediction |
+| *does not see it* | rare, small things get hardly any say in the drawing lesson | a lesson in which rare things count; `look_harder` was tried for blind brains and did not help them (3.15), so this needs its own design |
+| *knew it already* | the new exam, longer than 3.22's, disagrees with the old one | look at the exam first |
+
+**For and against**
+- **For:** kept brains, no new life, about an hour of study a brain, and it tells "cannot" from "had no time", which ask for opposite repairs.
+- **Against:** it studies one room only, which no life does, so passing shows that it CAN be learned, not that a life would learn it. It will forget something of the older rooms meanwhile (the ball is asked, and told). It says nothing yet about curiosity. A newborn on the same moments would tell whether age is the trouble; that is asked only if the lamp is not learned.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 
