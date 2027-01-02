@@ -181,6 +181,29 @@ for k in (dict(table_seen=[.8, .4, .8, .8, .8]), dict(reach_m=[.06, .07, .08, .0
 assert last(reach_m=[.06, .07, .08, .081, .06])["kept_after"] == {"2_rails": True, "3_lids": True, "4_play": False, "5_table": True}
 
 
+# the count that decides it, on the real memory: two streams, a world longer than the ring, so that the ring turns more than once
+import types  # noqa: E402
+
+import brain_portability as BP  # noqa: E402
+from developmental_ai.world_model.replay_buffer import MultiStreamReplayBuffer  # noqa: E402
+def told(cap, per, rows=700):
+    rb = MultiStreamReplayBuffer(2, 2 * cap, 1, 1)
+    rb.set_seam_margin(0), rb.set_tail_guard(True)
+    add = lambda what, n: [rb.add(np.full(1, what, np.float32), np.zeros(1), 0.0, i % 50 == 49, stream=s) for i in range(n) for s in (0, 1)]
+    add(1.0, rows)
+    mix = BP.ReplayMix(types.SimpleNamespace(replay_buffer=rb))
+    add(2.0, per)
+    for _ in range(40):
+        rb.sample_sequences(4, 32)
+    got = mix.close()
+    s = rb.streams[0]
+    true = [int(np.asarray(s.observations)[i, 0]) == 2 for i in range(s.size)]
+    assert [mix._is_new(0, i) for i in range(s.size)] == true and got["usable"]["new_rows"] == 2 * sum(true), (cap, per)
+    return got["usable"]["all_usable"] - got["usable"]["new_usable"], got["new_share"]
+assert told(1000, 1700)[0] == 0 and told(1000, 1700)[1] == 1.0 and told(1000, 2300)[0] == 0      # the old count called 300 and 700 of these 1,000 new
+assert told(1000, 600)[0] > 0 and told(5000, 600)[0] > 0 and told(5000, 600)[1] < 1
+
+
 def small(older, memory=3000):
     def spoil(n, files):
         files["mix"] = {"new_share": .9, "usable": {"all_usable": 1900 + older * (n != "1_table"), "new_usable": 1900}}

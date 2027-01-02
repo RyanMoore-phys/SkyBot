@@ -27,12 +27,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..", ".."), os.path.join(HERE, ".."), HERE]
 WORLDS = ("table", "rails", "lids", "play", "table")
 NAMES = tuple(f"{i}_{w}" for i, w in enumerate(WORLDS, 1))
-LIVED, SHORT = 10240, 1024                                       # decisions in one world; in a dry one
+LIVED, SHORT, SHORT_M = 10240, 1024, 2560                        # decisions in one world; in a dry one; in a dry one with a small memory, which it must fill (3.26.1)
 ADDS = {"table": {}, "rails": {"place": "rails"}, "lids": {"place": "lids"}, "play": {"toys": "rich"}}
 SEES, REACH, FARTHER, LONG = 0.5, 0.10, 0.02, 1000                # of the ball drawn; metres; metres farther than after the first world; lessons a hard push may last before it is a collapse
 OUT = 30000                                                     # moments a stream the usual memory of this test holds: a whole life
 NEW = 0.35                                                       # of its lessons about the world it lives in. Without MEM-1 at most 0.31, 0.19, 0.14, 0.11 in worlds 2 to 5; with it about 0.55, 0.50, 0.47, 0.46
 MADE = {"calm_sort": True, "part_limit": 5.0, "trusted_parts": True, "open_eye": True}
+
+
+def stay(dry, memory):
+    return LIVED if not dry else SHORT if memory >= OUT else SHORT_M
 
 
 def require(ok, why):
@@ -107,16 +111,16 @@ def door(brain):
         np.save(s / "restarts.npy", r)
 
 
-def lived(stretch, k, dry):
+def lived(stretch, k, dry, memory=OUT):
     """Did this stretch run to its end? Whatever became of the brain in it: that is for the score."""
     import torch
     res = json.load(open(Path(stretch) / "out/result.json"))
     require("error" not in res and len(res.get("legs", ())) == 1, f"{stretch}: the life broke off: {res.get('error')}")
     p = torch.load(Path(stretch) / "out/brain/logs/checkpoints/body_planner.pt", map_location="cpu", weights_only=False)
-    require(int(p["lived"]) == k * (SHORT if dry else LIVED), f"{stretch}: {p['lived']} decisions lived in all, not {k * (SHORT if dry else LIVED)}")
+    require(int(p["lived"]) == k * stay(dry, memory), f"{stretch}: {p['lived']} decisions lived in all, not {k * stay(dry, memory)}")
 
 
-def read(life, k, dry):
+def read(life, k, dry, memory=OUT):
     import torch
     import hidden as H
     import play_goals as G
@@ -139,7 +143,7 @@ def read(life, k, dry):
         out["lamps"] = G.knows_lamps(wm, G.babble(4 if dry else PL.EPISODES, PL.TEST + seed, side, **kw), G.lamp_mask(side), dev)
         if k == 4:
             zone = W.PlayWorld(seed=0, lawful_side=side, render=False, **kw).zone
-            start = (k - 1) * (SHORT if dry else LIVED)
+            start = (k - 1) * stay(dry, memory)
             out["aims"] = PL.aims_of(d["aims"], zone, since=start)
             y = torch.load(os.path.join(life, NAMES[2], "out", "brain", "logs", "checkpoints", "body_planner.pt"), map_location="cpu", weights_only=False)["Y"].numpy()      # goals picked at random from the postures it came with
             y = y[np.random.default_rng(1).integers(len(y), size=4000)]
@@ -158,7 +162,7 @@ def outlasts(x):
 def score(life, seed, dry, memory=OUT):
     import hidden as H
     from learning_checks import longest, worst
-    each, got, pushes, whole = SHORT if dry else LIVED, [], [], True
+    each, got, pushes, whole = stay(dry, memory), [], [], True
     for k, n in enumerate(NAMES, 1):
         d = Path(life) / n
         r = json.load(open(d / "read.json"))
@@ -216,10 +220,10 @@ def main() -> int:
         door(a.life)
         return 0
     if a.what == "lived":
-        lived(a.life, a.stretch, a.dry)
+        lived(a.life, a.stretch, a.dry, a.memory)
         return 0
     if a.what == "read":
-        out, to = read(a.life, a.stretch, a.dry), os.path.join(a.life, NAMES[a.stretch - 1], "read.json")
+        out, to = read(a.life, a.stretch, a.dry, a.memory), os.path.join(a.life, NAMES[a.stretch - 1], "read.json")
     else:
         out, to = score(a.life, a.seed, a.dry, a.memory), os.path.join(a.life, "score.json")
     with open(to + ".tmp", "w") as f:

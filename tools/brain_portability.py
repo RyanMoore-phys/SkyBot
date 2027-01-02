@@ -394,26 +394,27 @@ def wm_open_loop(ai, batch, context=4, ks=(1, 4, 12)):
 class ReplayMix:
     """GOV-025 MEM-0c: what each training batch was made of during one leg, by AGE of the data (no game label): the share of
     sampled sequences that start in rows written during this leg. Wraps the buffer's sampler for the leg only (evaluation; the
-    samples themselves are unchanged). Rows written this leg = (position - position at leg start) mod capacity per stream."""
+    samples themselves are unchanged). Rows written this leg = rows ADDED since its start, at most what the ring holds: the position
+    alone forgets every whole turn of a ring smaller than the leg (GOV-038 3.26.1: 880 of 3,000 rows were told as old)."""
 
     def __init__(self, ai):
         self.rb = getattr(ai, "replay_buffer", None)
         self.n, self.new, self.by_len = 0, 0, {}
         streams = getattr(self.rb, "streams", None)
         self.streams = list(streams) if streams is not None else ([self.rb] if self.rb is not None else [])
-        self.pos0 = [int(getattr(s, "position", 0)) for s in self.streams]
-        self.size0 = [int(getattr(s, "size", 0)) for s in self.streams]
+        self.add0 = [int(getattr(s, "_n_added", 0)) for s in self.streams]
         self.orig = getattr(self.rb, "sample_sequences", None)
         if self.orig is not None:
             self.rb.sample_sequences = self._wrap
 
+    def _written(self, stream_i):
+        s = self.streams[stream_i]
+        return min(int(getattr(s, "capacity", 0) or 0) or 1, int(getattr(s, "_n_added", 0)) - self.add0[stream_i])
+
     def _is_new(self, stream_i, idx):
         s = self.streams[stream_i]
         cap = int(getattr(s, "capacity", 0) or 0) or 1
-        written = (int(getattr(s, "position", 0)) - self.pos0[stream_i]) % cap
-        if int(getattr(s, "size", 0)) - self.size0[stream_i] >= cap:
-            return True
-        return (int(idx) - self.pos0[stream_i]) % cap < written
+        return (int(getattr(s, "position", 0)) - 1 - int(idx)) % cap < self._written(stream_i)
 
     def _wrap(self, *args, **kw):
         batch = self.orig(*args, **kw)
@@ -441,10 +442,7 @@ class ReplayMix:
             try:
                 normal, term = s._scan_valid_starts(int(seq_len), cross_episode=XEP)
                 starts = np.concatenate([normal, term])
-                cap = int(getattr(s, "capacity", 0) or 0) or 1
-                written = min(cap, int(getattr(s, "size", 0)) - self.size0[i]) if int(getattr(s, "size", 0)) < cap else \
-                    (int(getattr(s, "position", 0)) - self.pos0[i]) % cap
-                out["new_rows"] += int(written)
+                out["new_rows"] += self._written(i)
                 out["new_usable"] += int(sum(1 for ix in starts if self._is_new(i, int(ix))))
                 out["all_usable"] += int(len(starts))
             except Exception as e:          # noqa: BLE001 - a reading

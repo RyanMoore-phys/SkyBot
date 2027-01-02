@@ -46,7 +46,7 @@ def check(cond, msg):
 
 class Stream:
     def __init__(self, cap, size, pos):
-        self.capacity, self.size, self.position = cap, size, pos
+        self.capacity, self.size, self.position, self._n_added = cap, size, pos, size      # as the real ring: only add() raises _n_added
 
 
 class FakeBuffer:
@@ -86,7 +86,7 @@ def main():
     print("[replaymix] A: the batch's new-data share")
     buf = FakeBuffer([Stream(1000, 150, 150)])
     mix = BP.ReplayMix(fake_ai(buf))
-    buf.streams[0].size, buf.streams[0].position = 200, 200          # 50 rows written during the leg: indices 150..199
+    buf.streams[0].size, buf.streams[0].position, buf.streams[0]._n_added = 200, 200, 200          # 50 rows written during the leg: indices 150..199
     buf.next = np.array([[0, 150 + i % 50] for i in range(30)] + [[0, i % 150] for i in range(70)])
     out = buf.sample_sequences(100, 16)
     r = mix.close()
@@ -94,14 +94,14 @@ def main():
           f"A1 share {r['new_share']} (want 0.30); batch unchanged; sampler restored")
     wrap = FakeBuffer([Stream(100, 100, 90)])
     m2 = BP.ReplayMix(fake_ai(wrap))
-    wrap.streams[0].position = 10                                     # wrote 20 rows: 90..99 and 0..9
+    wrap.streams[0].position = 10; wrap.streams[0]._n_added += 20     # wrote 20 rows: 90..99 and 0..9
     wrap.next = np.array([[0, 95], [0, 5], [0, 50], [0, 89]])
     wrap.sample_sequences(4, 16)
     r2 = m2.close()
     check(abs(r2["new_share"] - 0.5) < 1e-9, f"A2 wrapped ring counts by age: {r2['new_share']} (want 0.5)")
     full = FakeBuffer([Stream(100, 100, 0)])
     m3 = BP.ReplayMix(fake_ai(full))
-    full.streams[0].size = 250                                        # more than the capacity written (a growing counter)
+    full.streams[0].position, full.streams[0]._n_added = 50, 350      # 250 rows into a ring of 100: two whole turns and a half (GOV-038 3.26.1)
     full.next = np.array([[0, 3], [0, 60]])
     full.sample_sequences(2, 16)
     check(m3.close()["new_share"] == 1.0, "A3 a leg that wrote more than the capacity counts every row as new")

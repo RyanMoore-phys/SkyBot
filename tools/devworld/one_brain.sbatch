@@ -21,12 +21,13 @@ mkdir -p "$L"; [ -s "$L/code.txt" ] || basename "$T" > "$L/code.txt"
 [ "$(cat "$L/code.txt")" = "$(basename "$T")" ] || { echo "this life began on $(cat "$L/code.txt"), not on $(basename "$T")"; exit 1; }
 export PYTHONPATH=.:tools:tools/devworld MUJOCO_GL=egl PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 SEGS=20 STUDY=128 SNAP=2000 NEW=2048; [ -n "${DRY:-}" ] && SEGS=2 STUDY=64 SNAP=100 NEW=256
+[ -n "${DRY:-}" ] && [ "${MEMORY:-30000}" != 30000 ] && SEGS=10 NEW=768      # a practice with a small memory (MEMORY=1000, no FROM) must fill it in every world
 M=${MEMORY:-30000} MX=; [ "$M" = 30000 ] || MX=',"replay_seam_margin":256,"replay_tail_guard":true'      # a full memory keeps its newest 4,192 moments out of every lesson unless told otherwise
 [ -z "${FROM:-}" ] || [ -e "$L/1_table" ] || { [ -e "$FROM/life_s$s/1_table/lived" ] && ln -s "$FROM/life_s$s/1_table" "$L/1_table"; } || { echo "no first world to go on from"; exit 1; }
 names=(1_table 2_rails 3_lids 4_play 5_table)
 ask() {      # $1 = the stretch. Reads a finished stretch; the life never writes to that folder again
   local d=$L/${names[$(($1 - 1))]}
-  OMP_NUM_THREADS=2 /usr/bin/time -v -o "$d/read.time" $PY tools/devworld/one_brain.py read "$L" --stretch "$1" ${DRY:+--dry} > "$d/read.txt" 2>&1 || return 1
+  OMP_NUM_THREADS=2 /usr/bin/time -v -o "$d/read.time" $PY tools/devworld/one_brain.py read "$L" --stretch "$1" --memory "$M" ${DRY:+--dry} > "$d/read.txt" 2>&1 || return 1
   CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 $PY tools/devworld/sight.py "$d" --out "$d/sight.json" >> "$d/read.txt" 2>&1 || return 1
   CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 $PY tools/devworld/sight.py "$d" --world-of "$L/1_table" --out "$d/sight_table.json" >> "$d/read.txt" 2>&1 || return 1
   CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=2 $PY tools/devworld/sight.py "$d" --world-of "$L/1_table" --at "$d"/snaps/snap_*.pt --out "$d/sight_path.json" >> "$d/read.txt" 2>&1
@@ -50,7 +51,7 @@ for k in 1 2 3 4 5; do
       PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"buffer_persist_max_gb":2.0'"$MX"',"wm2":{"record":true,"scene_token":false,"open_eye":true}}}' \
       PORT_GAMES_DIR=$d/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$d/time.txt" $PY tools/devworld/lesson_watch.py --log "$d/lessons.npz" --snap $SNAP --into "$d/snaps" --life -- \
       tour --order reach_seen --seed "$((s + 1000 * k))" --out "$d/out" --keep > "$d/log.txt" 2>&1
-    $PY tools/devworld/one_brain.py lived "$d" --stretch "$k" ${DRY:+--dry} || { echo "the life failed in $n"; tail -n 8 "$d/log.txt"; exit 1; }
+    $PY tools/devworld/one_brain.py lived "$d" --stretch "$k" --memory "$M" ${DRY:+--dry} || { echo "the life failed in $n"; tail -n 8 "$d/log.txt"; exit 1; }
     touch "$d/lived"; echo "$(date -u +%H:%M) lived in $n: $(grep WATCHED "$d/log.txt")"
   fi
   if [ ! -s "$d/sight_path.json" ]; then ask "$k" & pids+=($!); fi

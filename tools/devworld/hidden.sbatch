@@ -29,10 +29,11 @@ look() { CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONPATH=.:tools:tools/devwor
 limit() { grep -q "\"grad_clip\": ${LIMIT}[,.}]" "$L/out/brain/logs/checkpoints/world_model_arch.json" || { echo "the limit did not reach WM2"; exit 1; }; }
 exam() { room; OMP_NUM_THREADS=2 $PY tools/devworld/hidden.py exam "$L" --seed "$s" --wait "$2" --out "$L/hidden_$1.json" ${DRY:+--dry} || exit 1; }
 look sight_0 "$from" "$from" $must; exam before 0
+EYE=$($PY -c "import json, sys; print(str(bool(json.load(open(sys.argv[1])).get('open_eye', False))).lower())" "$L/out/brain/logs/checkpoints/world_model_arch.json") || exit 1      # it wakes only with the eye it was saved with (GOV-038 3.25)
 SEGS=20 STUDY=128; [ -n "${DRY:-}" ] && SEGS=2 STUDY=16
 room
 OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
-  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"${RECORD:?}"',"grad_clip":'"${LIMIT:?}"',"scene_token":false}}}' \
+  PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"${RECORD:?}"',"grad_clip":'"${LIMIT:?}"',"scene_token":false,"open_eye":'"$EYE"'}}}' \
   PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time.txt" $PY tools/brain_portability.py tour --order reach_seen \
   --seed "$((s + 3000))" --out "$L/out" --keep > "$L/log.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log.txt"; exit 1; }
 grep -q "body planner resumed" "$L/out/run.log" || { echo "the raised brain did not carry over"; exit 1; }
