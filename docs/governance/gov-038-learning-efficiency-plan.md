@@ -2071,6 +2071,33 @@ Two of three brains decide, as before. Tests `tests/devworld/_where_lost_smoke.p
 - **The cause is rounding, not a leak.** Two runs of the very same life (seed 7) also differ by up to 0.0022, once in about 2,200 moments, and in none of the other five pairs. Ball against glass ball gave no moment above 0.001 in 12,249 (seeds 5 to 7, two sets of balls).
 - **Mended:** refused when more than 2 in 1,000 moments differ by more than 0.001. A leak would be there nearly always; the test plants one of 0.0022 in every moment and it is caught, and one single jump is not. The reader that gets only the body numbers still voids a brain above 0.60. Nothing else changed; no brain had been asked. Tree `where4_20270102_code`.
 
+#### 3.23.3 Read (job 1746, 2027-01-02): looking spoils it, and the scene memory still knows
+
+**The registered answer: *looking spoils it*, in 3 of 3 brains after the lids, and the scene memory knows more in 3 of 3.** The same answer before the lids and at the end of the life (9 of 9 readings). No brain is void; glass balls, the picture alone and the body numbers alone are at chance. In 54,641 moments under a lid none differed between ball and glass ball by more than the card's rounding.
+
+After the lids, the share of 800 fresh balls put on the right side (chance is 0.50):
+
+| | Seed 5 | Seed 6 | Seed 7 | What it says |
+|---|---|---|---|---|
+| Touch sense, 1 moment before the lid | 0.97 | 0.93 | 0.98 | it knows a ball in sight |
+| **Touch sense, 2 moments after** | **0.51** | **0.49** | **0.50** | gone, as the exam found |
+| The same with its eyes shut | 0.97 | 0.92 | 0.98 | the lids' picture does it, not time |
+| Slots at 2, then 8, then 16 | 0.97, 0.63, 0.58 | 1.00, 0.62, 0.48 | 0.99, 0.82, 0.77 | the place is still in them at first, then fades |
+| Slots with the eyes shut, at 16 | 1.00 | 1.00 | 1.00 | nothing fades by itself |
+| **Scene memory at 8, then 16** | **1.00, 1.00** | **1.00, 0.99** | **1.00, 0.95** | it still knows, long after |
+
+**What it means**
+- **SkyBot does remember where the ball went. The part that acts cannot get at it.** The planner and the touch sense read only the slots.
+- **Two things go wrong one after the other.** At once, a covered ball no longer looks like a ball to the touch sense, though the place can still be read from the slots. Then, within about 8 looks, the slots themselves let it go.
+- **The expectation of 3.23** (*wiped by looking*) holds; that the scene memory keeps it this well was not expected, and it is the cheaper repair of the two.
+- **It was learned, not built in:** a newborn's scene memory knows nothing of it (0.52 at 2). That a newborn's slots keep it a while (the eyes shut too) is the design, so the slots' part is no merit of learning.
+- **The scene memory was there before the lids, and is a little weaker at the end of the life** (at 8: 0.68 / 0.95 / 0.98).
+  Seed 5 no longer passes *knows more* there: a repair resting on it must ask whether the scene memory lasts.
+
+**Limits.** Read by a reader taught on 3,200 balls: the place is in there, which does not prove SkyBot can use it. Random movements, two lids, one ball, three brains of one recipe.
+
+**Next, as registered: connect it first.** The prediction and the touch sense get to read the scene memory, default off, tried on copies of these kept brains before any new life. Lessons with hidden things and peekaboo are next in line.
+
 ### 3.24 The lawful lamp of the rich play world: too little study, or stuck? (registered 2027-01-02 before any counted part of it runs)
 
 Owner, 2027-01-02: "yes fix both first ... We need to fix the issues at hand including the hidden objects issue and verifying rich play by seeing SkyBot can learn rich environments ... Fix both and queue more runs." So rich play and hidden things stay before the birth.
@@ -2093,6 +2120,33 @@ Every 2,500 lessons it is asked, on 240 episodes of random movements it never li
 **For and against**
 - **For:** kept brains, no new life, about an hour of study a brain, and it tells "cannot" from "had no time", which ask for opposite repairs.
 - **Against:** it studies one room only, which no life does, so passing shows that it CAN be learned, not that a life would learn it. It will forget something of the older rooms meanwhile (the ball is asked, and told). It says nothing yet about curiosity. A newborn on the same moments would tell whether age is the trouble; that is asked only if the lamp is not learned.
+
+#### 3.24.1 Read (jobs 1728-1730, 2027-01-02): it does not see the lawful lamp, 3 of 3
+
+| At the end of 20,000 more lessons | Seed 5 | Seed 6 | Seed 7 |
+|---|---|---|---|
+| Lawful lamp drawn while it looks (bar 0.5): before, then at the end | -0.74, 0.40 | -0.12, 0.48 | -0.81, 0.12 |
+| The best of the nine readings | 0.55 (lesson 32,500) | 0.52 (37,500) | 0.12 |
+| Lawful lamp foreseen 4 moments on (bar 0.5) | -0.36 | 0.03 | -0.08 |
+| Noisy lamp drawn | 0.82 | 0.39 | 0.27 |
+| Moments the hand spent at the lawful lamp in the life | 863 | 399 | 279 |
+
+- **The registered answer: *does not see it*, 3 of 3.** No record is void (the noisy lamp is never foreseen), no study collapsed (hardest push 14).
+- **It is not a flat "cannot".** All three drew it better than when they left the room, two of them near the bar, and then they stopped or slipped back. Foreseeing it stayed out of reach.
+- **Curiosity was not at fault here:** it pays for getting better at foreseeing, and nothing got better.
+- **What this does not tell:** whether a brain fails to draw even the moments it studied, or draws those and nothing new. These ask for different repairs, and the table of 3.24 took the first for granted. Hence 3.24.2.
+
+#### 3.24.2 Rare, or too few? (registered 2027-01-02 after 3.24.1 was read and before this is run; post hoc)
+
+**What is done** (`rich_study.py lived`): the same kept snapshots, at lessons 20,000, 30,000 and 40,000, are asked the same two questions on the very moments they studied (204 whole episodes each) beside the fresh ones. Nothing is learned. Also written down: that each lamp is lit where the room says so, and dark where it says so.
+
+| The last snapshot, lawful lamp drawn while it looks | Answer | Proposed next |
+|---|---|---|
+| below 0.5 on what it studied | *no say*: rare, small things lose out in the drawing lesson | a lesson in which what is told badly counts for more, designed anew |
+| at least 0.8 on what it studied, below 0.5 on fresh ones | *too few moments*: it learned them by heart | more different moments at the lamp: a longer stay, or goals that lead there |
+| anything else | *between* | both, the cheaper first: a longer stay |
+
+Two of three decide. **Against:** the moments it lived were moved through otherwise than the fresh ones (its own goals, not babbling), so part of a gap can be that. No default and no life depends on it; it only picks which repair is designed.
 
 ### 3.25 The opened eye is the default (owner, 2027-01-02: "please keep the opened eye on by default")
 
