@@ -2,8 +2,8 @@
 #SBATCH --job-name=use_memory
 #SBATCH --nodelist=main
 #SBATCH --cpus-per-task=10
-#SBATCH --mem=12000
-#SBATCH --gres=vram:2000
+#SBATCH --mem=14000
+#SBATCH --gres=vram:3700
 #SBATCH --time=7-00:00:00
 #SBATCH --output=/srv/openmc/skybot/reftest_20261123/slurm/%x_%j.out
 # GOV-038 3.28: what would let SkyBot use what it remembers? Asked of copies of the kept brains; WM2 stands still, only a touch sense is taught.
@@ -16,8 +16,12 @@ mkdir -p "$OUT" && set -- $SEEDS
 L=/workspace/use_memory_job_${SLURM_JOB_ID:?}; [ ! -e "$L" ] || rm -r "$L"; mkdir "$L" || exit 1; trap 'rm -r "$L"' EXIT
 /usr/bin/time -v -o "$OUT/live.time" $PY tools/devworld/where_lost.py live --life "$OF/life_s$1/1_table" --out "$L" ${DRY:+--dry} || exit 1
 rm -f "$OUT/score.json"; bad=0
-for s in $SEEDS; do
-  rm -f "$OUT/s$s.json"
-  /usr/bin/time -v -o "$OUT/s$s.time" $PY tools/devworld/use_memory.py ask "$OF/life_s$s/3_lids" --lived "$L" --seed "$s" --out "$OUT/s$s.json" ${DRY:+--dry} || { echo "USE_MEMORY could not ask seed $s"; bad=1; }
-done
+ask() {
+  rm -f "$OUT/s$1.json"      # never an older answer in place of one that failed
+  /usr/bin/time -v -o "$OUT/s$1.time" $PY tools/devworld/use_memory.py ask "$OF/life_s$1/3_lids" --lived "$L" --seed "$1" --out "$OUT/s$1.json" ${DRY:+--dry} > "$OUT/s$1.log" 2>&1 || { echo "USE_MEMORY could not ask seed $1"; tail -n 5 "$OUT/s$1.log"; return 1; }
+  grep -E "ROWS|ARM|SWAPPED|ASKED" "$OUT/s$1.log"
+}
+# two brains at a time: each has eight renderers of its own, and too many at once hang the card's driver
+pids=(); finish() { for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || bad=1; done; pids=(); }
+for s in $SEEDS; do ask "$s" & pids+=($!); [ ${#pids[@]} -lt 2 ] || finish; done; finish
 $PY tools/devworld/use_memory.py score "$OUT" --seeds $SEEDS ${DRY:+--dry} && [ "$bad" = 0 ] && echo USE_MEMORY_DONE

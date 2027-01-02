@@ -70,6 +70,10 @@ def main() -> int:
     asked = lambda own, new: S.why({"lived": {"now": {"lawful": own}}, "fresh": {"now": {"lawful": new}}})
     assert [asked(0.4, 0.1), asked(0.9, 0.4), asked(0.7, 0.4), asked(0.9, 0.6)] == ["no say", "too few moments", "between", "between"]
     print("[C] 3 whole episodes come back as they were lived, two broken ones are left out; each answer has its case: PASS")
+    stay = lambda ahead, now=0.0, noisy=0.0: {"now": {"lawful": now}, "ahead": {"lawful": ahead, "noisy": noisy}}
+    assert [S.learned([stay(-0.5), x]) for x in (stay(0.6), stay(0.2, 0.7), stay(0.2, 0.3))] == ["learned", "sees it, does not foresee it", "not learned"]
+    assert S.learned([stay(0.6), stay(0.7)]) == S.learned([stay(-0.5), stay(0.6, noisy=0.4)]) == "void"
+    print("[D] a longer stay: every answer has its case; a brain that knew it before, or a lamp nobody can foresee that is foreseen, is void: PASS")
     print("[rich_study] ALL PASS")
     return 0
 

@@ -10,6 +10,8 @@ there, and only those (study_on.py --newest); no new moment comes in. Asked of e
     rich_study.py lived LIFE --seed 5 --at SNAP... --out FILE      the same two questions on the very moments it studied, beside the fresh ones (GOV-038 3.24.2): does it
                                                               not even draw what it studied (a rare thing has no say), or only what it did not (too few moments)?
     rich_study.py why DIR --seeds 5 6 7
+    rich_study.py stay LIFE --seed 5 --out FILE      LIFE = .../life_s5 with 4_play, 5_play, 6_play, 7_play: the same brain after each stay in that room (GOV-038 3.24.4)
+    rich_study.py stayed DIR --seeds 5 6 7
 """
 import argparse
 import json
@@ -75,9 +77,19 @@ def why(row) -> str:
     return "no say" if own < DRAWS else "too few moments" if own >= LEARNED and new < DRAWS else "between"
 
 
+STAYS = ("4_play", "5_play", "6_play", "7_play")
+
+
+def learned(rows) -> str:
+    """rows: one a stay, in order, each {now, ahead: {lawful, noisy}, aims, aims_at_random}."""
+    if max(r["ahead"]["noisy"] for r in rows) > LEAK or rows[0]["ahead"]["lawful"] >= FORESEES:
+        return "void"
+    return "learned" if rows[-1]["ahead"]["lawful"] >= FORESEES else "sees it, does not foresee it" if rows[-1]["now"]["lawful"] >= DRAWS else "not learned"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("ask", "score", "lived", "why"))
+    ap.add_argument("what", choices=("ask", "score", "lived", "why", "stay", "stayed"))
     ap.add_argument("path")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--at", nargs="+", default=[])
@@ -94,6 +106,16 @@ def main() -> int:
         json.dump(out, open(os.path.join(a.path, "score.json"), "w"), indent=1)
         print("RICH_STUDY " + json.dumps(out))
         return 0 if out["complete"] or a.dry else 1
+    if a.what == "stayed":
+        got = {s: json.load(open(os.path.join(a.path, f"life_s{s}", "stay.json"))) for s in a.seeds}
+        if any(r["dry"] for r in got.values()) and not a.dry:
+            raise SystemExit("RICH_STAY a practice record is no result")
+        each = {s: r["says"] for s, r in got.items()}
+        steers = {s: r["rows"][-1]["aims"].get("lawful", 0) > r["rows"][-1]["aims_at_random"].get("lawful", 0) for s, r in got.items()}
+        out = {"answer": common(each), "each": each, "aims_at_the_lamp_more_than_at_random": steers, "rows": {s: r["rows"] for s, r in got.items()}}
+        json.dump(out, open(os.path.join(a.path, "stayed.json"), "w"), indent=1)
+        print("RICH_STAY " + json.dumps(out))
+        return 0
     if a.what == "why":
         got = {s: json.load(open(os.path.join(a.path, f"s{s}", "lived.json"))) for s in a.seeds}
         out = {"answer": common({s: r["says"] for s, r in got.items()}), "each": {s: r["says"] for s, r in got.items()}, "last": {s: r["rows"][-1] for s, r in got.items()}}
@@ -106,9 +128,26 @@ def main() -> int:
     import reach_seen_probe as P
     from tools.devworld.reach_body import world_of
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    wm, _ = P.load(a.path, dev)
+    wm, _ = P.load(a.path if a.what != "stay" else os.path.join(a.path, STAYS[0]), dev)
     kw = world_of("rich", a.seed)
     side = kw.pop("lawful_side")
+    if a.what == "stay":
+        test, mask, rows = G.babble(8 if a.dry else EPISODES, PL.TEST + 5000 + a.seed, side, **kw), G.lamp_mask(side), []
+        zone = G.W.PlayWorld(seed=0, lawful_side=side, render=False, **kw).zone
+        for i, n in enumerate(STAYS):
+            life = os.path.join(a.path, n)
+            wm, _ = P.load(life, dev)
+            d = torch.load(os.path.join(life, "out/brain/logs/checkpoints/body_planner.pt"), map_location="cpu", weights_only=False)
+            before = int(d["lived"]) - sum(512 * int(x["segs"]) for x in json.load(open(os.path.join(life, "out/result.json")))["legs"])      # its decisions before this stay
+            came = torch.load(os.path.join(a.path, ("3_lids", *STAYS)[i], "out/brain/logs/checkpoints/body_planner.pt"), map_location="cpu", weights_only=False)["Y"].numpy()
+            felt = came[np.random.default_rng(1).integers(len(came), size=4000)]      # goals picked at random from the postures it came with (one_brain.read)
+            rows.append({"stay": n, **{m: {k: round(v, 4) for k, v in G.knows_lamps(wm, test, mask, dev, ahead=s).items()} for m, s in (("now", 0), ("ahead", 4))}, "chances": chances(life),
+                         "aims": PL.aims_of(d["aims"], zone, since=before), "aims_at_random": PL.aims_of([(before, f.tolist(), False) for f in felt], zone, since=before)})
+            print("STAY", json.dumps(rows[-1]), flush=True)
+        out = {"life": a.path, "dry": a.dry, "says": learned(rows), "rows": rows}
+        json.dump(out, open(a.out, "w"), indent=1)
+        print("STAYED " + json.dumps(out))
+        return 0
     if a.what == "lived":
         import study_on as O
         mask, rows = G.lamp_mask(side), []

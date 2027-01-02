@@ -2150,6 +2150,41 @@ Every 2,500 lessons it is asked, on 240 episodes of random movements it never li
 
 Two of three decide. **Against:** the moments it lived were moved through otherwise than the fresh ones (its own goals, not babbling), so part of a gap can be that. No default and no life depends on it; it only picks which repair is designed.
 
+#### 3.24.3 Read (job 1758, 2027-01-02): it can be learned, and mostly was learned by heart
+
+| After 20,000 more lessons, the lawful lamp | Seed 5 | Seed 6 | Seed 7 |
+|---|---|---|---|
+| Drawn while it looks: moments it studied, then fresh ones | 0.85, 0.40 | 0.76, 0.48 | 0.50, 0.12 |
+| **Foreseen 4 moments on: moments it studied, then fresh ones** | **0.74, -0.36** | **0.64, 0.03** | **0.45, -0.08** |
+| Noisy lamp foreseen on moments it studied | -0.05 | 0.03 | 0.03 |
+| Moments at the lawful lamp it had to learn from | 879 | 401 | 317 |
+| The registered answer | *too few moments* | *between* | *between* |
+
+- **The answer as registered: *between*, 2 of 3. So: both repairs, the cheaper one first, a longer stay.** The lamps read from the picture agree with the room in 99.98 % of moments or more.
+- **Read beside the bars, deciding nothing:** in every brain what it studied is far ahead of what is new, and it *foresees* the lawful lamp there while the noisy one stays at nothing. So the prediction can hold the rule; what it lacks is enough different moments to find the rule rather than the instances.
+  The brain with most moments at the lamp does best on them, the one with fewest does worst (three brains only).
+- **Two jobs stopped before this one** (1747: the lamps read from the joints, 3.24.2; 1748: a slip in a name, after the asking and before the writing). No bar was moved.
+- **Left open:** SkyBot moved otherwise in its life than in the fresh episodes, which may be part of the gap.
+
+#### 3.24.4 A longer stay (registered 2027-01-02 before any run of it)
+
+**What is done** (`longer_stay.sbatch`): the three brains of 3.22 go on living in the rich play world from the moment they would have left it, three stays more of 10,240 decisions each, with new episodes. Nothing is changed in the brain: the same drive, the same settings, no reward. Only the memory is larger (36,000 moments a stream), so that it holds the whole life. Copies; the lives of 3.22 stay as they are.
+After each stay, on the 240 fresh episodes of 3.24.1: the lawful lamp drawn and foreseen, and where its own goals lay, beside goals picked at random from the postures it came with.
+
+| At the end of the fourth stay | Answer | Proposed next |
+|---|---|---|
+| the lawful lamp foreseen on fresh episodes, at least 0.5 | *learned*: a rich world can be learned, it takes longer | the length of a stay becomes a rule of the crib plan: a brain leaves a room when it stops getting better there, learned from its own progress; then 3.11's question, curious goals against random ones |
+| drawn at least 0.5, not foreseen | *sees it, does not foresee it* | the prediction |
+| neither | *not learned* | the lesson in which rare things count |
+
+**Void:** the noisy lamp foreseen above 0.3, or the lamp foreseen at 0.5 already before the longer stay. Two of three brains decide. **Told beside it, deciding nothing:** whether its goals lie at the lawful lamp more than random ones, now that there is progress to be made there.
+
+**Expected:** better in all three, *learned* in the brain that spends most time at the lamp, not surely in two.
+
+**For and against**
+- **For:** it is the question itself, asked of a life and not of a study: can SkyBot learn a rich world? No new part, no default.
+- **Against:** about four hours a brain. The hand, not chance, decides how much it meets the lamp, so a brain that stays away proves little about learning. More lessons come with more moments; that lessons alone are not enough is 3.24.1's finding. What becomes of the older worlds meanwhile is not asked here.
+
 ### 3.25 The opened eye is the default (owner, 2027-01-02: "please keep the opened eye on by default")
 
 `world_model.wm2.open_eye: true` in `configs/universal.yaml`, from tree `eye3_20270102_code` on. What it does: 3.17. Without it some newborns are blind for life (seed 22 in both arms of GOV-039 8.40.2).
@@ -2164,6 +2199,22 @@ Two of three decide. **Against:** the moments it lived were moved through otherw
 - **Comparisons:** `posctl.sbatch OPEN=0` and `reach_seen_young.sbatch` without `OPEN=1` say "closed" themselves, so older arms mean what they meant. The bench tools still start without it.
 - **It now counts as a default** for [GOV-041](gov-041-consciousness-indicator-baselines.md) rule 1. AE-2 is not marked off by that: the five brains that showed it were born without the cure, so the final design is asked again (GOV-040 section 8, item 8).
 - **Tests:** `_composed_defaults_smoke` (every game and body world carries it; "closed" reaches the brain), `_open_eye_smoke`, `_resume_smoke`. `_whole_default_smoke` failed first: it replaced the whole `wm2` block and so asked a brain to wake with the other eye, and was refused, as it should be. The test was mended.
+
+#### 3.25.1 The basic game with eye and cure together: seed 1 FAILS (job 1735, 2027-01-02)
+
+Last tenth -81.7 (1,680 episodes, 32,755 decisions; the script's bar is -50, and a healthy learner ends near +77). First tenth -141.7: it got a little better and stayed on a mediocre way of playing.
+
+- **What it may be.** The shape is the plateau GOV-036 7.1 and GOV-037 5.6 know: 3 of 20 WM2 brains (seeds 4, 10, 17) ended at -100 to -142 with neither the eye nor the cure. Or the two together do harm: each alone passed on this very seed (+77.6 and +77.6). **One seed cannot tell these apart.**
+- **Registered before any more is read: four fresh seeds, 2 to 5**, same tree, same budget (jobs 1759, 1760, 1764, 1765; the first had begun some minutes before this was written, nothing of it was looked at).
+  A seed passes at +50 in its last tenth.
+
+| Of the four | Reading | What follows |
+|---|---|---|
+| 3 or 4 pass | the known plateau: about one brain in six | the defaults stand, `eye3_20270102_code` becomes the working default tree |
+| 2 or fewer | the pair does harm where a policy learns | the seeds that failed again with the eye closed, and without the cure, before any game is played on this tree; the owner is told |
+
+  A healthy design passes this rule 9 times in 10; one that fails every second time, 3 times in 10.
+- **What does not wait for it:** everything in SkyBot's body. There the planner acts, and no policy learns. Until it is read, no game run is started on a tree from `eye3_20270102_code` on.
 
 ### 3.26 A life longer than its memory (registered 2027-01-02 before any counted part runs; GOV-040 section 8, item 10)
 
@@ -2261,6 +2312,21 @@ If the same arm works with `own` as well, a life like 3.22's is enough; if not, 
 **For and against**
 - **For:** no new life; under two hours of the card; it separates wiring, teaching and practice, each of which would otherwise cost days of lives to try.
 - **Against:** WM2 stands still here, and in a life it keeps changing. `many` is far more than a life gives. One reader an arm. It tests two lids on one table, not hidden things in general. Three brains of one recipe.
+
+#### 3.28.1 Amended after a cold review, before any counted run (2027-01-02)
+
+A practice had run (job 1757: a few balls, 40 lessons an arm, never a result). Then a reviewer who did not know what I expected read the code. Four faults that could have changed the answer, all mine:
+
+| Fault | What it would have done | Mended |
+|---|---|---|
+| **The touch sense was taught with its own answer.** The scene memory is told the body's numbers, one of which is what the hand feels now. On newborn WM2 and 300 balls, `seen_scene` told a touch 0.978 of the time at the touch itself, and 0.542 about what was imagined, where that number is never given | `seen_scene` could not have passed, whatever the memory holds, and *both* would partly have been decided by the fault | while it is taught, that number is hidden from the scene memory over the whole walk, in every arm. A test holds the first form beside it and sees the answer there |
+| **`own` was mostly not about balls.** The memory after the lids also holds the rails, where the same sense tells that two discs stand level: 27 to 48 % of the moments there, 5 to 12 % in the other two worlds | *own life is not enough* might have meant *drowned in discs* | the rails are left out of `own` |
+| **Asked only at once.** Just after the lids are down the slots still hold the place (3.23.3: 0.97 to 1.00 two moments later, 0.62 to 0.82 after eight) | `ahead_slots` might have passed and the memory been left unconnected, for a ball hidden only a moment | asked twice, at once and 8 moments later; an arm works only if it passes the same bars **both** times |
+| **"None" had one meaning only** | a badly taught touch sense would have sent us to repair WM2 | *not by the touch sense* now needs that `many/ahead_scene` still finds a ball in sight (0.85 right, a lid chosen in half) in 2 of 3 brains. Otherwise: *no answer, taught too badly* |
+
+Also: a lid must be chosen in at least half of the cases in sight as well; `many` is 3,200 *other* balls, not added to `own`; 160 exam balls a case, not 240, for the second asking; two brains at a time.
+**Told beside it, deciding nothing:** the `many/ahead_scene` touch sense sits the exam once more with *another ball's* scene memory handed to it. If its memory did the work, it is then at luck.
+In the exam itself SkyBot feels its hand as always. Tree `memory2_20270102_code`; practice 1762, counted 1763.
 
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by

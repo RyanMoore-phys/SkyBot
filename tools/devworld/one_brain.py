@@ -212,7 +212,7 @@ def main() -> int:
     ap.add_argument("life", nargs="?")
     ap.add_argument("--world", choices=tuple(ADDS))
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--stretch", type=int, choices=range(1, 6))
+    ap.add_argument("--stretch", type=int, choices=range(1, 8))
     ap.add_argument("--log")
     ap.add_argument("--out")
     ap.add_argument("--memory", type=int, default=OUT, help="moments a stream the memory held (GOV-038 3.26)")
