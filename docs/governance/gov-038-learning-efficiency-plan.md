@@ -2064,6 +2064,13 @@ Also new: with the lids down, all that SkyBot gets is compared between ball and 
 
 Two of three brains decide, as before. Tests `tests/devworld/_where_lost_smoke.py`: six made-up brains, each with one of these faults, and each gets its own answer.
 
+#### 3.23.2 The first counted run stopped itself before any brain was asked (job 1727, 2027-01-02)
+
+- **The practice is whole** (job 1726, seed 21, no result of this test): every line runs, memory 2.6 GB. The older brain's own answer was *looking spoils it*; its newborn was void, as a newborn should be.
+- **What stopped the counted run:** the check that a ball and a glass ball give SkyBot the same body numbers under a lid. It refused any difference above 0.001, a bar I had taken from one practice.
+- **The cause is rounding, not a leak.** Two runs of the very same life (seed 7) also differ by up to 0.0022, once in about 2,200 moments, and in none of the other five pairs. Ball against glass ball gave no moment above 0.001 in 12,249 (seeds 5 to 7, two sets of balls).
+- **Mended:** refused when more than 2 in 1,000 moments differ by more than 0.001. A leak would be there nearly always; the test plants one of 0.0022 in every moment and it is caught, and one single jump is not. The reader that gets only the body numbers still voids a brain above 0.60. Nothing else changed; no brain had been asked. Tree `where4_20270102_code`.
+
 ### 3.24 The lawful lamp of the rich play world: too little study, or stuck? (registered 2027-01-02 before any counted part of it runs)
 
 Owner, 2027-01-02: "yes fix both first ... We need to fix the issues at hand including the hidden objects issue and verifying rich play by seeing SkyBot can learn rich environments ... Fix both and queue more runs." So rich play and hidden things stay before the birth.

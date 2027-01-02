@@ -151,6 +151,18 @@ def main() -> int:
             for k in ("x", "body", "down", "met"):
                 np.save(os.path.join(tmp, f"{how}_teach_{k}.npy"), lived[how][0][k])
         n = W.same_from_the_lid_on(tmp, "teach")
+        assert n["apart"] == 0
+        body, under = lived["unseen"][0]["body"].copy(), np.argwhere(is_)
+        for moments, caught in ((under[:1], False), (under, True)):      # one jump of the card's rounding is let through; a difference as small that is always there is a leak
+            leak = body.copy()
+            leak[moments[:, 0], moments[:, 1], 40] += 0.0022
+            np.save(os.path.join(tmp, "unseen_teach_body.npy"), leak)
+            try:
+                W.same_from_the_lid_on(tmp, "teach")
+                assert not caught, "a small leak that is always there was let through"
+            except AssertionError as e:
+                assert caught and "tells a ball" in str(e), e
+        np.save(os.path.join(tmp, "unseen_teach_body.npy"), body)
         x = lived["unseen"][0]["x"].copy()
         t = np.argwhere(is_)[0]
         x[t[0], t[1]].flat[7] ^= 64
@@ -166,7 +178,7 @@ def main() -> int:
         assert run().returncode != 0 and run("--dry").returncode == 0
         json.dump({**rec, "tree": "u"}, open(os.path.join(tmp, "s5_end.json"), "w"))
         assert run("--dry").returncode != 0
-    print(f"[E] hidden and glass are the same to SkyBot in {n} moments under the lid, one changed value is noticed; practice and mixed records are refused: PASS")
+    print(f"[E] hidden and glass are the same to SkyBot in {n['moments']} moments under the lid, one changed value in the picture and a small steady one in the body are noticed; practice and mixed records are refused: PASS")
     print("[where_lost] ALL PASS")
     return 0
 
