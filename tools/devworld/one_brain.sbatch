@@ -21,7 +21,7 @@ mkdir -p "$L"; [ -s "$L/code.txt" ] || basename "$T" > "$L/code.txt"
 [ "$(cat "$L/code.txt")" = "$(basename "$T")" ] || { echo "this life began on $(cat "$L/code.txt"), not on $(basename "$T")"; exit 1; }
 export PYTHONPATH=.:tools:tools/devworld MUJOCO_GL=egl PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 SEGS=20 STUDY=128 SNAP=2000 NEW=2048; [ -n "${DRY:-}" ] && SEGS=2 STUDY=64 SNAP=100 NEW=256
-[ -n "${DRY:-}" ] && [ "${MEMORY:-30000}" != 30000 ] && SEGS=10 NEW=768      # a practice with a small memory (MEMORY=1000, no FROM) must fill it in every world
+[ -n "${DRY:-}" ] && [ "${MEMORY:-30000}" != 30000 ] && SEGS=5 STUDY=16 NEW=768      # a practice with a small memory (MEMORY=1000, no FROM) must fill it in every world
 M=${MEMORY:-30000} MX=; [ "$M" = 30000 ] || MX=',"replay_seam_margin":256,"replay_tail_guard":true'      # a full memory keeps its newest 4,192 moments out of every lesson unless told otherwise
 [ -z "${FROM:-}" ] || [ -e "$L/1_table" ] || { [ -e "$FROM/life_s$s/1_table/lived" ] && ln -s "$FROM/life_s$s/1_table" "$L/1_table"; } || { echo "no first world to go on from"; exit 1; }
 names=(1_table 2_rails 3_lids 4_play 5_table)

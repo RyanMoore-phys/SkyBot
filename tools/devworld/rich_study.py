@@ -48,20 +48,25 @@ def chances(life):
 LEARNED = 0.8
 
 
-def lived(streams, zone) -> dict:
-    """The whole episodes a life kept, in the form of the exam's babbling. zone(hand) -> the room's own word for the place. A moment's movement is the one made at it, as in a lesson."""
+def lit(F, mask) -> np.ndarray:
+    """Which lamp burns in each picture [..., 64, 64, 3]: a lamp that is off is grey, one that is on never is. Read from the picture, as the joints are a split second ahead of the lamps."""
+    out = np.full(F.shape[:-3], "between", object)
+    for z, m in mask.items():
+        out[np.ptp(F[..., np.kron(m, np.ones((2, 2), bool)), :].astype(float).mean(-2), axis=-1) > 40] = z
+    return out
+
+
+def lived(streams, mask) -> dict:
+    """The whole episodes a life kept, in the form of the exam's babbling. A moment's movement is the one made at it, as in a lesson."""
     import reach_world as W
-    F, A, Z = [], [], []
+    F, A = [], []
     for x in streams:
         ends = np.flatnonzero(np.asarray(x["dones"]).ravel() > 0.5)
         for a, b in zip(np.r_[0, ends[:-1] + 1], ends + 1):
-            if b - a != W.T:
-                continue
-            p = np.asarray(x["proprio"][a:b])
-            q1, q2 = np.arctan2(p[:, 2], p[:, 0]), np.arctan2(p[:, 3], p[:, 1])
-            hand = np.stack([-W.L1 * np.sin(q1) - W.L2 * np.sin(q1 + q2), W.L1 * np.cos(q1) + W.L2 * np.cos(q1 + q2)], 1)
-            F.append(np.asarray(x["observations"][a:b]).reshape(W.T, 3, W.SIZE, W.SIZE).transpose(0, 2, 3, 1)), A.append(np.asarray(x["actions"][a:b], np.float32)), Z.append([zone(h) for h in hand])
-    return {"F": np.stack(F), "A": np.stack(A), "zone": np.array(Z, object)}
+            if b - a == W.T:
+                F.append(np.asarray(x["observations"][a:b]).reshape(W.T, 3, W.SIZE, W.SIZE).transpose(0, 2, 3, 1)), A.append(np.asarray(x["actions"][a:b], np.float32))
+    F = np.stack(F)
+    return {"F": F, "A": np.stack(A), "zone": lit(F, mask)}
 
 
 def why(row) -> str:
@@ -106,20 +111,16 @@ def main() -> int:
     side = kw.pop("lawful_side")
     if a.what == "lived":
         import study_on as O
-        room, mask, rows = G.W.PlayWorld(seed=0, lawful_side=side, render=False, **kw).zone, G.lamp_mask(side), []
-        sets = {"lived": lived([O.newest(x, NEWEST) for x in O.kept(a.path)], room), "fresh": G.babble(8 if a.dry else EPISODES, PL.TEST + 5000 + a.seed, side, **kw)}
+        mask, rows = G.lamp_mask(side), []
+        sets = {"lived": lived([O.newest(x, NEWEST) for x in O.kept(a.path)], mask), "fresh": G.babble(8 if a.dry else EPISODES, PL.TEST + 5000 + a.seed, side, **kw)}
         for f in a.at:
             d = torch.load(f, map_location=dev, weights_only=False)
             wm.load_state_dict(d["wm"])
             wm.rssm.open_eye = bool(d.get("open_eye", wm.rssm.open_eye))
             rows.append({"lesson": int(d["lesson"]), **{w: {n: {k: round(v, 4) for k, v in G.knows_lamps(wm, x, mask, dev, ahead=s).items()} for n, s in (("now", 0), ("ahead", 4))} for w, x in sets.items()}})
         rows.sort(key=lambda r: r["lesson"])
-        big = {z: np.kron(m, np.ones((2, 2), bool)) for z, m in mask.items()}
-        def lit(x, z, where):                                      # how often lamp z is brightly coloured where the room says `where`: the zones are read right
-            c = x["F"][x["zone"] == where][:, big[z]].astype(float).mean(1)
-            return round(float((np.ptp(c, 1) > 40).mean()), 4)
         out = {"life": a.path, "dry": a.dry, "says": why(rows[-1]), "rows": rows, "moments": {w: {z: int((x["zone"] == z).sum()) for z in ("lawful", "noisy", "between")} for w, x in sets.items()},
-               "lit": {w: {z: {"at_it": lit(x, z, z), "in_the_dark": lit(x, z, "between")} for z in ("lawful", "noisy")} for w, x in sets.items()}, "chances": chances(a.path)}
+               "same_as_the_room_says": round(float((lit(sets["fresh"]["F"], mask) == sets["fresh"]["zone"]).mean()), 4), "chances": chances(a.path)}
         json.dump(out, open(a.out, "w"), indent=1)
         print("LIVED " + json.dumps(out))
         return 0

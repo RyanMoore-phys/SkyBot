@@ -120,6 +120,13 @@ def lived(stretch, k, dry, memory=OUT):
     require(int(p["lived"]) == k * stay(dry, memory), f"{stretch}: {p['lived']} decisions lived in all, not {k * stay(dry, memory)}")
 
 
+def finished(life, segs):
+    """Did a stretch of a new-worlds life run to its end? A brain that already knows such a world has nothing left to draw better: that is no failure (GOV-038 3.27.2)."""
+    res = json.load(open(Path(life) / "out/result.json"))
+    legs = res.get("legs", ())
+    require("error" not in res and len(legs) == 1 and legs[0]["finite"] and legs[0]["trained"] and int(legs[0]["steps"]) == 512 * segs, f"{life}: the life broke off: {res.get('error')}, {[(x.get('steps'), x.get('finite')) for x in legs]}")
+
+
 def read(life, k, dry, memory=OUT):
     import torch
     import hidden as H
@@ -201,7 +208,7 @@ def score(life, seed, dry, memory=OUT):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("game", "door", "lived", "read", "score"))
+    ap.add_argument("what", choices=("game", "door", "lived", "finished", "read", "score"))
     ap.add_argument("life", nargs="?")
     ap.add_argument("--world", choices=tuple(ADDS))
     ap.add_argument("--seed", type=int, default=0)
@@ -209,6 +216,7 @@ def main() -> int:
     ap.add_argument("--log")
     ap.add_argument("--out")
     ap.add_argument("--memory", type=int, default=OUT, help="moments a stream the memory held (GOV-038 3.26)")
+    ap.add_argument("--segs", type=int, help="finished: 512 decisions each")
     ap.add_argument("--change", default="none", help="one thing of the table world changed (new_world.py; GOV-038 3.27)")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
@@ -218,6 +226,9 @@ def main() -> int:
         return 0
     if a.what == "door":
         door(a.life)
+        return 0
+    if a.what == "finished":
+        finished(a.life, a.segs)
         return 0
     if a.what == "lived":
         lived(a.life, a.stretch, a.dry, a.memory)

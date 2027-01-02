@@ -223,4 +223,17 @@ try:
     raise AssertionError("a change was put into another world")
 except SystemExit:
     print("G  a life that outlives its memory: every later world is asked; a memory that kept too much, or too little, stops the score")
+with tempfile.TemporaryDirectory() as t:
+    (Path(t) / "out").mkdir()
+    leg = {"steps": 2560, "finite": True, "trained": True}
+    def ended(**kw):
+        (Path(t) / "out/result.json").write_text(json.dumps({"pass": False, "legs": [{**leg, **kw.pop("leg", {})}], **kw}))
+        try:
+            O.finished(t, 5)
+            return True
+        except SystemExit:
+            return False
+    assert ended() and not any((ended(error="x"), ended(legs=[]), ended(leg={"steps": 2048}), ended(leg={"finite": False}), ended(leg={"trained": False})))
+print("H  a stretch that ran to its end counts, though nothing was drawn better in it; one cut short, broken or unstudied does not (GOV-038 3.27.2)")
+assert O.stay(True, 1000) == 2560 and "SEGS=5 STUDY=16 NEW=768" in Path("tools/devworld/one_brain.sbatch").read_text()      # the practice lives what its own check expects: 512 decisions a segment
 print("[one_brain_smoke] ALL PASS")

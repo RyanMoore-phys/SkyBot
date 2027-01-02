@@ -45,7 +45,8 @@ live() {      # a stretch of life; every stretch has balls of its own, the same 
   OMP_NUM_THREADS=4 PORT_IMAGE=64 PORT_SEG=256 PORT_SEGS=$SEGS PORT_STREAMS=2 PORT_WM_EVERY=32 PORT_ASYNC_WM=0 PORT_THREADS=4 PORT_LOG_LEVEL=INFO \
     PORT_OVERLAY='{"diagnostic":{"enabled":true,"label":"reach_seen"},"world_model":{"batch_size":4,"wm2":{"record":'"${RECORD:?}"',"grad_clip":'"${LIMIT:?}"',"scene_token":false,"open_eye":'"$EYE"'}}}' \
     PORT_GAMES_DIR=$L/games PORT_TRAIN_ITERS=$STUDY /usr/bin/time -v -o "$L/time_$1.txt" $PY tools/brain_portability.py tour --order reach_seen \
-    --seed "$((s + 1000 * ($1 + AGAIN)))" --out "$L/out" --keep > "$L/log_$1.txt" 2>&1 || { echo "the life failed"; tail -n 5 "$L/log_$1.txt"; exit 1; }
+    --seed "$((s + 1000 * ($1 + AGAIN)))" --out "$L/out" --keep > "$L/log_$1.txt" 2>&1      # its own verdict asks whether drawing got better in this stretch: not asked here (3.27.2)
+  $PY tools/devworld/one_brain.py finished "$L" --segs "$SEGS" || { echo "the life failed"; tail -n 5 "$L/log_$1.txt"; exit 1; }
 }
 exam() { room; OMP_NUM_THREADS=2 $PY tools/devworld/new_world.py exam "$L" --change "$c" --seed "$s" --out "$L/exam_$1.json" ${DRY:+--dry} || exit 1; }
 if [ "$w" = grow ]; then live 1; limit; look sight "$L" "$L" $must; echo NEWW_DONE; exit 0; fi

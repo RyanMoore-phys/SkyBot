@@ -2,7 +2,7 @@
 
   A  the exam on made-up brains. FALSIFIERS: one that draws what it sees and foresees the lawful colour, one that only sees, one that always draws dark lamps: each gets its own number.
   B  every answer has its case; an exam that gives the noisy lamp away, or a study cut short, is void; two of three agree or there is no answer.
-  C  the moments a life kept come back as they were lived: pictures, movements and the room's own zones, broken episodes left out. FALSIFIER: the easier room's rule gives other zones.
+  C  the moments a life kept come back as they were lived: pictures, movements and which lamp burns, broken episodes left out. FALSIFIER: the easier room's rule gives other zones.
      "No say" and "too few moments" are told apart.
 """
 import sys
@@ -63,8 +63,9 @@ def main() -> int:
     flat = lambda e: {"observations": F[e, :T].transpose(0, 3, 1, 2).reshape(T, -1), "actions": test["A"][e], "proprio": test["P"][e, :T], "dones": np.r_[np.zeros(T - 1), 1.0]}
     join = lambda xs: {k: np.concatenate([x[k] for x in xs]) for k in xs[0]}
     streams = [join([{k: v[-7:] for k, v in flat(3).items()}, flat(0), flat(1)]), join([flat(2), {k: v[:9] for k, v in flat(4).items()}])]      # an episode whose start is lost, one not finished
-    back = S.lived(streams, G.W.PlayWorld(seed=0, lawful_side=side, render=False, **kw).zone)
+    back = S.lived(streams, mask)
     assert back["F"].shape[0] == 3 and np.array_equal(back["F"], F[:3, :T]) and np.array_equal(back["A"], test["A"][:3]) and (back["zone"] == test["zone"][:3, :T]).all()
+    assert (S.lit(F, mask) == test["zone"]).all() and set(np.unique(test["zone"])) == {"lawful", "noisy", "between"}      # 1,224 pictures: the lamps say what the room says
     assert (np.array(G.zone_of_feel(test["P"][:3, :T].reshape(-1, 6), side)) != test["zone"][:3, :T].ravel()).mean() > 0.2
     asked = lambda own, new: S.why({"lived": {"now": {"lawful": own}}, "fresh": {"now": {"lawful": new}}})
     assert [asked(0.4, 0.1), asked(0.9, 0.4), asked(0.7, 0.4), asked(0.9, 0.6)] == ["no say", "too few moments", "between", "between"]
