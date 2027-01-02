@@ -2348,6 +2348,53 @@ Also: a lid must be chosen in at least half of the cases in sight as well; `many
 **Told beside it, deciding nothing:** the `many/ahead_scene` touch sense sits the exam once more with *another ball's* scene memory handed to it. If its memory did the work, it is then at luck.
 In the exam itself SkyBot feels its hand as always. Tree `memory2_20270102_code`; practice 1762, counted 1763.
 
+#### 3.28.2 Registered 2027-01-02, with two of three brains of 1763 read: missing from what it imagines, or too few moments that could teach it?
+
+**Why.** In brains 5 and 6 no arm finds a covered ball (the right lid 0.41 to 0.59 at once, chance 0.50), and a ball in sight is found in 0.93 to 0.98 by every touch sense taught on `many`. So 1763's answer will be *not by the touch sense*, whatever brain 7 says, and the registered next step is to change what WM2 studies.
+That answer has a hole. Counted on the same records: of the 192,000 imagined moments `many/ahead_scene` was taught on, **only 2,939 (1.5 %) ask which lid** (from a start with the lids down and none met yet, the hand then comes to one of the two places), from 733 of the 3,200 balls. All the others can be told from the hand's place alone. So it is not shown whether the ball is missing from what WM2 imagines, or was there and hardly ever asked for. The two need different repairs, and the first is the dearer one.
+
+**What is done** (`tools/devworld/tell_lids.py`, `use_memory.sbatch TOOL=tell_lids FRESH=3200`): the same copies of the three kept brains, WM2 still, new movements; 3,200 balls to teach and 3,200 others to score on. First, from outside: is the ball's side still in the scene memory, or in the slots, 8 imagined moments on? Then the touch sense of `many/ahead_scene`, taught on the same moments drawn four ways:
+
+| Drawn | What a lesson is made of |
+|---|---|
+| `plain` | any moment as likely as another (1763's own) |
+| `long` | the same, five times as many lessons |
+| `surprised` | half from the moments it is most wrong about just then. Its own doing: nobody tells it which those are |
+| `telling` | half from the telling moments. The evaluator picks them: only to learn whether it CAN be taught, never to be built |
+
+**Scored** on the other balls' telling moments: how often one with a touch is put above one without (0.50 is luck), beside the same with glass balls. Only a way that reaches 0.65 sits 3.28's exam, with 3.28's bars, at once and 8 moments later, on balls of its own.
+
+**The answer is the first line that fits; it needs 2 of 3 brains:**
+
+| What is found | Answer | Next |
+|---|---|---|
+| a glass ball is told above 0.60 | void | find the leak |
+| the side is read right in less than 0.85 in both the scene memory and the slots, 8 moments on | lost in the look ahead | as 3.28 says: WM2 must carry it (lessons with something hidden) |
+| `long` passes the exam | more lessons | more of them, default off |
+| `surprised` passes | its own surprises | the touch sense learns most from what surprised it, default off |
+| only `telling` passes | too few telling moments | more lids in a life, and a learned way to find such moments |
+| one reaches 0.65 and none passes the exam | told, and not used by the planner | the planner |
+| none reaches 0.65 | there, and not learned | as 3.28 says |
+
+**Expected:** the side is still there, and `surprised` is enough. **Against:** WM2 stands still; 3,200 balls are far more than a life gives; one touch sense a way; the 0.65 that earns an exam is a screen and proves nothing by itself.
+
+##### Amended after a cold review, before any run of it (2027-01-02)
+
+A reviewer who was not told what I expected found four answers that could have come out for another reason than the one they name, all mine:
+
+| Fault | What it would have done | Mended |
+|---|---|---|
+| **"There, and not learned" also meant "learned by heart".** `telling` would have gone over some 2,900 moments of 733 balls 175 times each. On made-up data: 1.00 on those balls, 0.63 on others, and 0.97 with four times the balls | the very hole this test is to close: WM2 changed for want of balls | taught on **12,800 new balls**, and the score on the taught balls is told too: 0.90 or more there and no pass on others = *learned by heart* |
+| **"Not used by the planner" was the catch-all.** A perfect planner with a rank of 0.65 passes the exam one time in four, with 0.80 nearly always; a lost sight of the open ball, and a pass of `plain` alone, landed there too | the planner blamed for weak knowledge | the planner is blamed only from 0.80 on and with a ball in sight still found; the others have lines of their own |
+| **"Lost in the look ahead" went before a passed exam** | a working way thrown away at 0.84 | a passed exam goes before everything but a known glass ball |
+| **The side was read at any covered moment, not where the touch sense is scored** | a side lost only as the imagined hand arrives would have looked *there* | read on other balls' telling moments, and the hand's side too |
+
+**The lines as they now stand, the first that fits, 2 of 3 brains:** a glass ball told above 0.60: *void*. The exam passed by `plain`: *more balls*; by `long`: *more lessons*; by `surprised`: *its own surprises*; by `telling` alone: *too rarely asked*.
+The ball's side, or the hand's, below 0.85 in both: *lost in the look ahead*. Best rank 0.80 or more: *told, and not used by the planner* (or *taught too badly*, if a ball in sight is lost). `telling` 0.90 or more on its own balls: *learned by heart*. Best rank 0.65 to 0.80: *told too weakly*. Else *there, and not learned*.
+
+**Told beside it:** what `surprised` reaches with 200, 800 and 3,200 balls, of which about a quarter give a telling moment. A life in the lids world has far fewer, so this says how much practice a repair would need.
+No ball here was in 1763: other numbers, other movements.
+
 <!-- backlinks:start (generated by tools/doc_backlinks.py; do not edit) -->
 ## Referenced by
 

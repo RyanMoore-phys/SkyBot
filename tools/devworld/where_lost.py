@@ -245,6 +245,10 @@ def main() -> int:
     ap.add_argument("--lived")
     ap.add_argument("--out")
     ap.add_argument("--seeds", nargs="+", default=["5", "6", "7"])
+    ap.add_argument("--teach", type=int, default=TEACH, help="balls to teach on")
+    ap.add_argument("--fresh", type=int, default=FRESH, help="balls to score on")
+    ap.add_argument("--first", type=int, default=7100, help="the balls' own numbers: another one gives other balls and movements")
+    ap.add_argument("--parts", nargs="+", default=[f"{h}_{p}" for h in CONDITIONS for p in ("teach", "fresh")], help="only these")
     ap.add_argument("--newborn", action="store_true", help="the same make of brain before its first lesson: what the design alone gives")
     ap.add_argument("--dry", action="store_true", help="few balls, to see that every line runs; never a result")
     a = ap.parse_args()
@@ -254,7 +258,9 @@ def main() -> int:
         size = 10 if a.dry else BATCH
         with ProcessPoolExecutor(WORLDS, mp_context=mp.get_context("spawn")) as pool:      # not a Pool: that one waits for ever when a worker is killed
             for how in CONDITIONS:
-                for part, n, seed in (("teach", 160 if a.dry else TEACH, 7100), ("fresh", 80 if a.dry else FRESH, 7200)):
+                for part, n, seed in (("teach", 160 if a.dry else a.teach, a.first), ("fresh", 80 if a.dry else a.fresh, a.first + 100)):
+                    if f"{how}_{part}" not in a.parts:
+                        continue
                     files = {}
                     for k, g in enumerate(pool.map(live, [(a.life, size, seed, how, k) for k in range(n // size)])):
                         for key, v in g.items():
@@ -263,7 +269,7 @@ def main() -> int:
                             files[key][k * size:(k + 1) * size] = v
                     [v.flush() for v in files.values()]
                 print(f"LIVED {how} {round(time.time() - t0)} s", flush=True)
-        print("the same from the lid on:", {p: same_from_the_lid_on(a.out, p) for p in ("teach", "fresh")}, "moments", flush=True)
+        print("the same from the lid on:", {p: same_from_the_lid_on(a.out, p) for p in ("teach", "fresh") if {f"hidden_{p}", f"unseen_{p}"} <= set(a.parts)}, "moments", flush=True)
         return 0
     if a.what == "score":
         got = {}
