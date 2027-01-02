@@ -2291,6 +2291,12 @@ It lived 5,120 decisions in its first world where its own check expected 2,560: 
   In the counted lives this would have thrown out experienced brains **for having the experience**. Now a stretch counts when it ran to its end, studied, and stayed in finite numbers.
 - **Older runs of 3.12's script:** only practices, none counted.
 
+#### 3.27.3 The gate, read (jobs 1751-1753, 2027-01-02): open, 3 of 3 see
+
+Three brains born in the rails world and raised there for 10,240 decisions see its discs: drawn **0.52 / 0.34 / 0.61** (seeds 5, 6, 7; blind is below 0.25). The brains of 3.22, which came to that world from the table, saw them at 0.38, -0.04 and 0.17.
+The 27 lives are queued as registered (jobs 1768 to 1794, tree `eye4_20270102_code`; ids `runs/q_20270102_newworld_ids.txt`), one change after another: ball, table, arm.
+**They stop early** if two changes have been scored and neither is helped: the bar of two of three can then no longer be reached.
+
 ### 3.28 What would let SkyBot use what it remembers? (registered 2027-01-02 before any run of it)
 
 Owner, 2027-01-02: "yes fix both first ... including the hidden objects issue". 3.23.3 names the first repair: connect the scene memory, which still knows where the ball is when the slots do not.
