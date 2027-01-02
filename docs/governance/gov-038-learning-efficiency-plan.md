@@ -2185,6 +2185,20 @@ After each stay, on the 240 fresh episodes of 3.24.1: the lawful lamp drawn and 
 - **For:** it is the question itself, asked of a life and not of a study: can SkyBot learn a rich world? No new part, no default.
 - **Against:** about four hours a brain. The hand, not chance, decides how much it meets the lamp, so a brain that stays away proves little about learning. More lessons come with more moments; that lessons alone are not enough is 3.24.1's finding. What becomes of the older worlds meanwhile is not asked here.
 
+#### 3.24.5 Amended after a cold review, before any longer stay was lived (2027-01-02)
+
+The reviewer lived the whole chain in small on a copy: the same brain does go on (its momentum, its memory, its planner), in new episodes, with the settings of 3.22's fourth world. The scoring was at fault, and the faults were mine:
+
+| Fault | Mended |
+|---|---|
+| A brain that collapsed on the way would have been called *not learned*, although 3.15's rule voids it | void on a collapse (the rule of the five worlds, `one_brain.fell`), on a lesson or an answer that is no number; refused without the eye, the cure or new lessons |
+| *Not learned* could come from too few moments at the lamp, the very thing being asked. At the pace of 3.24.1 (863, 399 and 279 a stay) four stays give about 3,450, 1,600 and 1,100 | **at least 1,800 moments at the lawful lamp in all**, twice those seed 5 learned by heart (3.24.3: 879). Below that, and not learned: *still too few moments*. Next is then what leads it there (its goals), not the lesson |
+| Random goals were drawn from postures its own earlier goals had led it to, so a brain that steers would hide itself; and any difference, however small, counted | a second comparison, with the postures it brought into the room; more than two standard errors. Still told, deciding nothing |
+| One reading near a bar may wobble | the last four snapshots are told beside it. The bar reads the end, as before |
+
+**Seed 5 first, alone.** It meets the lamp most. If the lamp foreseen ends at 0.25 or more in it, seeds 6 and 7 follow, and two of three decide *learned*. If not, they do not: with a half and a third of its moments they could add nothing to a *no*, and eight hours are saved. A *no* from one brain is then the working answer, not a finding about SkyBot in general.
+Tree `stay2_20270102_code`; ids `runs/q_20270102_stay_ids.txt`.
+
 ### 3.25 The opened eye is the default (owner, 2027-01-02: "please keep the opened eye on by default")
 
 `world_model.wm2.open_eye: true` in `configs/universal.yaml`, from tree `eye3_20270102_code` on. What it does: 3.17. Without it some newborns are blind for life (seed 22 in both arms of GOV-039 8.40.2).

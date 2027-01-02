@@ -70,10 +70,18 @@ def main() -> int:
     asked = lambda own, new: S.why({"lived": {"now": {"lawful": own}}, "fresh": {"now": {"lawful": new}}})
     assert [asked(0.4, 0.1), asked(0.9, 0.4), asked(0.7, 0.4), asked(0.9, 0.6)] == ["no say", "too few moments", "between", "between"]
     print("[C] 3 whole episodes come back as they were lived, two broken ones are left out; each answer has its case: PASS")
-    stay = lambda ahead, now=0.0, noisy=0.0: {"now": {"lawful": now}, "ahead": {"lawful": ahead, "noisy": noisy}}
+    stay = lambda ahead, now=0.0, noisy=0.0, met=900: {"now": {"lawful": now}, "ahead": {"lawful": ahead, "noisy": noisy}, "chances": {"lawful": met}}
     assert [S.learned([stay(-0.5), x]) for x in (stay(0.6), stay(0.2, 0.7), stay(0.2, 0.3))] == ["learned", "sees it, does not foresee it", "not learned"]
     assert S.learned([stay(0.6), stay(0.7)]) == S.learned([stay(-0.5), stay(0.6, noisy=0.4)]) == "void"
-    print("[D] a longer stay: every answer has its case; a brain that knew it before, or a lamp nobody can foresee that is foreseen, is void: PASS")
+    assert S.learned([stay(-0.5), stay(0.2, 0.3, met=899)]) == "still too few moments" and S.learned([stay(-0.5, met=10), stay(0.6, met=10)]) == "learned"
+    assert S.learned([stay(-0.5), stay(float("nan"))]) == S.learned([stay(-0.5), stay(0.6)], fell="collapsed") == "void"
+    calm = lambda push=None: {"push": np.full(3000, 4.0) if push is None else push, **{k: np.ones(3000) for k in ("total", "reconstruction", "kl", "horizon")}}
+    hard = np.r_[np.full(1000, 4.0), np.full(2000, 90.0)]
+    assert S.broke([calm()] * 4) is None and S.broke([calm(hard), calm(hard[::-1]), calm(), calm()]) is None
+    assert S.broke([calm(), calm(), calm(hard), calm()]).startswith("collapsed in 6_play") and "no number" in S.broke([calm(), {**calm(), "kl": np.full(3000, np.nan)}, calm(), calm()])
+    some = lambda p, n: {"lawful": p, "n": n}
+    assert S.steers(some(0.15, 300), some(0.08, 4000)) and not S.steers(some(0.09, 300), some(0.08, 4000)) and not S.steers(some(0.04, 300), some(0.08, 4000))
+    print("[D] a longer stay: every answer has its case; a brain that knew it before, or a lamp nobody can foresee that is foreseen, or a brain that collapsed, is void; too few moments is its own answer: PASS")
     print("[rich_study] ALL PASS")
     return 0
 

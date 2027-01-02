@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -78,13 +79,38 @@ def why(row) -> str:
 
 
 STAYS = ("4_play", "5_play", "6_play", "7_play")
+ENOUGH, RISING = 1800, 0.25                              # moments at the lawful lamp in all: twice those seed 5 learned by heart (3.24.3); foreseen by seed 5 at the end for 6 and 7 to follow
 
 
-def learned(rows) -> str:
-    """rows: one a stay, in order, each {now, ahead: {lawful, noisy}, aims, aims_at_random}."""
+def learned(rows, fell=None) -> str:
+    """rows: one a stay, in order, each {now, ahead: {lawful, noisy}, chances, ..}. fell: what broke in the brain on the way, or None (`broke`)."""
+    if fell is not None or not all(np.isfinite(r[w][z]) for r in rows for w, z in (("now", "lawful"), ("ahead", "lawful"), ("ahead", "noisy"))):
+        return "void"
     if max(r["ahead"]["noisy"] for r in rows) > LEAK or rows[0]["ahead"]["lawful"] >= FORESEES:
         return "void"
-    return "learned" if rows[-1]["ahead"]["lawful"] >= FORESEES else "sees it, does not foresee it" if rows[-1]["now"]["lawful"] >= DRAWS else "not learned"
+    if rows[-1]["ahead"]["lawful"] >= FORESEES:
+        return "learned"
+    if rows[-1]["now"]["lawful"] >= DRAWS:
+        return "sees it, does not foresee it"
+    return "not learned" if sum(r["chances"]["lawful"] for r in rows) >= ENOUGH else "still too few moments"
+
+
+def broke(logs):
+    """The lessons of every stay, in order, the first as the brain came -> what went wrong in the later ones, or None. A collapse by the rule of the five worlds (one_brain.fell)."""
+    import one_brain as OB
+    for i in range(1, len(logs)):
+        at = OB.fell(logs[i]["push"], logs[i - 1]["push"])[0]
+        if at is not None:
+            return f"collapsed in {STAYS[i]} at lesson {at}"
+        if not all(np.isfinite(logs[i][k]).all() for k in ("total", "reconstruction", "kl", "horizon")):
+            return f"a lesson that is no number in {STAYS[i]}"
+    return None
+
+
+def steers(own, luck) -> bool:
+    """Do its goals lie at the lawful lamp more than goals picked at random, by more than two standard errors?"""
+    p, n = luck["lawful"], max(1, own["n"])
+    return bool(own["lawful"] - p > 2 * np.sqrt(max(p * (1 - p), 1e-4) * (1 / n + 1 / max(1, luck["n"]))))
 
 
 def main() -> int:
@@ -111,8 +137,8 @@ def main() -> int:
         if any(r["dry"] for r in got.values()) and not a.dry:
             raise SystemExit("RICH_STAY a practice record is no result")
         each = {s: r["says"] for s, r in got.items()}
-        steers = {s: r["rows"][-1]["aims"].get("lawful", 0) > r["rows"][-1]["aims_at_random"].get("lawful", 0) for s, r in got.items()}
-        out = {"answer": common(each), "each": each, "aims_at_the_lamp_more_than_at_random": steers, "rows": {s: r["rows"] for s, r in got.items()}}
+        aims = {s: {"than_as_it_came_to_the_stay": steers(r["rows"][-1]["aims"], r["rows"][-1]["aims_at_random"]), "than_before_the_room": steers(r["rows"][-1]["aims"], r["rows"][-1]["aims_before_the_room"])} for s, r in got.items()}
+        out = {"answer": common(each), "each": each, "fell": {s: r["fell"] for s, r in got.items()}, "others_follow": bool("5" in got and each["5"] != "void" and got["5"]["rows"][-1]["ahead"]["lawful"] >= RISING), "aims_at_the_lamp_more": aims, "late": {s: r["late"] for s, r in got.items()}, "rows": {s: r["rows"] for s, r in got.items()}}
         json.dump(out, open(os.path.join(a.path, "stayed.json"), "w"), indent=1)
         print("RICH_STAY " + json.dumps(out))
         return 0
@@ -134,17 +160,33 @@ def main() -> int:
     if a.what == "stay":
         test, mask, rows = G.babble(8 if a.dry else EPISODES, PL.TEST + 5000 + a.seed, side, **kw), G.lamp_mask(side), []
         zone = G.W.PlayWorld(seed=0, lawful_side=side, render=False, **kw).zone
+        import one_brain as OB
+        logs, random_of = [], lambda w: torch.load(os.path.join(a.path, w, "out/brain/logs/checkpoints/body_planner.pt"), map_location="cpu", weights_only=False)["Y"].numpy()
+        asked = lambda wm: {m: {k: round(v, 4) for k, v in G.knows_lamps(wm, test, mask, dev, ahead=s).items()} for m, s in (("now", 0), ("ahead", 4))}
         for i, n in enumerate(STAYS):
             life = os.path.join(a.path, n)
             wm, _ = P.load(life, dev)
+            made = json.load(open(os.path.join(life, "out/brain/logs/checkpoints/world_model_arch.json")))
+            OB.require(all(made.get(k) == v for k, v in OB.MADE.items()), f"{n}: without the opened eye or the cure")
+            share = json.load(open(os.path.join(life, "out/result.json")))["legs"][0]["replay_mix"]["new_share"]
+            OB.require(share >= OB.NEW, f"{n}: only {share} of its lessons were new")
+            with np.load(os.path.join(life, "lessons.npz")) as log:
+                logs.append({k: log[k] for k in ("push", "total", "reconstruction", "kl", "horizon")})
             d = torch.load(os.path.join(life, "out/brain/logs/checkpoints/body_planner.pt"), map_location="cpu", weights_only=False)
             before = int(d["lived"]) - sum(512 * int(x["segs"]) for x in json.load(open(os.path.join(life, "out/result.json")))["legs"])      # its decisions before this stay
-            came = torch.load(os.path.join(a.path, ("3_lids", *STAYS)[i], "out/brain/logs/checkpoints/body_planner.pt"), map_location="cpu", weights_only=False)["Y"].numpy()
-            felt = came[np.random.default_rng(1).integers(len(came), size=4000)]      # goals picked at random from the postures it came with (one_brain.read)
-            rows.append({"stay": n, **{m: {k: round(v, 4) for k, v in G.knows_lamps(wm, test, mask, dev, ahead=s).items()} for m, s in (("now", 0), ("ahead", 4))}, "chances": chances(life),
-                         "aims": PL.aims_of(d["aims"], zone, since=before), "aims_at_random": PL.aims_of([(before, f.tolist(), False) for f in felt], zone, since=before)})
+            luck = {}
+            for name, w in (("aims_at_random", ("3_lids", *STAYS)[i]), ("aims_before_the_room", "3_lids")):      # goals picked at random from the postures it came to this stay with (one_brain.read), and to the room
+                came = random_of(w)
+                luck[name] = PL.aims_of([(before, f.tolist(), False) for f in came[np.random.default_rng(1).integers(len(came), size=4000)]], zone, since=before)
+            rows.append({"stay": n, **asked(wm), "chances": chances(life), "new_share": share, "aims": PL.aims_of(d["aims"], zone, since=before), **luck})
             print("STAY", json.dumps(rows[-1]), flush=True)
-        out = {"life": a.path, "dry": a.dry, "says": learned(rows), "rows": rows}
+        late = []                                                  # told: the same questions of the last stay's own snapshots. One reading near a bar may wobble
+        for f in sorted(Path(a.path, STAYS[-1], "snaps").glob("snap_*.pt"), key=lambda f: int(f.stem.split("_")[1]))[-4:]:
+            x = torch.load(f, map_location=dev, weights_only=False)
+            wm.load_state_dict(x["wm"])
+            late.append({"lesson": int(x["lesson"]), **asked(wm)})
+        fell = broke(logs)
+        out = {"life": a.path, "dry": a.dry, "says": learned(rows, fell), "fell": fell, "rows": rows, "late": late}
         json.dump(out, open(a.out, "w"), indent=1)
         print("STAYED " + json.dumps(out))
         return 0
